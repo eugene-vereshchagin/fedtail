@@ -7,6 +7,10 @@
 
 ## What's next
 
+- **"✉ Private message" on a profile, in every interface.** It opens a new message with
+  their `@handle` and the visibility "direct". Before, a profile had no way to it: a
+  private talk could be started only from the talks' column of the split layout.
+
 ## 0.24.3 — 2026-11-28
 
 - **The AppImage on Cinnamon, GNOME and other non-KDE desktops came up in a font that

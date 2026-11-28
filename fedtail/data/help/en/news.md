@@ -5,6 +5,10 @@ What's new in the latest versions, and the plans.
 ## What's new
 
 <!-- include: parts/whats-new -->
+**What's next:**
+
+- A private message from a profile
+
 **0.24.3:**
 
 - Line spacing in posts

@@ -173,6 +173,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Call someone into a thread | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Reply with quotes, piece by piece | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Copy the handle @user@server | ✓ | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |
+| A private message from a profile | ✓ | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |
 | Quoting a post; who may quote mine | ✓ | ✓ |   | ✓ | ✓ |   |   |   |   |   |   |   |   |   |
 | Quote as a link — where quoting isn't | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | A scheduled post | ✓ | ✓ |   | ✓ | ✓ |   |   |   |   |   | ✓ |   |   |   |
@@ -278,4 +279,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **77** features of the 214 compared.
+Only in fedtail — **77** features of the 215 compared.

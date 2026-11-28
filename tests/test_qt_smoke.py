@@ -1577,6 +1577,33 @@ class QtSmokeTest(unittest.TestCase):
         self.pump(until=lambda: self.world.reports)
         self.assertEqual(self.world.reports[-1], ("B", ["011"], "реклама", True, "spam"))
 
+    def test_private_message_from_a_profile(self):
+        """A profile's "✉ Private message": the Compose window with "@them ", direct
+        (29.11: ten minutes in front of a profile, no way to write to them found)."""
+        from PySide6.QtWidgets import QPushButton
+
+        from fedtail.frontends.qt.compose import Compose
+        from fedtail.frontends.qt.feed import AccountWidget
+        self.win.start()
+        self.pump(until=lambda: self.core.me is not None)
+        self.win.on_link("fedtail:account/B")
+        tab = self.win.tabs.currentWidget()
+        self.assertIsInstance(tab, AccountWidget)
+
+        def button():
+            return next((b for b in tab.findChildren(QPushButton)
+                         if b.text() == i18n._("write_private")), None)
+        self.pump(until=lambda: button() is not None)
+        button().click()
+
+        def dialog():
+            return next((c for c in self.win.findChildren(Compose) if c.isVisible()), None)
+        self.pump(until=lambda: dialog() is not None)
+        dlg = dialog()
+        self.assertEqual(dlg.vis.currentData(), "direct")
+        self.assertTrue(dlg.text.toPlainText().startswith("@bob@"), dlg.text.toPlainText())
+        dlg.close()
+
     def test_profile_posts_replies_media(self):
         """Above someone's posts: posts (no replies to others), all, media — as other
         clients; switching reads them again from the top."""

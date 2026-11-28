@@ -55,6 +55,10 @@ help = "search.md#people-tags-posts"
 text = "Right click — your other accounts: switch, add, make the main one, all in one window."
 help = "start.md#profiles-and-accounts"
 
+[write_private_tip]
+text = "A new message for this person only: their address and the visibility “direct” are already in it. In the layout with talks at the side — the tab of your talk with them."
+help = "people.md#profiles"
+
 [my_profile]
 text = "Your profile: posts, followers, the “Edit profile” button."
 help = "people.md#profiles"

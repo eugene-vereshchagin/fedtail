@@ -8,7 +8,8 @@ A click on a name or an avatar opens the profile in a tab: the header, bio, post
 them and whom they follow. If your server knows almost nothing about someone from another
 server, fedtail reads their posts straight from there, without your token. On the profile of
 someone you follow — "without their boosts", "languages" and the bell (each of their posts as a
-notification). "Note…" — seen by you only.
+notification). "Note…" — seen by you only. "✉ Private message" opens a new
+message with their address and the visibility "direct": only they will read it.
 
 ## Follows and requests
 

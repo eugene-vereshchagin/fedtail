@@ -68,8 +68,8 @@ class ProfileTest(unittest.TestCase):
                            showing_shares=False, languages=("ru",), endorsed=True)
         keys = [a.key for a in profile.actions(ACC, rel, False, cfg, lambda _w: True,
                                                lists=True)]
-        self.assertEqual(keys, ["follow", "bell", "boosts", "langs", "mention", "mute",
-                                "block", "remove_follower", "endorse", "lists", "followers",
+        self.assertEqual(keys, ["follow", "bell", "boosts", "langs", "mention", "message",
+                                "mute", "block", "remove_follower", "endorse", "lists", "followers",
                                 "note", "copy_handle", "open_browser"])
         acts = {a.key: a for a in profile.actions(ACC, rel, False, cfg, lambda _w: True)}
         self.assertIn(i18n._("bell_off"), acts["bell"].label)
@@ -111,6 +111,9 @@ class ProfileTest(unittest.TestCase):
         self.assertIsNone(changed[0].languages)  # all of them again
         done, _c = self.run_key("mention")
         self.assertEqual(done[0], ("compose", (), {"text": "@bob@x.test "}))
+        # a private message: each interface's own way to write to them, direct (29.11)
+        done, _c = self.run_key("message")
+        self.assertEqual(done[0], ("write_to", (ACC,), {}))
         _d, changed = self.run_key("mute")
         self.assertTrue(changed[0].muting)
         done, changed = self.run_key("block")

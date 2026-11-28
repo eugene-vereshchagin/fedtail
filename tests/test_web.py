@@ -883,7 +883,7 @@ class WebTest(TmpDir):
         asks how long first, a note asked for first, Mention opens the editor."""
         got = json.loads(self.req("/api/account?id=B")[2])
         keys = [a["key"] for a in got["actions"]]
-        for k in ("follow", "mention", "mute", "block", "note", "copy_handle"):
+        for k in ("follow", "mention", "message", "mute", "block", "note", "copy_handle"):
             self.assertIn(k, keys)
         r = json.loads(self.req("/api/profile_act", {"id": "B", "key": "mute"})[2])
         self.assertEqual([o["key"] for o in r["choose"]["options"]],
@@ -901,6 +901,9 @@ class WebTest(TmpDir):
         self.assertIn("ask", r)
         r = json.loads(self.req("/api/profile_act", {"id": "B", "key": "mention"})[2])
         self.assertEqual(r["compose"], {"text": "@bob@social.example "})
+        # a private message: the page's editor (and the phone's), direct (29.11)
+        r = json.loads(self.req("/api/profile_act", {"id": "B", "key": "message"})[2])
+        self.assertEqual(r["compose"], {"text": "@bob@social.example ", "visibility": "direct"})
         r = json.loads(self.req("/api/profile_act", {"id": "B", "key": "block"})[2])
         self.assertIn("confirm", r)
         # the lists: a place the page opens (common/places.py)

@@ -88,6 +88,9 @@ def actions(acc, rel, mine, cfg, supports, lists=False, details=False, collectio
             out.append(Act("watch_replies", _("watch_replies_off") if rel.watched_replies
                            else _("watch_replies_on"), _("watch_replies_tip")))
         out.append(Act("mention", _("mention")))
+        # a private message: it was nowhere on a profile — only in the talks' column of
+        # the split layout (29.11: ten minutes in front of a profile, no way found)
+        out.append(Act("message", _("write_private"), _("write_private_tip")))
         out.append(Act("mute", _("unmute") if rel.muting else _("mute")))
         out.append(Act("block", _("unblock") if rel.blocking else _("block")))
         if rel.followed_by and supports("remove_follower"):
@@ -234,6 +237,8 @@ def do(key, acc, rel, view, host, changed):
         host.call(view.watch_replies(acc.id, on), after(watched_replies=on), host.error)
     elif key == "mention":
         host.compose(text=f"@{acc.handle} ")
+    elif key == "message":  # "@them ", direct: each interface's editor (or talk)
+        host.write_to(acc)
     elif key == "mute":
         if rel.muting:
             host.call(view.mute(acc.id, False), after(muting=False))

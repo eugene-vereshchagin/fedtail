@@ -184,6 +184,13 @@ class TuiHostTest(Base):
             self.assertIs(app.screen.edit, mine)
             app.pop_screen()
             await pilot.pause(0.05)
+            # a profile's "Private message": "@them ", direct (29.11)
+            host.write_to(mock.Mock(handle="bob@social.example"))
+            await self.wait(pilot, lambda: isinstance(app.screen, ComposeScreen))
+            self.assertEqual((app.screen.text0, app.screen.visibility0),
+                             ("@bob@social.example ", "direct"))
+            app.pop_screen()
+            await pilot.pause(0.05)
             d = mock.Mock(reply_to="002", text="again", warning="cw", visibility="public",
                           language="en", media=2)
             host.redrafted(d)

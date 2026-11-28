@@ -800,6 +800,16 @@ class GtkSmokeTest(_GtkBase):
         note.emit("clicked")
         self.assertEqual(len(asked), 1)
         self.assertEqual(prof.parse_langs("ru; en  de"), ["ru", "en", "de"])
+        # "Private message": the editor with "@them ", direct (29.11: no way to it here)
+        from fedtail.frontends.gtk.compose import VISIBILITIES
+        msg = next(b for b in _walk(page) if isinstance(b, Gtk.Button)
+                   and b.get_label() == i18n._("write_private"))
+        msg.emit("clicked")
+        self.assertTrue(pump(lambda: self.win.composer is not None, 5))
+        c = self.win.composer
+        self.assertEqual(VISIBILITIES[c.vis.get_selected()], "direct")
+        self.assertTrue(c._text().startswith("@bob@"), c._text())
+        c.close()
 
     def test_esc_closes_every_lane_behind_a_curtain(self):
         """As Qt (ui.esc = "curtain"): Esc — no lane on screen, what comes waits,

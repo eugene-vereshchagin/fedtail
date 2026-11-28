@@ -161,6 +161,12 @@ class TuiHost:
         self.app.push_screen(ComposeScreen(reply_to=reply_to, invite=invite, quote=quote,
                                            text=text))
 
+    def write_to(self, account):
+        """A private message to them (a profile's button): "@them ", direct."""
+        from .screens import ComposeScreen
+        self.app.push_screen(ComposeScreen(text="@" + account.handle + " ",
+                                           visibility="direct"))
+
     def redrafted(self, d):
         from .screens import ComposeScreen
         parent = self.view.by_id(d.reply_to) if d.reply_to else None

@@ -564,6 +564,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Call someone into a thread | has | 0.16.0 | `post.invite` | a reply with a mention | only in fedtail (in others — by hand) |
 | Reply with quotes, piece by piece | has | 0.17.0 | `post.quote_prefix` | own (the reply's text) | Thunderbird and mail clients — for mail; no fediverse client |
 | Copy the handle @user@server | has | 0.16.0 | — | own | Mastodon web (Copy handle) |
+| A private message from a profile | has | next | — | `POST /api/v1/statuses` (visibility=direct) | Mastodon web (Privately mention) |
 | Quoting a post; who may quote mine | has | 0.8.0 | `post.quote_action`, `post.quote_policy` | `quoted_status_id`, `quote_approval_policy` | Mastodon 4.5+, Ivory, Phanpy |
 | Quote as a link — where quoting isn't | has | 0.24.0 | `post.quote_link` | — | only in fedtail |
 | Who may reply, boost, like (GoToSocial) | has | 0.8.0 | `post.who_can_reply`, `post.who_can_boost`, `post.who_can_like` | `interaction_policy` | GoToSocial clients |
@@ -614,6 +615,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 **Reply with quotes, piece by piece.** A post's ⋯ menu → “Reply with quote”: a reply with the post's text already in it as a quote (`> `, the leading mentions left out), or only what's selected in the post. A right click on a selection → “Quote in reply”. With a reply to this post already open, the quote goes where its cursor is, an empty line after it: select a sentence, quote, answer, select the next one — and so on through the post. The quote's line start is `post.quote_prefix`; `""` — no such items.
 
 **Copy the handle @user@server.** The “Copy handle” button on a profile, the “Copy handle @…” item in a post's ⋯ menu (the author and, for a boost, the booster) and in the menu of the “♻ boosted by” line. Always the full `@user@server`: people from your server come as just `user`, your server's name is added — any client can find and mention a person by such a handle.
+
+**A private message from a profile.** The “✉ Private message” button on a profile, in every interface: a new message with `@handle` and the visibility “direct” already set. In the windows' layout with talks at the side — the tab of your talk with them and its input line.
 
 **Quoting a post; who may quote mine.** “Quote” in the ⋯ menu of a post its author lets quote. Who may quote my new posts: `"public"`, `"followers"`, `"nobody"` or `""` — as on the server.
 

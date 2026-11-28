@@ -280,6 +280,10 @@ class _LinkHost:
         else:
             self.win.compose(reply_to, text=text or "")
 
+    def write_to(self, account):
+        """A private message to them (a profile's button): the window's own way."""
+        self.win.write_to(account)
+
     def put_alias(self, alias):
         self.win.cmdline.put_alias(alias)
 

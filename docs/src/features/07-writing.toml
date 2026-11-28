@@ -286,6 +286,21 @@ details.ru = "Кнопка «Скопировать ник» в профиле, 
 details.en = "The “Copy handle” button on a profile, the “Copy handle @…” item in a post's ⋯ menu (the author and, for a boost, the booster) and in the menu of the “♻ boosted by” line. Always the full `@user@server`: people from your server come as just `user`, your server's name is added — any client can find and mention a person by such a handle."
 
 [[feature]]
+id = "profile-private-message"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Личное сообщение из профиля"
+name.en = "A private message from a profile"
+config = "—"
+api.ru = "`POST /api/v1/statuses` (visibility=direct)"
+api.en = "`POST /api/v1/statuses` (visibility=direct)"
+others = "Mastodon web (Privately mention)"
+clients = ["Mastodon web"]
+details.ru = "Кнопка «✉ Личное сообщение» в профиле, во всех интерфейсах: новое сообщение, в котором уже стоит `@ник` и видимость «лично». В окнах в раскладке с беседами сбоку — вкладка вашей с ним беседы и строка ввода в ней."
+details.en = "The “✉ Private message” button on a profile, in every interface: a new message with `@handle` and the visibility “direct” already set. In the windows' layout with talks at the side — the tab of your talk with them and its input line."
+
+[[feature]]
 id = "quote"
 status = "has"
 android = "has"

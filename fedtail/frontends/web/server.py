@@ -475,7 +475,8 @@ def post_json(view, entry, alias=None, unread=False, parent=None, number=None, d
 # a profile's buttons (common/profile.py): every one
 WEB_PROFILE_ACTS = ("details", "edit_profile", "follow", "bell", "boosts", "langs",
                     "home_hide", "watch_replies",
-                    "mention", "mute", "block", "remove_follower", "endorse", "lists",
+                    "mention", "message", "mute", "block", "remove_follower", "endorse",
+                    "lists",
                     "collections", "collect",
                     "following", "followers", "note", "alias", "nick_color",
                     "copy_handle", "open_browser", "translate")
@@ -607,6 +608,11 @@ class _WebHost:
             if invite:
                 c["text"] = "@"
         self.out["compose"] = c
+
+    def write_to(self, account):
+        """A private message to them (a profile's button): "@them ", direct — the page's
+        editor and the phone's (it takes the page's answer)."""
+        self.out["compose"] = {"text": "@" + account.handle + " ", "visibility": "direct"}
 
     answer = None
     chosen = None  # {"key", "ticked"}: the page's answer to choose(), asked again with it
