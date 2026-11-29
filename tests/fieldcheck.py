@@ -6,6 +6,7 @@ field_off), their frame standing 3:1 apart from what is around it (WCAG 1.4.11).
 tools/qt_tour.py on every window the tour opens.
 """
 
+import sys
 from collections import Counter
 
 from fedtail.frontends import palette
@@ -60,15 +61,37 @@ def name_of(w):
     return " < ".join(path)
 
 
+class _Pixels:
+    """A picture's pixels read at once, as bytes: one call into Qt, not one a pixel —
+    hundreds of thousands of small PySide calls brought Python 3.11 on CI down with
+    "deallocating None" (a refcount slip in the binding; None is immortal from 3.12)."""
+
+    def __init__(self, image):
+        from PySide6.QtGui import QImage
+        img = image.convertToFormat(QImage.Format.Format_RGB32)
+        self.width, self.height = img.width(), img.height()
+        self.stride = img.bytesPerLine()
+        self.data = bytes(img.constBits())[:self.stride * self.height]
+
+    def at(self, x, y):
+        i = y * self.stride + x * 4  # 0xffRRGGBB, a 32-bit word in the machine's order
+        if sys.byteorder == "little":
+            b, g, r = self.data[i], self.data[i + 1], self.data[i + 2]
+        else:
+            r, g, b = self.data[i + 1], self.data[i + 2], self.data[i + 3]
+        return palette.Color(r, g, b)
+
+
 def fill_of(w):
     """The colour most of the field's inside is painted (the words are few)."""
-    img = w.grab().toImage()
-    width, height = img.width(), img.height()
+    px = _Pixels(w.grab().toImage())
+    width, height = px.width, px.height
     seen = Counter()
     for x in range(width // 8, width - width // 8, max(1, width // 40)):
         for y in range(height // 4, height - height // 4 + 1, max(1, height // 10)):
-            seen[img.pixelColor(x, y).name()] += 1
-    return palette.Color.parse(seen.most_common(1)[0][0]) if seen else None
+            if 0 <= x < width and 0 <= y < height:
+                seen[px.at(x, y)] += 1
+    return seen.most_common(1)[0][0] if seen else None
 
 
 def frame_contrast(w):
@@ -82,12 +105,12 @@ def frame_contrast(w):
     at = w.mapTo(win, QPoint(0, w.height() // 2))
     if at.x() < 6:
         return None  # nothing left of it to stand on
-    img = win.grab(QRect(at.x() - 6, at.y() - 2, 12, 5)).toImage()
-    if img.width() < 4 or img.height() < 1:
+    px = _Pixels(win.grab(QRect(at.x() - 6, at.y() - 2, 12, 5)).toImage())
+    if px.width < 4 or px.height < 1:
         return None
-    y = img.height() // 2
-    ground = _c(img.pixelColor(0, y))
-    edge = [_c(img.pixelColor(x, y)) for x in range(img.width() // 2 - 2, img.width())]
+    y = px.height // 2
+    ground = px.at(0, y)
+    edge = [px.at(x, y) for x in range(px.width // 2 - 2, px.width)]
     return max(palette.contrast(c, ground) for c in edge)
 
 
