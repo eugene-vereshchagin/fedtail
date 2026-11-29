@@ -132,6 +132,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "render_limit": 300,
         "older_ahead": False,     # the end of a lane in sight: a page older by itself
         "repeat_boosts": False,
+        "repeat_across_lanes": False,  # a boost of a post that came in another lane
         "first_run_mark_read": True,
         "honest_counters": False,
         "counts_minutes": 5,
@@ -685,7 +686,8 @@ FILE_LAYOUT = (
                               "stats")
      + _keys("read", "mark_read read_button dwell_ms unfocused_seconds replied_is_read")),
     ("card", _keys("feed", "show_reply_context parents_first thread_indent_max reply_context_chars "
-                           "mute_tags_shown link_chars thread_news repeat_boosts quotes link_cards "
+                           "mute_tags_shown link_chars thread_news repeat_boosts "
+                           "repeat_across_lanes quotes link_cards "
                            "old_days collapse_tags fold_chars long_form sensitive_media "
                            "around_post why_home")
      + _keys("ui", "arts_mode expand_cw actions bookmark_button char_count additional_highlight "

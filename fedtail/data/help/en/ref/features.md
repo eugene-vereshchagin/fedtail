@@ -91,6 +91,7 @@ On the left, the lanes in groups: “Timelines” (from the widest down to your 
 | An empty live lane says why it's empty | has | 0.11.0 | — | `timelines/public` | only in fedtail |
 | Filtering a lane by media and boosts | has | 0.11.0 | `lanes.funnel_fill_pages` (kept until restart) | own | only in fedtail |
 | Repeated boosts don't bring an old post up again | has | 0.15.0 | `card.repeat_boosts` | own | only in fedtail (a Mastodon server drops a repeat only among the freshest posts) |
+| A boost of a post that came in another lane doesn't come again | has | next | `card.repeat_across_lanes` | own | only in fedtail |
 | All / Posts only / New; Feed / Conversations | has | 0.3.0 | `lanes.posts_only`, `reading.remember_choices`, `[[lanes.custom]]`: `switches` | own | Phanpy — similar to “Conversations” |
 | Find in a lane | has | 0.2.0 | — | own, in the local database | only in fedtail |
 | Sending to a slow server without doubles | has | 0.16.0 | `post.send_timeout` | `Idempotency-Key`, `accounts/:id/statuses` | only in fedtail |
@@ -167,6 +168,8 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 **Filtering a lane by media and boosts.** Over a lane you can leave only text, only pictures, gifs, video or only boosts. It's a quick look, not a setting: after a restart everything is as it was. Something rare (video) doesn't come a post at a time: "Older" with the funnel on asks several pages at once till some ten pass it — `lanes.funnel_fill_pages`; a browse lane fills itself so too.
 
 **Repeated boosts don't bring an old post up again.** A post comes into a lane once — as itself or with its first boost. A boost of a post this lane has had already, or one already read (in a thread, in another lane), is not shown and not counted as unread; the post stays where it first came. `repeat_boosts = true` — every boost again, as everyone does. The server (Mastodon) drops a repeat only if the original was among the last ~40 posts of the feed — that's why old posts kept surfacing again and again.
+
+**A boost of a post that came in another lane doesn't come again.** A post comes into fedtail once for every lane: if it was somewhere already as itself (its author followed — it is in home) or with someone's boost, its boosts in other lanes (a list of bots, a second and a third bot boosting the same) are not shown and not counted as unread. The very same boost come into home and a list at once is no repeat; a boost of yours always shows. `repeat_across_lanes = true` — a repeat only within one lane.
 
 **All / Posts only / New; Feed / Conversations.** Over a lane, two switches. “All / Posts only / New”: with all the comments, only top-level posts, or only what's unread. “Feed / Conversations”: “Conversations” gathers a thread into one card, like conversations on Point. Which of them stand over a lane — its rule: `switches = ["posts_only", "unread_only"]` (“Switches” in the editor). In which lanes “posts only” is on from the start — `lanes.posts_only`. Every quick filter — these, a lane's own, the media funnel, Activity's — holds until the program closes; kept between runs with `reading.remember_choices = true`.
 

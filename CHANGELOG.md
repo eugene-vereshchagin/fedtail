@@ -7,6 +7,15 @@
 
 ## What's next
 
+- **A post comes once for all the lanes, not once in each.** A boost was a repeat only
+  within its own lane: a post of someone followed came into home and then again into a
+  list of bots with their boosts, and what one bot boosted came again with the second's
+  and the third's in the next lane — a feed of recommendations repeated two, three, four
+  times over. Now a boost of a post that came into fedtail before, in any lane, as itself
+  or boosted, is not shown and makes no news (`feed.repeat_across_lanes = false`, the
+  default; `true` — as before). The very same boost in home and a list at once is no
+  repeat; a boost of yours always shows.
+
 ## 0.24.4 — 2026-11-29
 
 - **Fields to type in no longer look switched off.** In Point on KDE every field of the

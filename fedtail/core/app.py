@@ -61,7 +61,7 @@ from .silence import SilenceMixin
 from .social import SocialMixin
 from .sounds import Chime
 from .state import CoreState
-from .store import Store, now_iso
+from .store import EVERYWHERE, Store, now_iso
 from .syncing import SyncMixin
 from .thread_ops import ThreadsMixin
 from .threadsize import ThreadSizeMixin
@@ -1493,7 +1493,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         return (self.store.items_version.get(lane.source, 0), self.store.status_version,
                 limit, self.me["id"] if self.me else None, self.posts_only(name),
                 self._lists_version, self._silence_version,
-                self.cfg["feed"].get("repeat_boosts", False), self._world_version,
+                self.cfg["feed"].get("repeat_boosts", False),
+                self.cfg["feed"].get("repeat_across_lanes", False), self._world_version,
                 self.store.read_version if state else 0, self.lane_filter(name),
                 self._horizons.get(name, max(FILTER_WINDOW, limit)),
                 str(self.choice(f"media.{name}")),
@@ -1678,15 +1679,24 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
     def _without_repeats(self, source, rows, chunk=200):
         """feed.repeat_boosts = false: a boost shows only if it is how the post first came
         into this lane — not an old post boosted again (and again), not one read already.
-        The post itself, come as itself, always shows."""
+        The post itself, come as itself, always shows. feed.repeat_across_lanes = false:
+        nor if the post came into fedtail before in another lane — as itself (its author
+        followed: home has it) or with another boost (a second bot boosting what the first
+        one did, 29.11); the very same boost in two lanes (home and a list) is no repeat,
+        nor is a boost of mine."""
         batch = []
+        across = not self.cfg["feed"].get("repeat_across_lanes", False)
+        me = self.me["id"] if self.me else None
 
         def flush():
-            firsts = self.store.first_seen(source, [raw.boosted(st)["id"] for _, st in batch
-                                                    if raw.boosted(st)])
+            ids = [raw.boosted(st)["id"] for _, st in batch if raw.boosted(st)]
+            firsts = self.store.first_seen(source, ids)
+            anywhere = self.store.first_seen(EVERYWHERE, ids) if across else {}
             for item_id, st in batch:
-                if not raw.boosted(st) or \
-                        firsts.get(raw.boosted(st)["id"], item_id) == item_id:
+                b = raw.boosted(st)
+                if not b or (firsts.get(b["id"], item_id) == item_id and (
+                        anywhere.get(b["id"], item_id) == item_id
+                        or (me and (st.get("account") or {}).get("id") == me))):
                     yield item_id, st
         for row in rows:
             batch.append(row)

@@ -309,6 +309,22 @@ details.ru = "Пост приходит в ленту один раз — сам
 details.en = "A post comes into a lane once — as itself or with its first boost. A boost of a post this lane has had already, or one already read (in a thread, in another lane), is not shown and not counted as unread; the post stays where it first came. `repeat_boosts = true` — every boost again, as everyone does. The server (Mastodon) drops a repeat only if the original was among the last ~40 posts of the feed — that's why old posts kept surfacing again and again."
 
 [[feature]]
+id = "repeat-across-lanes"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Буст поста, уже пришедшего в другой ленте, не приходит снова"
+name.en = "A boost of a post that came in another lane doesn't come again"
+config = "`card.repeat_across_lanes`"
+api.ru = "своё"
+api.en = "own"
+others.ru = "только в fedtail"
+others.en = "only in fedtail"
+clients = []
+details.ru = "Пост приходит в fedtail один раз на все ленты: если он уже был где-то сам (автор у тебя в подписках — он в Домашней) или с чьим-то бустом, его бусты в других лентах (список ботов, второй и третий бот, бустящие то же самое) не показываются и не считаются в непрочитанном. Тот же самый буст, пришедший сразу в Домашнюю и в список, — не повтор; свой буст видно всегда. `repeat_across_lanes = true` — повтор только внутри одной ленты."
+details.en = "A post comes into fedtail once for every lane: if it was somewhere already as itself (its author followed — it is in home) or with someone's boost, its boosts in other lanes (a list of bots, a second and a third bot boosting the same) are not shown and not counted as unread. The very same boost come into home and a list at once is no repeat; a boost of yours always shows. `repeat_across_lanes = true` — a repeat only within one lane."
+
+[[feature]]
 id = "all-posts-new"
 status = "has"
 android = "has"

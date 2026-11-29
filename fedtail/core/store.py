@@ -24,8 +24,11 @@ LOCAL_EVENT = "fedtail:"
 # …and of those among them that are what I did myself: no unread number for them
 MINE_EVENT = LOCAL_EVENT + "mine:"
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 GC_CHUNK = 2000  # rows deleted, pages freed per short step of Store.gc
+# first_seen's source for fedtail as a whole: where a post came first into any lane
+# (feed.repeat_across_lanes)
+EVERYWHERE = "*"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS statuses (
@@ -128,7 +131,8 @@ CREATE TABLE IF NOT EXISTS activity (
 );
 CREATE INDEX IF NOT EXISTS activity_sort ON activity (sort);
 -- where a post first came into a source, as itself or boosted: a later boost of it is a
--- repeat (feed.repeat_boosts). item_id "" — it came boosted when already read.
+-- repeat (feed.repeat_boosts). item_id "" — it came boosted when already read. Source "*"
+-- (EVERYWHERE): where it came first into fedtail at all (feed.repeat_across_lanes).
 CREATE TABLE IF NOT EXISTS first_seen (
     source  TEXT NOT NULL,
     real_id TEXT NOT NULL,
@@ -336,6 +340,8 @@ class Store:
             self._rename_lanes()
         if schema < 4:
             self._fill_first_seen()
+        if schema < 6:
+            self._fill_first_seen_everywhere()
         self.kv_set("schema", SCHEMA_VERSION)
         if self.db.execute("PRAGMA auto_vacuum").fetchone()[0] != 2:
             # once: an older file learns to give freed pages back (gc() → incremental_vacuum)
@@ -351,6 +357,15 @@ class Store:
             f"SELECT i.source, COALESCE(json_extract(s.data, '{raw.SQL_BOOSTED_ID}'), s.id), "
             "i.item_id "
             "FROM items i JOIN statuses s ON s.id = i.status_id ORDER BY i.sort ASC")
+
+    def _fill_first_seen_everywhere(self):
+        """v6: where each stored post came first into fedtail as a whole — its oldest
+        entry in any source."""
+        self.db.execute(
+            "INSERT OR IGNORE INTO first_seen (source, real_id, item_id) "
+            f"SELECT ?, COALESCE(json_extract(s.data, '{raw.SQL_BOOSTED_ID}'), s.id), "
+            "i.item_id FROM items i JOIN statuses s ON s.id = i.status_id "
+            "ORDER BY i.sort ASC", (EVERYWHERE,))
 
     def _rename_lanes(self):
         """v3: lanes got the names they show ("people" is "home"…); what the window
@@ -538,6 +553,12 @@ class Store:
             out["missing"] = db.execute(
                 "DELETE FROM missing WHERE status_id NOT IN "
                 "(SELECT reply_to FROM statuses WHERE reply_to IS NOT NULL)").rowcount
+            # fedtail's own memory of where a post came first goes with the last
+            # source's: no lane remembers it any more
+            out["first_seen"] = db.execute(
+                "DELETE FROM first_seen WHERE source=? AND real_id NOT IN "
+                "(SELECT real_id FROM first_seen WHERE source!=?)",
+                (EVERYWHERE, EVERYWHERE)).rowcount
             out["kv"] = db.execute(
                 "DELETE FROM kv WHERE key LIKE 'replies_checked:%' AND substr(key, 17) "
                 "NOT IN (SELECT id FROM statuses)").rowcount
@@ -908,11 +929,12 @@ class Store:
         if raw.boosted(st) and db.execute("SELECT 1 FROM read WHERE status_id=?",
                                            (real_id,)).fetchone():
             item_id = ""  # read already (in a thread, another lane): a boost brings it again
-        db.execute("INSERT OR IGNORE INTO first_seen VALUES (?, ?, ?)",
-                   (source, real_id, item_id))
+        db.executemany("INSERT OR IGNORE INTO first_seen VALUES (?, ?, ?)",
+                       ((source, real_id, item_id), (EVERYWHERE, real_id, item_id)))
 
     def first_seen(self, source, real_ids):
-        """{real id: the item it first came as in this source ("" — read already)}."""
+        """{real id: the item it first came as in this source ("" — read already)};
+        source EVERYWHERE — into fedtail at all, in any source."""
         ids = list(dict.fromkeys(real_ids))
         out = {}
         with self._reading() as db:

@@ -13,7 +13,7 @@ from unittest import mock
 
 from fedtail.core import auth, config, model, paths, threads
 from fedtail.core.app import Core
-from fedtail.core.store import Store
+from fedtail.core.store import EVERYWHERE, Store
 from fedtail.protocols.mastodon.api import ApiError, capabilities_from_instance
 
 from . import fakes
@@ -720,6 +720,26 @@ class RepeatBoostsTest(TmpDir):
         s.close()
 
 
+    def test_v6_knows_where_stored_posts_first_came_into_fedtail(self):
+        s = Store(self.tmp / "s.db")
+        orig = status("010", BOB, minute=10)
+        again = dict(status("020", NEWS, minute=20), reblog=orig)
+        s.put_items("home", [("010", orig, orig["created_at"])])
+        s.put_items("list:L1", [("020", again, again["created_at"])])
+        self.assertEqual(s.first_seen(EVERYWHERE, ["010"]), {"010": "010"})
+        s.db.execute("DELETE FROM first_seen WHERE source=?", (EVERYWHERE,))  # v5's
+        s.kv_set("schema", 5)
+        s.close()
+        s = Store(self.tmp / "s.db")
+        self.assertEqual(s.first_seen(EVERYWHERE, ["010"]), {"010": "010"})
+        # forgotten by every lane: forgotten by fedtail too
+        s.prune("home", 0)
+        s.prune("list:L1", 0)
+        self.assertEqual(s.gc()["first_seen"], 1)
+        self.assertEqual(s.first_seen(EVERYWHERE, ["010"]), {})
+        s.close()
+
+
 class AliasTest(TmpDir):
     def test_aliases(self):
         from fedtail.core.store import alias_number, alias_text
@@ -1395,6 +1415,40 @@ class CoreTest(TmpDir):
         self.assertEqual(shown(), ["010", "021"])
         core.cfg["feed"]["repeat_boosts"] = True  # like everyone else: every boost shows
         self.assertEqual(shown(), ["010", "020", "021", "022", "023", "030", "031"])
+
+    def test_a_boost_of_what_came_in_another_lane_is_a_repeat(self):
+        """NOTES/20: bots recommending the same post one after another, each in a lane of
+        its own, and boosts of posts home has already: once for fedtail, not per lane."""
+        core, w = self.make()
+        zed, yan = fakes.acct("Z", "zed@example.org"), fakes.acct("Y", "yan@example.org")
+        w.lists["L1"] = {"title": "Боты", "exclusive": False, "members": {"Z"}}
+        w.lists["L2"] = {"title": "Ещё боты", "exclusive": False, "members": {"Y"}}
+        core.connect().result()
+        w.add(status("010", BOB, minute=10), home=True)  # followed: home has it
+        core.poll_once()
+
+        def boost(sid, of, minute, who):
+            b = status(sid, who, minute=minute)
+            b["reblog"] = w.statuses.setdefault(of, status(of, BOB, minute=1))
+            return w.add(b, home=True)
+
+        boost("020", "010", 20, zed)    # a followed one's post, boosted by a bot
+        boost("021", "005", 21, zed)    # new to fedtail: shows in zed's list
+        boost("022", "005", 22, yan)    # …and the second bot boosting the same
+        boost("023", "006", 23, yan)    # new: shows in yan's list
+        core.poll_once()
+        shown = lambda name: [i for i, _ in core.lane_entries(name)]
+        self.assertEqual(shown("list:L1"), ["021"])  # the very same boost as home's: no repeat
+        self.assertEqual(shown("list:L2"), ["023"])
+        self.assertEqual(core.unread_count("list:L2"), 1)
+        boost("030", "023", 30, fakes.ME)  # a boost of mine always shows
+        core.poll_once()
+        self.assertIn("030", [st["id"] for _, st in core.store.items("mine", 50)])
+        self.assertEqual(list(core._without_repeats("mine", core.store.items("mine", 50)))[-1][0],
+                         "030")
+        core.cfg["feed"]["repeat_across_lanes"] = True  # a repeat within one lane only
+        self.assertEqual(shown("list:L1"), ["020", "021"])
+        self.assertEqual(shown("list:L2"), ["022", "023"])
 
     def test_activity_seen_up_to_a_point(self):
         core, w = self.make()

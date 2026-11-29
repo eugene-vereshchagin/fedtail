@@ -5,6 +5,10 @@ What's new in the latest versions, and the plans.
 ## What's new
 
 <!-- include: parts/whats-new -->
+**What's next:**
+
+- A boost of a post that came in another lane doesn't come again
+
 **0.24.4:**
 
 - A private message from a profile

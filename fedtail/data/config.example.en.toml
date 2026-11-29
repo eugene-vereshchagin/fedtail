@@ -1618,6 +1618,12 @@ thread_news = true
 # every boost brings the post up again (as everyone does). A post that came as a post is always seen.
 repeat_boosts = false
 
+# …and a boost of a post that came into fedtail before in another lane: as itself (its author
+# followed — home has it) or with someone's boost (a second bot boosting what the first did):
+# false — a repeat too, not shown; true — a repeat only within one lane. The very same boost in
+# two lanes (home and a list) is no repeat; a boost of yours always shows. Works with repeat_boosts = false.
+repeat_across_lanes = false
+
 # Quotes (a post inside a post: Mastodon 4.5+, Akkoma, Misskey and others):
 #   "card" — the quoted post framed inside; "link" — one line with a link; "off" — as
 #   the server sent it (usually a line "RE: link").

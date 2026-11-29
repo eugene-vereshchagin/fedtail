@@ -26,6 +26,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | An empty live lane says why it's empty | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Filtering a lane by media and boosts | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Repeated boosts don't bring an old post up again | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| A boost of a post that came in another lane doesn't come again | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | All / Posts only / New; Feed / Conversations | ✓ |   |   |   | ✓ |   |   |   |   |   |   |   |   |   |
 | Find in a lane | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Sending to a slow server without doubles | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
@@ -279,4 +280,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **77** features of the 215 compared.
+Only in fedtail — **78** features of the 216 compared.
