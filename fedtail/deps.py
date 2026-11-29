@@ -124,6 +124,40 @@ def _emoji_font():
     return "emoji" in out.lower()
 
 
+# PySide6 6.12.0 on Python 3.11 loses a reference to None at every call of a base event
+# handler from Python (super().changeEvent(e), resizeEvent…): the window ran to "Fatal
+# Python error: deallocating None" after a while (29.11, CI's 3.11; 6.11 and 6.8 don't;
+# from 3.12 None is immortal and nothing happens). On 3.11 PySide6 stays below it.
+PYSIDE_LEAKS = (6, 12)
+
+
+def _pyside_version():
+    for dist in ("PySide6-Essentials", "PySide6"):
+        try:
+            from importlib.metadata import version
+            return tuple(int(x) for x in version(dist).split(".")[:2])
+        except Exception:  # noqa: BLE001 — not from pip (Debian's), or no such
+            continue
+    return None
+
+
+def _pyside_safe():
+    """Not the PySide6 that leaks None's references on this Python (PYSIDE_LEAKS)."""
+    if sys.version_info >= (3, 12):
+        return True
+    got = _pyside_version()
+    return got is None or got < PYSIDE_LEAKS
+
+
+def pyside_warning():
+    """The words for a PySide6 that leaks on this Python (PYSIDE_LEAKS), with the pip
+    command that mends it; "" when all is well."""
+    if _pyside_safe():
+        return ""
+    return _("deps_qt_leak", cmd=sys.executable.rsplit(os.sep, 1)[-1] + ' -m pip install '
+             '--user "PySide6-Essentials>=6.5,<6.12" "PySide6-Addons>=6.5,<6.12"')
+
+
 def _tool(*names):
     return lambda: any(shutil.which(n) for n in names)
 
@@ -237,6 +271,9 @@ def install_line(missing):
 def _pinned(req):
     """PySide6's parts must be one version: Addons (video, audio) is asked for at the
     version of the Essentials already installed — a newer one pulls a mismatched pair."""
+    if req.startswith("PySide6-Essentials") and sys.version_info < (3, 12) and \
+            "<" not in req:
+        return req + ",<6.12"  # PYSIDE_LEAKS
     if req.startswith("PySide6-Addons"):
         try:
             from importlib.metadata import version
@@ -268,6 +305,8 @@ def report(out=None):
             mark = "✓" if there else ("✗" if n.level == "need" else "–")
             print(f"  {mark} {n.key:<24} {_(n.what)}", file=out)
         can[g] = ok_needs
+        if g == "qt" and pyside_warning():
+            print(f"  ⚠ {pyside_warning()}", file=out)
     print(file=out)
     if lost:
         line = install_line(lost)
@@ -323,6 +362,8 @@ def at_start(frontend, err=None, quiet=False):
             print("  " + line, file=err)
         print("  " + _("deps_see_check"), file=err)
         return False
+    if frontend == "qt" and pyside_warning():  # it would fall over after a while
+        print("fedtail: " + pyside_warning(), file=err)
     # the nice-to-haves of the chosen interface only: GTK's are checked in a child
     # process, too slow for every start — `fedtail --check` tells them
     soft = [n for n in NEEDS if n.group == frontend and n.level == "want" and

@@ -18,6 +18,13 @@
   `field_off` ("auto" works them out); `field_border`'s "auto" is now chosen by
   contrast. The windows (Qt, GTK), the web page and the phone alike; tools/qt_tour.py
   checks every field of every window it opens.
+- **Python 3.11: the window no longer falls over after a while with PySide6 6.12.** That
+  PySide loses a reference to None at every base event handler called from Python, and
+  on Python 3.11 the program died with "Fatal Python error: deallocating None" (3.12 and
+  newer don't mind; PySide6 6.11 and older don't do it). `pip install fedtail[qt]` takes
+  a PySide6 below 6.12 on Python 3.11, and `fedtail --check` and the start say so, with
+  the command, when that pair is installed. The ready-made builds carry their own Qt and
+  were never touched.
 - **GTK: buttons and tabs in the theme's colours.** They were the desktop's: on a dark
   desktop a light theme's chosen tab (Silence → "Filters" in Point) came out white on
   white. Now a button is the theme's, a chosen tab or switch its accent, as in Qt.

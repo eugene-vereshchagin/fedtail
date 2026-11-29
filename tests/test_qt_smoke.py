@@ -1601,7 +1601,8 @@ class QtSmokeTest(unittest.TestCase):
             self.win.start()
             self.pump(until=lambda: self.core.me is not None)
             self.win.select_lane("federated")
-            self.pump(until=lambda: len(self.core.store.items("federated", 100)) == 20)
+            self.pump(until=lambda: len(self.core.store.items("federated", 100)) == 20,
+                      timeout=30)
             self.win.select_lane("home")
             self.core.set_state(STOOD + "federated", "120")  # stood there then
             # a long lane drawn then ("Older"): browse_keep alone keeps the stale part
@@ -1612,8 +1613,10 @@ class QtSmokeTest(unittest.TestCase):
                 add(i, now + timedelta(seconds=i))
             self.win.select_lane("federated")
             lane = self.win.lane_widgets["federated"]
-            self.pump(until=lambda: not self.core.lane_waiting("federated"))
-            self.pump(until=lambda: any(k.startswith("2") for k in lane.view.rows))
+            # a loaded runner (CI's Debian, 29.11) took longer than the default 5 s
+            self.pump(until=lambda: not self.core.lane_waiting("federated"), timeout=30)
+            self.pump(until=lambda: any(k.startswith("2") for k in lane.view.rows),
+                      timeout=30)
             shown = set(lane.view.rows)
         self.assertFalse({str(i) for i in range(100, 130)} & shown, sorted(shown))
         self.assertFalse({str(i) for i in range(100, 130)} &

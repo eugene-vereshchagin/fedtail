@@ -158,6 +158,41 @@ class AddonsPinnedTest(unittest.TestCase):
                 mock.patch("importlib.metadata.version", lambda name: "6.8.1"):
             self.assertTrue(deps.install_line(need).endswith('"PySide6-Addons==6.8.1"'))
 
+    def test_pyside_that_leaks_none_on_python_311(self):
+        """29.11: PySide6 6.12.0 on Python 3.11 loses a reference to None at every base
+        event handler called from Python; the window fell over after a while ("Fatal
+        Python error: deallocating None"). There it is said, and pip asked below 6.12;
+        3.12 and newer don't mind (None is immortal)."""
+        import sys
+        for py, got, safe in (((3, 11, 9), (6, 12), False), ((3, 11, 9), (6, 11), True),
+                              ((3, 11, 9), None, True), ((3, 13, 1), (6, 12), True)):
+            with mock.patch.object(sys, "version_info", py), \
+                    mock.patch.object(deps, "_pyside_version", return_value=got):
+                self.assertEqual(deps._pyside_safe(), safe, (py, got))
+        with mock.patch.object(sys, "version_info", (3, 11, 9)):
+            self.assertEqual(deps._pinned("PySide6-Essentials>=6.5"),
+                             "PySide6-Essentials>=6.5,<6.12")
+            self.assertEqual(deps._pinned("PySide6-Essentials>=6.5,<6.12"),
+                             "PySide6-Essentials>=6.5,<6.12")
+        with mock.patch.object(sys, "version_info", (3, 13, 1)):
+            self.assertEqual(deps._pinned("PySide6-Essentials>=6.5"), "PySide6-Essentials>=6.5")
+        with mock.patch.object(deps, "_pyside_safe", return_value=False), \
+                mock.patch.object(deps, "NEEDS", table()), \
+                mock.patch.dict("os.environ", {"FEDTAIL_NO_DEPCHECK": ""}):
+            out, err = io.StringIO(), io.StringIO()
+            deps.report(out)
+            self.assertTrue(deps.at_start("qt", err))  # it runs, and says so
+            self.assertTrue(deps.at_start("tui", io.StringIO()))
+        for said in (out.getvalue(), err.getvalue()):
+            self.assertIn("deallocating None", said)
+            self.assertIn('"PySide6-Essentials>=6.5,<6.12"', said)
+        with mock.patch.object(deps, "_pyside_safe", return_value=True):
+            self.assertEqual(deps.pyside_warning(), "")
+        from pathlib import Path
+        toml = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text("utf-8")
+        self.assertIn('PySide6-Essentials>=6.5,<6.12; python_version < "3.12"', toml)
+        self.assertIn('PySide6-Addons>=6.5,<6.12; python_version < "3.12"', toml)
+
 
 if __name__ == "__main__":
     unittest.main()

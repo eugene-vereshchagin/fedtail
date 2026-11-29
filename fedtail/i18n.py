@@ -336,6 +336,9 @@ _STRINGS = {
         "deps_qt": "окно (Qt)",
         "deps_qt_svg": "значки тем в окне",
         "deps_qt_media": "видео и звук прямо в окне",
+        "deps_qt_leak": "PySide6 6.12 на Python 3.11 теряет ссылки, и окно со временем "
+                        "падает («deallocating None»). Поставь PySide6 ниже 6.12 "
+                        "(или Python 3.12+): {cmd}",
         "deps_qt_dbus": "уведомления рабочего стола и трей KDE",
         "deps_qt_webp": "картинки WebP и AVIF в окне",
         "deps_gi": "окно GTK",
@@ -2300,6 +2303,9 @@ _STRINGS = {
         "deps_qt": "the window (Qt)",
         "deps_qt_svg": "theme icons in the window",
         "deps_qt_media": "video and sound in the window",
+        "deps_qt_leak": "PySide6 6.12 on Python 3.11 loses references, and the window "
+                        "falls over after a while (\"deallocating None\"). Install a "
+                        "PySide6 below 6.12 (or Python 3.12+): {cmd}",
         "deps_qt_dbus": "desktop notifications and the KDE tray",
         "deps_qt_webp": "WebP and AVIF pictures in the window",
         "deps_gi": "the GTK window",

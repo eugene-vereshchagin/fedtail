@@ -36,8 +36,12 @@ Issues = "https://github.com/eugene-vereshchagin/fedtail/issues"
 Changelog = "https://github.com/eugene-vereshchagin/fedtail/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-qt = ["PySide6-Essentials>=6.5"]
-media = ["PySide6-Addons>=6.5"]  # video and audio inside the window (QtMultimedia)
+# on Python 3.11 below 6.12: 6.12.0 loses references to None there and the window falls
+# over after a while (fedtail/deps.py PYSIDE_LEAKS)
+qt = ['PySide6-Essentials>=6.5,<6.12; python_version < "3.12"',
+      'PySide6-Essentials>=6.5; python_version >= "3.12"']
+media = ['PySide6-Addons>=6.5,<6.12; python_version < "3.12"',  # video, audio (QtMultimedia)
+         'PySide6-Addons>=6.5; python_version >= "3.12"']
 tui = ["textual>=0.86", "Pillow>=9.1"]
 sync = ["cryptography>=3.4"]
 langs = ["langdetect>=1.0.9"]
