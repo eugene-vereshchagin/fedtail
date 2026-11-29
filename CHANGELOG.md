@@ -5,6 +5,8 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
+## What's next
+
 ## 0.24.4 — 2026-11-29
 
 - **Fields to type in no longer look switched off.** In Point on KDE every field of the
