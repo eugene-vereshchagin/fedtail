@@ -217,6 +217,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "section_order": [],      # the sidebar's sections in my order; [] — the sets' own
         "unsorted": True,
         "browse_keep": 200,
+        "browse_hole": "drop",
         "browse_fill_pages": 5,
         "funnel_fill_pages": 5,
         "browse_start": "last",
@@ -458,6 +459,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
 
 CHOICES = {
     ("lanes", "browse_start"): {"last", "hours", "newest"},
+    ("lanes", "browse_hole"): {"drop", "keep"},
     ("feed", "thread_from"): {"local", "mixed", "remote"},
     ("feed", "open_at"): {"post", "first_unread"},
     ("feed", "comment_ids"): {"post", "own"},
@@ -653,7 +655,7 @@ def _keys(section, names):
 
 FILE_LAYOUT = (
     ("lanes", _keys("lanes", "preset enabled extra_bots posts_only unsorted browse_keep "
-                             "browse_fill_pages funnel_fill_pages browse_start "
+                             "browse_hole browse_fill_pages funnel_fill_pages browse_start "
                              "browse_start_hours section_order custom "
                              "tag_groups languages languages_in "
                              "detect_language "

@@ -3,6 +3,7 @@
   --accent: #2f6fb3; --accent-text: #ffffff; --unread: #2e8b57; --ctx: #eef2f7;
   --danger: #b33; --warn: #a06a00; --shadow: 0 1px 2px rgba(0, 0, 0, .06);
   --direct: #7e4cc9; --on-direct: #ffffff;
+  --field: var(--bg); --field-line: #888886; --field-off: #e4e4e0;
   --radius: 10px; --nav: 240px;
   color-scheme: light dark;
 }
@@ -10,7 +11,8 @@
   :root { --bg: #151618; --card: #1f2023; --text: #e6e6e3; --muted: #9a9a95;
           --line: #313237; --accent: #6aa8ea; --accent-text: #0e1620; --unread: #5fcf8d;
           --ctx: #272a30; --warn: #e0b04a; --shadow: none;
-          --direct: #b38cf5; --on-direct: #111111; }
+          --direct: #b38cf5; --on-direct: #111111;
+          --field-line: #737473; --field-off: #2a2b2f; }
 }
 * { box-sizing: border-box; }
 /* hidden means hidden, whatever display a class gives (the names offered under the editor
@@ -22,6 +24,13 @@ body { background: var(--bg); color: var(--text); overflow: hidden;
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 button, input, select, textarea { font: inherit; color: inherit; }
+/* a field to type in: framed 3:1 against what it stands on, as the windows' (palette.
+   field_frame; 29.11 — a frame as pale as a card's read as switched off) */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select,
+textarea { background: var(--field); border: 1px solid var(--field-line); }
+input:focus, select:focus, textarea:focus { border-color: var(--field-focus, var(--accent)); }
+input:disabled, select:disabled, textarea:disabled { background: var(--field-off);
+  color: var(--muted); border-style: dashed; }
 button { cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 .muted { color: var(--muted); }
@@ -65,8 +74,8 @@ button.wide { width: calc(100% - 24px); margin: 4px 12px 10px; }
 #posts, #side-body { overflow-y: auto; flex: 1; padding: 12px 14px 24px; outline: none;
                      overscroll-behavior: contain; }
 #cmdline { border-top: 1px solid var(--line); background: var(--card); padding: 6px 12px; }
-#cmd { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
-       background: var(--bg); font-family: ui-monospace, "Cascadia Mono", monospace;
+#cmd { width: 100%; border-radius: 8px; padding: 6px 10px;
+       font-family: ui-monospace, "Cascadia Mono", monospace;
        font-size: 14px; }
 #side { width: min(680px, 50%); flex: none; display: flex; flex-direction: column;
         border-left: 1px solid var(--line); background: var(--bg); }
@@ -276,7 +285,7 @@ dialog#compose::backdrop { background: rgba(0, 0, 0, .4); }
                      user-select: text; color: var(--text); margin-top: 4px; }
 #quote-sel { align-self: flex-start; }
 #compose textarea, #compose input, #compose select {
-  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--bg); }
+  border-radius: 8px; padding: 8px 10px; }
 #compose textarea { resize: vertical; min-height: 140px; }
 #cw { border-color: var(--warn) !important; }
 .dlg-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -371,8 +380,7 @@ dialog#info.file #info-text { font-family: monospace; font-size: 13px; max-heigh
 .place-form .field-check .field-tip { margin-left: auto; }
 .place-form .field-checks { flex-direction: row; flex-wrap: wrap; gap: 10px; }
 .place-form input:not([type=checkbox]), .place-form textarea, .place-form select {
-  border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--bg);
-  width: 100%; }
+  border-radius: 8px; padding: 6px 10px; width: 100%; }
 .place .html { background: var(--card); border: 1px solid var(--line);
                border-radius: var(--radius); padding: 6px 16px; overflow-x: auto; }
 .place .html table { border-collapse: collapse; font-size: 14px; }
@@ -392,7 +400,7 @@ dialog#info.file #info-text { font-family: monospace; font-size: 13px; max-heigh
 #find { display: flex; align-items: center; gap: 6px; padding: 6px 12px;
         border-bottom: 1px solid var(--line); background: var(--card); }
 #find[hidden] { display: none; }
-#find input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px;
+#find input { flex: 1; min-width: 0; border-radius: 8px;
               padding: 4px 10px; background: var(--bg); }
 #find-count { white-space: nowrap; font-size: 13px; }
 .post.found { outline: 2px solid var(--warn); outline-offset: -2px; }
@@ -428,8 +436,7 @@ dialog#info.file #info-text { font-family: monospace; font-size: 13px; max-heigh
 #attached .att { display: flex; gap: 8px; align-items: center; }
 #attached img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; }
 #attached input, #pollbox input:not([type=checkbox]), #pollbox select, #schedbox input {
-  flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px;
-  background: var(--bg); }
+  flex: 1; border-radius: 8px; padding: 4px 8px; }
 #pollbox { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 #pollbox .row { display: flex; gap: 8px; align-items: center; }
 #schedbox { margin-top: 6px; }

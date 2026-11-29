@@ -1577,6 +1577,48 @@ class QtSmokeTest(unittest.TestCase):
         self.pump(until=lambda: self.world.reports)
         self.assertEqual(self.world.reports[-1], ("B", ["011"], "реклама", True, "spam"))
 
+    def test_federated_opened_days_later_shows_today(self):
+        """Federated kept from ten days ago, where the reader stood then: opened again,
+        it showed that post with today's right under it (29.11). Now it waits for the
+        server ("loading…"), and what lies past the hole is gone."""
+        from datetime import UTC, datetime, timedelta
+        from unittest import mock
+
+        from fedtail.core.app import STOOD
+        w = self.world
+
+        def add(i, when):
+            st = status(str(i), BOB)
+            st["created_at"] = when.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+            w.local.append(w.add(st))
+        old = datetime.now(UTC) - timedelta(days=10)
+        for i in range(100, 130):
+            add(i, old + timedelta(minutes=i))
+        # Federated of the fake server: its local posts (Home's are dated 2099)
+        with mock.patch.object(FakeApi, "federated", lambda api, limit=40, max_id=None,
+                               min_id=None: fakes._page(api.w.local, limit, max_id, min_id)):
+            self.core.cfg["lanes"]["browse_keep"] = 20
+            self.win.start()
+            self.pump(until=lambda: self.core.me is not None)
+            self.win.select_lane("federated")
+            self.pump(until=lambda: len(self.core.store.items("federated", 100)) == 20)
+            self.win.select_lane("home")
+            self.core.set_state(STOOD + "federated", "120")  # stood there then
+            # a long lane drawn then ("Older"): browse_keep alone keeps the stale part
+            self.core.cfg["feed"]["render_limit"] = 20
+            self.core._limits["federated"] = 400
+            now = datetime.now(UTC) - timedelta(minutes=30)
+            for i in range(200, 260):
+                add(i, now + timedelta(seconds=i))
+            self.win.select_lane("federated")
+            lane = self.win.lane_widgets["federated"]
+            self.pump(until=lambda: not self.core.lane_waiting("federated"))
+            self.pump(until=lambda: any(k.startswith("2") for k in lane.view.rows))
+            shown = set(lane.view.rows)
+        self.assertFalse({str(i) for i in range(100, 130)} & shown, sorted(shown))
+        self.assertFalse({str(i) for i in range(100, 130)} &
+                         {i for i, _s in self.core.store.items("federated", 100)})
+
     def test_private_message_from_a_profile(self):
         """A profile's "✉ Private message": the Compose window with "@them ", direct
         (29.11: ten minutes in front of a profile, no way to write to them found)."""
@@ -4609,6 +4651,80 @@ class QtSmokeTest(unittest.TestCase):
         themes.apply(self.app, config.validate({})[0])  # again: no second copy
         again = [x.lower() for x in QFont.substitutes(name)]
         self.assertEqual(again.count("noto color emoji"), 1)
+
+    def test_fields_look_on_in_every_theme(self):
+        """29.11, Point on KDE: the settings' fields white on white cards, framed 2.75:1,
+        the spin boxes in Breeze's own 1.35:1 — every one read as switched off. In every
+        built-in theme each kind of field, on the dialog's ground and on a card, is
+        painted the theme's field colour with a frame 3:1 apart from what is around it;
+        switched off, field_off. Then the real settings window and the sidebar."""
+        from PySide6.QtWidgets import (
+            QComboBox,
+            QDateTimeEdit,
+            QDialog,
+            QFrame,
+            QLineEdit,
+            QPlainTextEdit,
+            QSpinBox,
+            QTextEdit,
+            QVBoxLayout,
+        )
+
+        from fedtail.frontends import themefile
+        from fedtail.frontends.qt import theme as themes
+
+        from .fieldcheck import field_problems, fields
+        problems = []
+        try:
+            for name in sorted(themefile.available()):
+                t = themes.apply(self.app, config.validate({"ui": {"theme": name}})[0])
+                d = QDialog()
+                lay = QVBoxLayout(d)
+                card = QFrame()
+                card.setObjectName("setCard")  # the settings' card
+                card.setStyleSheet(f"QFrame#setCard {{ background: {t.css('card')}; }}")
+                inner = QVBoxLayout(card)
+                lay.addWidget(card)
+                for box in (lay, inner):
+                    for on in (True, False):
+                        combo = QComboBox()
+                        combo.addItems(["last", "hours"])
+                        for w in (QLineEdit("abc"), QPlainTextEdit(), QTextEdit(), combo,
+                                  QSpinBox(), QDateTimeEdit()):
+                            w.setEnabled(on)
+                            w.setFixedSize(220, 36)
+                            box.addWidget(w)
+                d.show()
+                self.pump(0.05)
+                self.assertEqual(len(fields(d)), 24, name)
+                problems += [f"{name}: {p}" for p in field_problems(d, t.c)]
+                d.close()
+                d.deleteLater()
+            t = themes.apply(self.app, config.validate({"ui": {"theme": "point"}})[0])
+            self.win.theme = t
+            self.win.open_settings()
+            self.pump(0.3)
+            from fedtail.frontends.qt.settings import SettingsDialog
+            dlg = next(w for w in self.app.topLevelWidgets()
+                       if isinstance(w, SettingsDialog) and w.isVisible())
+            self.assertGreater(len(fields(dlg)), 2)
+            problems += [f"point, settings: {p}" for p in field_problems(dlg, t.c)]
+            problems += [f"point, window: {p}" for p in field_problems(self.win, t.c)]
+            dlg.close()
+        finally:
+            themes.apply(self.app, self.core.cfg)
+        self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_field_frame_widens_at_a_fractional_scale(self):
+        from fedtail.frontends.qt import theme as themes
+        try:
+            t = themes.apply(self.app, config.validate({"ui": {"theme": "point"}})[0])
+            frame = t.css("field_border")
+            self.assertIn(f"border: 1px solid {frame}", t.stylesheet(10, "monospace"))
+            t.frame_px = 2  # 125 %: one pixel would fall between two
+            self.assertIn(f"border: 2px solid {frame}", t.stylesheet(10, "monospace"))
+        finally:
+            themes.apply(self.app, self.core.cfg)
 
     def test_paper_brings_its_font_and_ui_font_wins(self):
         from fedtail.frontends.qt import theme as themes

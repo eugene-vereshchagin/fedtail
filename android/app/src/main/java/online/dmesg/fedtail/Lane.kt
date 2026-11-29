@@ -163,12 +163,13 @@ fun LaneScreen(
         if (got == SnackbarResult.ActionPerformed) model.undoLaneRead()
     }
     val unread = model.posts.count { it.unread }
-    val firstUnread = model.posts.firstOrNull { it.unread }?.key
-    // "↓ N" only where it leads somewhere: the first new post off the screen (or, none
-    // new, the newest end away)
-    val toNewWanted by remember(firstUnread, unread, model.newestFirst) {
+    // "↓ N" while the lane has new posts, as the windows' lane button stands; none new,
+    // while the newest end is away. It came and went as one scrolled (28.11): it was shown
+    // only while the first new post was off the screen — and reading moved that post on
+    // and off the screen at every card.
+    val toNewWanted by remember(unread, model.newestFirst) {
         derivedStateOf {
-            if (unread > 0) state.layoutInfo.visibleItemsInfo.none { it.key == firstUnread }
+            if (unread > 0) true
             else if (model.newestFirst) state.firstVisibleItemIndex > 0 else state.canScrollForward
         }
     }

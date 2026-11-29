@@ -357,6 +357,37 @@ class WebTest(TmpDir):
         webs.theme = "no-such-theme"
         self.assertEqual(webs.theme_css(), "")  # won't load: the page's own colours
 
+    def test_fields_framed_plainly_in_every_theme(self):
+        """29.11: a field framed as pale as a card (--line, 1.2:1) read as switched off.
+        Every theme gives the page a field's frame 3:1 apart from the field and the
+        cards, as the windows' (palette.field_frame); the page's own colours (system)
+        too; and every field rule of the page leaves the frame to the one for all."""
+        from fedtail.frontends import palette, themefile
+        webs = self.srv.web
+        for name in sorted(themefile.available()):
+            colors, _light, _f = webs.theme_colors(name)
+            if not colors:
+                continue
+            line = palette.Color.parse(colors["field-line"])
+            for ground in ("field", "card"):
+                if ground in colors:
+                    self.assertGreaterEqual(
+                        palette.contrast(line, palette.Color.parse(colors[ground])),
+                        palette.FIELD_FRAME, f"{name}: on {ground}")
+            self.assertIn("field-focus", colors, name)
+            self.assertNotEqual(colors["field-off"], colors["field"], name)
+        import re
+        from pathlib import Path
+        css = (Path(__file__).resolve().parent.parent / "fedtail/data/web/app.css").read_text()
+        # the page's own light and dark (system): their frames on their grounds
+        for frame, ground in (("#888886", "#f3f3f0"), ("#888886", "#ffffff"),
+                              ("#737473", "#151618"), ("#737473", "#1f2023")):
+            self.assertGreaterEqual(palette.contrast(palette.Color.parse(frame),
+                                                     palette.Color.parse(ground)), 3)
+            self.assertIn(frame, css)
+        for rule in re.findall(r"([^{}]*(?:input|textarea|select)[^{}]*)\{([^}]*)\}", css):
+            self.assertNotIn("var(--line)", rule[1], rule[0].strip())
+
     def test_merge_switch(self):
         me = json.loads(self.req("/api/me")[2])
         self.assertFalse(me["merged"])

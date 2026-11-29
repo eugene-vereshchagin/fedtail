@@ -903,13 +903,13 @@ class Tui(Driver):
     def list_add(self, acc_id, title):
         screen = self._profile(acc_id)
         keys = [a.key for a in screen.buttons()]
-        if "lists" not in keys or keys.index("lists") >= 9:
+        if "lists" not in keys:
             self.run(self._pop())
-            raise Cant("no lists among the profile's 1…9")
+            raise Cant("no lists among the profile's buttons")
 
         async def go():
             from fedtail.frontends.tui.screens import PlaceScreen
-            await self.pilot.press(str(keys.index("lists") + 1))
+            await self._profile_button(keys.index("lists"))
             await self.until(lambda: isinstance(self.app.screen, PlaceScreen) and
                              self.app.screen.page is not None)
             place = self.app.screen
@@ -923,6 +923,19 @@ class Tui(Driver):
             self.app.pop_screen()  # the place
             self.app.pop_screen()  # the profile
         self.run(go())
+
+    async def _profile_button(self, i):
+        """A profile's button as a person presses it: 1…9 on the line, past the ninth
+        through 0 — the list of them all, the cursor down to it, Enter."""
+        if i < 9:
+            await self.pilot.press(str(i + 1))
+            return
+        from fedtail.frontends.tui.screens import MenuScreen
+        await self.pilot.press("0")
+        await self.until(lambda: isinstance(self.app.screen, MenuScreen))
+        for _ in range(i):
+            await self.pilot.press("j")
+        await self.pilot.press("enter")
 
     def _profile(self, acc_id):
         async def go():
@@ -949,12 +962,12 @@ class Tui(Driver):
     def profile_act(self, acc_id, key):
         screen = self._profile(acc_id)
         keys = [a.key for a in screen.buttons()]
-        if key not in keys or keys.index(key) >= 9:
-            raise Cant(f"no {key} among the profile's 1…9")
+        if key not in keys:
+            raise Cant(f"no {key} among the profile's buttons")
 
         async def go():
             from fedtail.frontends.tui.screens import ConfirmScreen
-            await self.pilot.press(str(keys.index(key) + 1))
+            await self._profile_button(keys.index(key))
             await self.pilot.pause(0.3)
             if isinstance(self.app.screen, ConfirmScreen):
                 await self.pilot.press("y")

@@ -1085,6 +1085,31 @@ class Web:
                 except (ValueError, TypeError, AttributeError):
                     continue
             out["fresh"] = palette.fresh(known).css()
+            # a field: its colour, its frame 3:1 against what it stands on, off — the
+            # windows' (palette.field_frame, field_off), worked out from the page's own
+            # colours where the theme says "auto"
+            for k, var in (("view", "bg"), ("card", "card"), ("text", "text"),
+                           ("quiet", "quiet")):
+                if k not in known and var in out:
+                    try:
+                        known[k] = palette.Color.parse(out[var])
+                    except (ValueError, TypeError):
+                        pass
+            known.setdefault("field", known.get("view"))
+            if known.get("field") is not None and known.get("text") is not None:
+                out["field"] = known["field"].name()
+                out["field-line"] = (known["field_border"] if "field_border" in known
+                                     else palette.field_frame(known)).name()
+                out["field-off"] = (known["field_off"] if "field_off" in known
+                                    else palette.field_off(known)).name()
+                if "accent" not in known and "accent" in out:
+                    try:
+                        known["accent"] = palette.Color.parse(out["accent"])
+                    except (ValueError, TypeError):
+                        pass
+                if "accent" in known:
+                    out["field-focus"] = (known["field_focus"] if "field_focus" in known
+                                          else palette.field_focus(known)).name()
         family = (theme.get("font") or {}).get("family") or ""
         family = family if re.fullmatch(r"[\w\s,\"'-]*", family) else ""
         return out, _light(colors), family

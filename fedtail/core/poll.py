@@ -633,6 +633,16 @@ class PollMixin(CoreState):
                         new_by_source[name] = _join(sources.refresh_top(
                             self.store, self.sources[name], fc["page_size"], keep),
                             new_by_source.get(name))
+                        # opened again after a while: what is stored lies days back past a
+                        # hole and read as if it went on into today (29.11: Federated, a
+                        # post of the 19th right above the 29th's) — it goes. Only as the
+                        # lane opens: one being read keeps what it shows.
+                        hole = getattr(self.sources[name], "hole_below", None)
+                        if hole and name in self._browse_waiting and \
+                                self.cfg["lanes"].get("browse_hole", "drop") == "drop":
+                            gone = self.store.drop_older(name, hole)
+                            log.info("browse %s: a hole at the top, %d older posts dropped",
+                                     name, gone)
                         # the newest `keep`, and what "Older" brought into an open lane
                         shown = max((self._limits.get(x.name, 0) for x in self.lanes
                                      if x.source == name), default=0)

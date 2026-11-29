@@ -1260,6 +1260,66 @@ class BrowseKeepTest(FreeBase):
         self.assertEqual(len(got), 25)
         self.assertIn("063", got)
 
+    def _hole(self, mode="drop"):
+        """Federated opened, closed, and opened again days of posts later: the first
+        update leaves a hole between today's and what was stored."""
+        core, w = self.make([])
+        core.cfg["feed"]["page_size"] = 10
+        core.cfg["lanes"]["browse_keep"] = 25
+        core.cfg["lanes"]["browse_hole"] = mode
+        # a long lane drawn ("Older" pressed): browse_keep alone doesn't trim the stale
+        # part then (29.11: 400 kept, the 18th's among them)
+        core.cfg["feed"]["render_limit"] = 20
+        core._limits["federated"] = 200
+
+        def add(i, day):
+            st = status(f"{i:03d}", LOCAL)
+            st["created_at"] = f"2099-10-{day:02d}T{i // 60:02d}:{i % 60:02d}:00Z"
+            w.local.append(w.add(st))
+        for i in range(30):
+            add(i, 14)
+        core.connect().result()
+        core.set_active_lane("federated")
+        core.poll_once()
+        core.set_active_lane("home")  # closed
+        for i in range(30, 130):
+            add(i, 23)  # nine days later: far more than browse_keep back to them
+        return core, add
+
+    def _ids(self, core):
+        return [i for i, _st in core.store.items("federated", 200)]
+
+    def test_a_hole_on_opening_drops_the_stale_part(self):
+        """29.11: Federated showed a post of the 19th right above the 29th's, as if the
+        stream went on — what lies past the hole goes as the lane opens."""
+        core, _add = self._hole()
+        core.set_active_lane("federated")
+        core.poll_once()
+        got = self._ids(core)
+        self.assertNotIn("029", got)  # the 14th's: gone
+        self.assertIn("129", got)
+        self.assertEqual(len(got), 25)
+
+    def test_a_hole_kept_on_asking(self):
+        core, _add = self._hole("keep")  # lanes.browse_hole = "keep": as it was
+        core.set_active_lane("federated")
+        core.poll_once()
+        self.assertIn("029", self._ids(core))
+
+    def test_a_hole_while_open_keeps_what_is_read(self):
+        """The lane open, a relay pours more than browse_keep between two rounds: what
+        one reads stays (only an opening drops)."""
+        core, add = self._hole()
+        core.set_active_lane("federated")
+        core.poll_once()
+        before = set(self._ids(core))
+        for i in range(130, 200):
+            add(i, 24)
+        core.poll_once()  # still open: a hole again, nothing dropped for it
+        after = set(self._ids(core))
+        self.assertIn("199", after)
+        self.assertTrue(before <= after, sorted(before - after))
+
 
 class MyFollowsTest(FreeBase):
     """activity.my_follows: whom I followed, a row of Activity of my own (27.10)."""

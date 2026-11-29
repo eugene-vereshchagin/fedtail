@@ -1056,6 +1056,15 @@ class Store:
                 self._bump(source)
             return cur.rowcount
 
+    def drop_older(self, source, sort):
+        """Take out of `source` what sorts before `sort` (a browse lane's stale part, past
+        a hole: lanes.browse_hole). Returns how many went."""
+        with self._tx() as db:
+            cur = db.execute("DELETE FROM items WHERE source=? AND sort<?", (source, sort))
+            if cur.rowcount:
+                self._bump(source)
+            return cur.rowcount
+
     def held_by(self, prefix, status_ids):
         """Which of these statuses some stream whose name starts with `prefix` holds."""
         ids = list(dict.fromkeys(status_ids))

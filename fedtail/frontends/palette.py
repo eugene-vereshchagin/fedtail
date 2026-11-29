@@ -140,6 +140,85 @@ def fresh(colors):
     return unread.with_alpha(FRESH_ALPHA)
 
 
+def luminance(c):
+    """WCAG's relative luminance, 0 (black) – 1 (white)."""
+    def ch(v):
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b)
+
+
+def contrast(a, b):
+    """WCAG's contrast ratio of two colours, 1 – 21."""
+    hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+# a field's frame against the field and what it stands on: WCAG 1.4.11's 3:1 for the
+# edge of a control. 29.11: Point's fields drawn 2.75:1 (and 2:1 smeared at 125 %)
+# on its white cards read as switched off, the spin boxes (Breeze's own 1.35:1) worst
+FIELD_FRAME = 3.0
+# what a field may stand on: a theme's surfaces
+FIELD_GROUNDS = ("field", "view", "card", "window", "panel", "sidebar", "header")
+
+
+def _apart_enough(start, towards, t, grounds):
+    """start moved towards `towards` from t on, by 0.05, till it stands FIELD_FRAME
+    apart from every ground (or reaches it)."""
+    while True:
+        c = mix(start, towards, t)
+        if t >= 1 or all(contrast(c, g) >= FIELD_FRAME for g in grounds):
+            return c
+        t = min(1.0, t + 0.05)
+
+
+def field_frame(colors):
+    """A field's frame for "auto": the field's colour moved towards the text, from
+    0.45 on, till it stands FIELD_FRAME apart from the field and from every surface a
+    field is put on (colors: resolved {key: Color})."""
+    fill, text = colors.get("field") or colors.get("view"), colors.get("text")
+    if fill is None or text is None:
+        return GREY
+    return _apart_enough(fill, text, 0.45, [colors[k] for k in FIELD_GROUNDS if k in colors])
+
+
+def field_focus(colors):
+    """The frame of the field being typed in, for "auto": the accent — moved towards
+    the text where it is too pale to stand FIELD_FRAME apart (bnw's, psi's, mra's: the
+    field took the focus and its frame faded)."""
+    accent = colors.get("accent") or colors.get("link")
+    text = colors.get("text")
+    if accent is None or text is None:
+        return accent or GREY
+    return _apart_enough(accent, text, 0.0,
+                         [colors[k] for k in FIELD_GROUNDS if k in colors])
+
+
+def frame_px(scale):
+    """A field's frame width in the toolkit's pixels at this screen scale: 1, or 2 at a
+    fractional scale (125 %, 150 %) — a line of one there falls between two device
+    pixels and comes out half as dark (29.11, KDE at 125 %: 2.75:1 drawn as 2:1)."""
+    try:
+        scale = float(scale or 1)
+    except (TypeError, ValueError):
+        return 1
+    return 1 if abs(scale - round(scale)) < 0.01 else 2
+
+
+def field_off(colors):
+    """A switched-off field's background: the theme's quiet colour — unless that is
+    the field's own (Contrast, Terminal: a field off looked on): then the field moved a
+    step towards the text."""
+    fill, text = colors.get("field") or colors.get("view"), colors.get("text")
+    quiet = colors.get("quiet")
+    if quiet is not None and fill is not None and \
+            max(abs(quiet.r - fill.r), abs(quiet.g - fill.g), abs(quiet.b - fill.b)) >= 12:
+        return quiet
+    if fill is None or text is None:
+        return quiet or GREY
+    return mix(fill, text, 0.15)
+
+
 def readable_on(bg):
     """Black or white, whichever reads better on bg."""
     lum = 0.2126 * bg.r / 255 + 0.7152 * bg.g / 255 + 0.0722 * bg.b / 255
@@ -208,10 +287,11 @@ FOLLOWS = {"sidebar_text": "text", "sidebar_muted": "muted", "panel": "window",
            "view_end": "view", "tab_mark": "accent", "window_end": "window",
            "button_end": "button", "header_end": "header", "field": "view"}
 # "auto" mixed from two colours of the same theme: (from, towards, how far)
-TINTS = {"header": ("view", "accent", 0.16),
-         # a field's frame: plainly there in every theme (29.10: the sync's fields, framed
-         # as pale as a card, read as switched off)
-         "field_border": ("view", "text", 0.45)}
+TINTS = {"header": ("view", "accent", 0.16)}
+# "auto" worked out from the others once they are known: a field's frame plainly there
+# in every theme (29.10: the sync's fields framed as pale as a card read as switched
+# off; 29.11: 3:1 against what it stands on — field_frame)
+DERIVED = {"field_border": field_frame, "field_off": field_off, "field_focus": field_focus}
 # "auto": black or white, whichever reads on that colour of the same theme
 READABLE = {"on_direct": "direct"}
 # "auto" by how dark the theme's own posts' background is: (on light, on dark) — the
@@ -226,7 +306,7 @@ def resolve(colors, desktop):
     for key, val in colors.items():
         val = val.strip()
         if val == "auto" and (key in FOLLOWS or key in TINTS or key in READABLE
-                               or key in BY_VIEW):
+                               or key in BY_VIEW or key in DERIVED):
             follow.append(key)
         elif val == "auto":
             out[key] = auto.get(key, GREY)
@@ -248,6 +328,9 @@ def resolve(colors, desktop):
     for key in follow:  # the words on a colour: black or white
         if key in READABLE and READABLE[key] in out:
             out[key] = readable_on(out[READABLE[key]])
+    for key in follow:  # worked out from all the rest (a field's frame)
+        if key in DERIVED:
+            out[key] = DERIVED[key](out)
     return out
 
 

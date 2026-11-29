@@ -62,8 +62,13 @@ rail = "auto"            # thread depth lines
 button = "auto"
 button_border = "auto"
 field = "auto"           # a field to type in ("auto": = view)
-field_border = "auto"    # its frame ("auto": view a good way towards text — plainly
-                         # there: a frame as pale as a card's read as switched off)
+field_border = "auto"    # its frame ("auto": the field moved towards text till it stands
+                         # 3:1 apart from the field and every surface it is put on — a
+                         # frame as pale as a card's read as switched off)
+field_focus = "auto"     # the frame of the field being typed in ("auto": accent, moved
+                         # towards text where it would stand under 3:1)
+field_off = "auto"       # a switched-off field's background ("auto": quiet, or the field a
+                         # step towards text where quiet is the field's own colour)
 dot = "auto"             # unread dot
 primary = "auto"         # Send / Create and other main buttons ("auto": = accent)
 on_primary = "auto"      # their text ("auto": = on_accent)

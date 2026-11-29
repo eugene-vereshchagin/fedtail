@@ -81,7 +81,28 @@ def pump(app, seconds):
         time.sleep(0.01)
 
 
+LIVE = []  # the window being walked: its theme's colours for the fields' check
+FIELD_SEEN = set()
+
+
+def check_fields(widget, name):
+    """Its fields as drawn: the theme's field colour, a frame 3:1 apart from what is
+    around it (tests/fieldcheck.py; 29.11, Point on KDE: every field read as off)."""
+    if isinstance(widget, QMenu) or not LIVE or not widget.isVisible():
+        return
+    from tests.fieldcheck import field_problems
+    try:
+        theme = LIVE[-1].theme
+        for p in field_problems(widget, theme.c):
+            if (theme.id, p) not in FIELD_SEEN:
+                FIELD_SEEN.add((theme.id, p))
+                ERRORS.append(f"{name}: a field in {theme.id}: {p}")
+    except RuntimeError:  # the window went meanwhile
+        pass
+
+
 def save(widget, out, name):
+    check_fields(widget, name)
     try:
         widget.adjustSize() if isinstance(widget, QMenu) else None
         if widget.isVisible():
@@ -454,6 +475,7 @@ def make_window(app, theme_name, layout, label):
         core._origin_json = lambda url: None
     theme = themes.apply(app, cfg)
     win = MainWindow(core, Bridge(core), theme)
+    LIVE[:] = [win]
     if not REAL:
         win.images.get = lambda url, cb, *a, **k: cb(shots.make_pixmap(url))
     win.tour_tray = win.tray

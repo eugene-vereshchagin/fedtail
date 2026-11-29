@@ -5,11 +5,37 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
-## What's next
+## 0.24.4 — 2026-11-29
 
+- **Fields to type in no longer look switched off.** In Point on KDE every field of the
+  settings was white on a white card with a frame of 2.75:1 — 2:1 at a 125 % screen
+  scale, where a one-pixel line falls between two pixels — and the spin boxes kept
+  Breeze's own 1.35:1. Now, in every theme, a field's frame stands at least 3:1 apart
+  from the field and from what it is on (WCAG 1.4.11), two pixels wide at a fractional
+  scale; spin boxes, date fields and the other editors take the theme's frame too; the
+  focused field's frame is no paler than the rest; a field switched off has a colour of
+  its own (Contrast and Terminal drew it as on). New theme colours: `field_focus`,
+  `field_off` ("auto" works them out); `field_border`'s "auto" is now chosen by
+  contrast. The windows (Qt, GTK), the web page and the phone alike; tools/qt_tour.py
+  checks every field of every window it opens.
+- **GTK: buttons and tabs in the theme's colours.** They were the desktop's: on a dark
+  desktop a light theme's chosen tab (Silence → "Filters" in Point) came out white on
+  white. Now a button is the theme's, a chosen tab or switch its accent, as in Qt.
+- **Federated and Local no longer open on posts days old.** Opened again after a while, such a
+  lane showed what it kept from last time — a post of the 19th right above the 29th's, as if
+  the stream went on. Now, when today's posts leave a hole after the old ones, what lies past
+  it goes (`lanes.browse_hole`; "keep" — as before), and till the server answers a lane
+  holding only old posts says "loading…".
 - **"✉ Private message" on a profile, in every interface.** It opens a new message with
   their `@handle` and the visibility "direct". Before, a profile had no way to it: a
   private talk could be started only from the talks' column of the split layout.
+- **Android: the text field no longer jumps while you type.** Completions of #tags,
+  @names and :emoji: now have their own strip above the field while it is focused. The
+  strip came and went there at every letter and pushed the field down and back.
+- **Android: the "↓ N" button stays put.** It is shown while the lane has new posts, as
+  the windows' lane button is, and with none new while the newest end is away. Before,
+  it showed only while the first new post was off the screen, so reading made it blink
+  on and off.
 
 ## 0.24.3 — 2026-11-28
 

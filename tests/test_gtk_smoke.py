@@ -1786,6 +1786,33 @@ class GtkSmokeTest(_GtkBase):
             card._show_tools(False)
         self.win.try_theme("system")
 
+    def test_fields_framed_plainly_in_every_theme(self):
+        """As Qt (29.11): a field to type in — an entry, a spin button, a drop-down —
+        in the theme's field colour, framed in its field_border (3:1 apart from what it
+        stands on: test_palette), field_focus while typed in, field_off switched off;
+        two pixels of frame at a fractional scale."""
+        from fedtail.frontends import palette, themefile
+        from fedtail.frontends.gtk import theme as gtheme
+        for name in sorted(themefile.available()):
+            data, _w = themefile.load(name)
+            t = gtheme.Theme(data, gtheme.desktop())
+            c = {k: v.css() for k, v in t.c.items()}
+            css = t.css()
+            self.assertIn(f"entry, spinbutton, dropdown > button {{ background: {c['field']};",
+                          css, name)
+            self.assertIn(f"border: 1px solid {c['field_border']}; }}", css, name)
+            self.assertIn(f"border-color: {c['field_focus']}; }}", css, name)
+            self.assertIn(f"background: {c['field_off']}; color: {c['muted']};", css, name)
+            t.frame_px = 2
+            self.assertIn(f"border: 2px solid {c['field_border']}; }}", t.css(), name)
+            # 29.11: a button, a chosen tab — the theme's, not the desktop's (a dark
+            # Adwaita drew Point's chosen "Filters" tab white on white)
+            self.assertIn(f"button {{ background: {c['button']}; color: {c['text']};", css)
+            self.assertIn(f"button:checked {{ background: {c['accent']}; "
+                          f"color: {c['on_accent']};", css, name)
+            self.assertGreater(palette.contrast(t.c["on_accent"], t.c["accent"]), 2.4, name)
+            self.assertGreater(palette.contrast(t.c["text"], t.c["button"]), 4.5, name)
+
     def test_the_tools_in_a_theme_tried(self):
         """As Qt (08.11): a theme tried from the menu — chat (psi), compact (juick) — the
         lanes drawn anew, each card with its tools over the corner, the menu without them."""

@@ -77,6 +77,44 @@ class ResolveTest(unittest.TestCase):
         own = dict(point, card_fresh=Color(1, 2, 3, 40))
         self.assertEqual(palette.fresh(own), Color(1, 2, 3, 40))
 
+    def test_field_frame_is_plain_in_every_theme(self):
+        """29.11, Point on KDE: every field white on a white card, framed 2.75:1 (and
+        2:1 smeared at 125 %) — they all read as switched off. A field's frame stands
+        3:1 (WCAG 1.4.11) apart from the field and every surface a field is put on, in
+        every built-in theme, on a light desktop and a dark one; a field off has a
+        background of its own."""
+        for name in sorted(p.stem for p in themefile.BUILTIN_DIR.glob("*.toml")):
+            data, _w = themefile.load(name)
+            for desk in (LIGHT, DARK):
+                c = palette.resolve(data["colors"], desk)
+                for ground in palette.FIELD_GROUNDS:
+                    if ground in c:
+                        self.assertGreaterEqual(
+                            palette.contrast(c["field_border"], c[ground]),
+                            palette.FIELD_FRAME, f"{name}: the frame on {ground}")
+                        self.assertGreaterEqual(
+                            palette.contrast(c["field_focus"], c[ground]),
+                            palette.FIELD_FRAME, f"{name}: the focused frame on {ground}")
+                off = palette.field_off(c)
+                self.assertGreaterEqual(
+                    max(abs(off.r - c["field"].r), abs(off.g - c["field"].g),
+                        abs(off.b - c["field"].b)), 12, f"{name}: a field off looks on")
+        # a theme that names its frame keeps it, however pale
+        own = palette.resolve({"view": "#ffffff", "text": "#000000", "field": "auto",
+                               "field_border": "#eeeeee"}, LIGHT)
+        self.assertEqual(own["field_border"].name(), "#eeeeee")
+
+    def test_frame_px(self):
+        """A frame of one pixel at 125 % falls between two device pixels, half as dark:
+        two there; one at whole scales."""
+        self.assertEqual([palette.frame_px(s) for s in (1, 2, 3, 1.0, None, "x")],
+                         [1, 1, 1, 1, 1, 1])
+        self.assertEqual([palette.frame_px(s) for s in (1.25, 1.5, 1.75, 2.5)], [2] * 4)
+
+    def test_contrast(self):
+        self.assertAlmostEqual(palette.contrast(Color(0, 0, 0), Color(255, 255, 255)), 21)
+        self.assertAlmostEqual(palette.contrast(Color(9, 9, 9), Color(9, 9, 9)), 1)
+
     def test_follows_and_tints(self):
         c = palette.resolve({"text": "#010203", "sidebar_text": "auto", "view": "#000000",
                              "accent": "#ffffff", "header": "auto", "header_end": "auto"},

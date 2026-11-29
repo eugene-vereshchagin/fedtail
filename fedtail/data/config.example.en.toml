@@ -125,6 +125,12 @@ unsorted = true
 # fast a relay pours in. "Older" goes further back; what's beyond it goes at the next update.
 browse_keep = 200
 
+# A browse lane opened again after a while: today's posts with a hole between them and what it
+# kept from last time. "drop" — what lies past the hole goes (and the lane says "loading…" till
+# today's come, rather than show posts days old); "keep" — kept, the old ones right above
+# today's with nothing between to tell.
+browse_hole = "drop"
+
 # A browse lane (Federated, Local) the languages filter left with less than a page asks this
 # many pages older by itself while it is open; what they bring is kept beyond browse_keep.
 # 0 — no.

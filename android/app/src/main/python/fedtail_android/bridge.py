@@ -1116,7 +1116,8 @@ def network(wifi):
 def theme():
     """The phone's colours: the theme of ui.theme (the windows' files, the web page's
     reading of them) → {"name", "light", "colors": {bg, card, text, muted, line, accent,
-    accent-text, unread, ctx, danger}}; colors {} — the phone's own light or dark."""
+    accent-text, unread, ctx, danger, field, field-line, field-off…}}; colors {} — the
+    phone's own light or dark."""
     def go():
         web = _s["web"]
         colors, light, _family = web.theme_colors()

@@ -76,6 +76,7 @@ class Theme:
         self.split_layout = False
         self.words = data["words"]
         self.c = palette.resolve(data["colors"], desk)
+        self.frame_px = 1  # a field's frame: 2 at a fractional scale (apply())
         self.warnings = list(warnings)
         self.dark = desk.base.lightness() < 128
         self.font_family = ""  # set by apply(): the family the CSS gives, "" — the desktop's
@@ -112,6 +113,7 @@ class Theme:
         """font_size: ui.font_size, points (0 — the system's); mono: the fixed-width
         family (ui.fonts / ui.mono_font) — GTK took neither, as Qt does (21.11)."""
         c = {k: v.css() for k, v in self.c.items()}
+        fpx = self.frame_px
         r = int(self.shape.get("radius", 12))
         br = int(self.shape.get("button_radius", 8))
         rule = self.shape.get("card_style", "card") == "rule"
@@ -132,6 +134,16 @@ class Theme:
         tile_line = c["button_border"] if gloss else c["card_border"]
         return f"""
 window.fedtail, .fedtail-main {{ background: {c['window']}; color: {c['text']}; {fam} }}
+/* a button in the theme's colours, as Qt's palette gives them: the desktop's (a dark
+   Adwaita on a light theme) drew a chosen tab — the silence's "Filters" — white on
+   white (29.11). First here, so every class of ours after it has its way. */
+button {{ background: {c['button']}; color: {c['text']};
+    border: 1px solid {c['button_border']}; }}
+button:hover {{ border-color: {c['accent']}; }}
+button.flat, windowcontrols > button {{ background: none; border-color: transparent; }}
+button:checked {{ background: {c['accent']}; color: {c['on_accent']};
+    border-color: {c['accent']}; }}
+button:disabled {{ color: {c['muted']}; }}
 .ft-sidebar {{ background: {c['sidebar']}; border-right: 1px solid {c['sidebar_border']}; }}
 .ft-sidebar row {{ color: {c['sidebar_text']}; padding: 5px 8px; border-radius: {br}px;
   background: transparent; box-shadow: none; border: none; min-height: 0;
@@ -217,10 +229,11 @@ menubutton.ft-action > button {{ background: transparent; border-color: transpar
 .ft-cmdline {{ background: {c['panel']}; padding: 4px 0; }}
 .ft-cmdline entry {{ font-family: {mono_fam}; }}
 entry, spinbutton, dropdown > button {{ background: {c['field']}; color: {c['text']};
-    border: 1px solid {c['field_border']}; }}
-entry:focus-within {{ border-color: {c['accent']}; }}
-entry:disabled {{ background: {c['quiet']}; color: {c['muted']};
-    border: 1px dashed {c['card_border']}; }}
+    border: {fpx}px solid {c['field_border']}; }}
+entry:focus-within, spinbutton:focus-within {{ border-color: {c['field_focus']}; }}
+entry:disabled, spinbutton:disabled, dropdown > button:disabled {{
+    background: {c['field_off']}; color: {c['muted']};
+    border: {fpx}px dashed {c['field_border']}; }}
 .ft-card levelbar block.filled {{ background: {c['accent']}; }}
 .ft-write {{ font-weight: bold; min-height: 34px; }}
 .ft-statusbar {{ background: {c['panel']}; border-top: 1px solid {c['sidebar_border']};
@@ -228,7 +241,7 @@ entry:disabled {{ background: {c['quiet']}; color: {c['muted']};
 .ft-compose-panel {{ background: {c['window']}; border: 1px solid {c['focus_border']};
                     border-radius: {r}px; box-shadow: 0 6px 24px rgba(0,0,0,0.35); }}
 .ft-compose-head {{ background: {c['header']}; border-radius: {br}px; padding: 2px 6px; }}
-.ft-compose-frame {{ border: 1px solid {c['field_border']}; border-radius: {br}px;
+.ft-compose-frame {{ border: {fpx}px solid {c['field_border']}; border-radius: {br}px;
                     background: {c['card']}; }}
 .ft-compose-text, .ft-compose-text text {{ background: transparent; color: {c['text']}; }}
 .ft-column {{ border-right: 1px solid {c['sidebar_border']}; }}
@@ -299,6 +312,7 @@ def apply(cfg, name=None):
     theme.font_family = first_available(family)
     mono = {"custom": cfg["ui"].get("mono_font") or "",
             "theme": theme.font.get("mono") or ""}.get(mode, "")
+    theme.frame_px = palette.frame_px(_screen_scale())
     css = theme.css(family, float(theme.font.get("post_scale") or 1.0),
                     int(cfg["ui"].get("font_size") or 0), mono)
     display = Gdk.Display.get_default()
@@ -311,6 +325,21 @@ def apply(cfg, name=None):
     Gtk.StyleContext.add_provider_for_display(
         display, _provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     return theme
+
+
+def _screen_scale():
+    """The first monitor's scale, fractional where GTK knows it (4.14+), else 1."""
+    display = Gdk.Display.get_default()
+    if display is None:
+        return 1
+    try:
+        mon = display.get_monitors().get_item(0)
+        if mon is None:
+            return 1
+        get = getattr(mon, "get_scale", None)
+        return get() if get else mon.get_scale_factor()
+    except (AttributeError, TypeError):
+        return 1
 
 
 GENERIC = {"serif", "sans-serif", "sans", "monospace", "cursive", "fantasy", "system-ui"}

@@ -1409,6 +1409,22 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         made), 0 when none or no filter there."""
         return self._lang_out.get(name, 0)
 
+    def _browse_stale(self, source):
+        """A browse lane just opened, its server not answered yet, and all it has stored
+        older than lanes.browse_start_hours: shown, it opened on days-old posts with
+        today's coming in under them (29.11) — it waits for the answer instead, which
+        drops the stale part past the hole (lanes.browse_hole)."""
+        if source not in self._browse_waiting or \
+                self.cfg["lanes"].get("browse_hole", "drop") != "drop":
+            return False
+        newest = self.store.newest_sort(source)
+        if not newest:
+            return False
+        from datetime import UTC, datetime, timedelta
+        since = datetime.now(UTC) - timedelta(
+            hours=float(self.cfg["lanes"].get("browse_start_hours", 2)))
+        return newest[:19] < since.strftime("%Y-%m-%dT%H:%M:%S")
+
     def lane_waiting(self, name):
         """A browse lane (Federated, Local) just opened, its server not answered yet:
         the lane says "loading…" (with the opossum) instead of looking empty."""
@@ -1500,6 +1516,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         lane = self.lane_by_name.get(name)
         if lane is None or not lane.source:  # a list deleted meanwhile
             return []
+        if lane.lazy and self._browse_stale(lane.source):
+            return []  # "loading…" till today's come — not days-old posts read as today's
         limit = self._limits.get(name, self.cfg["feed"]["render_limit"])
         only_posts = self.posts_only(name)
         repeats = self.cfg["feed"].get("repeat_boosts", False)

@@ -32,7 +32,9 @@ private val Light = lightColorScheme(
     surfaceVariant = Color(0xFFEEF1F4), onSurfaceVariant = Color(0xFF5B6470),
     surfaceContainer = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFF7F8FA), surfaceContainerHighest = Color(0xFFEEF1F4),
-    outline = Color(0xFFC9D0D8), outlineVariant = Color(0xFFE1E5EA),
+    // outline: a field's frame (OutlinedTextField), 3:1 on the card and the page as the
+    // windows' (palette.field_frame) — the pale one read as switched off (29.11)
+    outline = Color(0xFF828487), outlineVariant = Color(0xFFE1E5EA),
     error = Color(0xFFB3261E),
 )
 
@@ -47,7 +49,7 @@ private val Dark = darkColorScheme(
     surfaceVariant = Color(0xFF20262C), onSurfaceVariant = Color(0xFF9AA4AF),
     surfaceContainer = Color(0xFF171C21), surfaceContainerLow = Color(0xFF171C21),
     surfaceContainerHigh = Color(0xFF1D2329), surfaceContainerHighest = Color(0xFF20262C),
-    outline = Color(0xFF3A434D), outlineVariant = Color(0xFF262D34),
+    outline = Color(0xFF73777C), outlineVariant = Color(0xFF262D34),
     error = Color(0xFFF2B8B5),
 )
 
@@ -117,7 +119,10 @@ fun themeScheme(c: Map<String, String>, light: Boolean): androidx.compose.materi
         surfaceVariant = variant, onSurfaceVariant = muted,
         surfaceContainer = card, surfaceContainerLow = card,
         surfaceContainerHigh = mix(card, text, 0.04f), surfaceContainerHighest = variant,
-        outline = line, outlineVariant = mix(line, card, 0.5f),
+        // a field's frame: the theme's, 3:1 against what it stands on (bridge: field-line,
+        // palette.field_frame); the cards' pale line stays for what only divides
+        outline = hexColor(c["field-line"]) ?: mix(text, card, 0.5f),
+        outlineVariant = mix(line, card, 0.5f),
     )
 }
 

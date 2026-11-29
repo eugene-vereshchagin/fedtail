@@ -656,14 +656,20 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
             }
             var offer by remember { mutableStateOf<Pair<String, List<Pair<String, String>>>?>(null) }
             var offerPics by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+            // the offers have a strip of their own while the text is typed: it came and
+            // went above the field and the field jumped down and up at every letter (28.11)
+            var typing by remember { mutableStateOf(false) }
             LaunchedEffect(field.text, field.selection) {
-                offer = null
-                if (!field.selection.collapsed) return@LaunchedEffect
+                // the last offer stays till the next one comes (it blinked out at each letter)
+                if (!field.selection.collapsed) { offer = null; return@LaunchedEffect }
                 val before = field.text.substring(0, field.selection.start)
-                if (before.isEmpty() || before.last().isWhitespace()) return@LaunchedEffect
+                if (before.isEmpty() || before.last().isWhitespace()) {
+                    offer = null; return@LaunchedEffect
+                }
                 delay(200)
                 val got = Core.complete(before.substringAfterLast('\n'))
-                val items = got.optJSONArray("items") ?: return@LaunchedEffect
+                val items = got.optJSONArray("items")
+                if (items == null) { offer = null; return@LaunchedEffect }
                 val list = (0 until items.length()).map {
                     val o = items.getJSONObject(it)
                     o.optString("insert") to o.optString("label")
@@ -671,9 +677,10 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
                 offerPics = (0 until items.length()).map { items.getJSONObject(it) }
                     .filter { it.optString("picture").isNotBlank() }
                     .associate { it.optString("insert") to it.optString("picture") }
-                if (list.isNotEmpty()) offer = got.optString("word") to list
+                offer = if (list.isNotEmpty()) got.optString("word") to list else null
             }
-            offer?.let { (word, items) ->
+            if (typing || offer != null) Box(Modifier.fillMaxWidth().height(48.dp),
+                contentAlignment = Alignment.CenterStart) { offer?.let { (word, items) ->
                 Row(Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items.forEach { (insert, label) ->
@@ -690,7 +697,7 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
                         })
                     }
                 }
-            }
+            } }
             // the formatting buttons (post.format_bar): what each does is the desktop's;
             // where they stand — beside the text (a column), above or below it (a row)
             val formats = model.formatBar()
@@ -747,7 +754,8 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
             val textField: @Composable (Modifier) -> Unit = { mod ->
             OutlinedTextField(value = field, onValueChange = { field = it; model.composeText = it.text },
                 modifier = mod.heightIn(min = 160.dp).bringIntoViewRequester(bring)
-                    .onSizeChanged { fieldSize = it }.onFocusChanged { focused = it.isFocused },
+                    .onSizeChanged { fieldSize = it }
+                    .onFocusChanged { focused = it.isFocused; typing = it.isFocused },
                 placeholder = { Text(stringResource(R.string.write_here)) },
                 supportingText = {
                     // the windows' count once asked (a chain: part by part), till then the length

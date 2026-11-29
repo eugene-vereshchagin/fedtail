@@ -34,6 +34,34 @@ def stripe_tile(color, size=10, width=3):
     return path.as_posix()
 
 
+def arrow_tile(color, up=False, size=36):
+    """A chevron (down, or up) in color for a styled spin box or list's buttons — once
+    a field's frame is the theme's, the desktop style no longer draws them; a PNG in the
+    temp folder, drawn large to stay sharp at any scale. Its path, or ""."""
+    import tempfile
+    from pathlib import Path
+
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QImage, QPainter, QPen
+    path = Path(tempfile.gettempdir()) / \
+        f"fedtail-arrow-{'up' if up else 'down'}-{color.name()[1:]}-{size}.png"
+    if not path.exists():
+        img = QImage(size, size, QImage.Format.Format_ARGB32)
+        img.fill(Qt.GlobalColor.transparent)
+        p = QPainter(img)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QPen(color, size / 8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                      Qt.PenJoinStyle.RoundJoin))
+        top, bottom = size * 0.3, size * 0.7
+        a, b = (bottom, top) if up else (top, bottom)
+        p.drawPolyline([QPointF(size * 0.15, a), QPointF(size * 0.5, b),
+                        QPointF(size * 0.85, a)])
+        p.end()
+        if not img.save(str(path), "PNG"):
+            return ""
+    return path.as_posix()
+
+
 def desktop_of(pal):
     """What palette.py needs of the desktop's QPalette."""
     R = QPalette.ColorRole
@@ -69,6 +97,7 @@ class Theme:
         # the old flat attributes some widgets still use
         self.muted = self.c["muted"].name()
         self.bg = self.c["view"].name()
+        self.frame_px = 1  # a field's frame: 2 at a fractional scale (apply())
         self.fg = self.c["text"].name()
 
     # ---- words --------------------------------------------------------------------
@@ -243,6 +272,8 @@ QRadioButton::indicator:checked {{ background: qradialgradient(cx: 0.5, cy: 0.5,
 
     def _stylesheet(self, k, s, r, br, post_pt, title_pt, base_pt, mono_family, card,
                     card_unread, card_focus, card_found):
+        fpx = self.frame_px
+        arrows = {"up": arrow_tile(self.c["text"], up=True), "down": arrow_tile(self.c["text"])}
         return f"""
 QMainWindow, QWidget#central {{ background: {self._bg('window')}; }}
 QWidget {{ color: {k('text')}; }}
@@ -366,11 +397,21 @@ QRadioButton#check {{ color: {k('text')}; spacing: 6px; }}
 
 /* ---- inputs & dialogs ---- */
 QDialog {{ background: {k('panel')}; }}
-QLineEdit, QPlainTextEdit, QComboBox, QListWidget#mediaList {{ background: {k('field')};
-    color: {k('text')}; border: 1px solid {k('field_border')}; border-radius: {br}px; padding: 6px 8px; }}
-QLineEdit:focus, QPlainTextEdit:focus {{ border-color: {k('accent')}; }}
-QLineEdit:disabled, QPlainTextEdit:disabled, QComboBox:disabled {{ background: {k('quiet')};
-    color: {k('muted')}; border: 1px dashed {k('card_border')}; }}
+QLineEdit, QPlainTextEdit, QTextEdit[readOnly="false"], QComboBox, QAbstractSpinBox,
+QListWidget#mediaList {{ background: {k('field')}; color: {k('text')};
+    border: {fpx}px solid {k('field_border')}; border-radius: {br}px; padding: 6px 8px; }}
+QAbstractSpinBox {{ padding: 4px 6px; }}
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{ width: 18px;
+    background: transparent; border: 0; }}
+QAbstractSpinBox::up-arrow {{ image: url({arrows['up']}); width: 9px; height: 9px; }}
+QAbstractSpinBox::down-arrow {{ image: url({arrows['down']}); width: 9px; height: 9px; }}
+QComboBox::drop-down {{ width: 20px; border: 0; background: transparent; }}
+QComboBox::down-arrow {{ image: url({arrows['down']}); width: 9px; height: 9px; }}
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QAbstractSpinBox:focus,
+QComboBox:focus {{ border-color: {k('field_focus')}; }}
+QLineEdit:disabled, QPlainTextEdit:disabled, QTextEdit:disabled, QComboBox:disabled,
+QAbstractSpinBox:disabled {{ background: {k('field_off')}; color: {k('muted')};
+    border: {fpx}px dashed {k('field_border')}; }}
 QPushButton#primary {{ background: {k('primary')}; color: {k('on_primary')}; border: 0;
     border-radius: {br}px; padding: 8px 18px; font-weight: 600; }}
 QPushButton#primary:disabled {{ background: {k('quiet')}; color: {k('muted')}; }}
@@ -588,6 +629,8 @@ def apply(app, cfg, name=None):
         data, _w = themefile.load(themefile.REFERENCE)
         warnings = [f"theme '{name}': {e} — using '{themefile.REFERENCE}'"]
     theme = Theme(data, app.palette(), warnings)
+    screen = app.primaryScreen()
+    theme.frame_px = palette.frame_px(screen.devicePixelRatio() if screen else 1)
     # the pictures: the theme's [shape] icons, or ui.icons (frontends/iconpack.py)
     from .. import iconpack
     theme.icon_mode = iconpack.mode(cfg, data["shape"])

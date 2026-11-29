@@ -283,12 +283,17 @@ def refresh_top(store, source, page_size, keep=None):
     """For lanes you browse rather than read through (local, federated): the newest page,
     and pages back from it till one meets what is stored or `keep` posts came — the newest
     `keep` of the stream however fast it flows (lanes.browse_keep). A hole between them and
-    what we had is fine there. Returns the new item ids."""
+    what we had may be left: source.hole_below says where it is (the sort key of the
+    oldest post fetched, None: no hole) — the caller drops what is older, the lane just
+    opened (lanes.browse_hole). Returns the new item ids."""
+    had = store.newest_sort(source.name)
     page = source.fetch(limit=page_size)
     source.last_count = len(page or [])  # 0: the server gave nothing (its live feeds off)
     entries = _entries(source, page)
     new = store.put_items(source.name, entries)
     seen = len(page or [])
+    met = len(new) < len(entries)
+    low = [sort_key(e[2], e[0]) for e in entries]
     while keep and entries and len(page) == page_size and len(new) == seen and seen < keep:
         oldest = min(entries, key=lambda e: sort_key(e[2], e[0]))
         page = source.fetch(limit=min(page_size, keep - seen), max_id=oldest[0])
@@ -296,8 +301,12 @@ def refresh_top(store, source, page_size, keep=None):
         got = store.put_items(source.name, entries)
         new += got
         seen += len(page or [])
+        low += [sort_key(e[2], e[0]) for e in entries]
         if len(got) < len(entries):  # met what was stored: the rest is there already
+            met = True
             break
+    source.hole_below = min(low) if low and had is not None and not met and \
+        min(low) > had else None
     return new
 
 
