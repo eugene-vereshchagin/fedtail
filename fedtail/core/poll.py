@@ -628,6 +628,8 @@ class PollMixin(CoreState):
                     if name not in open_sources:
                         self._browse_extra.pop(name, None)  # closed: back to browse_keep
                         continue
+                    # an opening this round's fetch began after: it answers that one
+                    opened = self._browse_opened.get(name, 0)
                     try:
                         keep = int(self.cfg["lanes"].get("browse_keep", 200))
                         new_by_source[name] = _join(sources.refresh_top(
@@ -658,7 +660,13 @@ class PollMixin(CoreState):
                     # a source's failure is said and the round goes on (_round_error)
                     except Exception as e:  # noqa: BLE001
                         self._round_error(name, e)
-                    if name in self._browse_waiting:  # answered (or failed): drawn anew
+                    # answered (or failed): drawn anew — unless the lane was opened again
+                    # while this round fetched: what it got may be older than that
+                    # opening, and the next round (poll_now) answers it, dropping what
+                    # lies past a hole (29.11: a round begun before the reopening took
+                    # the "loading…" off, and the lane opened on the stale posts)
+                    if name in self._browse_waiting and \
+                            self._browse_opened.get(name, 0) == opened:
                         self._browse_waiting.discard(name)
                         browse_changed.add(name)
                     continue

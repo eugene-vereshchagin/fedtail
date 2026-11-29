@@ -77,6 +77,9 @@ class CoreState:
         self._older_busy = set()       # lanes whose "Older" is being fetched
         self._older_none = set()       # lanes the server has nothing older for
         self._browse_waiting_set = set()  # browse lanes opened, not answered yet
+        # how many times each browse source was opened: a round answers an opening only
+        # if none came after it began fetching (core/poll.py)
+        self._browse_opened = {}
         self._dismissed_ann = set()    # announcements closed in this run
         self._stats_links = []         # the day's links, for the statistics
         self._relations = {}           # account id → (when, my relationship to them)

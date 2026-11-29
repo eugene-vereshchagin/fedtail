@@ -1300,6 +1300,49 @@ class BrowseKeepTest(FreeBase):
         self.assertIn("129", got)
         self.assertEqual(len(got), 25)
 
+    def test_a_round_begun_before_a_reopening_doesnt_answer_it(self):
+        """29.11, CI: Federated opened while a round was fetching it — that round, with
+        nothing of the reopening's in it, took the "loading…" off, and the next one
+        (no longer an opening) kept the stale part: the lane opened on the old posts.
+        The round answers an opening only if none came after it began fetching."""
+        core, w = self.make([])
+        core.cfg["feed"]["page_size"] = 10
+        core.cfg["lanes"]["browse_keep"] = 25
+        core.cfg["feed"]["render_limit"] = 20
+        core._limits["federated"] = 200
+
+        def add(i, day):
+            st = status(f"{i:03d}", LOCAL)
+            st["created_at"] = f"2099-10-{day:02d}T{i // 60:02d}:{i % 60:02d}:00Z"
+            w.local.append(w.add(st))
+        for i in range(30):
+            add(i, 14)
+        core.connect().result()
+        core.set_active_lane("federated")
+        core.poll_once()
+        core.set_active_lane("home")
+        src = core.sources["federated"]
+        fetch, calls = src.fetch, []
+
+        def slow(*a, **k):  # the server answers what it had; meanwhile it is reopened
+            page = fetch(*a, **k)
+            if not calls:
+                calls.append(1)
+                for i in range(30, 130):
+                    add(i, 23)
+                core.set_active_lane("federated")
+            return page
+        core.set_active_lane("federated")  # opened: a round begins
+        from unittest import mock
+        with mock.patch.object(src, "fetch", slow):
+            core.poll_once()
+        self.assertTrue(core.lane_waiting("federated"))  # the reopening not answered yet
+        core.poll_once()  # the next round (poll_now) answers it
+        self.assertFalse(core.lane_waiting("federated"))
+        got = [i for i, _st in core.store.items("federated", 200)]
+        self.assertNotIn("029", got)  # the 14th's: gone past the hole
+        self.assertIn("129", got)
+
     def test_a_hole_kept_on_asking(self):
         core, _add = self._hole("keep")  # lanes.browse_hole = "keep": as it was
         core.set_active_lane("federated")

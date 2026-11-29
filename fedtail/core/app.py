@@ -1379,6 +1379,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         lane = self.lane_by_name.get(name)
         if lane is not None and lane.lazy:
             self._browse_waiting.add(lane.source)  # "loading…" till the server answers
+            self._browse_opened[lane.source] = self._browse_opened.get(lane.source, 0) + 1
             self.poll_now()
 
     @property
