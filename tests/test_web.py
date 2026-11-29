@@ -378,7 +378,8 @@ class WebTest(TmpDir):
             self.assertNotEqual(colors["field-off"], colors["field"], name)
         import re
         from pathlib import Path
-        css = (Path(__file__).resolve().parent.parent / "fedtail/data/web/app.css").read_text()
+        css = (Path(__file__).resolve().parent.parent / "fedtail/data/web/app.css").read_text(
+            "utf-8")
         # the page's own light and dark (system): their frames on their grounds
         for frame, ground in (("#888886", "#f3f3f0"), ("#888886", "#ffffff"),
                               ("#737473", "#151618"), ("#737473", "#1f2023")):
