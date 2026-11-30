@@ -32,7 +32,7 @@ from fedtail import __version__, deps  # noqa: E402
 HOMEPAGE = "https://github.com/eugene-vereshchagin/fedtail"
 SUMMARY = "Fediverse client for people who miss Point.im and Juick"
 # the interfaces whose toolkits are only recommended or suggested: not imported at build
-UNCHECKED = " ".join(f"-e 'fedtail.frontends.{ui}*'" for ui in ("qt", "gtk", "tui"))
+UNCHECKED = " ".join(f"-e 'fedtail.frontends.{ui}*'" for ui in ("qt", "gtk", "tui", "tv"))
 PACKAGER = "Eugene Vereshchagin <eugene-vereshchagin@users.noreply.github.com>"
 
 

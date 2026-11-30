@@ -61,7 +61,7 @@ def dress(screen):
     kind = type(screen).__name__
     if kind not in WIDTH or getattr(screen, "_tv_framed", False):
         return
-    from textual._compose import compose as run_compose
+    from .chrome import run_compose
     own = screen.compose
 
     def dressed():

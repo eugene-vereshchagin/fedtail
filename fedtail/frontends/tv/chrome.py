@@ -26,6 +26,17 @@ SINGLE = {"left": "┌", "right": "┐", "line": "─"}
 CLOSE = "[■]"
 
 
+def run_compose(node):
+    """node.compose() run as Textual runs it (its `with` blocks too): the widgets it
+    makes. Public since Textual 1.0 or so (textual.compose); before, only private —
+    Debian 13 has 2.1, CI the newest (8.x had no textual._compose: 30.11)."""
+    try:
+        from textual.compose import compose
+    except ImportError:
+        from textual._compose import compose
+    return compose(node)
+
+
 def hot(label):
     """A label with its letter marked by "&" ("&Файл") → (the text, the letter's index,
     or -1). No "&": the first letter; an "&" at the end: none."""

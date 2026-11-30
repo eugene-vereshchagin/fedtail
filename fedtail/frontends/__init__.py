@@ -30,9 +30,10 @@ FRONTENDS = {
 
 # the one-file build (PyInstaller) carries Qt, the terminal and the web page; GTK comes
 # from the system, and a binary can't take it
-FROZEN_HINT = ("The one-file build has the Qt window (--ui qt), the terminal (--ui tui) and\n"
-               "  the web page (--ui web). The GTK window needs the system's GTK 4: install\n"
-               "  the .deb package, or run fedtail from the source (python3 -m fedtail).")
+FROZEN_HINT = ("The one-file build has the Qt window (--ui qt), the terminal (--ui tui,\n"
+               "  --ui tv) and the web page (--ui web). The GTK window needs the system's\n"
+               "  GTK 4: install the .deb package, or run fedtail from the source\n"
+               "  (python3 -m fedtail).")
 
 
 def load(name):

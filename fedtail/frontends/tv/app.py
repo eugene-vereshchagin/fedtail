@@ -372,7 +372,7 @@ def frame(app, screen, number, beside=False):
     the status line. Textual composes it as before — only wrapped. beside: the window
     takes the room the lane's gives (#w-beside), the screen under it showing through the
     rest; else it covers the desk."""
-    from textual._compose import compose as run_compose
+    from .chrome import run_compose
     own = screen.compose
 
     def framed():
