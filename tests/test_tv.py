@@ -262,3 +262,41 @@ class TvTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             self.assertLessEqual(slot.region.bottom, 39)  # the status line's row is free
             title = app.screen.query_one("#title")
             self.assertEqual(title.region.y, slot.region.y + 1)  # under its window's top
+
+    async def test_file_write_is_a_new_post(self):
+        """File → Write opened the editor as a reply to the post under the cursor (its
+        author's handle in it): it ran the key w's action. It is ≡'s "Write" now; the
+        reply is Post → Reply in the editor (30.11)."""
+        from fedtail.frontends.tui.screens import ComposeScreen
+        from fedtail.frontends.tv.app import TvApp
+        from fedtail.frontends.tv.chrome import DropMenu, MenuBar
+        core, _w = self.world()
+        app = TvApp(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await self.started(app, pilot)
+            app.query_one("#posts").focus()
+            await pilot.press("j")  # a post under the cursor
+            bar = app.query_one(MenuBar)
+            await pilot.click(MenuBar, offset=(bar.spans()[0][0] + 1, 0))  # File
+            await self.wait(pilot, lambda: isinstance(app.screen, DropMenu))
+            await pilot.press("enter")  # its first item: Write
+            await self.wait(pilot, lambda: isinstance(app.screen, ComposeScreen))
+            self.assertIsNone(app.screen.reply_to)
+            self.assertEqual(app.screen.query_one("#c-text").text, "")
+            await pilot.press("escape")
+            await self.wait(pilot, lambda: not isinstance(app.screen, ComposeScreen))
+            while len(app.screen_stack) > 1:  # "discard?" asked: no draft is kept anyway
+                await pilot.press("escape")
+                await pilot.pause(0.1)
+            app.query_one("#posts").focus()
+            await pilot.click(MenuBar, offset=(bar.spans()[2][0] + 1, 0))  # Post
+            await self.wait(pilot, lambda: isinstance(app.screen, DropMenu))
+            label = "Reply in the editor"
+            self.assertIn(label, app.screen.labels())
+            from fedtail.frontends.tv.chrome import DropItem
+            lv = app.screen.query_one("ListView")
+            lv.index = next(i for i, r in enumerate(lv.children)
+                            if isinstance(r, DropItem) and label in r.label.replace("&", ""))
+            await pilot.press("enter")
+            await self.wait(pilot, lambda: isinstance(app.screen, ComposeScreen))
+            self.assertIsNotNone(app.screen.reply_to)

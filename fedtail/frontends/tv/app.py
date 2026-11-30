@@ -65,7 +65,8 @@ def menus(app):
               and it[1][1] not in ("help", "news", "about")]
     return [
         (_("menu_file"), [
-            act("✎ " + _("write"), "editor"), act(_("tv_line"), "new"),
+            # a new post, as ≡'s "Write" (the key w is a reply to the post under the cursor)
+            ("✎ " + _("write"), ("do", "editor"), ""), act(_("tv_line"), "new"),
             ("-"),
             (_("my_profile"), ("do", "my_profile"), ""),
             act(_("refresh"), "refresh"),
@@ -84,7 +85,7 @@ def menus(app):
         ]),
         (_("tv_menu_post"), [
             act(_("menu_thread"), "open"), act(_("reply"), "reply"),
-            act(_("tui_editor"), "editor"),
+            act(_("tv_reply_editor"), "editor"),
             ("-"),
             act(_("fav"), "fav"), act(_("boost"), "boost"), act(_("bookmark"), "bookmark"),
             ("-"),
