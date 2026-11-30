@@ -2,7 +2,7 @@
 
 [По-русски](/docs/ru/features.md)
 
-As of version **0.24.4 and what is done after it**. This is the full list of fedtail's features: what each one does,
+As of version **0.25.0**. This is the full list of fedtail's features: what each one does,
 what turns it on and off, since which version it's there, which API or protocol it stands on
 and how other clients do the same. The plans are here too, and what was turned down, with the
 reasons.
@@ -91,7 +91,7 @@ On the left, the lanes in groups: “Timelines” (from the widest down to your 
 | An empty live lane says why it's empty | has | 0.11.0 | — | `timelines/public` | only in fedtail |
 | Filtering a lane by media and boosts | has | 0.11.0 | `lanes.funnel_fill_pages` (kept until restart) | own | only in fedtail |
 | Repeated boosts don't bring an old post up again | has | 0.15.0 | `card.repeat_boosts` | own | only in fedtail (a Mastodon server drops a repeat only among the freshest posts) |
-| A boost of a post that came in another lane doesn't come again | has | next | `card.repeat_across_lanes` | own | only in fedtail |
+| A boost of a post that came in another lane doesn't come again | has | 0.25.0 | `card.repeat_across_lanes` | own | only in fedtail |
 | All / Posts only / New; Feed / Conversations | has | 0.3.0 | `lanes.posts_only`, `reading.remember_choices`, `[[lanes.custom]]`: `switches` | own | Phanpy — similar to “Conversations” |
 | Find in a lane | has | 0.2.0 | — | own, in the local database | only in fedtail |
 | Sending to a slow server without doubles | has | 0.16.0 | `post.send_timeout` | `Idempotency-Key`, `accounts/:id/statuses` | only in fedtail |
@@ -913,7 +913,7 @@ The core knows nothing about a GUI; interfaces are plugins. Which one to start �
 | Commands in a terminal | has | 0.9.0 | `[cli]`: `enabled`, `color`, `max_lines`, `tail_lanes` | tut (TUI), toot (CLI) |
 | Android: a phone and a tablet | partly | 0.19.0 | `[phone]`: `overview`, `layout`, `to_new`, `lane_strip` | Tusky, Fedilab, Moshidon |
 | A terminal interface (Textual) | has | 0.10.0 | `window.frontend = "tui"`, `[tui]`: `theme`, `lanes_width`, `show_context`, `pictures`, `picture_rows`, `viewer`, `video` | tut |
-| The terminal in Turbo Vision's clothes | has | next | `window.frontend = "tv"` (`--ui tv`), `[tv]`: `theme`, `beside`; `tui.theme`: `turbo`, `amiga` | — |
+| The terminal in Turbo Vision's clothes | has | 0.25.0 | `window.frontend = "tv"` (`--ui tv`), `[tv]`: `theme`, `beside`; `tui.theme`: `turbo`, `amiga` | — |
 | Web on localhost | has | 0.10.0 | `window.frontend = "web"`, `[web]`: `host`, `port`, `open_browser` | Phanpy, Elk — web clients |
 | The terminal — everything the windows have | partly | 0.19.0 | `window.frontend = "tui"`, `tui.sound` | — |
 | The web — everything the windows have | partly | 0.19.0 | `window.frontend = "web"` | — |

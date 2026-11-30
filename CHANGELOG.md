@@ -5,7 +5,7 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
-## What's next
+## 0.25.0 — 2026-11-30
 
 - **The terminal in Turbo Vision's clothes: `fedtail --ui tv`.** The same terminal
   interface dressed as Borland's programs of the nineties: a menu bar on top (F10,

@@ -2,7 +2,7 @@
 
 [English](/docs/en/features.md)
 
-Состояние на версию **0.24.4 и то, что сделано после неё**. Это полный перечень возможностей fedtail: что делает
+Состояние на версию **0.25.0**. Это полный перечень возможностей fedtail: что делает
 каждая, чем включается и выключается, с какой версии есть, на каком API или протоколе стоит и
 как то же самое сделано у других клиентов. Здесь же — планы и то, от чего отказались, с
 причинами.
@@ -94,7 +94,7 @@
 | Пустая живая лента объясняет, почему пуста | есть | 0.11.0 | — | `timelines/public` | только в fedtail |
 | Фильтр ленты по медиа и бустам | есть | 0.11.0 | `lanes.funnel_fill_pages` (держится до перезапуска) | своё | только в fedtail |
 | Повторные бусты не поднимают старый пост | есть | 0.15.0 | `card.repeat_boosts` | своё | только в fedtail (сервер Mastodon гасит повтор лишь среди свежих) |
-| Буст поста, уже пришедшего в другой ленте, не приходит снова | есть | дальше | `card.repeat_across_lanes` | своё | только в fedtail |
+| Буст поста, уже пришедшего в другой ленте, не приходит снова | есть | 0.25.0 | `card.repeat_across_lanes` | своё | только в fedtail |
 | Всё / Только посты / Новое; Лентой / Беседами | есть | 0.3.0 | `lanes.posts_only`, `reading.remember_choices`, `[[lanes.custom]]`: `switches` | своё | Phanpy — похоже на «Беседы» |
 | Поиск по ленте | есть | 0.2.0 | — | своё, по локальной базе | только в fedtail |
 | Отправка на медленный сервер без дублей | есть | 0.16.0 | `post.send_timeout` | `Idempotency-Key`, `accounts/:id/statuses` | только в fedtail |
@@ -916,7 +916,7 @@
 | Команды в терминале | есть | 0.9.0 | `[cli]`: `enabled`, `color`, `max_lines`, `tail_lanes` | tut (TUI), toot (CLI) |
 | Android: телефон и планшет | частично | 0.19.0 | `[phone]`: `overview`, `layout`, `to_new`, `lane_strip` | Tusky, Fedilab, Moshidon |
 | Терминальный интерфейс (Textual) | есть | 0.10.0 | `window.frontend = "tui"`, `[tui]`: `theme`, `lanes_width`, `show_context`, `pictures`, `picture_rows`, `viewer`, `video` | tut |
-| Терминал в духе Turbo Vision | есть | дальше | `window.frontend = "tv"` (`--ui tv`), `[tv]`: `theme`, `beside`; `tui.theme`: `turbo`, `amiga` | — |
+| Терминал в духе Turbo Vision | есть | 0.25.0 | `window.frontend = "tv"` (`--ui tv`), `[tv]`: `theme`, `beside`; `tui.theme`: `turbo`, `amiga` | — |
 | Веб на localhost | есть | 0.10.0 | `window.frontend = "web"`, `[web]`: `host`, `port`, `open_browser` | Phanpy, Elk — веб-клиенты |
 | Терминал — всё, что в окнах | частично | 0.19.0 | `window.frontend = "tui"`, `tui.sound` | — |
 | Веб — всё, что в окнах | частично | 0.19.0 | `window.frontend = "web"` | — |

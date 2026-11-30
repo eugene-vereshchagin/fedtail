@@ -1,8 +1,4 @@
-**What's next:**
+**0.25.0:**
 
 - A boost of a post that came in another lane doesn't come again
 - The terminal in Turbo Vision's clothes
-
-**0.24.4:**
-
-- A private message from a profile
