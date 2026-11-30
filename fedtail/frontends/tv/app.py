@@ -30,7 +30,7 @@ CSS = """
 .tv-over { background: $background 0%; }
 /* a window beside the lane's: on a screen of its own, nothing else on it but the menu
    bar and the status line — where it has no widget, the screen under it shows */
-.tv-beside-slot { dock: right; margin-right: 1; height: 1fr; }
+.tv-beside-slot { dock: right; margin: 1 1 0 0; }
 #tiles { height: 1fr; }
 #tiles > Pattern, .tv-tiles > Pattern { width: 1; }
 .tv-tiles { height: 1fr; }
@@ -165,10 +165,11 @@ class TvApp(FedtailApp):
         yield Footer()
 
     def on_mount(self):
-        super().on_mount()
+        # no super(): Textual calls FedtailApp.on_mount itself, after this one — called
+        # here too, it ran twice: every core event heard twice, the instance listened twice
         self.screen.add_class("tv-desk")
-        # the lanes' width is their window's (tui.lanes_width, its frame and shadow beside)
-        self.query_one("#lanes").styles.width = "1fr"
+        # the lanes' window: tui.lanes_width (FedtailApp gives #lanes that), its frame and
+        # its shadow beside
         self.query_one("#w-lanes-slot").styles.width = self.lanes_width + 4
         for i, (title, _items) in enumerate(self.menus_now()):
             letter = hot_key(title)
@@ -231,6 +232,11 @@ class TvApp(FedtailApp):
         room = self.size.width - (self.lanes_width + 4) - 1
         return max(20, room * self.beside // 100)
 
+    def beside_height(self):
+        """A docked window doesn't make room for the other docks: the menu bar's line
+        above and the status line below are kept for them by hand."""
+        return max(3, self.size.height - 2)
+
     def sync_beside(self):
         """The lane's window gives room while a window beside it is open."""
         if not self.screen_stack:
@@ -244,6 +250,7 @@ class TvApp(FedtailApp):
         for screen in self.screen_stack[1:]:
             for slot in screen.query(".tv-beside-slot"):
                 slot.styles.width = width
+                slot.styles.height = self.beside_height()
 
     def on_resize(self, _event):
         self.call_later(self.sync_beside)
@@ -380,6 +387,7 @@ def frame(app, screen, number, beside=False):
         if beside:  # docked at the right, as wide as the room the lane's window gave
             win.add_class("tv-beside-slot")
             win.styles.width = app.beside_width()
+            win.styles.height = app.beside_height()
             yield win
         else:
             with Horizontal(classes="tv-tiles"):

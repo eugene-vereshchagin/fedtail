@@ -226,3 +226,39 @@ class TvTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             box = app.screen.query_one(".tv-dialog-box")
             button = app.screen.query(TvButton).first()
             self.assertLess(button.region.bottom, box.region.bottom)
+
+    async def test_the_terminal_starts_once(self):
+        """TvApp's on_mount called FedtailApp's itself, and Textual called it again:
+        every core event was heard twice, the running copy listened twice (30.11)."""
+        from unittest import mock
+
+        from fedtail.frontends.tv.app import TvApp
+        core, _w = self.world()
+        app = TvApp(core)
+        instance = mock.Mock()
+        app._instance = instance
+        with mock.patch.object(app.core, "on", wraps=app.core.on) as on:  # the View
+            async with app.run_test(size=(120, 40)) as pilot:
+                await self.started(app, pilot)
+                instance.listen.assert_called_once()
+                heard = [c.args[0] for c in on.call_args_list]
+                self.assertEqual(heard.count("lanes_updated"), 1)
+
+    async def test_a_window_beside_keeps_off_the_menu_and_status_lines(self):
+        from fedtail.frontends.tui.app import ProfileScreen
+        from fedtail.frontends.tv.app import TvApp
+        from fedtail.frontends.tv.chrome import MenuBar, Slot
+        core, _w = self.world()
+        app = TvApp(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await self.started(app, pilot)
+            app.query_one("#posts").focus()
+            await pilot.press("p")
+            await self.wait(pilot, lambda: isinstance(app.screen, ProfileScreen))
+            await pilot.pause(0.2)
+            slot = app.screen.query_one(Slot)
+            bar = app.screen.query_one(MenuBar)
+            self.assertEqual(slot.region.y, bar.region.bottom)  # right under the menu bar
+            self.assertLessEqual(slot.region.bottom, 39)  # the status line's row is free
+            title = app.screen.query_one("#title")
+            self.assertEqual(title.region.y, slot.region.y + 1)  # under its window's top
