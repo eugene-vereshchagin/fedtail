@@ -1169,6 +1169,15 @@ class FedtailApp(App, PostsMixin):
                 Binding("colon", "command", ":", show=False),
                 Binding("escape", "escape", _("find_close"), show=False)])
 
+    async def _replace_screen(self, screen):
+        """A screen closed is taken down once it is built. Closed while it was still being
+        built (Esc as the editor opened, a dialog answered at once), its own on_mount
+        looked for what was gone and took the whole app down (30.11). The stack is
+        Textual's as ever (the screen leaves it at once); only its removal waits."""
+        if not screen.is_mounted:
+            await screen._mounted_event.wait()
+        return await super()._replace_screen(screen)
+
     def notify(self, message, *, timeout=None, **kw):
         """Textual's notify, its time times ui.message_percent (common/lane.message_seconds),
         as the windows' messages."""

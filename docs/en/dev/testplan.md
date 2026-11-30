@@ -24,7 +24,7 @@ your login with `--real`) are wiped after every run by themselves. Screenshots o
 | Level | With what | What it catches |
 |---|---|---|
 | Core, model, protocol | `tests/` (unittest) | the logic: lanes, read marks, threads, filters, commands, the config |
-| Windows on a fake server | `tests/test_qt_smoke.py`, `test_gtk_smoke.py`, `test_tui.py`, `test_web.py` | that a window builds, buttons and keys do their thing |
+| Windows on a fake server | `tests/test_qt_smoke.py`, `test_gtk_smoke.py`, `test_tui.py`, `test_web.py`; `test_tv.py` and `test_tv_as_tui.py` (every terminal test again on `--ui tv`) | that a window builds, buttons and keys do their thing |
 | By hand (GTK, Qt) | `tests/test_gtk_by_hand.py`, `tests/test_qt_by_hand.py` (xdotool under Xvfb, Qt on xcb; CI installs it) | what a person does, with the real pointer and keys: a file dragged from another window onto the editor's text, the input line, a lane and an edit; `#geo` typed and Tab; Ctrl+Enter, Ctrl+K — where a widget inside takes the event first (the smoke tests call the handlers themselves and never see it) |
 | The settings window | `tests/test_settings.py` (+ the Qt/GTK/TUI smoke tests) | the config edited by exactly one line, comments intact, .bak, refusal of a bad value; every option of the reference in the window in both languages; saving and "Default" through the `settings` place |
 | Coverage | `tools/coverage_lite.py` + `tools/covhook/` (in `--night`) | which lines of fedtail/ never ran during the whole night — by part and by file (`coverage/report.md`, `lines.json`). Every process of every step counts: tests, tours, the Qt and GTK windows they open, the web server. Nothing to install (sys.monitoring, Python 3.12+) |

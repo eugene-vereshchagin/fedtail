@@ -1,7 +1,8 @@
-"""Do the five interfaces *do* the same (the phone through its bridge)? The scenario of
-tests/scenario.py — open a lane, the ⋯ menu, like, boost, a thread, follow a thread,
-reply, a profile, follow someone, delete, the command line, read up to here, all read —
-through each interface's own way in (tests/drivers.py), held against what
+"""Do the five interfaces (and --ui tv, the terminal in other clothes) *do* the same
+(the phone through its bridge)? The scenario of tests/scenario.py — open a lane, the ⋯
+menu, like, boost, a thread, follow a thread, reply, a profile, follow someone, delete,
+the command line, read up to here, all read — through each interface's own way in
+(tests/drivers.py), held against what
 frontends/common says should happen; and whether each window has every place a link may
 ask for. Writes a table:
 
@@ -41,16 +42,17 @@ def main():
              "Each step through the interface's own way in, held against frontends/common "
              "(tests/scenario.py). ✓ — the same; ✗ — differs (below); · — not reached (the "
              "run broke before it); — — not run here.", ""]
-    names = ["web", "phone", "tui", "qt", "gtk"]
+    names = ["web", "phone", "tui", "tv", "qt", "gtk"]
     results, why_not = {}, {}
-    for d in [drivers.Web(), drivers.Phone()] + [getattr(drivers, k)() for k in ("Tui", "Qt", "Gtk")
-                                if getattr(drivers, k, None) is not None
-                                and getattr(drivers, k).can_run()]:
+    toolkits = ("Tui", "Tv", "Qt", "Gtk")
+    for d in [drivers.Web(), drivers.Phone()] + [getattr(drivers, k)() for k in toolkits
+                                                 if getattr(drivers, k, None) is not None
+                                                 and getattr(drivers, k).can_run()]:
         try:
             results[d.name] = scenario.compare(ref, scenario.run(d))
         except Exception:  # noqa: BLE001 — a driver that broke is a finding too
             results[d.name] = [("(run)", "", traceback.format_exc(limit=6))]
-    for k in ("Tui", "Qt", "Gtk"):
+    for k in ("Tui", "Tv", "Qt", "Gtk"):
         cls = getattr(drivers, k, None)
         if cls is None:
             why_not[k.lower()] = "no driver yet"

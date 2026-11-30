@@ -38,7 +38,17 @@ programs of the nineties: the same fedtail, dressed so.
 The tv interface is the terminal interface: the same app, the same actions, only drawn
 otherwise. So it has no column of its own in `docs/src/parity.toml`: what the terminal has,
 tv has. A function added to tv alone (none so far — the menus only reach what the keys
-do) would get its line there, as for any interface.
+do) would get its line there, as for any interface. tv is held against the terminal only,
+never against the Qt and GTK windows: it is a terminal interface, and what the terminal
+lacks next to the windows it lacks too — full parity with them isn't the aim.
+
+How that is checked: `tests/test_tv_as_tui.py` runs every test of the terminal once more
+with `TvApp` in `FedtailApp`'s place (what only the terminal's layout makes true is skipped
+there, with the reason); `tests/drivers.py`'s `Tv` drives the shared scenario
+(`tools/behaviour.py`, `tests/test_behaviour.py`) as the terminal's driver does, with the
+same keys. The first such run (30.11) found two bugs of tv's own — its start ran twice
+(every core event heard twice), a window beside the lane lay over the menu bar — and one of
+the terminal's (a screen closed while it was being built took the app down).
 
 ## Order (in batches)
 

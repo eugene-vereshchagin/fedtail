@@ -24,6 +24,10 @@
   or boosted, is not shown and makes no news (`feed.repeat_across_lanes = false`, the
   default; `true` — as before). The very same boost in home and a list at once is no
   repeat; a boost of yours always shows.
+- **The terminal no longer falls over when a screen is closed as it opens.** Esc right
+  as the editor came up (or a dialog answered at once) took the screen down while it was
+  still being built; its own start then looked for what was gone, and the whole terminal
+  fell. Now the screen leaves at once and is taken down once it is built.
 
 ## 0.24.4 — 2026-11-29
 

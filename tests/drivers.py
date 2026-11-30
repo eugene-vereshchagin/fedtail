@@ -621,12 +621,17 @@ class Tui(Driver):
         self.loop.call_soon_threadsafe(begin)
         ready.result(60)
 
+    @staticmethod
+    def app_class():
+        from fedtail.frontends.tui.app import FedtailApp
+        return FedtailApp
+
     async def _main(self, ready):
         import asyncio
 
-        from fedtail.frontends.tui.app import FedtailApp, LaneItem
+        from fedtail.frontends.tui.app import LaneItem
         self.queue = asyncio.Queue()
-        self.app = FedtailApp(self.core)
+        self.app = self.app_class()(self.core)
         try:
             async with self.app.run_test(size=(140, 50)) as pilot:
                 self.pilot = pilot
@@ -994,6 +999,17 @@ class Tui(Driver):
             await self.pilot.press("x")
             await self.pilot.pause(0.3)
         self.run(go())
+
+
+class Tv(Tui):
+    """--ui tv: the terminal's app in Turbo Vision's clothes, driven by the same keys —
+    it has to do just what the terminal does."""
+    name = "tv"
+
+    @staticmethod
+    def app_class():
+        from fedtail.frontends.tv.app import TvApp
+        return TvApp
 
 
 # ---- the Qt window: its link handler, its cards, its editor, offscreen ----------------

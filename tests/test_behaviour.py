@@ -84,7 +84,8 @@ def host_gaps():
 def available():
     """The drivers this machine can run (a toolkit missing: its driver is left out)."""
     got = [drivers.Web(), drivers.Phone()]  # the phone: its bridge, plain Python
-    for make in (getattr(drivers, "Tui", None), getattr(drivers, "Qt", None),
+    for make in (getattr(drivers, "Tui", None), getattr(drivers, "Tv", None),
+                 getattr(drivers, "Qt", None),
                  getattr(drivers, "Gtk", None)):
         if make is not None and make.can_run():
             got.append(make())

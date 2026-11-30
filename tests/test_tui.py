@@ -54,6 +54,26 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
                 await self.wait(pilot, lambda: any(isinstance(i, LaneItem)
                                                    for i in app.query_one("#lanes").children))
 
+    async def test_a_screen_closed_while_it_is_built(self):
+        """Esc as the editor opened: its on_mount looked for its text box, gone with the
+        closing screen, and the whole terminal fell over (30.11); now the closing waits
+        for the building to end."""
+        import asyncio
+
+        from fedtail.frontends.tui.app import FedtailApp
+        from fedtail.frontends.tui.screens import ComposeScreen
+        core, _w = self.make()
+        app = FedtailApp(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause(0.3)
+            for _ in range(5):
+                app.push_screen(ComposeScreen())
+                await asyncio.sleep(0)  # not built yet
+                app.pop_screen()
+                await pilot.pause(0.05)
+            await self.wait(pilot, lambda: len(app.screen_stack) == 1)
+        self.assertIsNone(app._exception)
+
     async def test_a_lane_is_read_as_it_opens(self):
         """read.mark_read = "on_open": the windows, the page and the phone read a lane as
         it opens; the terminal read only while scrolling (21.11)."""
