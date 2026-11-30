@@ -7,6 +7,15 @@
 
 ## What's next
 
+- **The terminal in Turbo Vision's clothes: `fedtail --ui tv`.** The same terminal
+  interface dressed as Borland's programs of the nineties: a menu bar on top (F10,
+  Alt+letter, the mouse), a grey desk, the lanes and the lane side by side in double
+  frames with their shadows, a thread or a profile as a third window beside them
+  (`tv.beside`), a place or the editor as a window over them with [■] to close it, the
+  questions and menus as grey dialogs with buttons, the status line with the keys. Windows are tiled: F6 — the
+  next one, Alt+1…9 — window N, F5 — over the whole desk. Every key, switch and place is
+  `--ui tui`'s. Two themes of fedtail's own, `turbo` and `amiga` (AmigaOS / AROS grey),
+  for it (`tv.theme`) and for the plain terminal too (`tui.theme`).
 - **A post comes once for all the lanes, not once in each.** A boost was a repeat only
   within its own lane: a post of someone followed came into home and then again into a
   list of bots with their boosts, and what one bot boosted came again with the second's

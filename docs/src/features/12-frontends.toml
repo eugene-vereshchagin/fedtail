@@ -66,6 +66,21 @@ details.ru = "Слева ленты, справа посты, внизу ком�
 details.en = "Lanes on the left, posts on the right, the command line at the bottom. The same keys, `x` — the lane is read, `:` — the command line. Lanes — `[` / `]`, digits `1`…`9`, `h` — into the lane list (`j` / `k` there), `l` — back to the posts, Tab — to and fro. “Activity” and “Follow requests” have rows of their own (in requests `a` — accept, `d` — reject). Pictures — the first one small right in the lane (`tui.pictures`, `tui.picture_rows`), `v` — all of them full screen, ← / → between them, `o` — the original in the browser; needs Pillow (`python3-pil`). Since 0.19 real ones (sixel in Konsole, WezTerm, foot; the kitty protocol in kitty) through `textual-image` (fedtail carries it: Debian has none), otherwise chafa's symbols or half blocks in any true colour terminal; with `chafa`, `timg` or kitty's `icat` there, `v` hands the picture to them, the interface stepping aside until Enter (`tui.viewer`). Video and gifs play in `mpv` (since 0.19): right in the terminal, a console player (space, arrows, `q` back), when the terminal shows pictures (sixel in Konsole, kitty), else in a window of their own on a desktop or as coloured text; no mpv — the browser (`tui.video`). Works over ssh. Needs `python3-textual`."
 
 [[feature]]
+id = "tv"
+status = "has"
+android = "na"
+android_note.ru = "на телефоне не нужно"
+android_note.en = "not a phone thing"
+since = "next"
+name.ru = "Терминал в духе Turbo Vision"
+name.en = "The terminal in Turbo Vision's clothes"
+config = "`window.frontend = \"tv\"` (`--ui tv`), `[tv]`: `theme`, `beside`; `tui.theme`: `turbo`, `amiga`"
+others = "—"
+clients = []
+details.ru = "Тот же терминальный интерфейс, одетый как программы Borland девяностых: строка меню сверху (F10, Alt+буква, мышь; ← → — соседнее меню, буква — пункт), серый стол, окна рядом в двойных рамках с тенью — «Ленты» (1) и открытая лента (2), тред и профиль — третьим окном справа (`tv.beside` — сколько места ленты они берут, 0 — поверх всего; клик по ленте или Alt+2 — назад), места и редактор — окном поверх с [■], чтобы закрыть; вопросы, строки и меню ≡ / ⋯ — серыми диалогами с тенью и кнопками; строка статуса внизу — клавиши окна. Окна плиткой, не свободные: F6 — следующее, Alt+1…9 — окно N, F5 — распахнуть на весь стол. Все клавиши, настройки `[tui]`, места и команды — те же, что в `--ui tui`. Цвета — `tv.theme`: `turbo` (синие окна на сером, бирюзовый выбор) или `amiga` (серые окна AmigaOS / AROS на синем); Окно → turbo / amiga — примерить. Обе темы есть и в обычном терминале (`tui.theme`)."
+details.en = "The same terminal interface dressed as Borland's programs of the nineties: a menu bar on top (F10, Alt+letter, the mouse; ← → — the menu beside, a letter — its item), a grey desk, windows side by side in double frames with their shadows — “Lanes” (1) and the open lane (2), a thread or a profile as a third window at the right (`tv.beside` — how much of the lane's room it takes, 0 — over everything; a click on the lane or Alt+2 — back), a place or the editor as a window over them with [■] to close it; questions, lines to type and the ≡ / ⋯ menus as grey dialogs with a shadow and buttons; the status line at the bottom — the window's keys. Windows are tiled, not free: F6 — the next one, Alt+1…9 — window N, F5 — over the whole desk. Every key, `[tui]` switch, place and command is `--ui tui`'s. Colours — `tv.theme`: `turbo` (blue windows on grey, a cyan choice) or `amiga` (AmigaOS / AROS grey windows on blue); Window → turbo / amiga tries one. Both themes are in the plain terminal too (`tui.theme`)."
+
+[[feature]]
 id = "web"
 status = "has"
 android = "na"

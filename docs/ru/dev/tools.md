@@ -20,7 +20,7 @@
 |---|---|---|
 | `qt_tour.py` | окно Qt на фейковом сервере: каждая тема, каждое меню с описью, каждый диалог, окно настроек, размеры окна, утечки виджетов | `python3 tools/qt_tour.py OUT --native` |
 | `gtk_screenshots.py` | окно GTK с выдуманными данными: каждая тема светлая и тёмная, HiDPI, размеры настоящих экранов | `xvfb-run -a python3 tools/gtk_screenshots.py OUT system point` |
-| `tui_check.py` | интерфейс в терминале (Textual) без экрана: каждая лента, экран и клавиша; снимки в SVG | `python3 tools/tui_check.py OUT` |
+| `tui_check.py` | интерфейс в терминале (Textual) без экрана: каждая лента, экран и клавиша; снимки в SVG; `--ui tv` — интерфейс в духе Turbo Vision: его меню, окна рядом, диалоги | `python3 tools/tui_check.py OUT [--ui tv]` |
 | `web_check.py` | веб-страница в Chromium (Playwright): ленты, меню, редактор, просмотрщик, ширина телефона, ошибки JS | `python3 tools/web_check.py OUT` |
 | `vendor.py` | пакеты в комплекте fedtail (`fedtail/_vendor/`, textual-image): нет ли новее на PyPI (`--check`, задача CI `vendored`); принести новую, сверив контрольную сумму (`--update`) | `python3 tools/vendor.py --check` |
 | `screenshots.py` | настоящее окно Qt с выдуманными данными, PNG на тему (CI публикует их в ветке `screenshots`) | `QT_QPA_PLATFORM=offscreen python3 tools/screenshots.py OUT` |

@@ -29,7 +29,7 @@ def run(core, instance, argv):
     return code
 
 
-def relaunch(name, instance=None):
+def relaunch(name, instance=None, ui="tui"):
     """Another account (Accounts → Open, a login done, a logout): fedtail started anew
     with that profile, in this same terminal — the process replaced, not a second one
     beside it. A whole new start rather than a core swapped in place: every screen,
@@ -38,7 +38,7 @@ def relaunch(name, instance=None):
     own). The terminal is the user's again by now (Textual has given it back)."""
     from ...core import profiles
     argv, cwd = profiles.command(name)
-    argv = argv + ["--ui", "tui"] + list(profiles.RUN_FLAGS)
+    argv = argv + ["--ui", ui] + list(profiles.RUN_FLAGS)
     if instance is not None:
         instance.close()  # this profile's lock: free before the process is replaced
     log.info("tui: switching to profile %s: %s", name, argv)

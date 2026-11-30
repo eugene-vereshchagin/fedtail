@@ -348,7 +348,8 @@ def at_start(frontend, err=None, quiet=False):
     err = err or sys.stderr
     if os.environ.get("FEDTAIL_NO_DEPCHECK") or getattr(sys, "frozen", False):
         return True  # the one-file build carries its own pieces
-    groups = ("core", frontend) if frontend in GROUPS else ("core",)
+    group = "tui" if frontend == "tv" else frontend  # the same Textual app
+    groups = ("core", group) if group in GROUPS else ("core",)
     lost = [n for n in NEEDS if n.group in groups and n.level == "need" and not n.check()]
     if lost and quiet:
         return False
@@ -366,7 +367,7 @@ def at_start(frontend, err=None, quiet=False):
         print("fedtail: " + pyside_warning(), file=err)
     # the nice-to-haves of the chosen interface only: GTK's are checked in a child
     # process, too slow for every start — `fedtail --check` tells them
-    soft = [n for n in NEEDS if n.group == frontend and n.level == "want" and
+    soft = [n for n in NEEDS if n.group == group and n.level == "want" and
             n.group != "gtk" and not n.check()]
     if soft and _say_soft_once(soft):
         print("fedtail: " + _("deps_soft", what=", ".join(n.key for n in soft)) + " — "

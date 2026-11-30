@@ -277,7 +277,8 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Commands in a terminal | ✓ |   |   |   |   |   |   |   |   |   |   | ✓ |   |   |
 | Android: a phone and a tablet | ◐ |   | ✓ |   |   |   |   |   | ✓ |   |   |   |   |   |
 | A terminal interface (Textual) | ✓ |   |   |   |   |   |   |   |   |   |   | ✓ |   |   |
+| The terminal in Turbo Vision's clothes | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **78** features of the 216 compared.
+Only in fedtail — **79** features of the 217 compared.

@@ -157,7 +157,13 @@ fedtail/
     tui/             the terminal interface (Textual): model.py — posts as lines and the
                      command line, no Textual (tested alone); app.py — the screens;
                      host.py — what links and profile buttons ask (common/links.py);
-                     screens.py — a question, a menu, a place, the editor
+                     screens.py — a question, a menu, a place, the editor;
+                     themes.py — fedtail's Textual themes turbo and amiga (tui.theme,
+                     tv.theme)
+    tv/              the terminal in Turbo Vision's clothes (`--ui tv`, docs/en/dev/tv.md):
+                     app.py — TvApp, the terminal's app with another layout, the menus;
+                     chrome.py — the desk, frames, shadows, the menu bar, a dropped menu,
+                     buttons; dialogs.py — the terminal's dialogs dressed so
     cli.py           terminal commands (lanes/show/tail/post/read): plain stdout,
                      no Qt, no single-instance lock; `fedtail COMMAND …`
     notifytext.py    what a desktop notification says (no Qt, tested)

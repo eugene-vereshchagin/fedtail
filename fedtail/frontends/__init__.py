@@ -16,6 +16,10 @@ FRONTENDS = {
             "The terminal interface needs Textual.\n"
             "  Debian 13:  sudo apt install python3-textual\n"
             "  elsewhere:  pip install 'textual>=0.86'"),
+    "tv": ("fedtail.frontends.tv",
+           "The Turbo Vision-like interface needs Textual.\n"
+           "  Debian 13:  sudo apt install python3-textual\n"
+           "  elsewhere:  pip install 'textual>=0.86'"),
     "web": ("fedtail.frontends.web", ""),
     "gtk": ("fedtail.frontends.gtk",
             "The GTK interface needs PyGObject and GTK 4.\n"

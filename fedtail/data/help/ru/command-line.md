@@ -37,6 +37,7 @@ fedtail post --reply a3f "текст"  # ответ
 fedtail read replies              # отметить ленту прочитанной
 ```
 
-`fedtail --ui tui` — весь интерфейс в терминале, `fedtail --ui web` — во вкладке браузера.
+`fedtail --ui tui` — весь интерфейс в терминале, `fedtail --ui tv` — он же в одежде Turbo Vision
+(строка меню, F10; окна в рамках), `fedtail --ui web` — во вкладке браузера.
 
 Подробно → [Интерфейсы](ref/features.md#интерфейсы) · [настройки терминала](ref/config.md#16-в-терминале)

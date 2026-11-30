@@ -57,7 +57,7 @@
 #  13. Sync ........................ [sync]
 #  14. The server .................. [server] [updates]
 #  15. Database and logs ........... [storage] [debug]
-#  16. In a terminal ............... [cli] [tui]
+#  16. In a terminal ........... [cli] [tui] [tv]
 #  17. In a browser ................ [web]
 #  18. On a phone and a tablet ..... [phone]
 
@@ -1253,7 +1253,8 @@ text_markup = true
 # (when started in one), else the browser; "qt" — a Qt window; "tui" — in a terminal (needs Textual: python3-textual or
 # pip install textual), the same as `fedtail --ui tui`; "web" — in a browser (`--ui web`);
 # "gtk" — a GTK 4 window for GNOME and other GTK desktops (python3-gi gir1.2-gtk-4.0;
-# `--ui gtk`).
+# `--ui gtk`); "tv" — the terminal dressed as Turbo Vision: menus, windows in frames
+# (`--ui tv`, see [tv]).
 frontend = "auto"
 
 # The program is started while it runs already, but that copy's window hasn't answered for
@@ -2796,7 +2797,8 @@ tail_lanes = []
 
 [tui]
 # The Textual theme: "" — its usual one; or a name: "textual-light", "nord", "gruvbox", "dracula",
-# "tokyo-night", "monokai", "solarized-light" and others (Ctrl+P → Change theme — to look).
+# "tokyo-night", "monokai", "solarized-light" and others (Ctrl+P → Change theme — to look);
+# fedtail's own: "turbo" (Turbo Vision's blue and cyan) and "amiga" (AmigaOS / AROS grey).
 theme = ""
 
 # Sounds (sound.*) in the terminal: "bell" — the terminal's beep (reaches you over ssh too);
@@ -2839,6 +2841,24 @@ video = "auto"
 # lane_step(1)…), then "=" and the keys as in [keys]. For example:
 #   keys = ["quit = Ctrl+Q", "new = n Ctrl+N"]
 keys = []
+
+# `fedtail --ui tv` (or window.frontend = "tv"): the same terminal interface dressed as
+# Turbo Vision — a menu bar on top (F10, Alt+letter, the mouse), windows side by side in
+# double frames with their shadows on a grey desk, a status line with the keys. Every key
+# and switch of [tui] above holds there too. F6 — the next window, Alt+1…9 — window N,
+# F5 — the active window over the whole desk and back.
+
+[tv]
+# Its colours: "turbo" — Borland's blue windows on a grey desk; "amiga" — AmigaOS / AROS,
+# grey windows on a blue desk; or any Textual theme (tui.theme lists them) with the frames
+# of "turbo". Window → turbo / amiga tries one for this run. tui.theme takes "turbo" and
+# "amiga" too.
+theme = "turbo"
+
+# A thread or a profile opens as a window beside the lane's, taking this many per cent of
+# the lane's room (the lanes' window stays as it is); 0 — over the whole desk instead.
+# A click on the lane, Alt+1 or Alt+2 — back to the lanes and the lane, the thread closed.
+beside = 55
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════

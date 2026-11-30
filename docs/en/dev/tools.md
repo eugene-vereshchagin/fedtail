@@ -20,7 +20,7 @@ says more (`python3 tools/NAME.py --help` where it has switches). A test checks 
 |---|---|---|
 | `qt_tour.py` | the Qt window on a fake server: every theme, every menu with its inventory, every dialog, the settings window, window sizes, widget leaks | `python3 tools/qt_tour.py OUT --native` |
 | `gtk_screenshots.py` | the GTK window with made-up data: every theme light and dark, HiDPI, real screen sizes | `xvfb-run -a python3 tools/gtk_screenshots.py OUT system point` |
-| `tui_check.py` | the terminal interface (Textual), headless: every lane, screen and key; SVG shots | `python3 tools/tui_check.py OUT` |
+| `tui_check.py` | the terminal interface (Textual), headless: every lane, screen and key; SVG shots; `--ui tv` — the Turbo Vision-like one: its menus, the windows beside, the dialogs | `python3 tools/tui_check.py OUT [--ui tv]` |
 | `web_check.py` | the web page in Chromium (Playwright): lanes, menus, the editor, the viewer, a phone's width, JS errors | `python3 tools/web_check.py OUT` |
 | `vendor.py` | the packages fedtail carries (`fedtail/_vendor/`, textual-image): a newer version on PyPI? (`--check`, CI's `vendored`); brought in, its checksum checked (`--update`) | `python3 tools/vendor.py --check` |
 | `screenshots.py` | the real Qt window with made-up data, a PNG per theme (CI publishes them on the `screenshots` branch) | `QT_QPA_PLATFORM=offscreen python3 tools/screenshots.py OUT` |

@@ -61,7 +61,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 - [13. Sync](#13-sync) — `[sync]`
 - [14. The server](#14-the-server) — `[server]`, `[updates]`
 - [15. Database and logs](#15-database-and-logs) — `[storage]`, `[debug]`
-- [16. In a terminal](#16-in-a-terminal) — `[cli]`, `[tui]`
+- [16. In a terminal](#16-in-a-terminal) — `[cli]`, `[tui]`, `[tv]`
 - [17. In a browser](#17-in-a-browser) — `[web]`
 - [18. On a phone and a tablet](#18-on-a-phone-and-a-tablet) — `[phone]`
 
@@ -141,7 +141,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 
 | Key | Default | What it does |
 |---|---|---|
-| `window.frontend` | `"auto"` | The interface: "auto" — the window that is installed: Qt, else GTK, else the terminal (when started in one), else the browser; "qt" — a Qt window; "tui" — in a terminal (needs Textual: python3-textual or pip install textual), the same as `fedtail --ui tui`; "web" — in a browser (`--ui web`); "gtk" — a GTK 4 window for GNOME and other GTK desktops (python3-gi gir1.2-gtk-4.0; `--ui gtk`). |
+| `window.frontend` | `"auto"` | The interface: "auto" — the window that is installed: Qt, else GTK, else the terminal (when started in one), else the browser; "qt" — a Qt window; "tui" — in a terminal (needs Textual: python3-textual or pip install textual), the same as `fedtail --ui tui`; "web" — in a browser (`--ui web`); "gtk" — a GTK 4 window for GNOME and other GTK desktops (python3-gi gir1.2-gtk-4.0; `--ui gtk`); "tv" — the terminal dressed as Turbo Vision: menus, windows in frames (`--ui tv`, see [tv]). |
 | `window.hung_copy_seconds` | `20` | The program is started while it runs already, but that copy's window hasn't answered for this many seconds (hung): the running copy is ended (asked to quit, then made to) and this one starts in its place. 0 — never: the hung one stays, nothing opens. |
 | `window.ctrl_c_force` | `true` | Ctrl+C in the terminal and the program still there 3 seconds later (hung): it says so, and one more Ctrl+C ends it by force (the threads' stacks into stacks.log first). A hung window doesn't hear Ctrl+C itself — a tiny process beside it does. false — none. |
 | `window.layout` | `"single"` | How the window opens:<br>"single" — one window: the lanes on the left, one lane on the right (or several side by side, in columns — open_columns below, and the ❯ button at the top left);<br>"split" — as in QIP, Psi or the Mail.ru Agent: the lanes in a narrow roster window (what's new in each, a line of the newest post and its author's face), and the messages window, without the sidebar, an input line at its bottom; a double click on a roster item opens it, closing its last tab closes it. Closing the roster closes fedtail (to the tray with close_to_tray). |
@@ -570,7 +570,7 @@ The interface in a terminal — `fedtail --ui tui` (or window.frontend = "tui"):
 
 | Key | Default | What it does |
 |---|---|---|
-| `tui.theme` | `""` | The Textual theme: "" — its usual one; or a name: "textual-light", "nord", "gruvbox", "dracula", "tokyo-night", "monokai", "solarized-light" and others (Ctrl+P → Change theme — to look). |
+| `tui.theme` | `""` | The Textual theme: "" — its usual one; or a name: "textual-light", "nord", "gruvbox", "dracula", "tokyo-night", "monokai", "solarized-light" and others (Ctrl+P → Change theme — to look); fedtail's own: "turbo" (Turbo Vision's blue and cyan) and "amiga" (AmigaOS / AROS grey). |
 | `tui.sound` | `"bell"` | Sounds (sound.*) in the terminal: "bell" — the terminal's beep (reaches you over ssh too); "scheme" — the sounds of the appearance.theme theme, played by this computer; "off" — silence. |
 | `tui.lanes_width` | `26` | The width of the lanes column, in characters. |
 | `tui.show_context` | `true` | Over a reply — a line "↳ @who: the start of what it answers". false — without it. |
@@ -579,6 +579,15 @@ The interface in a terminal — `fedtail --ui tui` (or window.frontend = "tui"):
 | `tui.viewer` | `"auto"` | v on a post with pictures: "auto" — shown by chafa, timg or kitty's icat when one of them is installed (the interface steps aside, Enter brings it back): real size and colours in Konsole, kitty, WezTerm and the rest; without them — in the interface itself. "app" — always in the interface. |
 | `tui.video` | `"auto"` | Video and gifs (v on a post with a video, Enter on it among the pictures) play in mpv: "auto" — right in the terminal, a console player (space, arrows, q back), when the terminal shows real pictures (sixel in Konsole, kitty), else in a window of its own on a desktop, else as coloured text; "window" — always a window; "terminal" — always in the terminal; "browser" — open in the browser. No mpv — the browser, and it says so. |
 | `tui.keys` | `[]` | The terminal's own keys by their names — any of them, beside what [keys] gives the posts' keys (j, k, r, f, b, m, ], [, - follow [keys] here too): a name is what the key does, as `fedtail --keys` lists them (quit, new, command, refresh, post_menu, lane_step(1)…), then "=" and the keys as in [keys]. For example:<br>keys = ["quit = Ctrl+Q", "new = n Ctrl+N"] |
+
+### `[tv]`
+
+`fedtail --ui tv` (or window.frontend = "tv"): the same terminal interface dressed as Turbo Vision — a menu bar on top (F10, Alt+letter, the mouse), windows side by side in double frames with their shadows on a grey desk, a status line with the keys. Every key and switch of [tui] above holds there too. F6 — the next window, Alt+1…9 — window N, F5 — the active window over the whole desk and back.
+
+| Key | Default | What it does |
+|---|---|---|
+| `tv.theme` | `"turbo"` | Its colours: "turbo" — Borland's blue windows on a grey desk; "amiga" — AmigaOS / AROS, grey windows on a blue desk; or any Textual theme (tui.theme lists them) with the frames of "turbo". Window → turbo / amiga tries one for this run. tui.theme takes "turbo" and "amiga" too. |
+| `tv.beside` | `55` | A thread or a profile opens as a window beside the lane's, taking this many per cent of the lane's room (the lanes' window stays as it is); 0 — over the whole desk instead. A click on the lane, Alt+1 or Alt+2 — back to the lanes and the lane, the thread closed. |
 
 ## 17. In a browser
 

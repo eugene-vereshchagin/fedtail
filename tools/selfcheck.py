@@ -535,6 +535,9 @@ def main():
                 d = out / "tui"
                 run.step("tui", ["tools/tui_check.py", str(d)], timeout=900, folder=d,
                          note="" if pil else "no Pillow: no pictures in the terminal")
+                d = out / "tv"  # the same app in Turbo Vision's clothes: its own walk too
+                run.step("tv", ["tools/tui_check.py", str(d), "--ui", "tv"], timeout=900,
+                         folder=d, note="--ui tv")
             else:
                 run.skip("tui", "no Textual (pip install textual)")
         if "web" in only:

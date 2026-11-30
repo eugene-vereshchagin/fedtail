@@ -409,6 +409,10 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "video": "auto",
         "keys": [],  # the terminal's own keys by their names: ["quit = Ctrl+Q"]
     },
+    "tv": {
+        "theme": "turbo",
+        "beside": 55,  # % of the lane's room a thread or a profile takes beside it; 0: over
+    },
     "web": {
         "host": "127.0.0.1",
         "port": 8765,
@@ -495,7 +499,7 @@ CHOICES = {
     ("feed", "quotes"): {'card', 'link', 'off'},
     ("feed", "link_cards"): {'text', 'off', 'full'},
     ("account", "markdown"): {"auto", "on", "off"},
-    ("ui", "frontend"): {"auto", "qt", "tui", "web", "gtk"},
+    ("ui", "frontend"): {"auto", "qt", "tui", "tv", "web", "gtk"},
     ("ui", "adwaita"): {"auto", "on", "off"},
     ("ui", "accessibility"): {"auto", "on", "off"},
     ("ui", "gtk_headerbar"): {"auto", "on", "off"},
@@ -597,6 +601,7 @@ MINIMUM = {
     ("poll", "slow_minutes"): 0,
     ("subs", "interval_minutes"): 1,
     ("tui", "picture_rows"): 2,
+    ("tv", "beside"): 0,
     ("lists", "refresh_minutes"): 1,
     ("debug", "log_mb"): 1,
     ("ui", "image_cache_mb"): 16,
@@ -757,6 +762,7 @@ FILE_LAYOUT = (
     ("cli", _keys("cli", "enabled color max_lines tail_lanes")),
     ("tui", _keys("tui", "theme sound lanes_width show_context pictures picture_rows viewer "
                          "video keys")),
+    ("tv", _keys("tv", "theme beside")),
     ("web", _keys("web", "host port open_browser login_days keys")),
     ("phone", _keys("phone", "overview layout to_new hold_text free_memory lane_strip push "
                              "stream")),

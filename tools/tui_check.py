@@ -4,9 +4,12 @@ line, every key of the bindings — a screenshot (SVG, open it in a browser) of 
 whether the pictures in the lane were drawn; which terminal graphics, picture viewer and
 mpv this machine has (notes.txt, "media —"). What went wrong goes to errors.txt.
 
-    python3 tools/tui_check.py OUT_DIR [--real[=PROFILE]]
+    python3 tools/tui_check.py OUT_DIR [--real[=PROFILE]] [--ui tv]
 
---real: your own account, read-only, instead of the fake server (tools/real.py)."""
+--real: your own account, read-only, instead of the fake server (tools/real.py).
+--ui tv: the same walk through the Turbo Vision-like interface (it is the terminal's app
+in other clothes), then its own: every menu of the bar, a thread and a profile beside the
+lane, the dialogs with their buttons, the amiga theme."""
 
 from __future__ import annotations
 
@@ -29,6 +32,8 @@ os.environ["XDG_CONFIG_HOME"] = str(Path(_tmp) / "config")
 os.environ["XDG_DATA_HOME"] = str(Path(_tmp) / "data")
 
 ERRORS, NOTES = [], []
+TV = "--ui=tv" in sys.argv or any(a == "--ui" and b == "tv"
+                                  for a, b in zip(sys.argv, sys.argv[1:], strict=False))
 
 
 def png(w, h, rgb):
@@ -99,7 +104,11 @@ async def walk(out):
     NOTES.append("pictures: a sample drawn, "
                  + ("by chafa" if sample is not None and "▀" not in sample.plain
                     else "in half blocks" if sample is not None else "not at all"))
-    app = FedtailApp(core)
+    if TV:
+        from fedtail.frontends.tv.app import TvApp
+        app = TvApp(core)
+    else:
+        app = FedtailApp(core)
 
     def fake_bytes(url, **_kw):  # the pictures: made here, no network (elsewhere=…: the
         # author's copy, asked since 12.11 — the walk died on it ever since)
@@ -213,6 +222,8 @@ async def walk(out):
                 shot(f"09-place-{name}-{i + 1}")
             await pilot.press("escape")
             await pilot.pause(0.2)
+        if TV:
+            await tv_walk(app, pilot, wait, shot)
         await parity_walk(app, pilot, wait, shot)
         # every key the main screen offers: none may raise
         for b in app.BINDINGS:
@@ -230,6 +241,60 @@ async def walk(out):
         shot("06-after-keys")
         await pilot.press("q")
     core.shutdown()
+
+
+async def tv_walk(app, pilot, wait, shot):
+    """--ui tv's own: the menu bar's menus, the windows beside the lane, the dialogs."""
+    from fedtail.frontends.tui.app import ProfileScreen, ThreadScreen
+    from fedtail.frontends.tui.screens import AskScreen, ConfirmScreen
+    from fedtail.frontends.tv.chrome import DropMenu, TvButton
+
+    async def back():
+        while app.screen is not app.screen_stack[0]:
+            app.pop_screen()
+            await pilot.pause(0.1)
+    try:
+        for i, (title, _items) in enumerate(app.menus_now()):
+            await pilot.press("f10")
+            for _ in range(i):
+                await pilot.press("right")
+            if await wait(pilot, lambda: isinstance(app.screen, DropMenu), f"menu {title}"):
+                NOTES.append(f"tv menu {title.replace('&', '')}: "
+                             + " | ".join(app.screen.labels()))
+                shot(f"tv-1-menu-{i}")
+            await back()
+        app.query_one("#posts").focus()
+        await pilot.press("enter")
+        if await wait(pilot, lambda: isinstance(app.screen, ThreadScreen), "tv: a thread"):
+            await pilot.pause(0.4)
+            if not (app.screen._tv_beside and app.screen_stack[0].has_class("tv-beside")):
+                ERRORS.append("tv: the thread is not beside the lane")
+            shot("tv-2-thread-beside")
+            await pilot.press("p")
+            if await wait(pilot, lambda: isinstance(app.screen, ProfileScreen),
+                          "tv: a profile from the thread"):
+                await pilot.pause(0.4)
+                shot("tv-3-profile-beside")
+            await pilot.press("alt+2")
+            await wait(pilot, lambda: app.screen is app.screen_stack[0], "tv: Alt+2 back")
+        await back()
+        for dialog in (ConfirmScreen("Удалить пост?", "С сервера — насовсем."),
+                       AskScreen("Заметка", "Что помнить о нём:", "друг")):
+            app.push_screen(dialog)
+            name = type(dialog).__name__
+            if await wait(pilot, lambda d=dialog: app.screen is d, f"tv: {name}"):
+                await pilot.pause(0.3)
+                if not dialog.query(TvButton):
+                    ERRORS.append(f"tv: {name} has no buttons")
+                shot(f"tv-4-{name}")
+            await back()
+        await app.run_action("tv_theme('amiga')")
+        await pilot.pause(0.3)
+        shot("tv-5-amiga")
+        await app.run_action("tv_theme('turbo')")
+    except Exception:  # noqa: BLE001
+        ERRORS.append("tv walk: " + traceback.format_exc(limit=6))
+        await back()
 
 
 async def parity_walk(app, pilot, wait, shot):

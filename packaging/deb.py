@@ -59,7 +59,8 @@ DESCRIPTION = {
     "fedtail-gtk": ("fediverse client fedtail — the GTK 4 window",
                     " GTK 4 and libadwaita for fedtail's window on GNOME."),
     "fedtail-tui": ("fediverse client fedtail — in a terminal",
-                    " Textual for fedtail in a terminal (fedtail --ui tui), with pictures."),
+                    " Textual for fedtail in a terminal (fedtail --ui tui, or --ui tv dressed as\n"
+                    " Turbo Vision), with pictures."),
 }
 
 

@@ -17,6 +17,7 @@ the tests and whether it fits.
 | [protocols.md](protocols.md) | how Mastodon became one protocol among others behind fedtail's own data model |
 | [memory.md](memory.md) | making fedtail lighter: the plan, step by step, the bench and its numbers before and after each step |
 | [gtk.md](gtk.md) | the plan and the state of the GTK 4 frontend |
+| [tv.md](tv.md) | the plan and the state of the Turbo Vision-like interface (`--ui tv`) |
 | [layouts.md](layouts.md) | the messenger-style layouts (QIP, Psi+, Mail.ru Agent) and their themes |
 | [windows.md](windows.md) | running and testing on Windows from the source |
 | [robustness.md](robustness.md) | robustness: the network, the OS, the disk, the interface, security — questions, answers and decisions |

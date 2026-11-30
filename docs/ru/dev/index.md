@@ -17,6 +17,7 @@ Mastodon — первый протокол, и пять интерфейсов �
 | [protocols.md](protocols.md) | как Mastodon стал одним из протоколов за собственной моделью данных fedtail |
 | [memory.md](memory.md) | как облегчить fedtail: план по шагам, стенд и его цифры до и после каждого шага |
 | [gtk.md](gtk.md) | план и состояние фронтенда на GTK 4 |
+| [tv.md](tv.md) | план и состояние интерфейса в духе Turbo Vision (`--ui tv`) |
 | [layouts.md](layouts.md) | раскладки в духе мессенджеров (QIP, Psi+, Mail.ru Агент) и их темы |
 | [windows.md](windows.md) | запуск и тесты на Windows из исходников |
 | [robustness.md](robustness.md) | надёжность: сеть, ОС, диск, интерфейс, безопасность — вопросы, ответы и решения |

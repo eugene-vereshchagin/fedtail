@@ -41,7 +41,7 @@ from ..common.cardtext import direct_mark, indent_of
 from ..common.commands import History
 from ..common.strip import nearest_staying
 from ..richtext import openable
-from . import keymap, pictures, termcaps
+from . import keymap, pictures, termcaps, themes
 from .keymap import named
 from .model import (
     Commands,
@@ -1178,6 +1178,7 @@ class FedtailApp(App, PostsMixin):
 
     def __init__(self, core, instance=None):
         super().__init__()
+        themes.register(self)  # "turbo", "amiga" for tui.theme
         self.core = core if isinstance(core, View) else View(core)
         core = self.core
         from ..common.links import Links

@@ -16,7 +16,7 @@ FRONT = ROOT / "fedtail" / "frontends"
 SOURCES = {
     "qt": [FRONT / "qt"],
     "gtk": [FRONT / "gtk"],
-    "tui": [FRONT / "tui"],
+    "tui": [FRONT / "tui", FRONT / "tv"],  # tv: the terminal's app in other clothes
     "web": [FRONT / "web" / "server.py", ROOT / "fedtail" / "data" / "web" / "app.js"],
 }
 COMMON = [FRONT / "common"]
@@ -93,7 +93,7 @@ WINDOWS = ("qt", "gtk")
 
 # whom a setting is for at all (the rest: all five)
 FOR = {
-    "tui": ("tui",), "phone": ("android",), "web": ("web",),  # whole sections
+    "tui": ("tui",), "tv": ("tui",), "phone": ("android",), "web": ("web",),  # sections
     "ui.adwaita": ("gtk",), "ui.accessibility": ("gtk",), "ui.gtk_headerbar": ("gtk",),
     # the desktop window's own: a tray, its keys, its tabs, its window and its watchdog
     **{k: WINDOWS for k in (
