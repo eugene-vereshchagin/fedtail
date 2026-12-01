@@ -156,6 +156,80 @@ def render_event(lines):
 CURTAIN = "__curtain__"  # the key of the curtain's one row (every lane closed)
 
 
+class PostList(ListView):
+    """A list of posts whose Home, End, PgUp and PgDn move the cursor, not only the view.
+    A ListView is a scrolling container: those keys scrolled it and left the highlighted
+    post where it was — End showed the last post, and the next j went on from the old one
+    (a tester's report, 01.12).
+
+    The post under the cursor (``tui.cursor``): "bar" — a bar down its left side and a
+    faint tint, its words in their own colours; "fill" — Textual's own block of the
+    theme's cursor colour over the whole post, its words bold in one colour (too bright
+    in monokai and most themes, and a "you replied" line in its link colour on it could
+    not be read: a tester, 01.12)."""
+
+    DEFAULT_CSS = """
+    PostList.cursor-bar > ListItem { border-left: tall transparent; }
+    PostList.cursor-bar > ListItem.-highlight {
+        color: $foreground; text-style: none; background: $foreground 6%;
+        border-left: tall $foreground 30%;
+    }
+    PostList.cursor-bar:focus > ListItem.-highlight {
+        color: $foreground; text-style: none; background: $accent 14%;
+        border-left: tall $accent;
+    }
+    """
+
+    BINDINGS = named([Binding("home", "first", show=False),
+                      Binding("end", "last", show=False),
+                      Binding("pageup", "page(-1)", show=False),
+                      Binding("pagedown", "page(1)", show=False)])
+
+    def on_mount(self):
+        core = getattr(self.app, "core", None)
+        cfg = getattr(core, "cfg", None) or {}
+        if (cfg.get("tui") or {}).get("cursor", "bar") == "bar":
+            self.add_class("cursor-bar")
+
+    def _enabled(self, order):
+        return next((i for i in order if not self._nodes[i].disabled), None)
+
+    def action_first(self):
+        i = self._enabled(range(len(self._nodes)))
+        if i is not None:
+            self.index = i
+            self.scroll_home(animate=False)
+
+    def action_last(self):
+        i = self._enabled(range(len(self._nodes) - 1, -1, -1))
+        if i is not None:
+            self.index = i
+            self.scroll_end(animate=False)
+
+    def action_page(self, step):
+        """A page down (up): the post a screenful below (above) the highlighted one."""
+        if not self._nodes:
+            return
+        if self.index is None:
+            self.action_first()
+            return
+        here = self._nodes[self.index].virtual_region.y
+        target = here + step * max(1, self.scrollable_content_region.height)
+        if step > 0:
+            ahead = range(self.index + 1, len(self._nodes))
+            near = [i for i in ahead if self._nodes[i].virtual_region.y <= target]
+            order = near[::-1] or list(ahead)
+        else:
+            ahead = range(self.index - 1, -1, -1)
+            near = [i for i in ahead if self._nodes[i].virtual_region.y >= target]
+            order = near[::-1] or list(ahead)
+        i = self._enabled(order)
+        if i is None:
+            return
+        self.index = i
+        self.scroll_to(y=self._nodes[i].virtual_region.y, animate=False)
+
+
 class PostItem(ListItem):
     def __init__(self, entry, text, key=None, open_at=None):
         self.body = Static(text, classes="post")  # kept: a picture comes in later
@@ -594,7 +668,7 @@ class ThreadScreen(Screen, PostsMixin):
 
     def compose(self) -> ComposeResult:
         yield Static(_("thread_loading"), id="title")
-        yield ListView(id="posts")
+        yield PostList(id="posts")
         yield _cmd_line()
         yield Footer()
 
@@ -838,7 +912,7 @@ class ProfileScreen(Screen, PostsMixin):
         yield Static("…", id="about")
         yield Static("", id="buttons")
         yield Static(_("tui_profile_posts"), id="posts-head")
-        yield ListView(id="posts")
+        yield PostList(id="posts")
         yield _cmd_line()
         yield Footer()
 
@@ -1258,7 +1332,7 @@ class FedtailApp(App, PostsMixin):
             yield ListView(id="lanes")
             with Vertical(id="main"):
                 yield Static("fedtail", id="title")
-                yield ListView(id="posts")
+                yield PostList(id="posts")
         yield _cmd_line()
         yield Footer()
 
@@ -2927,7 +3001,7 @@ class LoginScreen(Screen, Ui):
 def _screens():
     """Every screen with keys of its own, for the keymap (tui/keymap.py)."""
     from . import more, screens
-    return (FedtailApp, ThreadScreen, ProfileScreen, PictureScreen, LoginScreen,
+    return (FedtailApp, PostList, ThreadScreen, ProfileScreen, PictureScreen, LoginScreen,
             screens.ConfirmScreen, screens.AskScreen, screens.MenuScreen,
             screens.ChooseScreen, screens.PlaceScreen, screens.EmojiScreen,
             screens.ComposeScreen, more.PollScreen, more.PreviewScreen,

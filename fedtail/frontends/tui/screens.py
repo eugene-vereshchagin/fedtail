@@ -14,6 +14,7 @@ from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.css.query import NoMatches
 from textual.screen import ModalScreen, Screen
 from textual.widgets import (
     Button,
@@ -341,11 +342,15 @@ class PlaceScreen(Screen):
         yield Static("", id="hint")
         yield Static("", id="tabs")
         yield VerticalScroll(id="form")
-        yield ListView(id="posts")
+        from .app import PostList  # app imports this module
+        yield PostList(id="posts")
         yield Footer()
 
     async def on_mount(self):
-        self.query_one("#posts", ListView).focus()
+        try:
+            self.query_one("#posts", ListView).focus()
+        except NoMatches:  # closed as it opened (a busy machine): nothing to load into
+            return
         await self.load()
 
     async def load(self):

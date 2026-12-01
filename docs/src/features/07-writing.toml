@@ -30,8 +30,8 @@ api = "`statuses`"
 others.ru = "у всех"
 others.en = "everyone"
 clients = ["all"]
-details.ru = "`window.compose = \"inline\"` — панелью внутри главного окна (раскладка клавиатуры не сбрасывается: KDE помнит её для каждого окна); `\"window\"` — отдельным окном. Размер панели — в процентах от окна (`compose_size`), кнопка ⤡ переключает обычный и большой. Черновики сохраняются на лету и переживают закрытие."
-details.en = "`window.compose = \"inline\"` — a panel inside the main window (the keyboard layout isn't reset: KDE keeps it per window); `\"window\"` — a window of its own. The panel's size — in percent of the window (`compose_size`), the ⤡ button switches normal and big. Drafts are saved as you type and survive closing."
+details.ru = "`window.compose = \"inline\"` — панелью внутри главного окна (раскладка клавиатуры не сбрасывается: KDE помнит её для каждого окна); `\"window\"` — отдельным окном. Размер панели — в процентах от окна (`compose_size`), кнопка ⤡ переключает обычный и большой. Черновики сохраняются на лету и переживают закрытие. Панель тащится за заголовок куда угодно в окне — не закрывает ленту, которую читаешь, — и следующая встаёт там же; двойной щелчок по заголовку — снова в середину."
+details.en = "`window.compose = \"inline\"` — a panel inside the main window (the keyboard layout isn't reset: KDE keeps it per window); `\"window\"` — a window of its own. The panel's size — in percent of the window (`compose_size`), the ⤡ button switches normal and big. Drafts are saved as you type and survive closing. The panel is dragged by its title anywhere in the window — off the lane you read — and the next one stands there too; a double click on the title — the middle again."
 
 [[feature]]
 id = "visibility"

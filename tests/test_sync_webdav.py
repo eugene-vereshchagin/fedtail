@@ -88,8 +88,29 @@ class DavBackendTest(Devices):
         self.dav.close()
         with self.assertRaises(backends.BackendError) as e:
             self.backend().pull(None, "a" * 16)
-        self.assertEqual(e.exception.kind, "other")
+        self.assertEqual(e.exception.kind, "net")  # no answer: the network's, said later
         self.assertIn("WebDAV", str(e.exception))
+
+    @need_crypto
+    def test_no_network_for_a_moment_pops_nothing_up(self):
+        """A phone losing the network for a moment again and again: each time "Sync
+        failed: cannot find the server" popped up, all else working (a tester, 01.12).
+        The sync place shows it at once; a message only once it lasts
+        sync.net_quiet_minutes."""
+        core = self.desk
+        core.cfg["sync"]["folder"] = ""
+        core.sync_setup(webdav=self.dav.url + "fedtail")
+        self.assertIsNone(core.sync_webdav_login("me", "secret"))
+        core.sync_now()
+        self.dav.close()
+        core.events_seen.clear()
+        self.assertIsNone(core.sync_now())
+        self.assertIn("WebDAV", core.sync_status()["last"]["error"])
+        self.assertFalse(any(n == "error" for n, _ in core.events_seen))
+        core.cfg["sync"]["net_quiet_minutes"] = 0  # lasting long enough: said, once
+        core.sync_now()
+        core.sync_now()
+        self.assertEqual(sum(n == "error" for n, _ in core.events_seen), 1)
 
     @need_crypto
     def test_two_devices_and_the_password_kept_apart(self):

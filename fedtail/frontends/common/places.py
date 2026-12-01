@@ -932,10 +932,15 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
                     hint=_("settings_hint", file=name),
                     tabs=tuple((c.key, f"{c.number}. {c.title}") for c in chapters))
         # the windows' search box and "Open the file", as buttons
+        # a new version's options the file doesn't have yet: "Add the new options (N)",
+        # as the windows' button and --update-config (01.12)
+        news = settings.news(self.view)
         page.rows.append(Row("item", f"🔍 {query}" if query else _("settings_search"), name,
                              key="_tools", buttons=(
                                  self._btn(_("settings_search"), "settings", "find", query),
-                                 self._btn(_("settings_open_file"), "settings", "file"))))
+                                 self._btn(_("settings_open_file"), "settings", "file"))
+                             + ((self._btn(settings.news_button(len(news)), "settings",
+                                           "update", query),) if news else ())))
         if query:
             options = [o for _c, hits in settings.find(chapters, query) for o in hits]
             page.empty = _("settings_none")
@@ -977,6 +982,14 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
                 return Out(refresh=True)
             return Out(message=settings.save(self.view, changes), refresh=True)
         except (ValueError, settings.SaveError) as e:
+            return Out(error=str(e))
+
+    def _a_settings_update(self, _query, _v, _c, _ans):
+        """"Add the new options": --update-config without a terminal (common/settings)."""
+        from . import settings
+        try:
+            return Out(message=settings.bring_up_to_date(self.view), refresh=True)
+        except settings.SaveError as e:
             return Out(error=str(e))
 
     def _a_settings_find(self, query, _v, _c, answer):

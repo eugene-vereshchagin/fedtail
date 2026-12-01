@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sqlite3
 import stat
 import tempfile
@@ -110,6 +111,33 @@ class ConfigTest(TmpDir):
             ex = config.example_text(config.language_of(head))
             out = config_update.update(head + "\n[activity]\n", ex)
             self.assertIn(word, out, lang)
+
+    def test_the_new_options_written_in_without_a_terminal(self):
+        """--update-config was the only way to the options a new version brought: no
+        terminal, no new options in the file — and on the phone none at all (a tester,
+        01.12). config_edit.news says which are missing; bring_up_to_date writes them in,
+        the person's values untouched, the old file in .bak."""
+        from fedtail.core import config_edit
+        f = self.tmp / "config.toml"
+        old = config.example_text("ru")
+        old = old.replace('theme = "system"', 'theme = "paper"', 1)
+        old = re.sub(r"\n(#[^\n]*\n)*net_quiet_minutes = 15\n", "\n", old, count=1)
+        old = re.sub(r"\n(#[^\n]*\n)*cursor = \"bar\"\n", "\n", old, count=1)
+        f.write_text(old, "utf-8")
+        self.assertEqual(sorted(config_edit.news(f)), ["sync.net_quiet_minutes", "tui.cursor"])
+        report = config_edit.bring_up_to_date(f)
+        self.assertEqual(sorted(report["added"]), ["sync.net_quiet_minutes", "tui.cursor"])
+        new = f.read_text("utf-8")
+        self.assertIn("net_quiet_minutes = 15", new)
+        self.assertIn('theme = "paper"', new)  # the person's own value stays
+        self.assertEqual((self.tmp / "config.toml.bak").read_text("utf-8"), old)
+        self.assertEqual(config_edit.news(f), [])
+        self.assertEqual(config_edit.bring_up_to_date(f), {})  # up to date: nothing written
+        # a file that doesn't read is left as it is
+        f.write_text("[ui\nbroken", "utf-8")
+        with self.assertRaises(config_edit.SaveError):
+            config_edit.bring_up_to_date(f)
+        self.assertEqual(f.read_text("utf-8"), "[ui\nbroken")
 
     def test_errors_and_warnings(self):
         with self.assertRaises(config.ConfigError) as e:
@@ -1701,6 +1729,26 @@ class CoreTest(TmpDir):
         core.poll_once()
         got = [x for x in core.store.activity_recent(10) if x["id"] == "s1"]
         self.assertEqual(got[0]["account"]["_notice"]["target_name"], "bad.example")
+
+    def test_a_post_goes_out_with_the_pool_busy(self):
+        """The window's four workers busy on a slow server (a thread, a profile timing
+        out at 30 s each): the post waited behind them, the editor stood "sending", and
+        the same post sent again went at once (a tester, 01.12). Posts and edits go out
+        in a pool of their own."""
+        import threading
+        core, _w = self.make()
+        core.connect().result()
+        hold = threading.Event()
+        busy = [core.submit(hold.wait, 10) for _ in range(8)]
+        try:
+            st = core.post("out at once", "unlisted").result(timeout=5)
+            self.assertEqual(st["content"], "<p>out at once</p>")
+            edited = core.edit(st, "edited at once").result(timeout=5)
+            self.assertIn("edited at once", edited["content"])
+        finally:
+            hold.set()
+            for f in busy:
+                f.result(timeout=10)
 
     def test_chain_and_tag_stuffing(self):
         from fedtail.core.model import chain_parts, collapse_tag_stuffing

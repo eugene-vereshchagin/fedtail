@@ -1224,8 +1224,8 @@ _STRINGS = {
         "act_more": "и ещё {n}",
         "open_action": "Открыть",
         "notify_more": " (и ещё {n})",
-        "new_options": "В конфиге не упомянуто новых опций: {n}. "
-                       "Запусти python3 -m fedtail --update-config — "
+        "new_options": "В конфиге нет новых опций этой версии: {n}. ≡ → Настройки → "
+                       "«Дописать новые опции» (или python3 -m fedtail --update-config) — "
                        "допишет их с пояснениями.",
         "quote_by": "цитата {name}", "quote_open": "цитата — открыть",
         "quote_inner": "цитирует пост", "quote_inner_by": "цитирует пост {name}",
@@ -1648,6 +1648,15 @@ _STRINGS = {
         "settings_save": "Записать", "settings_saved": "Записано в {file}: {names}",
         "settings_saved_here": "записано", "settings_after_restart": "в силу — после перезапуска",
         "settings_enter_saves": "Enter (или уйти из поля) — записать",
+        "restart_apply": "Перезапустить — применить конфиг",
+        "settings_twice_tip": "Двойной щелчок — изменить (потом «Сохранить»)",
+        "compose_move_tip": "Тащи за заголовок — панель встанет, где удобно, и останется там; "
+            "двойной щелчок — снова в середину. Отдельным окном: window.compose = \"window\"",
+        "settings_update": "Дописать новые опции ({n})",
+        "settings_updated": "В {file} дописано новых опций: {n} — каждая в своей главе, со "
+            "значением по умолчанию и пояснением; твои значения не тронуты, прежний файл — "
+            "{file}.bak",
+        "settings_up_to_date": "{file} уже знает все опции этой версии",
         "settings_restart": "Перезапустить", "settings_restart_tip":
             "Большинство настроек читаются при запуске",
         "settings_reset": "По умолчанию", "settings_reset_tip":
@@ -1657,7 +1666,8 @@ _STRINGS = {
         "settings_open_file": "Открыть файл", "settings_found": "Найдено",
         "settings_need_number": "нужно число", "settings_at_least": "не меньше {n}",
         "settings_set_here": "Заданы в файле",
-        "settings_changed_outside": "Файл изменили снаружи — перечитан",
+        "settings_changed_outside":
+            "Файл изменили снаружи — перечитан; «Перезапустить» применит его",
         "about_build": "Сборка: {commit}, {date}", "about_env": "Python {py} · Qt {qt}",
         "about_links": 'Код: <a href="{repo}">GitHub</a><br>Автор в федиверсе: '
                        '<a href="{author_link}">{author}</a> — откроется здесь, '
@@ -3186,8 +3196,9 @@ _STRINGS = {
         "act_more": "and {n} more",
         "open_action": "Open",
         "notify_more": " (and {n} more)",
-        "new_options": "Your config doesn't mention {n} new option(s). "
-                       "Run python3 -m fedtail --update-config to add them, with explanations.",
+        "new_options": "Your config doesn't mention {n} new option(s) of this version. "
+                       "≡ → Settings → “Add the new options” (or python3 -m fedtail "
+                       "--update-config) writes them in, with explanations.",
         "quote_by": "quoting {name}", "quote_open": "quoted post — open",
         "quote_inner": "quotes a post", "quote_inner_by": "quotes {name}'s post",
         "quote_media": "attachments: {n}", "quote_unavailable": "quoted post unavailable",
@@ -3606,6 +3617,16 @@ _STRINGS = {
         "settings_save": "Save", "settings_saved": "Saved in {file}: {names}",
         "settings_saved_here": "saved", "settings_after_restart": "takes effect after a restart",
         "settings_enter_saves": "Enter (or leaving the field) saves",
+        "restart_apply": "Restart — apply the config",
+        "settings_twice_tip": "Double-click to change it (then Save)",
+        "compose_move_tip": "Drag it by the title: the panel stands where you put it and "
+            "stays there; a double click — the middle again. As a window of its own: "
+            "window.compose = \"window\"",
+        "settings_update": "Add the new options ({n})",
+        "settings_updated": "{n} new option(s) written into {file} — each in its chapter, at "
+            "its default, with its explanation; your values untouched, the file as it was is "
+            "{file}.bak",
+        "settings_up_to_date": "{file} knows every option of this version already",
         "settings_restart": "Restart", "settings_restart_tip":
             "Most settings are read at start",
         "settings_reset": "Default", "settings_reset_tip":
@@ -3615,7 +3636,8 @@ _STRINGS = {
         "settings_open_file": "Open the file", "settings_found": "Found",
         "settings_need_number": "a number, please", "settings_at_least": "at least {n}",
         "settings_set_here": "Set in the file",
-        "settings_changed_outside": "The file changed outside — read again",
+        "settings_changed_outside":
+            "The file changed outside — read again; “Restart” puts it to work",
         "about_build": "Build: {commit}, {date}", "about_env": "Python {py} · Qt {qt}",
         "about_links": 'Code: <a href="{repo}">GitHub</a><br>The author in the fediverse: '
                        '<a href="{author_link}">{author}</a> — opens here, with Follow',

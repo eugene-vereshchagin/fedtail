@@ -357,6 +357,20 @@ class WebTest(TmpDir):
         webs.theme = "no-such-theme"
         self.assertEqual(webs.theme_css(), "")  # won't load: the page's own colours
 
+    def test_square_corners_and_relief(self):
+        """ui.corners = "square" and ui.relief (a tester's wish, 01.12): no rounded
+        corner on the page, buttons raised and fields sunk; neither by default."""
+        ui = self.core.cfg["ui"]
+        css = self.req("/theme.css")[2]
+        self.assertNotIn("outset", css)
+        self.assertNotIn("border-radius: 0 !important", css)
+        ui["corners"], ui["relief"] = "square", True
+        self.addCleanup(ui.update, {"corners": "theme", "relief": False})
+        css = self.req("/theme.css")[2]
+        self.assertIn("*, *::before, *::after { border-radius: 0 !important; }", css)
+        self.assertIn("button { border: 2px outset", css)
+        self.assertIn("input, textarea, select { border: 2px inset", css)
+
     def test_fields_framed_plainly_in_every_theme(self):
         """29.11: a field framed as pale as a card (--line, 1.2:1) read as switched off.
         Every theme gives the page a field's frame 3:1 apart from the field and the

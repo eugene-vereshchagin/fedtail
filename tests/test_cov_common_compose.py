@@ -265,5 +265,35 @@ class FitTest(unittest.TestCase):
                          media)
 
 
+
+class PanelPlaceTest(unittest.TestCase):
+    """The inline editor's place: dragged anywhere, kept as shares of the room around it
+    (a tester, 01.12: pinned in the middle it hid the lane)."""
+
+    class State:
+        def __init__(self):
+            self.s = {}
+
+        def get_state(self, k, default=None):
+            return self.s.get(k, default)
+
+        def set_state(self, k, v):
+            self.s[k] = v
+
+    def test_the_middle_then_where_it_was_put_and_back(self):
+        v = self.State()
+        self.assertEqual(compose.panel_xy(v, 1000, 800, 600, 400), (200, 200))  # middle
+        self.assertEqual(compose.panel_moved(v, 400, -50, 1000, 800, 600, 400), (400, 0))
+        self.assertEqual(v.s[compose.PANEL_AT], [1.0, 0.0])  # the top right corner
+        # the window resized: the same corner
+        self.assertEqual(compose.panel_xy(v, 1400, 900, 600, 400), (800, 0))
+        self.assertEqual(compose.panel_moved(None, 5000, 5000, 1000, 800, 600, 400),
+                         (400, 400))  # clamped, and not kept without a view
+        self.assertEqual(v.s[compose.PANEL_AT], [1.0, 0.0])
+        compose.panel_centred(v)
+        self.assertEqual(compose.panel_xy(v, 1000, 800, 600, 400), (200, 200))
+        v.s[compose.PANEL_AT] = "nonsense"  # whatever was kept: the middle
+        self.assertEqual(compose.panel_xy(v, 1000, 800, 600, 400), (200, 200))
+
 if __name__ == "__main__":
     unittest.main()

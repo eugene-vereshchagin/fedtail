@@ -67,7 +67,10 @@ class _Bar(QWidget):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         from PySide6.QtWidgets import QBoxLayout
-        need = self.left.sizeHint().width() + self.right.sizeHint().width() + 24
+        lay = self.left.layout()
+        left = lay.natural_width() if hasattr(lay, "natural_width") else \
+            self.left.sizeHint().width()
+        need = left + self.right.sizeHint().width() + 24
         want = QBoxLayout.Direction.LeftToRight if self.width() >= need else \
             QBoxLayout.Direction.TopToBottom
         if self.box.direction() != want:
@@ -244,6 +247,13 @@ class Compose(QDialog):
             head = QLabel(title)
             head.setObjectName("laneTitle")
             top.addWidget(head, 1)
+            # dragged by its title strip anywhere in the window, kept there (01.12)
+            self._drag = None
+            self._grips = (head_box, head)
+            for g in self._grips:
+                g.setCursor(Qt.CursorShape.SizeAllCursor)
+                g.setToolTip(_("compose_move_tip"))
+                g.installEventFilter(self)
             close = QPushButton("✕")
             close.setObjectName("tool")
             close.setToolTip(_("close_tip") + " (Esc)")
@@ -314,8 +324,10 @@ class Compose(QDialog):
         self._build_poll(lay)
 
         tools_w = QWidget()
-        row = QHBoxLayout(tools_w)
-        row.setContentsMargins(0, 0, 0, 0)
+        # wraps when the window is narrow (a screen turned upright): squeezed side by side
+        # the buttons were cut and ran into each other (a tester, 01.12)
+        from .flow import FlowLayout
+        row = FlowLayout(tools_w, spacing=6, one_row_hint=True)
         self.vis = QComboBox()
         self.vis.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         for v in VISIBILITIES:
@@ -369,7 +381,7 @@ class Compose(QDialog):
         self.poll_btn.toggled.connect(self._toggle_poll)
         self.poll_btn.setVisible(not self.edit)
         row.addWidget(self.poll_btn)
-        self.emoji_btn = QPushButton("☺ " + _("emoji_pick"))
+        self.emoji_btn = QPushButton(_("emoji_pick"))  # its ☺ is in the words
         self.emoji_btn.setObjectName("tool")
         self.emoji_btn.setToolTip(_("emoji_pick_tip"))
         self.emoji_btn.clicked.connect(self.pick_emoji)
@@ -423,8 +435,12 @@ class Compose(QDialog):
         self.discard_btn.setObjectName("tool")
         self.discard_btn.clicked.connect(self.discard)
         row.addWidget(self.discard_btn)
-        self.later_btn = QPushButton("⏰ " + _("schedule"))
+        self.later_btn = QPushButton(_("schedule"))
         self.later_btn.setObjectName("tool")
+        # the theme's clock, not the glyph ⏰: drawn from an emoji font, taller than the
+        # others, it made the button stand out of its row (a tester's screenshot, 01.12)
+        from . import icons
+        icons.dress(self.later_btn, "clock", self.win.theme, words=_("schedule"))
         self.later_btn.setToolTip(_("schedule_tip"))
         self.later_btn.clicked.connect(self.ask_schedule)
         self.later_btn.setVisible(not self.edit and self.core.cfg["post"].get("schedule", True))
@@ -813,7 +829,11 @@ class Compose(QDialog):
         c.raise_()
 
     def eventFilter(self, obj, e):
+        if self.inline and self._grip(obj, e):  # the title strip dragged
+            return True
         t = e.type()
+        if obj in getattr(self, "_grips", ()):  # (watched before the text box is made)
+            return False
         if obj is self.text and t == QEvent.Type.Resize:
             self._place_counter()
         if self.inline and obj is self.win and t == QEvent.Type.Resize:
@@ -1253,10 +1273,36 @@ class Compose(QDialog):
         else:
             w = min(820, max(420, win.width() - 80))
             h = min(540, max(320, win.height() - 120))
-        x = max(10, (win.width() - w) // 2)
-        y = max(10, (win.height() - h) // 2)
-        self.setGeometry(x, y, w, h)
+        x, y = rules.panel_xy(self.core, win.width() - 20, win.height() - 20, w, h)
+        self.setGeometry(x + 10, y + 10, w, h)
         self.raise_()
+
+    def _grip(self, obj, e):
+        """The title strip dragged: the panel follows; let go — the place kept for the
+        next one; a double click — the middle again. True if it was the strip's."""
+        if obj not in getattr(self, "_grips", ()):
+            return False
+        t = e.type()
+        if t == QEvent.Type.MouseButtonDblClick:
+            rules.panel_centred(self.core)
+            self._place()
+            return True
+        if t == QEvent.Type.MouseButtonPress and e.button() == Qt.MouseButton.LeftButton:
+            self._drag = (e.globalPosition().toPoint(), self.pos())
+            return True
+        if t == QEvent.Type.MouseMove and self._drag is not None:
+            start, was = self._drag
+            to = was + e.globalPosition().toPoint() - start
+            x, y = rules.panel_moved(None, to.x() - 10, to.y() - 10, self.win.width() - 20,
+                                     self.win.height() - 20, self.width(), self.height())
+            self.move(x + 10, y + 10)
+            return True
+        if t == QEvent.Type.MouseButtonRelease and self._drag is not None:
+            self._drag = None
+            rules.panel_moved(self.core, self.x() - 10, self.y() - 10, self.win.width() - 20,
+                              self.win.height() - 20, self.width(), self.height())
+            return True
+        return False
 
     def showEvent(self, e):
         super().showEvent(e)

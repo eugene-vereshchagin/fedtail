@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -42,6 +42,52 @@ def _short(words, n=70):
     return words if len(words) <= n else words[:n - 3].rsplit(" ", 1)[0] + "…"
 
 
+class _WheelOnlyFocused(QObject):
+    """The wheel turns a list or a number only once it was clicked into: scrolling the
+    window over one changed the setting under the pointer — three times unnoticed for a
+    tester (01.12). Not focused, the wheel goes on to the page (it scrolls)."""
+
+    def eventFilter(self, obj, e):  # noqa: N802 — Qt's name
+        if e.type() == QEvent.Type.Wheel and not obj.hasFocus():
+            e.ignore()  # to the parent: the scroll area under it
+            return True
+        return False
+
+
+
+class _Twice(QObject):
+    """A double click on a card (its control locked: ui.settings_edit) — `then()`."""
+
+    def __init__(self, then, parent):
+        super().__init__(parent)
+        self.then = then
+
+    def eventFilter(self, obj, e):  # noqa: N802 — Qt's name
+        # taken only while it unlocks: an unlocked line keeps its own (a word selected)
+        return e.type() == QEvent.Type.MouseButtonDblClick and bool(self.then())
+
+
+def _on_double_click(card, then):
+    """then() on a double click anywhere on the card: on the card itself, and on what's
+    in it (a label takes the mouse; a locked control passes it on to the card)."""
+    f = _Twice(then, card)
+    card.installEventFilter(f)
+    for child in card.findChildren(QWidget):
+        child.installEventFilter(f)
+    card._twice = f  # kept with the card
+
+
+_WHEEL = None
+
+
+def _no_stray_wheel(w):
+    global _WHEEL
+    if _WHEEL is None:
+        _WHEEL = _WheelOnlyFocused()
+    w.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # the wheel doesn't give it focus
+    w.installEventFilter(_WHEEL)
+
+
 class SettingsDialog(QDialog):
     def __init__(self, win):
         super().__init__(win)
@@ -53,6 +99,11 @@ class SettingsDialog(QDialog):
         self.stamp = self._stamp()
         self.chapters = model_of.model(self.view)
         self.saved = set()  # the options saved while the window is open
+        # ui.settings_edit: a double click on an option first, then its Save (01.12)
+        self.twice = model_of.by_double_click(win.cfg)
+        self.unlocked = set()  # the options double-clicked, their Save not pressed yet
+        self.pending = {}  # option's name → the value its control holds, not written yet
+        self.cards = {}
         k = win.theme.css
         self.setStyleSheet(f"""
 QFrame#setCard {{ background: {k('card')}; border: 1px solid {k('card_border')};
@@ -96,7 +147,8 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         split.setSizes([210, 640])
         lay.addWidget(split, 1)
 
-        hint = QLabel(_("settings_hint", file=str(self.path)))
+        hint = QLabel(_("settings_hint", file=str(self.path))
+                      + ("  " + _("settings_twice_tip") + "." if self.twice else ""))
         hint.setObjectName("setMuted")
         hint.setWordWrap(True)
         lay.addWidget(hint)
@@ -104,6 +156,13 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         self.status = QLabel("")
         self.status.setWordWrap(True)
         bottom.addWidget(self.status, 1)
+        # a new version's options the file doesn't have yet: written in by a click, as
+        # --update-config does from a terminal (01.12)
+        self.update_btn = QPushButton("")
+        self.update_btn.setObjectName("tool")
+        self.update_btn.clicked.connect(self._bring_up_to_date)
+        bottom.addWidget(self.update_btn)
+        self._show_news()
         open_file = QPushButton(_("settings_open_file"))
         open_file.setObjectName("tool")
         open_file.clicked.connect(self._open_file)
@@ -138,6 +197,8 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         self.stamp = self._stamp()
         self.chapters = model_of.model(self.view)
         self.status.setText(_("settings_changed_outside"))
+        self.restart.setVisible(True)  # most options are read at the start (01.12)
+        self._show_news()
         return True
 
     def changeEvent(self, e):
@@ -149,9 +210,58 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         from .opener import open_path
         open_path(self.path)
 
+    def _show_news(self):
+        n = len(model_of.news(self.view))
+        self.update_btn.setText(model_of.news_button(n))
+        self.update_btn.setVisible(n > 0)
+
+    def _bring_up_to_date(self):
+        try:
+            words = model_of.bring_up_to_date(self.view)
+        except model_of.SaveError as e:
+            self.status.setText("⚠ " + str(e))
+            return
+        log.info("settings: the new options written into the file")
+        self.stamp = self._stamp()
+        self.chapters = model_of.model(self.view)
+        self.status.setText(words)
+        self._show_news()
+        QTimer.singleShot(0, self._redraw)
+
     def _restart(self):
         self.close()
         self.win.restart()
+
+    def change(self, option, value):
+        """A control moved: written at once ("direct"), or held till its card's Save."""
+        if not self.twice:
+            self.save(option, value)
+            return
+        self.pending[option.name] = value
+
+    def _unlock(self, o):
+        """A double click on a card: its control works, Save and Cancel come."""
+        if o.name in self.unlocked:
+            return False
+        self.unlocked.add(o.name)
+        control, buttons = self.cards[o.name]
+        control.setEnabled(True)
+        control.setFocus()
+        for b in buttons:
+            b.show()
+        return True
+
+    def _commit(self, o):
+        self.unlocked.discard(o.name)
+        if o.name in self.pending:
+            self.save(o, self.pending.pop(o.name))  # (drawn anew: locked again)
+        else:
+            self._redraw()
+
+    def _cancel(self, o):
+        self.unlocked.discard(o.name)
+        self.pending.pop(o.name, None)
+        self._redraw()
 
     def save(self, option, value):
         self._fresh()
@@ -192,6 +302,7 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
 
     def _redraw(self):
         self.controls = {}  # option's name → its control, as drawn now
+        self.cards = {}  # option's name → (its control, its Save and Cancel)
         bar = self.scroll.verticalScrollBar()
         keep = bar.value() if getattr(self, "_drawn", None) == self._what() else 0
         page = QWidget()
@@ -244,6 +355,10 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         title.setWordWrap(True)
         g.addWidget(title, 0, 0)
         control = self.controls[o.name] = self._control(o)
+        buttons = ()
+        if self.twice and o.name not in self.unlocked:
+            control.setEnabled(False)  # a double click on the card first (ui.settings_edit)
+            card.setToolTip(_("settings_twice_tip"))
         row = 1
         if o.kind == "checks":  # a block of ticks: under the name, the whole width
             g.addWidget(control, row, 0, 1, 2)
@@ -270,6 +385,18 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
             done.setObjectName("setSaved")
             done.setToolTip(_("settings_after_restart"))
             foot.addWidget(done)
+        if self.twice:
+            ok = QPushButton(_("save"))
+            ok.setObjectName("primary")
+            ok.clicked.connect(lambda _c=False, o=o: self._commit(o))
+            no = QPushButton(_("cancel"))
+            no.setObjectName("tool")
+            no.clicked.connect(lambda _c=False, o=o: self._cancel(o))
+            buttons = (ok, no)
+            for b in buttons:
+                b.setVisible(o.name in self.unlocked)
+                foot.addWidget(b)
+        self.cards[o.name] = (control, buttons)
         if o.changed:
             reset = QPushButton(_("settings_reset"))
             reset.setObjectName("tool")
@@ -278,13 +405,21 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
             foot.addWidget(reset)
         g.addLayout(foot, row, 0, 1, 2)
         g.setColumnStretch(0, 1)
+        if self.twice:
+            _on_double_click(card, lambda o=o: self._unlock(o))
         return card
 
     def _control(self, o):
+        w = self._make_control(o)
+        if isinstance(w, (QComboBox, QSpinBox)):
+            _no_stray_wheel(w)
+        return w
+
+    def _make_control(self, o):
         if o.kind == "bool":
             w = QCheckBox()
             w.setChecked(bool(o.value))
-            w.toggled.connect(lambda on, o=o: self.save(o, bool(on)))
+            w.toggled.connect(lambda on, o=o: self.change(o, bool(on)))
             return w
         if o.kind == "int":
             w = QSpinBox()
@@ -293,7 +428,7 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
             w.setValue(int(o.value))
             w.setKeyboardTracking(False)  # one save when typing is done, not per digit
             w.setMinimumWidth(110)
-            w.valueChanged.connect(lambda n, o=o: n != o.value and self.save(o, int(n)))
+            w.valueChanged.connect(lambda n, o=o: n != o.value and self.change(o, int(n)))
             return w
         if o.kind == "choice":
             w = QComboBox()
@@ -304,7 +439,7 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
             w.setMinimumWidth(220)
             w.setMaximumWidth(420)
             w.currentIndexChanged.connect(
-                lambda i, w=w, o=o: w.itemData(i) != o.value and self.save(o, w.itemData(i)))
+                lambda i, w=w, o=o: w.itemData(i) != o.value and self.change(o, w.itemData(i)))
             return w
         if o.kind == "checks":
             box = QWidget()
@@ -323,7 +458,7 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
                 now = [v for v, c in ticks if c.isChecked()]
                 # the order of the file stays: kept ones as they were, new ones after
                 kept = [v for v in o.value if v in now] + [v for v in now if v not in o.value]
-                self.save(o, kept)
+                self.change(o, kept)
             for _v, c in ticks:
                 c.toggled.connect(ticked)
             return box
@@ -340,7 +475,7 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
                 self.status.setText(f"⚠ {o.title}: {e}")
                 return
             if value != o.value:
-                self.save(o, value)
+                self.change(o, value)
         w.editingFinished.connect(typed)
         return w
 

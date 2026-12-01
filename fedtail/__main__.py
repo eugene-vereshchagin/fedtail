@@ -262,15 +262,16 @@ def main(argv=None):
         print(f"fedtail: the lanes of \"{report['preset']}\" written into {where.config_file} "
               f"(the old one is config.toml.bak):\n    " + ", ".join(report["written"]))
         return 0
-    if args.update_config:
-        report = {}
-        new_text = config_update.update(user_text, example, report)
-        if new_text == user_text:
+    if args.update_config:  # the same as the settings' "Add the new options" (01.12)
+        from .core import config_edit
+        try:
+            report = config_edit.bring_up_to_date(where.config_file)
+        except config_edit.SaveError as e:
+            print(f"fedtail: {where.config_file} left as it is: {e}", file=sys.stderr)
+            return 1
+        if not report:
             print(f"fedtail: {where.config_file} is up to date.")
             return 0
-        where.config_file.with_name(where.config_file.name + ".bak").write_text(user_text,
-                                                                                 "utf-8")
-        _write_whole(where.config_file, new_text)
         print(f"fedtail: updated {where.config_file} (the old one is config.toml.bak)")
         for what, keys in (("renamed", report.get("renamed", [])),
                            ("added", report["added"]),
@@ -479,9 +480,13 @@ def _leave(code):
     flush = getattr(sys, "fedtail_coverage_flush", None)  # a self-check's night run
     if flush is not None:
         flush()
+    from .core import profiles
+    if profiles.pending():
+        log.info("==== restarting in place")
     logging.shutdown()
     sys.stdout.flush()
     sys.stderr.flush()
+    profiles.exec_pending()  # a restart from a terminal: this process becomes the new one
     os._exit(code or 0)
 
 

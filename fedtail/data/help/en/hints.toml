@@ -235,6 +235,11 @@ help = "reading.md#the-post-card"
 
 # ── The compose panel ──────────────────────────────────────────────────────────────────
 
+[compose_move_tip]
+text = "Drag it by the title: the panel stands where you put it and stays there; a double click — the middle again. A window of its own instead of the panel — window.compose."
+config = "ui.compose"
+help = "writing.md#the-compose-panel-and-drafts"
+
 [compose_bigger_tip]
 text = "A bigger or smaller panel; the choice is remembered."
 config = "ui.compose_size"

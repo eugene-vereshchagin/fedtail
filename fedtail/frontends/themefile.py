@@ -408,3 +408,30 @@ def install_copies():
             readme.write_text(README, "utf-8")
     except OSError:
         pass
+
+
+def shaped(data, cfg):
+    """The theme's [shape] as the config wants it over any theme: ui.corners = "square"
+    — every radius 0; ui.relief — buttons raised, fields sunk (shape["relief"], each
+    interface draws it). A tester's wish (01.12): rounded corners switchable, a relief
+    for a desktop of the old kind. → data (its "shape" a copy, changed)."""
+    ui = (cfg or {}).get("ui") or {}
+    shape = dict(data.get("shape") or {})
+    if ui.get("corners") == "square":
+        for key in list(shape):
+            if key.endswith("radius"):
+                shape[key] = 0
+        shape["square"] = True
+    if ui.get("relief"):
+        shape["relief"] = True
+    return dict(data, shape=shape)
+
+
+# a corner's radius in px (border-radius, border-top-left-radius…): not a gradient's
+_RADIUS = re.compile(r"((?:^|[\s;{-])(?:[a-z-]*-)?radius:\s*)\d+(?:\.\d+)?px")
+
+
+def squared(css):
+    """A stylesheet (Qt's or GTK's) with every rounded corner made square."""
+    return _RADIUS.sub(r"\g<1>0px", css)
+

@@ -503,36 +503,84 @@ class Store:
             out["left_members"] = db.execute(
                 "DELETE FROM left_members WHERE root_id NOT IN (SELECT root_id FROM unsubs "
                 "UNION SELECT root_id FROM quiet_threads)").rowcount
+        # what stays is worked out on a connection of its own, outside the lock: up a
+        # thread level by level through every post's JSON took 22 s on a real profile,
+        # and the window waited for the lock all that while (01.12). WAL: it reads a
+        # snapshot while others write; what is stored meanwhile is newer than the cutoff
+        keep = self._gc_keep(cutoff)
+        with self._tx() as db:
             db.execute("CREATE TEMP TABLE IF NOT EXISTS gc_keep (id TEXT PRIMARY KEY)")
-            db.execute("DELETE FROM gc_keep")
-            for q, args in (
-                    ("SELECT status_id FROM items", ()),
-                    ("SELECT status_id FROM sub_members", ()),
-                    ("SELECT root_id FROM subs", ()),
-                    ("SELECT status_id FROM activity WHERE status_id IS NOT NULL", ()),
-                    ("SELECT substr(key, 7) FROM drafts WHERE key LIKE 'reply:%'", ()),
-                    ("SELECT id FROM statuses WHERE author = ?", (self.me_id or "",)),
-                    ("SELECT id FROM statuses WHERE touched >= ?", (cutoff,))):
-                db.execute(f"INSERT OR IGNORE INTO gc_keep {q}", args)
-            # what kept posts lead to: the boosted post, the quoted one, the parent —
-            # level by level (a whole thread up), each level from the posts the last one
-            # added only; each post's JSON parsed once per level (one row, five columns)
             db.execute("CREATE TEMP TABLE IF NOT EXISTS gc_front (id TEXT PRIMARY KEY)")
+            db.execute("DELETE FROM gc_keep")
+            db.executemany("INSERT OR IGNORE INTO gc_keep VALUES (?)", [(i,) for i in keep])
+            # what came to point at an old post while the list was made stays too
+            for q in ("SELECT status_id FROM items", "SELECT status_id FROM sub_members",
+                      "SELECT root_id FROM subs"):
+                db.execute(f"INSERT OR IGNORE INTO gc_keep {q}")
+        return self._gc_sweep(cutoff, out, drop_read)
+
+    def _gc_keep(self, cutoff):
+        """The ids of every post gc keeps (see gc), read on a connection of its own."""
+        if str(self.path) == ":memory:":  # nothing to open beside it: the writer's own
+            with self.lock:
+                return self._gc_keep_on(self.db, cutoff)
+        own = sqlite3.connect(str(self.path), check_same_thread=False, isolation_level=None)
+        try:
+            own.execute("PRAGMA busy_timeout=5000")
+            return self._gc_keep_on(own, cutoff)
+        finally:
+            own.close()
+
+    def _gc_keep_on(self, db, cutoff):
+        """The marking of gc on `db`: one read transaction (one snapshot of the file;
+        the temp tables are the connection's own, the file is not written)."""
+        own = not db.in_transaction
+        if own:
+            db.execute("BEGIN")
+        try:
+            return self._gc_mark(db, cutoff)
+        finally:
+            if own and db.in_transaction:
+                db.execute("COMMIT")
+
+    def _gc_mark(self, db, cutoff):
+        db.execute("CREATE TEMP TABLE IF NOT EXISTS gc_keep (id TEXT PRIMARY KEY)")
+        db.execute("DELETE FROM gc_keep")
+        for q, args in (
+                ("SELECT status_id FROM items", ()),
+                ("SELECT status_id FROM sub_members", ()),
+                ("SELECT root_id FROM subs", ()),
+                ("SELECT status_id FROM activity WHERE status_id IS NOT NULL", ()),
+                ("SELECT substr(key, 7) FROM drafts WHERE key LIKE 'reply:%'", ()),
+                ("SELECT id FROM statuses WHERE author = ?", (self.me_id or "",)),
+                ("SELECT id FROM statuses WHERE touched >= ?", (cutoff,))):
+            db.execute(f"INSERT OR IGNORE INTO gc_keep {q}", args)
+        # what kept posts lead to: the boosted post, the quoted one, the parent —
+        # level by level (a whole thread up), each level from the posts the last one
+        # added only; each post's JSON parsed once per level (one row, five columns)
+        db.execute("CREATE TEMP TABLE IF NOT EXISTS gc_front (id TEXT PRIMARY KEY)")
+        db.execute("DELETE FROM gc_front")
+        db.execute("INSERT INTO gc_front SELECT id FROM gc_keep")
+        paths = ", ".join(f"'{p}'" for p in raw.SQL_LEADS)  # the boosted, the quoted
+        leads = (f"WITH f AS MATERIALIZED (SELECT json_extract(s.data, {paths}) "
+                 "AS j, s.reply_to AS r FROM statuses s JOIN gc_front g ON g.id = s.id) "
+                 "SELECT DISTINCT v FROM (SELECT r AS v FROM f UNION ALL "
+                 "SELECT e.value FROM f, json_each(f.j) AS e) "
+                 "WHERE v IS NOT NULL AND v NOT IN (SELECT id FROM gc_keep)")
+        while True:
+            found = [r[0] for r in db.execute(leads).fetchall()]
+            if not found:
+                break
             db.execute("DELETE FROM gc_front")
-            db.execute("INSERT INTO gc_front SELECT id FROM gc_keep")
-            paths = ", ".join(f"'{p}'" for p in raw.SQL_LEADS)  # the boosted, the quoted
-            leads = (f"WITH f AS MATERIALIZED (SELECT json_extract(s.data, {paths}) "
-                     "AS j, s.reply_to AS r FROM statuses s JOIN gc_front g ON g.id = s.id) "
-                     "SELECT DISTINCT v FROM (SELECT r AS v FROM f UNION ALL "
-                     "SELECT e.value FROM f, json_each(f.j) AS e) "
-                     "WHERE v IS NOT NULL AND v NOT IN (SELECT id FROM gc_keep)")
-            while True:
-                found = [r[0] for r in db.execute(leads).fetchall()]
-                if not found:
-                    break
-                db.execute("DELETE FROM gc_front")
-                db.executemany("INSERT OR IGNORE INTO gc_front VALUES (?)", [(i,) for i in found])
-                db.executemany("INSERT OR IGNORE INTO gc_keep VALUES (?)", [(i,) for i in found])
+            db.executemany("INSERT OR IGNORE INTO gc_front VALUES (?)", [(i,) for i in found])
+            db.executemany("INSERT OR IGNORE INTO gc_keep VALUES (?)", [(i,) for i in found])
+        keep = [r[0] for r in db.execute("SELECT id FROM gc_keep")]
+        db.execute("DELETE FROM gc_keep")
+        db.execute("DELETE FROM gc_front")
+        return keep
+
+    def _gc_sweep(self, cutoff, out, drop_read):
+        """gc's second half: away what isn't kept (the temp gc_keep), in short steps."""
         # then away in short transactions: a first gc on a year-old file deletes
         # hundreds of MB, and the window must not wait for all of it. A post stored
         # meanwhile is newer than the cutoff, so it stays.
@@ -1556,13 +1604,27 @@ class Store:
 
     def read_set(self, status_ids):
         """Which of these posts are read (from memory: the table once a run, and again
-        when another process wrote: others_wrote)."""
-        with self.lock:
-            self.others_wrote()
-            if self._read is None:
-                self._read = {r[0] for r in self.db.execute("SELECT status_id FROM read")}
-            known = self._read
+        when another process wrote: others_wrote). The marks in memory and the writer
+        busy (a poll's gc held it 23 s): answered from memory at once, another process's
+        marks looked at next time — the window's badges waited for the lock, frozen
+        (01.12, the log: "GUI froze 27353 ms … read_set")."""
+        known = self._read
+        if known is not None and not self.lock.acquire(blocking=False):
             return {i for i in status_ids if i in known}
+        if known is not None:
+            try:
+                return self._read_set_locked(status_ids)
+            finally:
+                self.lock.release()
+        with self.lock:
+            return self._read_set_locked(status_ids)
+
+    def _read_set_locked(self, status_ids):
+        self.others_wrote()
+        if self._read is None:
+            self._read = {r[0] for r in self.db.execute("SELECT status_id FROM read")}
+        known = self._read
+        return {i for i in status_ids if i in known}
 
     # ---- drafts ---------------------------------------------------------------
     def save_draft(self, key, data):

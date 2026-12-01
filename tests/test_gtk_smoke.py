@@ -327,16 +327,144 @@ class GtkSmokeTest(_GtkBase):
         pump(timeout=0.2)
         o = settings.option(w.chapters, "lanes.unsorted")
         before = f.read_text("utf-8")
+        self.assertFalse(w.controls[o.name].get_sensitive())  # locked (ui.settings_edit)
+        self.assertTrue(w._unlock(o))  # a double click on its card
         w.controls[o.name].set_active(not o.value)
+        pump(timeout=0.1)
+        self.assertEqual(f.read_text("utf-8"), before)  # held till its Save
+        w.cards[o.name][1][0].emit("clicked")
         self.assertTrue(pump(lambda: f.read_text("utf-8") != before))
         after = f.read_text("utf-8")
         self.assertEqual(sum(a != b for a, b in zip(before.splitlines(), after.splitlines(),
                                                     strict=True)), 1)
         self.assertTrue(w.restart.get_visible())
+        # Cancel: nothing written, the control as it was and locked again
+        o = settings.option(w.chapters, "lanes.unsorted")
+        now = f.read_text("utf-8")
+        w._unlock(o)
+        w.controls[o.name].set_active(not o.value)
+        w.cards[o.name][1][1].emit("clicked")
+        pump(timeout=0.2)
+        self.assertEqual(f.read_text("utf-8"), now)
+        self.assertEqual(w.controls[o.name].get_active(), bool(o.value))
+        self.assertFalse(w.controls[o.name].get_sensitive())
         w.search.set_text("шрифт")  # (the entry waits a moment before it searches)
         self.assertTrue(pump(lambda: "lanes.unsorted" not in w.controls))
         self.assertIn("appearance.font_size", w.controls)
         w.close()
+
+    def test_the_inline_panel_is_dragged_by_its_title(self):
+        """As Qt's (a tester, 01.12): dragged by its title the panel stands where put,
+        the next one too; a double click — the middle again."""
+        self.win.compose()
+        self.assertTrue(pump(lambda: self.win.composer is not None, 5))
+        c = self.win.composer
+        pump(timeout=0.3)
+        middle = (c.get_margin_start(), c.get_margin_top())
+        c._drag_begin()
+        c._drag_to(-5000, -5000, keep=True)
+        self.assertEqual((c.get_margin_start(), c.get_margin_top()), (0, 0))
+        self.assertEqual(self.view.get_state("compose_at"), [0.0, 0.0])
+        c.close()
+        self.win.compose()
+        self.assertTrue(pump(lambda: self.win.composer is not None
+                             and self.win.composer is not c, 5))
+        d = self.win.composer
+        pump(timeout=0.3)
+        self.assertEqual((d.get_margin_start(), d.get_margin_top()), (0, 0))
+        d._centre()
+        self.assertEqual((d.get_margin_start(), d.get_margin_top()), middle)
+        d.close()
+
+    def test_the_wheel_doesnt_change_a_number_scrolled_over(self):
+        """As Qt's (a tester, 01.12): over a number not clicked into, the wheel scrolls
+        the page, the number stays."""
+        from fedtail.frontends.gtk.settings import SettingsWindow
+        self.core.paths.config_file.write_text(config.example_text("en"), "utf-8")
+        w = SettingsWindow(self.win)
+        w.present()
+        pump(timeout=0.2)
+        spin = next(c for c in w.controls.values() if isinstance(c, Gtk.SpinButton))
+        was = spin.get_value()
+        ctls = [c for c in list(spin.observe_controllers())
+                if isinstance(c, Gtk.EventControllerScroll)
+                and c.get_propagation_phase() == Gtk.PropagationPhase.CAPTURE]
+        w.set_focus(None)  # not clicked into
+        self.assertTrue(ctls)
+        self.assertTrue(ctls[-1].emit("scroll", 0.0, 1.0))  # taken: not the number's
+        self.assertEqual(spin.get_value(), was)
+        w.close()
+
+    def test_the_new_options_are_written_in_by_a_button(self):
+        """As Qt's: "Add the new options (N)" while the file lacks some (01.12)."""
+        from fedtail.frontends.gtk.settings import SettingsWindow
+        f = self.core.paths.config_file
+        text = config.example_text("en")
+        f.write_text(text.replace("\nnet_quiet_minutes = 15\n", "\n", 1), "utf-8")
+        w = SettingsWindow(self.win)
+        self.assertTrue(w.update_btn.get_visible())
+        self.assertEqual(w.update_btn.get_label(), i18n._("settings_update", n=1))
+        w._bring_up_to_date()
+        self.assertIn("net_quiet_minutes = 15", f.read_text("utf-8"))
+        self.assertFalse(w.update_btn.get_visible())
+        w.close()
+
+    def test_the_config_edited_outside_is_put_to_work_by_a_restart(self):
+        """As Qt's (a tester, 01.12): ≡ has "Restart — apply the config", and the settings
+        window offers Restart once it sees the file changed outside."""
+        import time
+
+        from fedtail.frontends.gtk.settings import SettingsWindow
+        self.assertIsNotNone(self.win.lookup_action("restart"))
+        f = self.core.paths.config_file
+        f.write_text(config.example_text("en"), "utf-8")
+        w = SettingsWindow(self.win)
+        self.assertFalse(w.restart.get_visible())
+        time.sleep(0.01)
+        f.write_text(f.read_text("utf-8") + "\n# by hand\n", "utf-8")
+        self.assertTrue(w._fresh())
+        self.assertTrue(w.restart.get_visible())
+        w.close()
+
+    def test_later_has_the_themes_clock(self):
+        """"⏰ Later": an emoji font's glyph, taller than the row (a tester, 01.12): the
+        theme's clock, or the word alone."""
+        dlg = self.win.compose()
+        btn = dlg.later_btn
+        words = [btn.get_label() or ""]
+        child = btn.get_child()
+        while child is not None:
+            if isinstance(child, Gtk.Label):
+                words.append(child.get_label())
+            child = child.get_first_child() if not isinstance(child, Gtk.Label) and \
+                child.get_first_child() is not None else child.get_next_sibling()
+        self.assertFalse(any("⏰" in x for x in words), words)
+        self.assertTrue(any(i18n._("schedule") in x for x in words), words)
+        dlg.close()
+
+    def test_square_corners_and_relief(self):
+        """ui.corners = "square": no corner rounded (ours and the desktop's); ui.relief:
+        buttons raised, fields sunk (a tester's wish, 01.12)."""
+        import re
+
+        from fedtail.core import config
+        from fedtail.frontends.gtk import theme as themes
+        captured = []
+        real = themes._load_css
+        themes._load_css = lambda prov, css: (captured.append(css), real(prov, css))
+        try:
+            themes.apply(config.validate({"ui": {"corners": "square", "relief": True}})[0])
+            css = captured[-1]
+            self.assertEqual(re.findall(r"radius:\s*[1-9][\d.]*px", css), [])
+            self.assertIn("* { border-radius: 0; }", css)
+            self.assertIn("button { border: 2px outset", css)
+            self.assertIn("entry, spinbutton, dropdown > button { border: 2px inset", css)
+            themes.apply(config.validate({})[0])
+            self.assertNotIn("outset", captured[-1])
+            self.assertRegex(captured[-1], r"radius:\s*[1-9]")
+        finally:
+            themes._load_css = real
+            themes.apply(config.validate({})[0])
 
     def test_what_qt_has_gtk_has(self):
         """The details docs/src/parity.toml once listed GTK without: menu tooltips,
@@ -2426,6 +2554,34 @@ class GtkPanelsTest(_GtkBase):
         # from disk now: its own error is said, nothing waited for again
         p._failed(GLib.Error("broken"))
         self.assertEqual(p.caption.get_text(), i18n._("player_failed", err="broken"))
+
+    def test_through_a_proxy_the_video_is_fetched_first(self):
+        """ui.video_via = "disk" (and "auto" with a proxy): the player doesn't open the
+        server's stream (GStreamer and SOCKS, 01.12) — "fetching it whole" said, played
+        from disk once there."""
+        from concurrent.futures import Future
+        from unittest import mock
+
+        from fedtail.frontends.gtk import player
+        from fedtail.model import Media
+        ref = self.view.by_id("011").ref
+        url = "https://e.test/proxied.mp4"
+        images = self.win.images
+        self.core.cfg["ui"]["video_via"] = "disk"
+        self.addCleanup(self.core.cfg["ui"].update, {"video_via": "auto"})
+        fut = Future()
+        with mock.patch.object(images, "video_fetch", return_value=fut) as fetch:
+            p = player.VideoPlayer(self.win, [Media(ref, "video", url=url)], 0)
+            self.addCleanup(lambda: self.win.player is not None and p.close())
+            fetch.assert_called_once_with(url)
+        self.assertEqual(p.caption.get_text(), i18n._("video_fetching"))
+        path = images._video_path(url)
+        path.write_bytes(b"\0" * 16)
+        self.addCleanup(path.unlink, missing_ok=True)
+        fut.set_result(str(path))
+        self.assertTrue(pump(lambda: getattr(p, "stream", None) is not None and
+                             p.stream.get_file() is not None and
+                             p.stream.get_file().get_path() == str(path), 3))
 
     def test_viewer_over_the_window(self):
         from fedtail.frontends.gtk import viewer

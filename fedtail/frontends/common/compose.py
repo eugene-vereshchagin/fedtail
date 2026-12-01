@@ -587,3 +587,36 @@ def lang_question(said, language):
     return (_("lang_check_title"),
             _("lang_check_text", said=language_label(said), chosen=language_label(language)),
             _("lang_check_switch", said=language_label(said)), _("lang_check_anyway"))
+
+
+# ---- the inline panel's place: moved by its title strip, kept between panels ----------
+PANEL_AT = "compose_at"  # the state key: [x, y] as shares of the room around the panel
+
+
+def panel_xy(view, w, h, pw, ph):
+    """Where the inline panel of pw × ph stands in a window of w × h: where it was last
+    dragged to (as shares of the room around it, so it keeps its place as the window is
+    resized), else in the middle. A tester (01.12): pinned in the middle it hid the lane
+    one wanted to read while writing."""
+    at = view.get_state(PANEL_AT) if view is not None else None
+    fx, fy = (at if isinstance(at, (list, tuple)) and len(at) == 2 else (0.5, 0.5))
+    fx, fy = (min(1.0, max(0.0, float(v))) for v in (fx, fy))
+    return int(max(0, w - pw) * fx), int(max(0, h - ph) * fy)
+
+
+def panel_moved(view, x, y, w, h, pw, ph):
+    """The panel dragged to x, y: kept (shares of the room around it) for the next one.
+    → the place clamped into the window."""
+    x, y = min(max(0, x), max(0, w - pw)), min(max(0, y), max(0, h - ph))
+    fx = x / (w - pw) if w > pw else 0.5
+    fy = y / (h - ph) if h > ph else 0.5
+    if view is not None:
+        view.set_state(PANEL_AT, [round(fx, 4), round(fy, 4)])
+    return x, y
+
+
+def panel_centred(view):
+    """A double click on the title strip: back in the middle."""
+    if view is not None:
+        view.set_state(PANEL_AT, None)
+

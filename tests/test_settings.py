@@ -283,7 +283,7 @@ class PlaceTest(unittest.TestCase):
         """Find…, Open the file, and "default: …" in the tips, as the settings windows."""
         tools = self.pl.page("settings").rows[0]
         self.assertEqual(tools.key, "_tools")
-        self.assertEqual([b.act[1] for b in tools.buttons], ["find", "file"])
+        self.assertEqual([b.act[1] for b in tools.buttons][:2], ["find", "file"])
         out = self.pl.act("settings", "find", "")
         self.assertEqual(out.ask[1], i18n._("settings_search"))
         out = self.pl.act("settings", "find", "", answer=" sound ")
@@ -292,6 +292,26 @@ class PlaceTest(unittest.TestCase):
         self.assertEqual(self.pl.act("settings", "file").open, {"file": str(self.file)})
         tips = [f.tip for f in self.pl.page("settings").form]
         self.assertTrue(any(i18n._("settings_default", value="").rstrip() in t for t in tips))
+
+    def test_the_new_options_are_written_in_by_a_button(self):
+        """No terminal for --update-config (the windows from a menu, the phone): the page
+        offers "Add the new options (N)" while the file lacks some (a tester, 01.12)."""
+        self.file.write_text(config.example_text("en"), "utf-8")
+        tools = self.pl.page("settings").rows[0]
+        self.assertNotIn("update", [b.act[1] for b in tools.buttons])  # up to date
+        text = config.example_text("en").replace("\nnet_quiet_minutes = 15\n", "\n", 1)
+        text = text.replace('theme = "system"', 'theme = "paper"', 1)
+        self.file.write_text(text, "utf-8")
+        tools = self.pl.page("settings").rows[0]
+        update = [b for b in tools.buttons if b.act[1] == "update"]
+        self.assertEqual(update[0].label, i18n._("settings_update", n=1))
+        out = self.pl.act("settings", "update", "")
+        self.assertEqual(out.error, "")
+        self.assertIn("1", out.message)
+        self.assertIn("net_quiet_minutes = 15", self.file.read_text("utf-8"))
+        self.assertIn('theme = "paper"', self.file.read_text("utf-8"))
+        tools = self.pl.page("settings").rows[0]
+        self.assertNotIn("update", [b.act[1] for b in tools.buttons])
 
 
 if __name__ == "__main__":

@@ -272,7 +272,21 @@ button.ft-emoji {{ padding: 0; min-width: 0; min-height: 0; font-size: 1.5em; }}
 scrollbar slider {{ margin: 0; min-width: 6px; min-height: 6px; }}
 .ft-face-frame {{ border: 1px solid {c['card_border']}; border-radius: 4px;
                   background: {c['card']}; }}
-"""
+""" + self._shape_css(c)
+
+    def _shape_css(self, c):
+        """ui.relief: buttons raised, fields sunk (a frame of light and shade in their own
+        colours; pressed or checked, a button sinks); ui.corners = "square": no corner
+        rounded — the CSS above made square, and the desktop's (Adwaita's) too."""
+        out = ""
+        if self.shape.get("relief"):
+            out += (f"button {{ border: 2px outset {c['button_border']}; }}\n"
+                    "button:active, button:checked { border-style: inset; }\n"
+                    f"entry, spinbutton, dropdown > button {{ border: 2px inset "
+                    f"{c['field_border']}; }}\n")
+        if self.shape.get("square"):
+            out += "* { border-radius: 0; }\n"
+        return out
 
 
 _provider = None
@@ -289,6 +303,7 @@ def apply(cfg, name=None):
     except themefile.ThemeError as e:
         data, _w = themefile.load(themefile.REFERENCE)
         warnings = [f"theme '{name}': {e} — using '{themefile.REFERENCE}'"]
+    data = themefile.shaped(data, cfg)  # ui.corners, ui.relief over any theme
     theme = Theme(data, desktop(), warnings)
     # the pictures: the theme's [shape] icons, or ui.icons (frontends/iconpack.py)
     from .. import iconpack
@@ -315,6 +330,8 @@ def apply(cfg, name=None):
     theme.frame_px = palette.frame_px(_screen_scale())
     css = theme.css(family, float(theme.font.get("post_scale") or 1.0),
                     int(cfg["ui"].get("font_size") or 0), mono)
+    if theme.shape.get("square"):  # ui.corners: our own rules' corners too
+        css = themefile.squared(css)
     display = Gdk.Display.get_default()
     if display is None:
         return theme

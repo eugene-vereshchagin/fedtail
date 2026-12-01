@@ -278,7 +278,10 @@ docs/                ru/dev/, en/dev/ — the developer docs, in both languages
 | GUI (main) | all Qt objects; Bridge slots; never blocks on the network |
 | `fedtail-poll` | `Core._poll_loop`: `poll_once()` every `server.interval_seconds` or when woken (`poll_now()`) |
 | `fedtail-stream` | `protocols/mastodon/stream.py`: the server's WebSocket stream (`server.stream`); an `update` / `notification` only calls `poll_now()` — the poll still fetches, so a dropped stream loses nothing; reconnects with backoff 5 s…5 min; the token goes in the handshake headers, never the URL or the log |
-| `fedtail_*` pool (4) | user actions: post, favourite, open thread, profile… (`core.submit`) |
+| `fedtail_*` pool (4) | user actions: favourite, open thread, profile… (`core.submit`) |
+| `fedtail-send` pool (2) | a post and an edit (`core.sends`): out at once, never behind a slow thread or profile in the pool above |
+| `fedtail-read` pool (1) | after read marks: the lanes' counts made anew (`core.reads`) |
+| `fedtail-log` | writes the session log (`diag.Behind`): every other thread only queues its line, none waits for the disk or the file's lock |
 | `fedtail-bg` pool (2) | background work: parents, "did I reply?", subscriptions on demand, honest counters |
 | `fedtail-img` pool (4) | image downloads and saving (in `Images`) — a backlog of avatars never delays sending a post |
 | `fedtail-instance` | the single-instance socket |
@@ -342,7 +345,9 @@ Rules:
 * `gc(keep_activity, grace_hours, drop_read)` forgets what nothing points at: a status
   stays while `items`, `sub_members`/`subs`, `activity`, a `reply:` draft points at it,
   while it is mine or was stored within `grace_hours`, and while a kept status boosts,
-  quotes or answers it (walked level by level up the thread, in a temp table). It also
+  quotes or answers it (walked level by level up the thread, in a temp table — on a
+  connection of its own, outside the writer's lock: that walk took 22 s on a real
+  profile, and the window's reads waited; the deletes go in short steps). It also
   trims `activity` to the newest `keep_activity`, `sub_members` of left threads,
   `missing` nobody answers to, stale `replies_checked:` keys, and — `drop_read`, only
   under size pressure — read marks of statuses no longer stored. `aliases` are never

@@ -349,6 +349,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var cmdHistory by mutableStateOf(listOf<String>()) // the lines run before, newest first
 
     var settings by mutableStateOf(listOf<SettingsChapter>())
+    // the options a new version brought that config.toml doesn't have yet: the button's
+    // words ("Add the new options (N)"), "" when there are none
+    var settingsNews by mutableStateOf("")
 
     var configText by mutableStateOf("")
     var configError by mutableStateOf<String?>(null)
@@ -1856,6 +1859,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val got = Core.settings()
         Core.failed(got)?.let { message = it; return }
         val chs = got.optJSONArray("chapters") ?: JSONArray()
+        settingsNews = if (got.optInt("news") > 0) got.optString("news_button") else ""
         settings = (0 until chs.length()).map { i ->
             val c = chs.getJSONObject(i)
             val opts = c.optJSONArray("options") ?: JSONArray()
@@ -1871,6 +1875,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     },
                     o.optBoolean("changed"), o.optString("group"))
             })
+        }
+    }
+
+    /** "Add the new options": what this version brought, written into config.toml with
+     *  their explanations (--update-config: no terminal on a phone). */
+    fun updateConfig() {
+        viewModelScope.launch {
+            val got = Core.settingsUpdate()
+            Core.failed(got)?.let { message = it; return@launch }
+            message = got.optString("message")
+            loadSettings()
         }
     }
 

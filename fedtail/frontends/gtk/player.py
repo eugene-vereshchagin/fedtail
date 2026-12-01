@@ -93,6 +93,9 @@ class VideoPlayer(Gtk.Box):
             log.info("video: from disk (%s)", m.kind)
             f = Gio.File.new_for_path(local)
         else:
+            if images is not None and url and images.video_disk_first() and \
+                    self._wait_for_disk(_("video_fetching")):
+                return  # the copy on disk first (ui.video_via: a proxy): loaded once there
             if images is not None and url:
                 images.prefetch_video([url])  # kept on disk for next time
             f = Gio.File.new_for_uri(url or "")

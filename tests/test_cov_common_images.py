@@ -173,6 +173,23 @@ class ImagesTest(unittest.TestCase):
         self.assertEqual((got, failed), ([], [lost]))
         self.assertFalse(self.c.timers)  # gone: never asked again later
 
+    def test_my_server_unreachable_the_authors_copy(self):
+        """A proxy that answers every other time, a server unreachable: the original
+        stayed on it, the author's copy never asked (a tester, 01.12). No answer for an
+        original — the author's server at once; no streak of "gone" counted."""
+        mine, theirs = "https://my.example/f/o.png", "https://their.example/o.png"
+        self.net[mine] = requests.ConnectTimeout("blocked")
+        self.net[theirs] = Answer(b"PNGtheirs")
+        got, failed = self.get(mine, elsewhere=theirs, big=True)
+        self.assertEqual(len(got), 1)
+        self.assertEqual(failed, [])
+        self.assertNotIn("my.example", self.c.gone_streak)
+        # no copy elsewhere: failed as before
+        lost = "https://my.example/f/p.png"
+        self.net[lost] = requests.ConnectTimeout("blocked")
+        got, failed = self.get(lost, big=True)
+        self.assertEqual((got, failed), ([], [lost]))
+
     def test_a_server_that_lost_many_is_asked_after_their_authors(self):
         """12.11: 80 gone pictures a minute asked of my server, and it said 429. Three
         gone in a row: for a while the authors' copies are asked first, mine only if
@@ -575,6 +592,25 @@ class ImagesTest(unittest.TestCase):
         self.core.cfg["ui"]["video_disk_mb"] = 0
         self.assertIsNone(self.c.video_fetch("https://a/off.mp4"))
         self.assertIsNone(self.c.video_fetch(""))
+
+    def test_a_video_through_a_proxy_is_fetched_to_disk_first(self):
+        """ui.video_via (a tester, 01.12: the players don't go through a SOCKS proxy and
+        waited for a blocked server): "auto" — the disk copy first only with a proxy in
+        use; "disk" — always; "server" — never; no disk for videos — never."""
+        from unittest import mock
+        ui = self.core.cfg["ui"]
+        with mock.patch("urllib.request.getproxies", return_value={}):
+            self.assertFalse(self.c.video_disk_first())
+            ui["video_via"] = "disk"
+            self.assertTrue(self.c.video_disk_first())
+        with mock.patch("urllib.request.getproxies",
+                        return_value={"https": "socks5h://127.0.0.1:9050"}):
+            ui["video_via"] = "auto"
+            self.assertTrue(self.c.video_disk_first())
+            ui["video_via"] = "server"
+            self.assertFalse(self.c.video_disk_first())
+            ui["video_via"], ui["video_disk_mb"] = "auto", 0
+            self.assertFalse(self.c.video_disk_first())
 
     def test_every_tenth_video_prunes(self):
         self.c._videos_written = 9

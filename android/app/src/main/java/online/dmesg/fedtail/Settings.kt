@@ -25,6 +25,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
@@ -67,6 +68,12 @@ fun SettingsPlace(model: AppModel, snack: SnackbarHostState) {
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 placeholder = { Text(stringResource(R.string.find_setting)) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
+            if (model.settingsNews.isNotEmpty()) {  // a new version's options, not in the file
+                OutlinedButton(onClick = { model.updateConfig() },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    Text(model.settingsNews)
+                }
+            }
             val q = find.trim()
             val shown = model.settings.map { c ->
                 c.copy(options = c.options.filter {

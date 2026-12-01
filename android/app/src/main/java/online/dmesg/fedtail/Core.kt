@@ -154,6 +154,7 @@ object Core {
     suspend fun settingSet(section: String, key: String, json: String) =
         obj("setting_set", section, key, json)
     suspend fun settingsApply() = obj("settings_apply")
+    suspend fun settingsUpdate() = obj("settings_update")
     suspend fun configText() = obj("config_text")
     suspend fun configSave(text: String) = obj("config_save", text)
     /** The overview's line: "⟳ updating the lanes…", "updated at 14:32". */

@@ -7,6 +7,84 @@
 
 ## What's next
 
+- **The terminal: End goes to the last post, not only to the lane's end.** Home, End,
+  PgUp and PgDn scrolled the list of posts and left the cursor where it was: End showed
+  the last post, and the next `j` went on from the old one. Now they move the cursor —
+  to the first post, the last, a screenful on or back — in a lane, a thread, a profile
+  and a place, in `--ui tui` and `--ui tv`.
+- **The terminal: the post under the cursor is a bar at its side, not a block of
+  colour.** The whole post in the theme's cursor colour, its words bold, was too bright in
+  monokai and most themes, and a "you replied" line in its link colour on it could not
+  be read. Now a bar down its left side and a faint tint mark it, the words in their own
+  colours (`tui.cursor = "bar"`; `"fill"` — as before).
+- **The window no longer freezes for seconds behind the database or the log.** By the
+  log of a real profile the worst freezes (27 s, 10 s, 7 s) were the window waiting:
+  for the database's lock while the poll's clean-up worked out what to keep (22 s,
+  holding it all the while), counting the badges, and for the log file while another
+  thread wrote. The clean-up works that out on a connection of its own now, the read
+  marks are answered from memory when the database is busy, and the log is written by
+  a thread of its own — no thread waits for the disk.
+- **A post goes out at once on a slow server too.** It waited in one queue with what the
+  window asks for — a thread, a profile, counters — and on a slow server, with four of
+  those timing out at 30 s each, the editor stood "sending" for a minute while the same
+  post sent again went at once. Posts and edits have workers of their own now, in every
+  interface.
+- **No network for a moment no longer pops up "Sync failed".** A phone losing it again
+  and again (a lift, a tunnel, another cell) said "Sync failed: cannot find the server"
+  each time, everything else working. The Sync page shows it at once as before; a message
+  comes only once it lasts `sync.net_quiet_minutes` (15) in a row.
+- **A restart from a terminal stays on it.** "Restart" started a detached copy: run from
+  a terminal, the new fedtail went on like a daemon, its output nowhere, the terminal
+  given back to the shell. Started from a terminal (Linux, macOS), the process now
+  becomes the new fedtail as it ends — the same terminal, the shell still waiting for
+  it; from a desktop's menu, the detached copy as before. In the Qt and GTK windows.
+- **The new options of a version are written into the config without a terminal.**
+  `--update-config` was the only way to them: started from a menu, the file never got
+  what a new version brought, and on the phone there was no way at all — its config
+  stayed as its first version wrote it. The settings now show "Add the new options (N)"
+  while the file lacks some — in the Qt and GTK windows, on the web page, in the
+  terminal and on the phone; a press writes them into their chapters with their
+  explanations, your values untouched, the old file in config.toml.bak. The notice at
+  the start points to it.
+- **The config edited by hand is put to work from the menu.** Most options are read at
+  the start, and after editing the file the only way to apply it was the terminal. ≡ now
+  has "Restart — apply the config", and the settings window offers Restart as soon as it
+  sees the file changed outside, in the Qt and GTK windows.
+- **Square corners and a relief, over any theme.** `appearance.corners = "square"` leaves
+  not a rounded corner — buttons, fields, cards, tabs (`"theme"` — as the theme has
+  them); `appearance.relief = true` raises the buttons and sinks the fields with a frame
+  of light and shade in their own colours, a pressed button sinking, as on the desktops
+  of old. In the Qt and GTK windows and on the web page.
+- **The post window's buttons wrap in a narrow window.** On a screen turned upright the
+  row under the text squeezed its buttons side by side, their words cut and running into
+  each other; now the row wraps, each button as wide as its words (Qt; GTK wrapped
+  already). The "Emoji" button no longer shows its ☺ twice.
+- **The post panel moves.** Pinned in the middle of the window it hid the lane one
+  wanted to read while writing. Dragged by its title it stands anywhere in the window,
+  and the next one opens there too; a double click on the title brings it back to the
+  middle. Its tooltip names `window.compose = "window"` for a window of its own. In the
+  Qt and GTK windows.
+- **Video through a proxy plays.** The windows' player (FFmpeg in Qt, GStreamer in
+  GTK) doesn't go through a SOCKS proxy: with one set it went for the server directly
+  and waited — where the server is blocked, until it gave up, and only then fetched the
+  file. With a proxy in use (`net.proxy`, or the system's) a video, a gif or a sound is
+  now fetched to disk through it first and played from there (`media.video_via`:
+  `auto`; `server` — always straight from the server, `disk` — always from disk).
+- **A picture your server doesn't give comes from its author's server.** That copy was
+  asked only when your server said the picture was gone (404); a server that didn't
+  answer at all — unreachable, a proxy that answers every other time, a timeout — left
+  the original unopened though the author's server had it. Now an original goes there
+  at once, a small picture after its second, patient try. In the Qt and GTK windows.
+- **A setting changes only when you mean it.** The wheel over a list or a number turned
+  it as the settings window scrolled past — a setting changed unnoticed. Now an option's
+  control is locked till its card is double-clicked, and what it's set to is written by
+  its Save (Cancel — as it was); the wheel scrolls the page (`window.settings_edit =
+  "double_click"`; `"direct"` — at once, as before). In the Qt and GTK settings windows.
+- **"Later" in the post window stands in its row.** Its ⏰ came from an emoji font,
+  taller than the others, and the button stood above and below the row; it is the
+  theme's clock now (only the word when the theme goes without pictures), in the Qt and
+  GTK windows.
+
 ## 0.25.0 — 2026-11-30
 
 - **The terminal in Turbo Vision's clothes: `fedtail --ui tv`.** The same terminal

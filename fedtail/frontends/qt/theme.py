@@ -211,10 +211,27 @@ class Theme:
             card_unread = f"border-color: {k('card_border_unread')}"
             card_focus = f"background: {k('focus')}; border-color: {k('focus_border')};"
             card_found = f"border: 2px solid {k('accent')};"
-        return self._stylesheet(k, s, r, br, post_pt, title_pt, base_pt, mono_family, card,
-                                card_unread, card_focus, card_found) + \
+        css = self._stylesheet(k, s, r, br, post_pt, title_pt, base_pt, mono_family, card,
+                               card_unread, card_focus, card_found) + \
             (self._ticks(k) if s.get("icons") != "desktop" else "") + \
+            (self._relief(k) if s.get("relief") else "") + \
             (DEBUG_CSS if s.get("debug") else "")
+        # ui.corners = "square": every corner, the theme's own and the fixed ones too
+        return themefile.squared(css) if s.get("square") else css
+
+    def _relief(self, k):
+        """ui.relief: buttons raised, fields sunk — a frame of light and shade in the
+        button's (the field's) own colours; pressed or checked, a button sinks."""
+        edge = self._sink(k('button_border'), 0.05)
+        field = k('field_border')
+        buttons = ("QPushButton, QPushButton#tool, QToolButton#tool, QPushButton#seg, "
+                   "QPushButton#primary, QPushButton#compose, QToolButton#menu")
+        pressed = ", ".join(f"{b.strip()}:pressed" for b in buttons.split(","))
+        checked = ", ".join(f"{b.strip()}:checked" for b in buttons.split(","))
+        return (f"\n{buttons} {{ border: 2px outset {edge}; }}\n"
+                f"{pressed}, {checked} {{ border-style: inset; }}\n"
+                "QLineEdit, QPlainTextEdit, QTextEdit[readOnly=\"false\"], QComboBox, "
+                f"QAbstractSpinBox, QListWidget#mediaList {{ border: 2px inset {field}; }}\n")
 
     def _direct_css(self, r):
         """A private message among posts (common/cardtext.direct_mark, the card's "direct"
@@ -628,6 +645,7 @@ def apply(app, cfg, name=None):
     except themefile.ThemeError as e:
         data, _w = themefile.load(themefile.REFERENCE)
         warnings = [f"theme '{name}': {e} — using '{themefile.REFERENCE}'"]
+    data = themefile.shaped(data, cfg)  # ui.corners, ui.relief over any theme
     theme = Theme(data, app.palette(), warnings)
     screen = app.primaryScreen()
     theme.frame_px = palette.frame_px(screen.devicePixelRatio() if screen else 1)

@@ -40,6 +40,32 @@ class DiagTest(unittest.TestCase):
                 diag._state[f] = None
         self._tmp.cleanup()
 
+    def test_logging_never_waits_for_the_disk(self):
+        """The window's thread waited for the log file's lock while another thread wrote
+        (10 s once, 01.12). The session log is written by a thread of its own: logging
+        returns at once; flush() waits for what is queued."""
+        import time
+        folder = diag.setup(self.paths, self.cfg)
+        behind = next(h for h in logging.getLogger().handlers
+                      if isinstance(h, diag.Behind))
+        real = behind.target.emit
+
+        def slow(record):
+            time.sleep(0.4)
+            real(record)
+        behind.target.emit = slow
+        try:
+            start = time.monotonic()
+            for n in range(3):
+                logging.getLogger("fedtail.t").warning("line %d of a slow disk", n)
+            self.assertLess(time.monotonic() - start, 0.3)
+            behind.flush()
+        finally:
+            behind.target.emit = real
+        text = (folder / "latest.log").read_text("utf-8")
+        self.assertIn("line 2 of a slow disk", text)
+        self.assertIn("[MainThread]", text.split("line 0 of a slow disk")[0].rsplit("\n", 1)[-1])
+
     def test_a_crash_told_by_the_next_start(self):
         """The phone's Kotlin closed the app: its trace, handed over at the next start,
         lands in crash.log (the bug report takes it) and in the session log."""

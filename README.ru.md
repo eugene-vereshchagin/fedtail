@@ -149,7 +149,10 @@ python3 fedtail              # папкой — тоже работает
 
 Где угодно ещё с Python ≥ 3.11: `pip install requests PySide6-Essentials PySide6-Addons`
 (Addons — видео и звук прямо в окне; без него они открываются в браузере), дальше так же
-(`python3 -m fedtail --check` подскажет pip-строку и для остального).
+(`python3 -m fedtail --check` подскажет pip-строку и для остального). PySide6 из пакетов
+дистрибутива бывает собран без QtMultimedia — тогда видео тоже уходит в браузер; в Gentoo это
+USE-флаг `multimedia` у `dev-python/pyside`. Первое видео может открываться несколько секунд:
+FFmpeg-модуль Qt Multimedia загружается при первом показе.
 
 На Windows из исходников — так же, через `pip install requests PySide6-Essentials
 PySide6-Addons` и `python -m fedtail`. Собрать однофайловую версию самому: `pip install pyinstaller` и
@@ -374,7 +377,12 @@ fedtail -p work show home             # другой профиль
 `j` / `k`, `Enter` — тред, `r` — ответить, `f` — лайк, `b` — буст, `m` — закладка, `n` — новый
 пост, `p` — профиль автора (там `F` — подписаться), `x` — лента прочитана, `Tab` — ленты / посты, `Esc` — назад, `q` — выход. Нужен
 [Textual](https://textual.textualize.io/): `sudo apt install python3-textual` в Debian 13 или
-`pip install textual`. В конфиге `[tui]`: `theme`, `lanes_width`, `show_context`.
+`pip install textual`. Где его нет в пакетах (Gentoo), он ставится только для себя, рядом с
+системным Python: `pip install --user --break-system-packages textual` — или в своё окружение:
+`python3 -m venv --system-site-packages ~/.fedtail-venv && ~/.fedtail-venv/bin/pip install
+textual`, и запуск `~/.fedtail-venv/bin/python -m fedtail --ui tui` (PySide6 и остальное
+берутся системные). То же в духе Turbo Vision — `--ui tv`. В конфиге `[tui]`: `theme`,
+`lanes_width`, `cursor`, `show_context`.
 
 ## В GTK
 

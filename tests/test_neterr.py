@@ -70,7 +70,8 @@ class SyncServerSaysItTest(unittest.TestCase):
             text = str(got.exception)
             self.assertIn('cannot find the server "fedsync.gmesg.online"', text)
             self.assertNotIn("ConnectionError", text)
-            self.assertEqual(got.exception.kind, "other")
+            # no answer at all: the network's kind — said only once it lasts (01.12)
+            self.assertEqual(got.exception.kind, "net")
 
 
 if __name__ == "__main__":

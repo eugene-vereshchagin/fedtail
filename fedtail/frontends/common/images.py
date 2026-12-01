@@ -466,6 +466,22 @@ class Cache:
                 self._video_seen.add(url)
                 self._video_futs[url] = self.video_pool.submit(self._fetch_video, url)
 
+    def video_disk_first(self):
+        """ui.video_via: a video's copy fetched to disk (through the proxy, as every
+        request of fedtail) before it plays, not the server's stream — "auto": when a
+        proxy is in use (net.proxy, or the system's). The players (Qt's FFmpeg, GTK's
+        GStreamer) go through an HTTP proxy at best, never a SOCKS one: they waited for
+        the server directly, blocked, and a video "loaded badly" (a tester, 01.12)."""
+        ui = self.core.cfg.get("ui", {})
+        if int(ui.get("video_disk_mb", 10000)) <= 0:
+            return False
+        via = ui.get("video_via", "auto")
+        if via != "auto":
+            return via == "disk"
+        import urllib.request
+        got = urllib.request.getproxies()
+        return any(got.get(k) for k in ("https", "http", "all"))
+
     def video_fetch(self, url):
         """The disk copy of a video being watched: a Future of its path (None if it
         didn't come), fetched now — ahead of the ones queued to be fetched ahead, and
@@ -697,8 +713,24 @@ class Cache:
 
     def _failed(self, key):
         self.asked.pop(key, None)
-        alt = self.elsewhere.pop(key[0], "") if \
-            self.why.get(key[0], ("",))[0] == "gone" else ""
+        why = self.why.get(key[0], ("",))[0]
+        # my server didn't answer at all (no network to it, a proxy that answers every
+        # other time, a timeout): the author's server's copy too — an original at once,
+        # a preview after its patient second try (a tester, 01.12: the original stayed
+        # on the same unreachable server while the author's copy was there)
+        unreached = why == "network" and (key in self.big or key in self.patient)
+        alt = self.elsewhere.get(key[0], "") if why == "gone" or unreached else ""
+        if alt and unreached and key in self.waiting:
+            self.elsewhere.pop(key[0], None)
+            self.patient.discard(key)
+            log.info("image %s: no answer here, asked of its author's server",
+                     _where(key[0]))
+            self.broken[key[0]] = time.monotonic()
+            for cb, failed in self.waiting.pop(key, []):
+                self.get(alt, cb, key[1], failed=failed, big=key in self.big)
+            return
+        if why == "gone":
+            self.elsewhere.pop(key[0], None)
         if alt and key in self.waiting:  # my server lost it: its author's server's copy
             log.info("image %s: gone here, asked of its author's server", _where(key[0]))
             self.broken[key[0]] = time.monotonic()

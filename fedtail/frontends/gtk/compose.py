@@ -71,6 +71,17 @@ class ComposeWindow(Gtk.Box):
             t = Gtk.Label(label=title, xalign=0, hexpand=True)
             t.add_css_class("ft-lane-title")
             head.append(t)
+            # dragged by its title strip anywhere in the window, kept there (01.12)
+            tip(t, _("compose_move_tip"))
+            t.set_cursor_from_name("move")
+            drag = Gtk.GestureDrag.new()
+            drag.connect("drag-begin", lambda _g, _x, _y: self._drag_begin())
+            drag.connect("drag-update", lambda _g, dx, dy: self._drag_to(dx, dy))
+            drag.connect("drag-end", lambda _g, dx, dy: self._drag_to(dx, dy, keep=True))
+            t.add_controller(drag)
+            twice = Gtk.GestureClick.new()
+            twice.connect("pressed", lambda _g, n, _x, _y: n == 2 and self._centre())
+            t.add_controller(twice)
             x = Gtk.Button(label="✕")
             x.add_css_class("flat")
             tip(x, _("close_tip") + " (Esc)")
@@ -188,7 +199,7 @@ class ComposeWindow(Gtk.Box):
         bar.append(self.poll_btn)
         # ☺ the standard emoji and the server's, in a popover (gtk/emoji.py)
         from .emoji import EmojiPicker
-        self.emoji_btn = Gtk.MenuButton(label="☺ " + _("emoji_pick"))
+        self.emoji_btn = Gtk.MenuButton(label=_("emoji_pick"))  # its ☺ is in the words
         tip(self.emoji_btn, _("emoji_pick_tip"))
         self.emoji_pop = EmojiPicker(win, self._emoji_picked)
         self.emoji_btn.set_popover(self.emoji_pop)
@@ -234,7 +245,10 @@ class ComposeWindow(Gtk.Box):
         self.discard_btn = Gtk.Button(label=_("discard"))
         self.discard_btn.connect("clicked", lambda _b: self.discard())
         row.append(self.discard_btn)
-        self.later_btn = Gtk.Button(label="⏰ " + _("schedule"))
+        self.later_btn = Gtk.Button(label=_("schedule"))
+        # the theme's clock, not the glyph ⏰ (an emoji font's, taller than the row: 01.12)
+        from . import icons
+        icons.dress(self.later_btn, "clock", self.win.theme, words=_("schedule"))
         tip(self.later_btn, _("schedule_tip"))
         self.later_btn.connect("clicked", lambda _b: self.ask_schedule())
         self.later_btn.set_visible(not self.edit and self.cfg["post"].get("schedule", True))
@@ -384,7 +398,7 @@ class ComposeWindow(Gtk.Box):
         else:
             pw, ph = min(820, max(420, w - 80)), min(540, max(320, h - 120))
         pw, ph = min(pw, w), min(ph, h)
-        mx, my = max(0, (w - pw) // 2), max(0, (h - ph) // 2)
+        mx, my = rules.panel_xy(self.view, w, h, pw, ph)
         if (self.get_margin_start(), self.get_margin_top()) != (mx, my) or \
                 self.get_margin_end() != w - pw - mx or self.get_margin_bottom() != h - ph - my:
             self.set_margin_start(mx)
@@ -392,6 +406,28 @@ class ComposeWindow(Gtk.Box):
             self.set_margin_top(my)
             self.set_margin_bottom(h - ph - my)
         return GLib.SOURCE_CONTINUE
+
+    def _drag_begin(self):
+        self._drag_from = (self.get_margin_start(), self.get_margin_top())
+
+    def _drag_to(self, dx, dy, keep=False):
+        """The title strip dragged: the panel follows (its margins in the overlay); let
+        go — the place kept for the next one (common/compose.panel_moved)."""
+        x0, y0 = getattr(self, "_drag_from", (self.get_margin_start(), self.get_margin_top()))
+        parent = self.win.overlay
+        w, h = parent.get_width(), parent.get_height()
+        pw = w - self.get_margin_start() - self.get_margin_end()
+        ph = h - self.get_margin_top() - self.get_margin_bottom()
+        x, y = rules.panel_moved(self.view if keep else None, int(x0 + dx), int(y0 + dy),
+                                 w, h, pw, ph)
+        self.set_margin_start(x)
+        self.set_margin_end(w - pw - x)
+        self.set_margin_top(y)
+        self.set_margin_bottom(h - ph - y)
+
+    def _centre(self):
+        rules.panel_centred(self.view)
+        self._place()
 
     def close(self):
         """Close; whatever was typed waits as a draft."""

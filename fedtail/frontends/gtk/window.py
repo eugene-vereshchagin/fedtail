@@ -1338,12 +1338,11 @@ class MainWindow(Gtk.ApplicationWindow):
         self.restart()
 
     def restart(self):
-        """fedtail again, the same profile: once this process has gone."""
-        import os
-
+        """fedtail again, the same profile: once this process has gone (from a terminal:
+        this process becomes it, on the same terminal — profiles.restart)."""
         from ...core import profiles
         primary = getattr(self.core, "primary", self.core)
-        profiles.launch(primary.paths.profile, after=0.5, wait_for=os.getpid())
+        profiles.restart(primary.paths.profile)
         GLib.timeout_add(200, lambda: (self.quit_app(), False)[1])
 
     def open_settings(self, query="", chapter=""):

@@ -252,6 +252,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | What | fedtail | Mastodon web | Tusky | Ivory | Phanpy | Elk | Tokodon | Ice Cubes | Fedilab | Sengi | Megalodon | tut | Tuba | Whalebird |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Themes as files | ✓ |   |   |   |   |   |   | ✓ |   |   | ✓ |   |   |   |
+| Square corners and a relief for buttons and fields | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Line spacing in posts | ✓ |   |   |   |   |   |   | ✓ |   |   |   |   |   |   |
 | Trying a theme without a restart | ✓ |   |   |   | ✓ | ✓ |   | ✓ |   |   |   |   |   |   |
 | A theme as one file: take it out, change it, bring it in | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
@@ -281,4 +282,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **79** features of the 217 compared.
+Only in fedtail — **80** features of the 218 compared.

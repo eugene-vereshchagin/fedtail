@@ -89,6 +89,53 @@ class GcTest(unittest.TestCase):
         with self.store.lock:
             return {r[0] for r in self.store.db.execute("SELECT id FROM statuses")}
 
+    def test_the_marking_leaves_the_lock_free(self):
+        """What stays is worked out outside the writer's lock: up a thread through every
+        post's JSON took 22 s on a real profile, and the window waited for the lock all
+        the while (01.12). Another thread gets the lock while it goes on."""
+        import threading
+        s = self.store
+        s.put_statuses([_st("01"), _st("02", reply_to="01"), _st("03")])
+        s.put_items("home", [("02", _st("02", reply_to="01"), "2026-01-01T00:00:00.000Z")])
+        self.age()
+        real, got = s._gc_mark, []
+
+        def marking(db, cutoff):
+            other = threading.Thread(target=lambda: got.append(s.lock.acquire(timeout=2)
+                                                               and (s.lock.release() or 1)))
+            other.start()
+            other.join()
+            return real(db, cutoff)
+        s._gc_mark = marking
+        s.gc(keep_activity=10, grace_hours=1)
+        self.assertEqual(got, [1])
+        self.assertEqual(self.ids(), {"01", "02"})  # the same as before: 03 goes
+
+    def test_read_marks_dont_wait_for_a_long_write(self):
+        """read_set with the marks in memory and the writer busy: answered at once (the
+        badges' count waited 23 s for a poll's gc, 01.12)."""
+        import threading
+        import time
+        s = self.store
+        s.mark_read(["01"])
+        self.assertEqual(s.read_set(["01", "02"]), {"01"})  # the marks are in memory
+        held, done = threading.Event(), threading.Event()
+
+        def writer():
+            with s.lock:
+                held.set()
+                done.wait(5)
+        t = threading.Thread(target=writer)
+        t.start()
+        held.wait(2)
+        try:
+            start = time.monotonic()
+            self.assertEqual(s.read_set(["01", "02"]), {"01"})
+            self.assertLess(time.monotonic() - start, 0.5)
+        finally:
+            done.set()
+            t.join()
+
     def test_keeps_what_is_pointed_at_and_drops_the_rest(self):
         s = self.store
         root, mid = _st("01"), _st("02", reply_to="01")

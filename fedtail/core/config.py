@@ -35,6 +35,8 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "theme": "system",
         "font_size": 0,
         "line_spacing": 100,
+        "corners": "theme",  # "theme" — rounded as the theme has them; "square" — none
+        "relief": False,     # buttons raised and fields sunk, a frame of light and shade
         "fonts": "theme",
         "font": "",
         "mono_font": "",
@@ -44,6 +46,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "switch_closes": True,
         "compose": "inline",
         "compose_size": 0,
+        "settings_edit": "double_click",  # the settings window: "double_click", "direct"
         "account_colors": True,
         "act_as": True,
         "start_lane": "none",
@@ -97,6 +100,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "image_decode": 'box',
         "image_disk_mb": 1000,
         "video_disk_mb": 10000,
+        "video_via": "auto",  # "auto" (the disk copy first through a proxy), "server", "disk"
         "video_max_mb": 300,  # one video or sound file fetched to play: bigger — refused
         "unload_hidden_minutes": 10,
         "keep_hidden_lanes": 3,
@@ -358,6 +362,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "lane_rules": True,
         "people": True,
         "interval_seconds": 60,
+        "net_quiet_minutes": 15,  # no network: said once it lasts this long; 0 — at once
         "device_name": "",   # how this device is named to the others; "" — the machine's
     },
     "updates": {
@@ -402,6 +407,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "theme": "",
         "sound": "bell",
         "lanes_width": 26,
+        "cursor": "bar",  # the post under the cursor: "bar" at its side, "fill" (whole)
         "show_context": True,
         "pictures": "auto",
         "picture_rows": 8,
@@ -534,6 +540,10 @@ CHOICES = {
     ("lists", "hide_members"): {"all", "exclusive", "off"},
     ("tui", "pictures"): {"auto", "blocks", "key", "off", "inline"},  # inline: before 0.19
     ("tui", "viewer"): {"auto", "app"},
+    ("tui", "cursor"): {"bar", "fill"},
+    ("ui", "video_via"): {"auto", "server", "disk"},
+    ("ui", "corners"): {"theme", "square"},
+    ("ui", "settings_edit"): {"double_click", "direct"},
     ("tui", "video"): {"auto", "window", "terminal", "browser"},
     ("tui", "sound"): {"bell", "scheme", "off"},
     ("sound", "enabled"): {"auto", "on", "off"},
@@ -597,6 +607,7 @@ MINIMUM = {
     ("sound", "min_gap_seconds"): 0,
     ("poll", "interval_seconds"): 30,
     ("sync", "interval_seconds"): 15,
+    ("sync", "net_quiet_minutes"): 0,
     ("poll", "stream_gap_seconds"): 0,
     ("poll", "slow_minutes"): 0,
     ("subs", "interval_minutes"): 1,
@@ -669,7 +680,8 @@ FILE_LAYOUT = (
                              "extra_minutes extra_posts rss_items rss_summary_chars "
                              "tags_one_request")),
     ("lists", _keys("lists", "enabled hide_members hide_posts hide_in refresh_minutes")),
-    ("appearance", _keys("ui", "language theme font_size line_spacing fonts font mono_font "
+    ("appearance", _keys("ui", "language theme font_size line_spacing corners relief fonts font "
+                               "mono_font "
                                "max_width faces icons app_icon themed_icon adwaita gtk_headerbar "
                                "accessibility")
      + _keys("feed", "emoji custom_emoji emoji_from_origin text_markup")),
@@ -680,7 +692,8 @@ FILE_LAYOUT = (
                            "dock_commands sidebar_groups sidebar_width sidebar_footer "
                            "start_lane tiles tray close_to_tray esc post_keys number_keys pin_tabs "
                            "command_line "
-                           "whats_this compose compose_size icon_count icon_count_except "
+                           "whats_this compose compose_size settings_edit icon_count "
+                           "icon_count_except "
                            "desktop_entry")),
     ("keys", _keys("keys", "new_post send search find find_next find_previous command_line "
                            "refresh close_tab quit next_post previous_post reply like boost "
@@ -720,7 +733,8 @@ FILE_LAYOUT = (
                           "video_decode gifv gifv_max gifv_fps image_upscale save_dir "
                           "image_search")
      + _keys("feed", "prefetch")
-     + _keys("ui", "image_cache_mb image_decode image_disk_mb video_disk_mb video_max_mb "
+     + _keys("ui", "image_cache_mb image_decode image_disk_mb video_disk_mb video_via "
+                         "video_max_mb "
                    "unload_hidden_minutes keep_hidden_lanes")),
     ("post", _keys("post", "default_visibility send_timeout reply_never_wider drafts_autosave "
                            "autosave_ms cw_field reply_warning camelcase_hint plain_posts language "
@@ -746,8 +760,8 @@ FILE_LAYOUT = (
                                    "unlikes_days unlikes_posts server_notices admin "
                                    "server_groups")),
     ("accounts", _keys("ui", "merge switch_closes account_colors act_as")),
-    ("sync", _keys("sync", "url folder webdav webdav_user interval_seconds device_name "
-                           "read threads lanes drafts activity tiles lane_rules "
+    ("sync", _keys("sync", "url folder webdav webdav_user interval_seconds net_quiet_minutes "
+                           "device_name read threads lanes drafts activity tiles lane_rules "
                            "people")
      + _keys("read", "sync_markers mentions_by_marker")),
     ("server", _keys("poll", "interval_seconds stream stream_gap_seconds slow_minutes "
@@ -760,7 +774,7 @@ FILE_LAYOUT = (
                              "leak_samples object_census tracemalloc memory_map report_repo "
                              "issue_repo raw_json")),
     ("cli", _keys("cli", "enabled color max_lines tail_lanes")),
-    ("tui", _keys("tui", "theme sound lanes_width show_context pictures picture_rows viewer "
+    ("tui", _keys("tui", "theme sound lanes_width cursor show_context pictures picture_rows viewer "
                          "video keys")),
     ("tv", _keys("tv", "theme beside")),
     ("web", _keys("web", "host port open_browser login_days keys")),

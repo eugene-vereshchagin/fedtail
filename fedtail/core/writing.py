@@ -455,7 +455,8 @@ class WritingMixin(CoreState):
             return res
         from concurrent.futures import Future
         out = Future()  # the post made (or the error) — before its bookkeeping
-        out.settled = self.submit(run)  # …and once that is done too (tests, the CLI)
+        # …and once that is done too (tests, the CLI); in a pool of its own (Core.sends)
+        out.settled = self.sends.submit(run)
         if out.settled.cancelled():  # shut down
             out.cancel()
         return out
@@ -529,7 +530,7 @@ class WritingMixin(CoreState):
                 self.delete_draft(draft_key)
             self.emit("status_updated", st)
             return st
-        return self.submit(job)
+        return self.sends.submit(job)  # out at once, as a post (Core.sends)
 
     def source(self, status):
         """What I typed for this post; the shown text if the server can't say."""

@@ -1099,12 +1099,11 @@ class MainWindow(QMainWindow):
         self.restart()
 
     def restart(self):
-        """fedtail again, the same profile: once this process has gone."""
-        import os
-
+        """fedtail again, the same profile: once this process has gone (from a terminal:
+        this process becomes it, on the same terminal — profiles.restart)."""
         from ...core import profiles
         primary = getattr(self.core, "primary", self.core)
-        profiles.launch(primary.paths.profile, after=0.5, wait_for=os.getpid())
+        profiles.restart(primary.paths.profile)
         QTimer.singleShot(200, self.quit)
 
     def add_profile(self):
@@ -1152,6 +1151,8 @@ class MainWindow(QMainWindow):
         m.addMenu(self.accounts_menu(m))
         m.addSeparator()
         m.addAction(_("settings"), self.open_settings)
+        # the config edited in a text editor: put to work without a terminal (01.12)
+        m.addAction(_("restart_apply"), self.restart)
         m.addAction(_("sync_title") + "…", lambda: self.open_place("sync"))
         m.addAction(_("le_title") + "…", lambda: self.open_place("lanes"))
         m.addMenu(self._try_theme_menu(m))

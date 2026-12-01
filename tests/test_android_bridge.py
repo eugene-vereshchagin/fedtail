@@ -647,6 +647,23 @@ class BridgeTest(_Base):
         self.assertIsNot(self.bridge._s["core"], before)
         self.assertEqual(self.call("settings_apply"), {"restarted": False})
 
+    def test_the_new_options_are_written_in_from_the_phone(self):
+        """No terminal on a phone for --update-config: a config written by an older
+        version never got the new options (a tester, 01.12). The settings page says how
+        many the file lacks, and writes them in."""
+        from fedtail.core import config
+        self.demo()
+        f = self.bridge._s["web"].core.paths.config_file
+        full = config.example_text(config.language_of(f.read_text("utf-8")))
+        f.write_text(full.replace("\nnet_quiet_minutes = 15\n", "\n", 1), "utf-8")
+        got = self.call("settings")
+        self.assertEqual(got["news"], 1)
+        self.assertTrue(got["news_button"])
+        self.assertTrue(self.call("settings_update")["message"])
+        self.assertIn("net_quiet_minutes = 15", f.read_text("utf-8"))
+        got = self.call("settings")
+        self.assertEqual((got["news"], got["news_button"]), (0, ""))
+
     def test_the_self_check(self):
         self.demo()
         steps = json.loads(self.bridge.selfcheck_steps())

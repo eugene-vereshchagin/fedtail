@@ -21,6 +21,24 @@ details.ru = "Встроенные: `system` (как в KDE), `terminal`, `juick
 details.en = "Built in: `system` (as in KDE), `terminal`, `juick`, `juick-classic`, `bnw`, `point`, `night`, `contrast` (for weak eyes), `pink`, `nord`, `solarized`, `paper`, `qip-retro`, `qip-modern`, `mra`, `mra-blue`, `mra-green`, `mra-violet`, `psi` (in the spirit of messengers: “Name (time)” over a post, `card_header = \"chat\"`; with `window.layout = \"split\"` the theme sets the layout too: the faces — `shape.faces`, the roster's items — `roster_rows`, tabs in more rows — `tab_rows`), `debug` (for debugging: each state of a post — unread, the j/k cursor, found, “not seen whole yet, not read yet”, the keyboard focus — in a loud frame of its own; `shape.debug = true` turns the same on in any theme of your own). Your own — a file in `~/.config/fedtail/themes/`. A field to type in looks switched on in every theme: its frame stands at least 3:1 (WCAG) apart from the field and from what it stands on, two pixels wide at a fractional screen scale, the focused field’s frame 3:1 too, a field switched off has a colour of its own (`[colors] field_border`, `field_focus`, `field_off`; “auto” works them out) — in the windows, on the web page and on the phone. A theme sets the card's layout too: the avatar's shape (`avatar_shape`), the header in a line or the name over the date (`card_header = \"stacked\"`), where the #id stands (`short_id`: by the name or under the post with the reply count), which side the buttons are on (`actions_align`), the line between posts (`rule`: solid or dashed), a hatched band under the titles of the lane and the post window (`header_stripes`) and a dark strip over it (`header_bar`), the colour of the main buttons, of the lane's title strip and of names. A theme sets the look of the whole app, not only colours; that's why separate card templates aren't needed (see Won't do). Fonts — `appearance.fonts`: the theme’s (the built-in ones bring their own with fedtail: PT Serif, PT Sans, IBM Plex, Source Sans, Open Sans, Arimo, Comfortaa, Nunito, Fira Mono — all with Cyrillic), the system’s, or your own (`appearance.font`, `appearance.mono_font`); a theme of yours can bring fonts (`[font] files`), and .ttf/.otf files in `~/.config/fedtail/fonts/` are picked up without installing them system-wide. The width of the posts column — `max_width` (`0` — the full width; the ↔ button at the top left switches it for now and remembers the choice until the next start), labels on buttons — `actions`."
 
 [[feature]]
+id = "corners-relief"
+status = "has"
+android = "no"
+android_note.ru = "пока нет: телефон рисует свои элементы Material"
+android_note.en = "not yet: the phone draws Material's own controls"
+since = "next"
+name.ru = "Прямые углы и рельеф кнопок и полей"
+name.en = "Square corners and a relief for buttons and fields"
+config = "`appearance.corners`, `appearance.relief`"
+api.ru = "своё"
+api.en = "own"
+others.ru = "нет"
+others.en = "none"
+clients = []
+details.ru = "Поверх любой темы: `corners = \"square\"` — ни одного скруглённого угла (кнопки, поля, карточки, вкладки; `\"theme\"` — как в теме); `relief = true` — кнопки выпуклые, поля вдавленные, рамкой из света и тени в их собственных цветах, нажатая кнопка вдавливается — как на рабочих столах старого образца. В окнах Qt и GTK и на веб-странице; терминал рисует знаками."
+details.en = "Over any theme: `corners = \"square\"` — not a rounded corner anywhere (buttons, fields, cards, tabs; `\"theme\"` — as the theme has them); `relief = true` — buttons raised and fields sunk, a frame of light and shade in their own colours, a pressed button sinking — as on the desktops of old. In the Qt and GTK windows and on the web page; the terminal draws with characters."
+
+[[feature]]
 id = "line-spacing"
 status = "has"
 android = "no"
@@ -75,13 +93,13 @@ android = "has"
 since = "0.6.1"
 name.ru = "Конфиг файлом по главам"
 name.en = "The config as a file in chapters"
-config.ru = "ключи запуска `--update-config`, `--rebuild-config`"
-config.en = "the launch keys `--update-config`, `--rebuild-config`"
+config.ru = "≡ → Настройки → «Дописать новые опции»; ключи запуска `--update-config`, `--rebuild-config`"
+config.en = "≡ → Settings → “Add the new options”; the launch keys `--update-config`, `--rebuild-config`"
 others.ru = "tut — тоже TOML, но без сборки по главам"
 others.en = "tut — TOML too, but not built by chapters"
 clients = ["tut"]
-details.ru = "Программа конфиг только читает. Новая версия принесла настройки — `--update-config` допишет их в нужные главы с пояснениями; `--rebuild-config` пересоберёт файл заново, сохранив твои значения. Значение, вписанное руками, остаётся твоим и при смене умолчания."
-details.en = "The program only reads the config. A new version brought settings — `--update-config` adds them to the right chapters with explanations; `--rebuild-config` rebuilds the file anew, keeping your values. A value written by hand stays yours when the default changes."
+details.ru = "Программа конфиг только читает. Новая версия принесла настройки — кнопка «Дописать новые опции (N)» в настройках (окна, веб, терминал и телефон; видна, пока в файле их нет) или `--update-config` допишет их в нужные главы с пояснениями, твои значения не тронет; `--rebuild-config` пересоберёт файл заново, сохранив твои значения. Значение, вписанное руками, остаётся твоим и при смене умолчания. Файл поправлен в редакторе — в окнах ≡ → «Перезапустить — применить конфиг» (и кнопка «Перезапустить» в окне настроек, когда оно видит, что файл изменили): большинство настроек читается при запуске. В окне настроек настройка меняется только после двойного щелчка по ней и записывается её кнопкой «Сохранить»: прокрутка колесом и случайный щелчок ничего не трогают (`window.settings_edit`: `double_click`, `direct` — сразу, как раньше)."
+details.en = "The program only reads the config. A new version brought settings — the “Add the new options (N)” button in the settings (the windows, the web page, the terminal and the phone; shown while the file lacks them) or `--update-config` adds them to the right chapters with explanations, your values untouched; `--rebuild-config` rebuilds the file anew, keeping your values. A value written by hand stays yours when the default changes. The file edited in a text editor — in the windows ≡ → “Restart — apply the config” (and Restart in the settings window once it sees the file changed): most options are read at the start. In the settings window an option changes only after a double click on it and is written by its Save: the wheel or a stray click touches nothing (`window.settings_edit`: `double_click`, `direct` — at once, as before)."
 
 [[feature]]
 id = "config-reference"

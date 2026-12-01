@@ -65,6 +65,36 @@ class ProfilesTest(unittest.TestCase):
             self.assertIn("pid, after, argv, cwd = 123, 0.5", argv[2])
             self.assertEqual(popen.call_args[1]["creationflags"], 0x00000208)
 
+    def test_restart_from_a_terminal_stays_on_it(self):
+        """Restart started a detached copy: from a terminal it ran like a daemon, the
+        terminal given back to the shell (a tester, 01.12). From a terminal this very
+        process becomes the new one at its end (exec); else the detached copy."""
+        self.addCleanup(profiles._IN_PLACE.clear)
+        with mock.patch.object(profiles.paths, "WINDOWS", False), \
+                mock.patch.object(profiles, "_on_terminal", return_value=True), \
+                mock.patch.object(profiles, "launch") as launch:
+            self.assertTrue(profiles.restart("w"))
+            launch.assert_not_called()
+        self.assertTrue(profiles.pending())
+        with mock.patch.object(profiles.os, "execve") as execve, \
+                mock.patch.object(profiles.os, "chdir"):
+            profiles.exec_pending()
+        argv = execve.call_args[0][1]
+        self.assertEqual(execve.call_args[0][0], argv[0])
+        self.assertEqual(argv[-2:], ["--profile", "w"])
+        self.assertFalse(profiles.pending())
+        with mock.patch.object(profiles.os, "execve") as execve:
+            profiles.exec_pending()  # nothing waits: nothing happens
+        execve.assert_not_called()
+        # not on a terminal (a desktop's menu): the detached copy, after this one
+        with mock.patch.object(profiles.paths, "WINDOWS", False), \
+                mock.patch.object(profiles, "_on_terminal", return_value=False), \
+                mock.patch.object(profiles, "launch") as launch:
+            self.assertFalse(profiles.restart("w"))
+        self.assertEqual(launch.call_args[0], ("w",))
+        self.assertEqual(launch.call_args[1]["wait_for"], os.getpid())
+        self.assertFalse(profiles.pending())
+
     def test_launch_from_the_one_file_build(self):
         """The one-file build's executable is fedtail itself — no `-c`: the helper goes in
         the environment, and the build's entry runs it (11.11: the restart only quit)."""

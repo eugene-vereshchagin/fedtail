@@ -249,6 +249,10 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         self.bg = Pool(max_workers=2, thread_name_prefix="fedtail-bg")
         # after read marks: the lanes' counts made anew here, not in a window (mark_read)
         self.reads = Pool(max_workers=1, thread_name_prefix="fedtail-read")
+        # a post (and an edit) goes out at once: behind the pool's four, busy on a slow
+        # server with a thread and a profile timing out at 30 s each, the editor stood
+        # "sending" for a minute, and the same post sent again went at once (01.12)
+        self.sends = Pool(max_workers=2, thread_name_prefix="fedtail-send")
         self.auth = auth.load(paths.auth_file)
         self.api: Any = None  # the protocol's client, once connected
         self.me: Any = None   # my account as the server gave it
@@ -2697,11 +2701,12 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         self.pool.shutdown(wait=False, cancel_futures=True)
         self.bg.shutdown(wait=False, cancel_futures=True)
         self.reads.shutdown(wait=False, cancel_futures=True)
+        self.sends.shutdown(wait=False, cancel_futures=True)
         if self._poller:
             self._poller.join(timeout=max(0.1, deadline - time.monotonic()))
         # what is running already finishes (a little while) before the database closes
         # under it: no "closed database" from a badge count or a reminder at exit
-        for pool in (self.pool, self.bg):
+        for pool in (self.pool, self.bg, self.sends):  # a post on its way: out first
             pool.join(deadline)
         # a poll stuck in a slow request must not hold the exit: what's written is
         # committed already, an unclosed database is fine

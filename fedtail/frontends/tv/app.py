@@ -18,7 +18,7 @@ from textual.widgets import Footer, ListView, Static
 
 from ...i18n import _
 from ..tui import themes
-from ..tui.app import FedtailApp, ProfileScreen, ThreadScreen, _cmd_line
+from ..tui.app import FedtailApp, PostList, ProfileScreen, ThreadScreen, _cmd_line
 from ..tui.keymap import named
 from . import dialogs
 from .chrome import DropMenu, MenuBar, Pattern, Slot, TvWindow, hot, hot_key
@@ -159,7 +159,7 @@ class TvApp(FedtailApp):
             yield Slot(TvWindow(_("tv_lanes"), 1, ListView(id="lanes"), id="w-lanes"),
                        id="w-lanes-slot")
             yield Slot(TvWindow("fedtail", 2, Static("fedtail", id="title"),
-                                ListView(id="posts"), _cmd_line(), id="w-lane"),
+                                PostList(id="posts"), _cmd_line(), id="w-lane"),
                        id="w-lane-slot")
             yield Pattern(id="w-beside")  # the room a window beside the lane takes
             yield Pattern()

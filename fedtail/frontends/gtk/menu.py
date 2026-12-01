@@ -65,6 +65,7 @@ class MainMenu:
         a("relogin", win.relogin)
         a("logout", win.log_out)
         a("settings", win.open_settings)
+        a("restart", win.restart)
         a("lanes", lambda: win.open_place("lanes"))
         a("federation", win.federation_status)
         a("report", win.bug_report)
@@ -164,6 +165,8 @@ class MainMenu:
 
         files = Gio.Menu()
         _item(files, _("settings"), "settings")
+        # the config edited in a text editor: put to work without a terminal (01.12)
+        _item(files, _("restart_apply"), "restart")
         _item(files, _("sync_title") + "…", "sync")
         _item(files, _("le_title") + "…", "lanes")
         sub = Gio.MenuItem.new_submenu(_("try_theme"), self._themes())

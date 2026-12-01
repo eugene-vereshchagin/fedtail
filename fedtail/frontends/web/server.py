@@ -1114,6 +1114,22 @@ class Web:
         family = family if re.fullmatch(r"[\w\s,\"'-]*", family) else ""
         return out, _light(colors), family
 
+    @staticmethod
+    def shape_css(ui):
+        """ui.corners = "square": no corner rounded; ui.relief: buttons raised, fields
+        sunk (a frame of light and shade in the page's own colours), as in the windows."""
+        out = ""
+        if ui.get("relief"):
+            out += ("button { border: 2px outset var(--button-border, var(--line)) "
+                    "!important; }\n"
+                    "button:active, button[aria-pressed=\"true\"] { border-style: inset "
+                    "!important; }\n"
+                    "input, textarea, select { border: 2px inset var(--field-line, var(--line)) "
+                    "!important; }\n")
+        if ui.get("corners") == "square":
+            out += "*, *::before, *::after { border-radius: 0 !important; }\n"
+        return out
+
     def theme_css(self):
         """The page's colours from the theme (themes/*.toml, the same files the windows
         read): "" for system (the browser's light or dark) or a theme that won't load.
@@ -1142,6 +1158,7 @@ class Web:
         spacing = int(ui.get("line_spacing") or 100)
         if spacing != 100:
             extra += f".post .body {{ line-height: {1.2 * spacing / 100:.2f}; }}\n"
+        extra += self.shape_css(ui)
         if not lines and not family:
             return extra
         css = ":root, :root:root {\n" + "\n".join(lines) + "\n  --shadow: none;\n}\n" \

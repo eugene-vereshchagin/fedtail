@@ -357,8 +357,67 @@ def save(path, changes, example_text=None):
     result = check(new, changes)
     if new == old:
         return result
+    _write(path, old, new)
+    return result
+
+
+def _read(path):
+    from . import config
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        return config.example_text(config.default_language())
+
+
+def news(path):
+    """The options of this version the file at path doesn't mention yet (by name,
+    "section.key"): a new version brought them, the file was written before it."""
+    from . import config, config_update
+    text = _read(os.path.realpath(os.fspath(path)))
+    return config_update.missing(text, config.example_text(config.language_of(text)))
+
+
+def bring_up_to_date(path):
+    """--update-config, for the windows, the page and the phone too (a tester, 01.12: no
+    way to it without a terminal, and none at all on the phone): the options this version
+    brought written into the file at path — each in its chapter, at its default, with its
+    explanation; the explanations of the others refreshed, options of older versions
+    renamed or dropped. The person's values and notes stay as they are: the file reads
+    as the same config before and after, or nothing is written (SaveError). The file as
+    it was goes to <file>.bak. → the report ({"added", "renamed", "refreshed",
+    "dropped"}), or {} when the file was up to date."""
+    from . import config, config_update
+    path = os.path.realpath(os.fspath(path))
+    old = _read(path)
+    report = {}
+    new = config_update.update(old, config.example_text(config.language_of(old)), report)
+    if new == old:
+        return {}
+    try:
+        before = config.validate(tomllib.loads(old))[0]
+    except (tomllib.TOMLDecodeError, config.ConfigError) as e:
+        raise SaveError(f"the file doesn't read as it is: {e}") from None
+    after = check(new, {})[0]
+    # an option of an older name is put under its new one, its value the new way: that
+    # one may read otherwise (as --update-config always did); nothing else may
+    for line in report.get("renamed") or ():
+        name = line.split("→")[-1].strip()
+        sec, _dot, key = name.partition(".")
+        sec = config.internal_place(sec, key)[0]
+        for cfg in (before, after):
+            cfg.get(sec, {}).pop(key, None)
+    if after != before:
+        raise SaveError("the file would read otherwise after the update: left as it is")
+    _write(path, old, new, always_backup=True)
+    return report
+
+
+def _write(path, old, new, always_backup=False):
+    """new into the file at path in one step; the file as it was in <file>.bak (once a
+    run for the settings' every tick; each time when always_backup)."""
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    if os.path.exists(path) and path not in _backed_up:
+    if os.path.exists(path) and (always_backup or path not in _backed_up):
         with open(path + ".bak", "w", encoding="utf-8") as f:
             f.write(old)
         _backed_up.add(path)
@@ -368,8 +427,7 @@ def save(path, changes, example_text=None):
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
-    return result
 
 
-__all__ = ["UNSET", "SaveError", "apply", "check", "is_set", "save", "set_value",
-           "toml_value", "unset"]
+__all__ = ["UNSET", "SaveError", "apply", "bring_up_to_date", "check", "is_set", "news",
+           "save", "set_value", "toml_value", "unset"]

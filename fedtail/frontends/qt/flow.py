@@ -6,10 +6,13 @@ from PySide6.QtWidgets import QLayout
 
 
 class FlowLayout(QLayout):
-    def __init__(self, parent=None, spacing=6, justify=False):
+    def __init__(self, parent=None, spacing=6, justify=False, one_row_hint=False):
         super().__init__(parent)
         self._items = []
         self._gap = spacing
+        # one_row_hint: the size it would like is all of them in one row (it wraps only
+        # when given less) — for a row of buttons beside another; else the widest one
+        self._one_row = one_row_hint
         # justify: once they take more than a row, every full row is stretched to the
         # edge (the Mail.ru Agent's tabs); the last one keeps its natural widths
         self._justify = justify
@@ -41,7 +44,28 @@ class FlowLayout(QLayout):
         self._lay_out(rect, apply=True)
 
     def sizeHint(self):  # noqa: N802
-        return self.minimumSize()
+        if not self._one_row:
+            return self.minimumSize()
+        m = self.contentsMargins()
+        return QSize(self.natural_width(),
+                     max((i.sizeHint().height() for i in self._shown()), default=0)
+                     + m.top() + m.bottom())
+
+    def _shown(self):
+        return [i for i in self._items if i.widget() is None or not i.widget().isHidden()]
+
+    def natural_width(self):
+        """All of them side by side, in one row."""
+        m = self.contentsMargins()
+        shown = self._shown()
+        return sum(i.sizeHint().width() for i in shown) + self._gap * max(0, len(shown) - 1) \
+            + m.left() + m.right()
+
+    def insertWidget(self, index, widget):  # noqa: N802 — as QBoxLayout's
+        from PySide6.QtWidgets import QWidgetItem
+        self.addChildWidget(widget)
+        self._items.insert(index, QWidgetItem(widget))
+        self.invalidate()
 
     def minimumSize(self):  # noqa: N802
         # the widest item, not all of them side by side: more items wrap, the window

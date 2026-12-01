@@ -180,6 +180,54 @@ def relaunch_from_env(environ=None):
     return True
 
 
+# a restart started from a terminal: (argv, cwd, env) this process becomes at its very
+# end (__main__._leave → exec_pending), instead of a detached copy
+_IN_PLACE = []
+
+
+def _on_terminal():
+    try:
+        return os.isatty(0) or os.isatty(2)
+    except (OSError, ValueError):
+        return False
+
+
+def restart(profile):
+    """fedtail again with this profile, once this process has gone. Started from a
+    terminal (not on Windows), this very process becomes the new one at its end (exec):
+    the same terminal, its output there, the shell still waiting for it — a detached
+    copy ran like a daemon, the terminal given back to the shell (a tester, 01.12).
+    Otherwise a detached copy, as launch(). → True when it is in place."""
+    if not paths.WINDOWS and _on_terminal():
+        argv, cwd = command(profile)
+        from .. import sysenv
+        _IN_PLACE[:] = [(list(argv) + RUN_FLAGS, cwd, sysenv.child_env() or dict(os.environ))]
+        log.info("restart of %s: in place, on this terminal", profile)
+        return True
+    launch(profile, after=0.5, wait_for=os.getpid())
+    return False
+
+
+def pending():
+    """A restart in place waits for the end of this process."""
+    return bool(_IN_PLACE)
+
+
+def exec_pending():
+    """The end of the process (__main__._leave): a restart in place becomes the new
+    fedtail now. Returns only when there is none (or the exec failed)."""
+    if not _IN_PLACE:
+        return
+    argv, cwd, env = _IN_PLACE.pop()
+    try:
+        if cwd:
+            os.chdir(cwd)
+        os.execve(argv[0], argv, env)
+    except OSError as e:  # the binary gone (an update moved it): the old way
+        log.warning("restart in place failed (%s): a detached copy", e)
+        subprocess.Popen(argv, cwd=cwd, env=env, start_new_session=True)
+
+
 def launch(profile, after=0.0, wait_for=None):
     """Start fedtail with that profile, detached. If it is already running, the new
     process asks it to show itself and leaves (SingleInstance). after: seconds to

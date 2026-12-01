@@ -1533,7 +1533,20 @@ def settings():
                     for o in ch.options if _on_phone(o)]
             if opts:
                 out.append({"title": ch.title, "options": opts})
-        return {"chapters": out}
+        # a new version's options the file doesn't have yet: the page offers to write
+        # them in (no terminal on a phone for --update-config: 01.12)
+        news = common.news(_s["web"].core)
+        return {"chapters": out, "news": len(news),
+                "news_button": common.news_button(len(news)) if news else ""}
+    return _answer(go)
+
+
+def settings_update():
+    """"Add the new options" (common/settings.bring_up_to_date). → {"message"} or
+    {"error"} (the file left as it was)."""
+    def go():
+        from fedtail.frontends.common import settings as common
+        return {"message": common.bring_up_to_date(_s["web"].core)}
     return _answer(go)
 
 

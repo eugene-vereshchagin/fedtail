@@ -95,6 +95,45 @@ note.ru = "Окна на Qt и GTK и веб рисуют :blobcat: картин
 note.en = "The Qt and GTK windows and the web page draw :blobcat: as its picture — in posts, names, the boost's line, a quote and Activity. The terminal — text: a picture doesn't go into a line of text."
 
 [[capability]]
+id = "corners-relief"
+area = "app"
+tui = "na"
+android = "no"
+android_note.ru = "пока нет: телефон рисует свои элементы Material"
+android_note.en = "not yet: the phone draws Material's own controls"
+name.ru = "Прямые углы и рельеф кнопок и полей"
+name.en = "Square corners and a relief for buttons and fields"
+note.ru = "appearance.corners = \"square\" и appearance.relief: окна на Qt и GTK и веб-страница убирают скругления и рисуют кнопки выпуклыми, поля вдавленными. Терминал рисует знаками: ни скруглений, ни рельефа у него нет."
+note.en = "appearance.corners = \"square\" and appearance.relief: the Qt and GTK windows and the web page drop the rounded corners and draw buttons raised, fields sunk. The terminal draws with characters: it has neither."
+
+[[capability]]
+id = "video-via-disk"
+area = "media"
+tui = "partly"
+web = "na"
+android = "na"
+android_note.ru = "видео играет плеер телефона, его сеть — системная"
+android_note.en = "video plays in the phone's own player, on the system's network"
+name.ru = "Видео через прокси — сначала на диск"
+name.en = "A video through a proxy — to disk first"
+note.ru = "media.video_via: окна на Qt и GTK при прокси качают видео на диск через него и играют оттуда (их плеер через SOCKS не ходит). Терминал отдаёт адрес mpv — тот ходит через HTTP-прокси из окружения, через SOCKS нет. Веб-страница играет в браузере, через его собственный прокси."
+note.en = "media.video_via: the Qt and GTK windows fetch a video to disk through the proxy and play it from there (their player doesn't speak SOCKS). The terminal hands the address to mpv, which goes through an HTTP proxy from the environment, not a SOCKS one. The web page plays in the browser, through its own proxy."
+
+[[capability]]
+id = "settings-double-click"
+area = "app"
+tui = "na"
+web = "na"
+android = "na"
+android_note.ru = "палец листает, не трогая значения: настройка меняется касанием по ней"
+android_note.en = "a finger scrolls without touching the values: an option changes by a tap on it"
+name.ru = "Настройка меняется только после двойного щелчка и «Сохранить»"
+name.en = "An option changes only after a double click and Save"
+note.ru = "ui.settings_edit: в окнах на Qt и GTK поле настройки заблокировано, пока по карточке не щёлкнуть дважды, и записывается её кнопкой «Сохранить» — колесо и случайный щелчок ничего не меняют. В терминале и на веб-странице настройки — форма, которую и так записывает отдельная кнопка «Записать»."
+note.en = "ui.settings_edit: in the Qt and GTK windows an option's control is locked till its card is double-clicked, and written by its Save — the wheel or a stray click changes nothing. In the terminal and on the web page the settings are a form written by its own Save button anyway."
+keys = ["settings_twice_tip"]
+
+[[capability]]
 id = "hover-tools"
 area = "reading"
 tui = "na"
@@ -593,14 +632,14 @@ keys = ["tender_arts"]
 id = "settings-extras"
 area = "app"
 android = "has"
-name.ru = "Окно настроек: поиск, перезапуск, «открыть файл»"
-name.en = "The settings window: search, restart, “open the file”"
+name.ru = "Окно настроек: поиск, перезапуск, «открыть файл»; ≡ → «Перезапустить — применить конфиг»"
+name.en = "The settings window: search, restart, “open the file”; ≡ → “Restart — apply the config”"
 tui = "partly"
 web = "partly"
 note.ru = "Терминал и веб правят тот же config.toml формой по главам, с поиском и «Открыть файл» (терминал — в $EDITOR, веб копирует путь). Перезапуска нет: их перезапускают, как запускали; «файл изменили снаружи» не нужно — место перечитывает файл при каждом открытии."
 note.en = "The terminal and the web page edit the same config.toml with a form by chapters, with a search and “Open the file” (the terminal: in $EDITOR, the web page copies its path). No restart: they're restarted the way they were started; “the file changed outside” isn't needed — the place reads the file anew each time it opens."
 keys = ["settings", "settings_changed_outside", "settings_default", "settings_open_file",
-        "settings_restart", "settings_restart_tip", "settings_search"]
+        "settings_restart", "settings_restart_tip", "settings_search", "restart_apply"]
 
 [[capability]]
 id = "themes"
@@ -694,11 +733,11 @@ name.ru = "Подсказки при наведении и «Что это?»"
 name.en = "Tooltips and “What's this?”"
 tui = "na"
 web = "partly"
-note.ru = "В терминале наводить нечем — подсказки там в строке клавиш внизу. В вебе подсказки у кнопок, лент и пунктов меню; режима «Что это?» нет (браузер и так показывает подсказку при наведении), и нет подсказок у того, чего у веба нет (размер редактора, трассировка)."
-note.en = "A terminal has no pointer to hover — its hints are in the key line at the bottom. The web page has tooltips on buttons, lanes and menu items; no “What's this?” mode (the browser shows a tooltip on hover anyway), and none for what the page doesn't have (editor size, tracing)."
+note.ru = "В терминале наводить нечем — подсказки там в строке клавиш внизу. В вебе подсказки у кнопок, лент и пунктов меню; режима «Что это?» нет (браузер и так показывает подсказку при наведении), и нет подсказок у того, чего у веба нет (размер редактора и его перетаскивание: там он — диалог браузера посреди страницы; трассировка)."
+note.en = "A terminal has no pointer to hover — its hints are in the key line at the bottom. The web page has tooltips on buttons, lanes and menu items; no “What's this?” mode (the browser shows a tooltip on hover anyway), and none for what the page doesn't have (the editor's size and its dragging: there it is the browser's dialog in the middle of the page; tracing)."
 keys = ["whats_this", "whats_this_on", "whats_this_tip",
         "to_end_tip", "unread_tip", "full_width_tip", "short_id_tip", "reactions_tip",
-        "cw_add_tip", "compose_bigger_tip", "accounts_merge_tip",
+        "cw_add_tip", "compose_bigger_tip", "compose_move_tip", "accounts_merge_tip",
         "footer_profile_tip", "make_main_tip", "tender_arts_tip", "try_theme_tip",
         "close_tip", "a11y_avatar"]
 

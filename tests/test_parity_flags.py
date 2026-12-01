@@ -104,6 +104,9 @@ FOR = {
         "ui.roster_on_top", "ui.split_tabs", "ui.video_decode", "ui.gifv_max",
         "ui.gifv_fps")},
     "notify.seconds": ("qt", "gtk", "tui"),  # notify-send's timeout: the desktop's notes
+    # the settings windows' own (common/settings.by_double_click; settings*.py aren't read
+    # here): the web page's and the terminal's settings are a form with its Save anyway
+    "ui.settings_edit": (),
 }
 
 ALL_EXEMPT = {

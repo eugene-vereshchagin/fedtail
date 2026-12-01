@@ -365,6 +365,42 @@ def save(view, changes):
     return words
 
 
+def by_double_click(cfg):
+    """ui.settings_edit: an option changed only after a double click on it, and written by
+    its own Save — scrolling the window or a stray click changed settings unnoticed (a
+    tester, 01.12). "direct": every control at once, written at once."""
+    return ((cfg or {}).get("ui") or {}).get("settings_edit", "double_click") != "direct"
+
+
+def news(view):
+    """The options of this version the file doesn't mention yet ("section.key"): a new
+    version brought them. Every window shows "Add the new options (N)" while there are."""
+    from ...core import config_edit
+    try:
+        return config_edit.news(config_file(view))
+    except (OSError, ValueError):
+        return []
+
+
+def bring_up_to_date(view):
+    """"Add the new options": --update-config without a terminal (core/config_edit). →
+    the words to show; SaveError (its words for the person) — the file left as it was."""
+    from ...core import config_edit
+    path = config_file(view)
+    try:
+        report = config_edit.bring_up_to_date(path)
+    except OSError as e:
+        raise config_edit.SaveError(str(e)) from None
+    if not report:
+        return _("settings_up_to_date", file=path.name)
+    return _("settings_updated", n=len(report.get("added") or ()), file=path.name)
+
+
+def news_button(n):
+    """The button's words: "Add the new options (N)"."""
+    return _("settings_update", n=n)
+
+
 def changes_of(chapters, values):
     """{(section, key): value} of the options whose typed/ticked value differs from
     the file's: values is {"section.key": what the form holds}. ValueError (with the

@@ -115,6 +115,45 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             await self.wait(pilot, lambda: getattr(posts.highlighted_child, "key", None)
                             == "029")
 
+    async def test_home_end_and_pages_move_the_cursor(self):
+        """End took the view to the lane's end and left the cursor where it was: the next
+        j went on from the old post (a tester, 01.12). Home, End, PgUp and PgDn move it."""
+        from fedtail.frontends.tui.app import FedtailApp, PostList
+        core, w = self.make(feed={"first_run_mark_read": False, "order": "oldest_first",
+                                  "page_size": 40})
+        for i in range(30):
+            w.add(status(f"1{i:02}", BOB, minute=i, text=f"post {i}", vis="public"),
+                  home=True)
+        core.poll_once()
+        app = FedtailApp(core)
+        async with app.run_test(size=(120, 30)) as pilot:
+            await self.wait(pilot, lambda: app.lane == "home" and
+                            len(app.query_one("#posts").children) >= 30)
+            await pilot.pause(0.3)
+            posts = app.query_one("#posts", PostList)
+            posts.focus()
+            posts.index = 0
+            enabled = [i for i, x in enumerate(posts.children) if not x.disabled]
+            await pilot.press("end")
+            await pilot.pause(0.1)
+            self.assertEqual(posts.index, enabled[-1])
+            self.assertEqual(posts.scroll_y, posts.max_scroll_y)
+            # tui.cursor = "bar": a bar at its side, the words not made bold in one colour
+            lit = posts.highlighted_child.styles
+            self.assertFalse(lit.text_style.bold)
+            self.assertEqual(lit.border_left[0], "tall")
+            await pilot.press("home")
+            await pilot.pause(0.1)
+            self.assertEqual(posts.index, enabled[0])
+            await pilot.press("pagedown")
+            await pilot.pause(0.1)
+            down = posts.index
+            self.assertGreater(down, enabled[1])  # more than one post
+            self.assertFalse(posts.children[down].disabled)
+            await pilot.press("pageup")
+            await pilot.pause(0.1)
+            self.assertLess(posts.index, down)
+
     async def test_lanes_posts_keys_and_commands(self):
         from textual.widgets import Input, ListView
 

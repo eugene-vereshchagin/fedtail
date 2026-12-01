@@ -297,6 +297,37 @@ def _writable(folder, paths):
     return None
 
 
+class Behind(logging.handlers.QueueHandler):
+    """The session's log written by a thread of its own: the thread that logs only puts
+    the line (formatted there, with its own time and thread) in a queue. The window's
+    thread waited for the file's lock while another thread wrote — 10 s once (01.12,
+    "GUI froze 10444 ms … logging handle"). flush() waits for the queue to be written
+    (the tests, the bug report, the exit); close() writes what's left and stops."""
+
+    def __init__(self, target):
+        import queue
+        super().__init__(queue.Queue())
+        self.target = target
+        self.setLevel(target.level)
+        self.listener = logging.handlers.QueueListener(self.queue, target,
+                                                       respect_handler_level=True)
+        self.listener.start()
+        self.listener._thread.name = "fedtail-log"  # noqa: SLF001 — named in the stacks
+
+    def flush(self):
+        if self.listener._thread is not None:  # noqa: SLF001 — running: wait for it
+            self.queue.join()
+        self.target.flush()
+
+    def close(self):
+        try:
+            if self.listener._thread is not None:  # noqa: SLF001
+                self.listener.stop()  # what's queued written first
+            self.target.close()
+        finally:
+            super().close()
+
+
 def setup(paths, cfg, console_debug=False):
     """Logging to session files (and warnings to the terminal), crash traces,
     stack dumps on SIGUSR1, uncaught exceptions of every thread into the log.
@@ -312,6 +343,9 @@ def setup(paths, cfg, console_debug=False):
     _state["dir"] = folder
 
     root = logging.getLogger()
+    for h in root.handlers:  # a log of an earlier setup: its thread stopped, its file shut
+        if isinstance(h, Behind):
+            h.close()
     root.handlers.clear()
     root.setLevel(logging.DEBUG)
     fmt = logging.Formatter(FORMAT, DATEFMT)
@@ -327,7 +361,9 @@ def setup(paths, cfg, console_debug=False):
     if fh is not None:
         fh.setFormatter(fmt)
         fh.addFilter(NoQueries())
-        root.addHandler(fh)
+        behind = Behind(fh)  # written by a thread of its own: no thread waits for the disk
+        behind.addFilter(NoQueries())
+        root.addHandler(behind)
 
     ch = logging.StreamHandler(sys.stderr)
     ch.setLevel(logging.DEBUG if console_debug else logging.WARNING)

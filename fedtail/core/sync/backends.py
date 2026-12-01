@@ -43,7 +43,8 @@ _MEDIA_NAME = re.compile(r"^[0-9a-f]{32,64}$")
 
 class BackendError(Exception):
     """kind: "auth" (the token is refused), "full" (over the quota), "gone" (no such
-    server or folder), "other"."""
+    server or folder), "net" (no answer: no network, no name, a
+    timeout), "other"."""
 
     def __init__(self, kind, text):
         super().__init__(text)
@@ -128,7 +129,7 @@ class HttpBackend:
             _capped(r)  # read (capped) while the error can still say why
             return r
         except requests.RequestException as e:
-            raise BackendError("other", f"sync server: {self._net(e)}") from e
+            raise BackendError("net", f"sync server: {self._net(e)}") from e
 
     def _hello(self):
         """GET /v2, asked once: what this server does ({} when it couldn't say — asked
@@ -453,7 +454,7 @@ class DavTree:
             from .. import neterr
             log.info("sync webdav %s: %s: %s", self.url, e.__class__.__name__, e)
             host = urlsplit(self.url).hostname or self.url
-            raise BackendError("other", f"WebDAV: {neterr.words(e, host)}") from e
+            raise BackendError("net", f"WebDAV: {neterr.words(e, host)}") from e
 
     def _check(self, r, path):
         if r.status_code in (401, 403):

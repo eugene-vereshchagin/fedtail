@@ -193,6 +193,7 @@ class Sync:
         self._lock = threading.RLock()
         self._thread = None
         self._said = set()  # problems shown to the user this run (each once)
+        self._net_since = None  # no network since then (monotonic), for sync.net_quiet_minutes
         self._trouble = ""
         self._last_at = 0  # stamps strictly rise: two changes in one ms keep their order
         self._drafts = {}  # draft key → when it changed: sent at the next round, once
@@ -523,6 +524,7 @@ class Sync:
                 log.info("sync: sent %d, got %d", sent, got)
             if not self._trouble:
                 self._said.clear()  # working again: a new trouble is worth telling
+                self._net_since = None
             return sent, got
 
     def _problem(self, kind, text):
@@ -533,10 +535,24 @@ class Sync:
         self.store.kv_set("sync.last", {**last, "error": text, "error_at": _iso(),
                                         "error_kind": kind})
         self.core.emit("sync_changed", None)
+        if kind == "net" and not self._net_long():
+            log.info("sync: %s", text)  # a blip: the sync place shows it, nothing pops up
+            return
         if kind not in self._said:
             self._said.add(kind)
             log.warning("sync: %s", text)
             self.core.emit("error", text)
+
+    def _net_long(self):
+        """No network for sync.net_quiet_minutes in a row already? A phone loses it for
+        a moment again and again (a lift, a tunnel, another cell): each time "Sync
+        failed: cannot find the server" popped up, all else working (a tester, 01.12).
+        The trouble is kept for the sync place all the same; said once it lasts."""
+        now = time.monotonic()
+        if self._net_since is None:
+            self._net_since = now
+        quiet = float((self.core.cfg.get("sync") or {}).get("net_quiet_minutes", 15) or 0)
+        return now - self._net_since >= quiet * 60
 
     # ---- where, and with what key ----------------------------------------------------
     def kind(self):

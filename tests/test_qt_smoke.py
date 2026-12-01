@@ -356,6 +356,40 @@ class QtSmokeTest(unittest.TestCase):
         self.assertIn("@me@example.test", dlg.windowTitle())
         dlg.reject()
 
+    def test_the_editors_buttons_wrap_in_a_narrow_window(self):
+        """A screen turned upright: the row under the text squeezed its buttons side by
+        side, cut and running into each other (a tester, 01.12). They wrap now, each
+        as wide as its words."""
+        from PySide6.QtWidgets import QAbstractButton, QComboBox
+
+        from fedtail.frontends.qt.compose import Compose
+        dlg = Compose(self.win)
+        dlg.resize(460, 640)
+        dlg.show()
+        self.pump(0.2)
+        row = dlg.vis.parentWidget()
+        shown = [w for w in row.findChildren(QAbstractButton) + row.findChildren(QComboBox)
+                 if w.isVisibleTo(dlg) and w.parentWidget() is row]
+        self.assertGreater(len(shown), 3)
+        for w in shown:
+            self.assertGreaterEqual(w.width(), w.sizeHint().width(), w.text()
+                                    if hasattr(w, "text") else w.currentText())
+        tops = {w.geometry().top() for w in shown}
+        self.assertGreater(len(tops), 1)  # more than one row
+        dlg.reject()
+
+    def test_later_stands_in_its_row(self):
+        """"⏰ Later": the glyph came from an emoji font, taller than the row's, and the
+        button stood out of it (a tester's screenshot, 01.12). The theme's clock now."""
+        from fedtail.frontends.qt.compose import Compose
+        dlg = Compose(self.win)
+        dlg.show()
+        self.pump(0.1)
+        self.assertNotIn("⏰", dlg.later_btn.text())
+        self.assertEqual(dlg.later_btn.sizeHint().height(),
+                         dlg.discard_btn.sizeHint().height())
+        dlg.reject()
+
     def test_send_pressed_twice_sends_once(self):
         """Ctrl+Enter again while the first is still on its way: the button was dead
         but the shortcut called send() all the same — two posts (24.11)."""
@@ -2317,6 +2351,34 @@ class QtSmokeTest(unittest.TestCase):
         self.assertTrue(overlay.problem.isHidden())
         self.assertEqual(overlay.player.error(), QMediaPlayer.Error.NoError)
 
+    def test_through_a_proxy_the_video_is_fetched_first(self):
+        """ui.video_via = "disk" (and "auto" with a proxy): the overlay doesn't open the
+        server's stream — FFmpeg can't go through a SOCKS proxy and waited for a blocked
+        server (a tester, 01.12): "fetching it whole", then played from disk."""
+        from concurrent.futures import Future
+        from unittest import mock
+
+        from fedtail.frontends.qt.player import VideoOverlay
+        from fedtail.model import Media, Ref
+        url = "https://e.test/proxied.mp4"
+        self.core.cfg["ui"]["video_via"] = "disk"
+        self.addCleanup(self.core.cfg["ui"].update, {"video_via": "auto"})
+        images = self.win.images
+        fut = Future()
+        with mock.patch.object(images, "video_fetch", return_value=fut) as fetch:
+            overlay = VideoOverlay(self.win, self.win.ctx,
+                                   Media(Ref("mastodon", "t", "m2"), kind="video", url=url))
+            self.addCleanup(overlay.close_player)
+            fetch.assert_called_once_with(url)
+        self.assertEqual(overlay.problem.text(), i18n._("video_fetching"))
+        self.assertTrue(overlay.player.source().isEmpty())  # the server's: never opened
+        path = images._video_path(url)
+        path.write_bytes(b"\0" * 16)
+        self.addCleanup(path.unlink, missing_ok=True)
+        fut.set_result(str(path))
+        self.assertTrue(self.pump(until=lambda: overlay.player.source().isLocalFile(),
+                                  timeout=5))
+
     def test_a_threads_new_comments_stay_lit(self):
         """25.11: a thread's comments new as it opened are read on screen at once, and
         their mark of the new went before one looked — they stay lit (the card's
@@ -2690,6 +2752,44 @@ class QtSmokeTest(unittest.TestCase):
         third.show()
         self.assertTrue(third.isWindow())  # the old way, when asked for
         third.reject()
+
+    def test_the_inline_panel_is_dragged_by_its_title(self):
+        """Pinned in the middle the panel hid the lane one read while writing (a tester,
+        01.12): dragged by its title it stands where put, the next one too; a double
+        click — the middle again."""
+        from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+        from PySide6.QtGui import QMouseEvent
+        from PySide6.QtWidgets import QApplication
+
+        from fedtail.frontends.qt.compose import Compose
+        self.win.start()
+        self.pump(until=lambda: self.core.me is not None)
+        self.win.resize(1200, 900)
+        self.pump(0.1)
+        p = Compose(self.win)
+        p.show()
+        self.pump(0.1)
+        middle = p.pos()
+        head = p._grips[1]
+
+        def mouse(kind, at, button=Qt.MouseButton.LeftButton):
+            g = QPointF(head.mapToGlobal(QPoint(5, 5)) + at)
+            QApplication.sendEvent(head, QMouseEvent(kind, QPointF(5, 5), g, button,
+                                                     button, Qt.KeyboardModifier.NoModifier))
+        mouse(QEvent.Type.MouseButtonPress, QPoint())
+        mouse(QEvent.Type.MouseMove, QPoint(-2000, -2000))
+        mouse(QEvent.Type.MouseButtonRelease, QPoint(-2000, -2000))
+        self.assertEqual((p.x(), p.y()), (10, 10))  # the top left, within the window
+        self.assertEqual(self.core.get_state("compose_at"), [0.0, 0.0])
+        p.reject()
+        q = Compose(self.win)
+        q.show()
+        self.pump(0.1)
+        self.assertEqual((q.x(), q.y()), (10, 10))  # the next one where the last was put
+        head = q._grips[1]
+        mouse(QEvent.Type.MouseButtonDblClick, QPoint())
+        self.assertEqual(q.pos(), middle)
+        q.reject()
 
     def test_start_lane(self):
         self.win.cfg["ui"]["start_lane"] = "none"  # the default: nothing opens by itself
@@ -3221,6 +3321,120 @@ class QtSmokeTest(unittest.TestCase):
         self.assertEqual(dlg.note.text(), i18n._("issue_not_opened"))
         self.assertTrue(QApplication.clipboard().text().startswith("https://github.com/"))
 
+    def test_a_setting_changes_only_after_a_double_click_and_save(self):
+        """ui.settings_edit = "double_click" (a tester, 01.12): an option's control is
+        locked till its card is double-clicked; what it's set to is written by its Save,
+        Cancel takes it back; "direct" — as before, at once."""
+        from PySide6.QtCore import QEvent, QPointF, Qt
+        from PySide6.QtGui import QMouseEvent
+        from PySide6.QtWidgets import QApplication
+
+        from fedtail.frontends.common import settings
+        from fedtail.frontends.qt.settings import SettingsDialog
+        f = self.core.paths.config_file
+        f.write_text(config.example_text("en"), "utf-8")
+        before = f.read_text("utf-8")
+        dlg = SettingsDialog(self.win)
+        dlg.show()
+        self.pump(0.2)
+        o = settings.option(dlg.chapters, "lanes.unsorted")
+        box = dlg.controls[o.name]
+        self.assertFalse(box.isEnabled())  # locked
+        card = box.parentWidget()
+        QApplication.sendEvent(card, QMouseEvent(
+            QEvent.Type.MouseButtonDblClick, QPointF(5, 5), QPointF(5, 5),
+            Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier))
+        self.assertTrue(box.isEnabled())
+        ok, no = dlg.cards[o.name][1]
+        self.assertTrue(ok.isVisibleTo(dlg) and no.isVisibleTo(dlg))
+        box.setChecked(not o.value)
+        self.pump(0.1)
+        self.assertEqual(f.read_text("utf-8"), before)  # held, not written
+        no.click()  # Cancel: as it was
+        self.pump(0.1)
+        self.assertEqual(f.read_text("utf-8"), before)
+        box = dlg.controls[o.name]
+        self.assertFalse(box.isEnabled())
+        self.assertEqual(box.isChecked(), bool(o.value))
+        dlg._unlock(o)
+        box.setChecked(not o.value)
+        dlg.cards[o.name][1][0].click()  # Save
+        self.pump(until=lambda: f.read_text("utf-8") != before)
+        self.assertFalse(dlg.controls[o.name].isEnabled())  # locked again
+        dlg.close()
+        self.win.cfg["ui"]["settings_edit"] = "direct"
+        self.addCleanup(self.win.cfg["ui"].update, {"settings_edit": "double_click"})
+        dlg = SettingsDialog(self.win)
+        self.assertTrue(dlg.controls[o.name].isEnabled())  # at once, as before
+        dlg.close()
+
+    def test_the_wheel_doesnt_change_a_setting_scrolled_over(self):
+        """Scrolling the settings over a list changed what was under the pointer — three
+        times unnoticed for a tester (01.12). The wheel turns a list or a number only
+        once it was clicked into."""
+        from PySide6.QtCore import QPoint, QPointF, Qt
+        from PySide6.QtGui import QWheelEvent
+        from PySide6.QtWidgets import QApplication, QComboBox, QSpinBox
+
+        from fedtail.frontends.qt.settings import SettingsDialog
+        self.core.paths.config_file.write_text(config.example_text("en"), "utf-8")
+        dlg = SettingsDialog(self.win)
+        dlg.show()
+        self.pump(0.2)
+        before = self.core.paths.config_file.read_text("utf-8")
+
+        def wheel(w):
+            e = QWheelEvent(QPointF(5, 5), QPointF(w.mapToGlobal(QPoint(5, 5))), QPoint(),
+                            QPoint(0, -120), Qt.MouseButton.NoButton,
+                            Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase,
+                            False)
+            QApplication.sendEvent(w, e)
+        for kind in (QComboBox, QSpinBox):
+            w = next(c for c in dlg.controls.values() if isinstance(c, kind))
+            was = w.currentIndex() if kind is QComboBox else w.value()
+            self.assertEqual(w.focusPolicy(), Qt.FocusPolicy.StrongFocus)
+            wheel(w)
+            self.pump(0.05)
+            self.assertEqual(w.currentIndex() if kind is QComboBox else w.value(), was)
+        self.assertEqual(self.core.paths.config_file.read_text("utf-8"), before)
+        dlg.close()
+
+    def test_the_new_options_are_written_in_by_a_button(self):
+        """--update-config without a terminal (a tester, 01.12): "Add the new options
+        (N)" while the file lacks some; a click writes them in, the values stay."""
+        from fedtail.frontends.qt.settings import SettingsDialog
+        f = self.core.paths.config_file
+        text = config.example_text("en")
+        f.write_text(text.replace("\nnet_quiet_minutes = 15\n", "\n", 1), "utf-8")
+        dlg = SettingsDialog(self.win)
+        self.assertTrue(dlg.update_btn.isVisibleTo(dlg))
+        self.assertEqual(dlg.update_btn.text(), i18n._("settings_update", n=1))
+        dlg.update_btn.click()
+        self.assertIn("net_quiet_minutes = 15", f.read_text("utf-8"))
+        self.assertFalse(dlg.update_btn.isVisibleTo(dlg))
+        self.assertIn(f.name, dlg.status.text())
+        dlg.close()
+
+    def test_the_config_edited_outside_is_put_to_work_by_a_restart(self):
+        """The config edited in a text editor: no way to apply it but the terminal (a
+        tester, 01.12). The settings window offers Restart once it sees the file changed,
+        and ≡ has "Restart — apply the config"."""
+        import time
+
+        from fedtail.frontends.qt.settings import SettingsDialog
+        f = self.core.paths.config_file
+        f.write_text(config.example_text("en"), "utf-8")
+        menu = {a.text(): a for a in self.win._app_menu().actions()}
+        self.assertIn(i18n._("restart_apply"), menu)
+        dlg = SettingsDialog(self.win)
+        self.assertFalse(dlg.restart.isVisibleTo(dlg))
+        time.sleep(0.01)
+        f.write_text(f.read_text("utf-8") + "\n# by hand\n", "utf-8")
+        self.assertTrue(dlg._fresh())
+        self.assertTrue(dlg.restart.isVisibleTo(dlg))
+        dlg.close()
+
     def test_settings_window_writes_one_line(self):
         """≡ → Settings: the chapters of config.toml; a tick goes into the file at once,
         that line only, and Restart turns up; the search finds over every chapter."""
@@ -3235,7 +3449,9 @@ class QtSmokeTest(unittest.TestCase):
         self.assertEqual(dlg.list.count(), len(dlg.chapters))
         o = settings.option(dlg.chapters, "lanes.unsorted")
         before = f.read_text("utf-8")
+        dlg._unlock(o)  # a double click on its card (ui.settings_edit)
         dlg.controls[o.name].setChecked(not o.value)
+        dlg._commit(o)  # its Save
         self.pump(until=lambda: f.read_text("utf-8") != before)
         after = f.read_text("utf-8")
         self.assertEqual(len(before.splitlines()), len(after.splitlines()))
@@ -4520,6 +4736,25 @@ class QtSmokeTest(unittest.TestCase):
         bar.removeTab(0)
         self.assertEqual((bar.count(), bar.currentIndex()), (0, -1))
         bar.deleteLater()
+
+    def test_square_corners_and_relief(self):
+        """ui.corners = "square": no corner rounded, the theme's or the fixed ones;
+        ui.relief: buttons raised, fields sunk (a tester's wish, 01.12)."""
+        import re
+
+        from fedtail.frontends.qt import theme as themes
+        try:
+            plain = themes.apply(self.app, config.validate({})[0]).stylesheet(10, "x")
+            self.assertRegex(plain, r"radius:\s*[1-9]")
+            self.assertNotIn("outset", plain)
+            t = themes.apply(self.app, config.validate(
+                {"ui": {"corners": "square", "relief": True}})[0])
+            css = t.stylesheet(10, "x")
+            self.assertEqual(re.findall(r"radius:\s*[1-9][\d.]*px", css), [])
+            self.assertIn("QPushButton#tool", css.split("outset")[0].rsplit("}", 1)[-1])
+            self.assertIn("border-style: inset", css)
+        finally:
+            themes.apply(self.app, config.validate({})[0])
 
     def test_theme_gradients_where_qt_paints_them(self):
         """colors.*_end: a gradient; the posts' diagonal on the scroll area itself (on

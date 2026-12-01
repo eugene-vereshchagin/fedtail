@@ -8,8 +8,10 @@
 # A value written here stays yours even if a new version changes the default. Want the
 # program's default always — comment the line out (# at the start) or delete it.
 #
-# A new version brought new settings — `python3 -m fedtail --update-config` adds them to
-# the right chapters (the old file is kept as config.toml.bak). To rebuild the file anew,
+# A new version brought new settings — ≡ → Settings → "Add the new options" (on the
+# phone too), or `python3 -m fedtail --update-config`, adds them to the right chapters with
+# explanations, your values untouched (the old file is kept as config.toml.bak).
+# To rebuild the file anew,
 # in chapters, with your values — `python3 -m fedtail --rebuild-config`.
 # The full reference of the current version always lies next to it: config.example.en.toml
 # (and config.example.ru.toml — the same in Russian).
@@ -1167,6 +1169,14 @@ font_size = 0
 # font has it, 130 — roomier, 150 — one and a half. Not in the terminal (its own lines).
 line_spacing = 100
 
+# Corners of buttons, fields and cards: "theme" — rounded as the theme has them;
+# "square" — none, in any theme. Not in the terminal.
+corners = "theme"
+
+# Relief: buttons raised and fields sunk (a frame of light and shade, as in the
+# desktops of old); false — flat, as the theme draws them. Not in the terminal.
+relief = false
+
 # Whose fonts:
 #   "theme"  — the theme's: the built-in ones bring their own with fedtail (PT Serif in
 #              paper, IBM Plex in terminal and nord, Source Sans in night and
@@ -1388,6 +1398,11 @@ compose = "inline"
 # changes size): 50, 80, 100… 0 — as before, at most 820 × 540. The ⤡ button in the panel
 # switches between normal and big (90 %) and remembers the choice.
 compose_size = 0
+
+# The settings window: "double_click" — an option is changed only after a double click on
+# it, and written by its Save (Cancel — as it was): scrolling past or a stray click changes
+# nothing; "direct" — every control works at once and writes at once.
+settings_edit = "double_click"
 
 # The unread number on the icon — in the tray and on the task bar button (KDE: needs the
 # menu entry from --install-desktop and the python3-pyside6.qtdbus package). It counts
@@ -2056,6 +2071,12 @@ image_disk_mb = 1000
 # 0 — don't keep videos on disk.
 video_disk_mb = 10000
 
+# Where a video, a gif or a sound plays from: "auto" — straight from the server, but
+# through a proxy (net.proxy, or the system's) its copy is fetched to disk first and played
+# from there: the player (FFmpeg) can't go through a SOCKS proxy and waited for the server
+# directly; "server" — always straight from it; "disk" — always the copy on disk first.
+video_via = "auto"
+
 # The most one video or sound file may be, in megabytes, to be fetched and played here; a
 # bigger one is refused (open it in the browser).
 video_max_mb = 300
@@ -2525,6 +2546,10 @@ webdav_user = ""
 # it was made anyway.
 interval_seconds = 60
 
+# No network for sync (a phone in a lift, a tunnel): said only once it lasts this many
+# minutes in a row — the sync place shows it at once; 0 — said at once, each time.
+net_quiet_minutes = 15
+
 # This device's name for the others ("Linux · desk", "Android · Pixel 7"). Empty — the
 # system and the machine's name (a phone: its model); two of one name get a bit of their
 # ids after it. It travels sealed, as everything else.
@@ -2807,6 +2832,10 @@ sound = "bell"
 
 # The width of the lanes column, in characters.
 lanes_width = 26
+
+# The post under the cursor: "bar" — a bar down its left side and a faint tint, its words
+# in their own colours; "fill" — the whole post in the theme's cursor colour, its words bold.
+cursor = "bar"
 
 # Over a reply — a line "↳ @who: the start of what it answers". false — without it.
 show_context = true

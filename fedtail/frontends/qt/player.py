@@ -231,9 +231,15 @@ def set_cache(images):
     _cache = images
 
 
+def disk_first():
+    """The disk copy before the stream (common/images.video_disk_first: ui.video_via)."""
+    return _cache is not None and _cache.video_disk_first()
+
+
 def source(m):
     """What the player plays: the copy on disk if there is one (fetched ahead, or
-    played before), else the server's — and then it's fetched to disk for next time."""
+    played before), else the server's — and then it's fetched to disk for next time.
+    None: the disk copy is to be fetched first (disk_first) — the caller waits for it."""
     from PySide6.QtCore import QUrl
     url = media_url(m)
     if _cache is not None and url:
@@ -241,6 +247,9 @@ def source(m):
         if local:
             log.info("video: from disk (%s)", m.kind)
             return QUrl.fromLocalFile(local)
+        if disk_first():
+            log.info("video: fetched to disk first (ui.video_via; a proxy)")
+            return None
         _cache.prefetch_video([url])
     return QUrl(url)
 
@@ -360,6 +369,12 @@ class VideoOverlay(QWidget):
                  len(self.items))
         self.problem.hide()
         src = source(m)
+        if src is None:  # the disk copy first (ui.video_via): played once it's there
+            self._from_disk = False
+            if self._wait_for_disk(_("video_fetching")):
+                return
+            from PySide6.QtCore import QUrl
+            src = QUrl(media_url(m))
         self._from_disk = src.isLocalFile()
         self.player.setSource(src)
         self.player.play()
@@ -573,6 +588,10 @@ class InlineLoop(QObject):
             self.sink.videoFrameChanged.connect(self._frame)
             self.player.errorOccurred.connect(self._error)
             src = source(self.m)
+            if src is None:  # the disk copy first (ui.video_via): it starts once there
+                self._from_disk = False
+                self._fetch()
+                return
             self._from_disk = src.isLocalFile()
             self.player.setSource(src)
         if self.player.playbackState() != self._QMediaPlayer.PlaybackState.PlayingState:
@@ -592,6 +611,12 @@ class InlineLoop(QObject):
         self.timer.stop()
         if getattr(self, "_from_disk", True) or _cache is None:
             return
+        self._fetch()
+
+    def _fetch(self):
+        """Its copy on disk fetched now, played once it's there."""
+        if _cache is None:
+            return
         fut = _cache.video_fetch(media_url(self.m))
         if fut is None:
             return
@@ -610,6 +635,9 @@ class InlineLoop(QObject):
     def _play_local(self, path):
         try:
             self.player.setSource(QUrl.fromLocalFile(path))
+            if self._on_screen():
+                _Loops.start(self)
+                self.player.play()
         except RuntimeError:  # the card went meanwhile
             return
         self.timer.start()
@@ -677,6 +705,8 @@ def stop_all(window):
 class AudioBar(QWidget):
     """▶/⏸, a slider and the time: an audio attachment played in its card."""
 
+    fetched = Signal(str)  # its copy on disk came (ui.video_via): its path
+
     def __init__(self, m):
         super().__init__()
         self.m = m
@@ -710,7 +740,11 @@ class AudioBar(QWidget):
             self.seeker = Seeker(self.player, self)
             self.slider.seek.connect(self.seeker.to)
             self.slider.setEnabled(True)
-            self.player.setSource(source(self.m))
+            src = source(self.m)
+            if src is None:  # the disk copy first (ui.video_via): it plays once there
+                self._fetch_then_play()
+                return
+            self.player.setSource(src)
         if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
             self.player.pause()
             self.btn.setText("▶")
@@ -722,6 +756,34 @@ class AudioBar(QWidget):
         if not self.slider.isSliderDown():
             self.slider.setValue(int(pos))
         self.time.setText(f"{_clock(pos)} / {_clock(self.player.duration())}")
+
+    def _fetch_then_play(self):
+        """Its copy on disk fetched (through the proxy), then played."""
+        fut = _cache.video_fetch(media_url(self.m)) if _cache is not None else None
+        if fut is None:
+            self.player.setSource(QUrl(media_url(self.m)))
+            self.player.play()
+            self.btn.setText("⏸")
+            return
+        self.time.setText(_("video_fetching"))
+        self.fetched.connect(self._play_local)
+
+        def came(f):  # (a worker's thread: the signal takes it to the GUI's)
+            if f.cancelled() or f.exception() is not None or not f.result():
+                return
+            try:
+                self.fetched.emit(f.result())
+            except RuntimeError:  # the card went meanwhile
+                pass
+        fut.add_done_callback(came)
+
+    def _play_local(self, path):
+        try:
+            self.player.setSource(QUrl.fromLocalFile(path))
+            self.player.play()
+            self.btn.setText("⏸")
+        except RuntimeError:  # the card went meanwhile
+            pass
 
     def hideEvent(self, e):
         # out of sight (another lane, a closed tab): no sound from nowhere
