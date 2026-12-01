@@ -441,6 +441,10 @@ class Compose(QDialog):
         # others, it made the button stand out of its row (a tester's screenshot, 01.12)
         from . import icons
         icons.dress(self.later_btn, "clock", self.win.theme, words=_("schedule"))
+        # the clock no taller than the words: a 16 px one made the button 2 px taller than
+        # its row where the font's line is 14 (CI, 01.12)
+        line = self.later_btn.fontMetrics().height()
+        self.later_btn.setIconSize(QSize(min(16, line), min(16, line)))
         self.later_btn.setToolTip(_("schedule_tip"))
         self.later_btn.clicked.connect(self.ask_schedule)
         self.later_btn.setVisible(not self.edit and self.core.cfg["post"].get("schedule", True))

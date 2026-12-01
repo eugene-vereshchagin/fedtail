@@ -388,6 +388,25 @@ class QtSmokeTest(unittest.TestCase):
         self.assertNotIn("⏰", dlg.later_btn.text())
         self.assertEqual(dlg.later_btn.sizeHint().height(),
                          dlg.discard_btn.sizeHint().height())
+        # with the theme's own pictures (CI draws fedtail's, here may have none): the same
+        dlg.reject()
+        # a small font (CI's line is 14 px) and a 16 px clock: still the row's height
+        from PySide6.QtGui import QFont, QIcon, QPixmap
+        from PySide6.QtWidgets import QApplication
+        was = QApplication.font()
+        small = QFont(was)
+        small.setPixelSize(11)
+        QApplication.setFont(small)
+        try:
+            dlg = Compose(self.win)
+            pm = QPixmap(16, 16)
+            pm.fill()
+            dlg.later_btn.setIcon(QIcon(pm))
+            self.assertLess(dlg.later_btn.fontMetrics().height(), 16)
+            self.assertEqual(dlg.later_btn.sizeHint().height(),
+                             dlg.discard_btn.sizeHint().height())
+        finally:
+            QApplication.setFont(was)
         dlg.reject()
 
     def test_send_pressed_twice_sends_once(self):
@@ -2358,6 +2377,9 @@ class QtSmokeTest(unittest.TestCase):
         from concurrent.futures import Future
         from unittest import mock
 
+        from fedtail.frontends.qt import player
+        if not player.available():
+            self.skipTest("no QtMultimedia here")
         from fedtail.frontends.qt.player import VideoOverlay
         from fedtail.model import Media, Ref
         url = "https://e.test/proxied.mp4"
