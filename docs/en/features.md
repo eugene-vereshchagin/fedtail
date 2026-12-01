@@ -2,7 +2,7 @@
 
 [По-русски](/docs/ru/features.md)
 
-As of version **0.25.0 and what is done after it**. This is the full list of fedtail's features: what each one does,
+As of version **0.25.1**. This is the full list of fedtail's features: what each one does,
 what turns it on and off, since which version it's there, which API or protocol it stands on
 and how other clients do the same. The plans are here too, and what was turned down, with the
 reasons.
@@ -811,7 +811,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | What | Status | Since | Config | API / protocol | Others |
 |---|---|---|---|---|---|
 | Themes as files | has | 0.1.0 | `appearance.theme`, `appearance.font_size`, `appearance.fonts`, `appearance.font`, `appearance.mono_font`, `appearance.max_width`, `window.sidebar_width`, `card.actions` | a TOML format of its own | others — light and dark, Ice Cubes and Megalodon — colours of your own |
-| Square corners and a relief for buttons and fields | has | next | `appearance.corners`, `appearance.relief` | own | none |
+| Square corners and a relief for buttons and fields | has | 0.25.1 | `appearance.corners`, `appearance.relief` | own | none |
 | Line spacing in posts | has | 0.24.3 | `appearance.line_spacing` | own | Ice Cubes |
 | Trying a theme without a restart | has | 0.15.0 | ≡ → “Try a theme”; for good — `appearance.theme` | — | Phanpy, Elk, Ice Cubes (they have few) |
 | A theme as one file: take it out, change it, bring it in | has | 0.22.7 | ≡ → “Try a theme” → “Save the theme to a file…” / “Add a theme from a file…” (on the phone — in ≡ itself); `fedtail --theme-export NAME FILE.zip`, `--theme-import FILE.zip` | a zip laid out as the themes folder | no |

@@ -5,7 +5,7 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
-## What's next
+## 0.25.1 — 2026-12-02
 
 - **The terminal: End goes to the last post, not only to the lane's end.** Home, End,
   PgUp and PgDn scrolled the list of posts and left the cursor where it was: End showed
