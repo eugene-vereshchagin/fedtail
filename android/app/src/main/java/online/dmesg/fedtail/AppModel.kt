@@ -610,6 +610,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var themeFont by mutableStateOf<androidx.compose.ui.text.font.FontFamily?>(null)
     var themeScale by mutableStateOf(1f)
     var themePictures by mutableStateOf<Map<String, ThemePic>>(emptyMap())
+    var themeShape by mutableStateOf(Shape())  // appearance.corners, appearance.relief
 
     private suspend fun loadTheme() {
         val got = Core.theme()
@@ -622,6 +623,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val text = font.optJSONObject("text")
         themeFont = fontFamilyOf(text?.let { t -> t.keys().asSequence().associateWith { t.optString(it) } })
         themeScale = font.optDouble("scale", 1.0).toFloat().coerceIn(0.8f, 1.6f)
+        val shape = got.optJSONObject("shape") ?: JSONObject()
+        themeShape = Shape(shape.optBoolean("square"), shape.optBoolean("relief"))
         val pics = Core.pictures()
         themePictures = if (Core.failed(pics) != null) emptyMap() else
             pics.keys().asSequence().associateWith { k ->

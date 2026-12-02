@@ -7,6 +7,12 @@
 
 ## What's next
 
+- **The phone: square corners and the relief too.** `appearance.corners = "square"` and
+  `appearance.relief` were the windows' and the web page's only; the phone drew
+  Material's rounded controls whatever was set. Now its buttons, fields, chips, cards and
+  sheets lose their rounded corners, and with the relief buttons stand raised and fields
+  sunk in a frame of light and shade (a pressed button doesn't sink: Material's own
+  feedback stays).
 - **The window doesn't wait for the database to draw a card or keep a draft.** Drawing
   cards noted each new post's short name (`#a3f2k`) in the database, and the editor
   saved its draft there as one typed, both on the window's own thread and both waiting

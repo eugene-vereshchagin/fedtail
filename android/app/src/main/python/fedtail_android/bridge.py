@@ -1116,13 +1116,17 @@ def network(wifi):
 def theme():
     """The phone's colours: the theme of ui.theme (the windows' files, the web page's
     reading of them) → {"name", "light", "colors": {bg, card, text, muted, line, accent,
-    accent-text, unread, ctx, danger, field, field-line, field-off…}}; colors {} — the
-    phone's own light or dark."""
+    accent-text, unread, ctx, danger, field, field-line, field-off…}, "shape": {"square",
+    "relief"}}; colors {} — the phone's own light or dark. shape: appearance.corners =
+    "square" and appearance.relief, as the windows and the web page draw them."""
     def go():
         web = _s["web"]
         colors, light, _family = web.theme_colors()
+        ui = _core().cfg.get("ui") or {}
         return {"name": web.theme_name(), "light": light, "colors": colors,
-                "font": _theme_fonts(web.theme_name())}
+                "font": _theme_fonts(web.theme_name()),
+                "shape": {"square": ui.get("corners", "theme") == "square",
+                          "relief": bool(ui.get("relief", False))}}
     return _answer(go)
 
 

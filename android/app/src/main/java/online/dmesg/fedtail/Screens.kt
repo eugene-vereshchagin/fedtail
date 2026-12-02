@@ -73,7 +73,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Badge
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
@@ -87,14 +86,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDrawerState
@@ -481,7 +477,7 @@ private fun ThreadPlace(
                     color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Column(Modifier.weight(1f).heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(24.dp))
+                            .clip(corners(24.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable { act.reply(r) }
                             .semantics(mergeDescendants = true) { role = Role.Button }
@@ -964,7 +960,7 @@ private fun AttachmentRow(model: AppModel, a: Attachment, editing: Boolean) {
     val moving = a.kind == "video" || a.kind == "audio"
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
         // a picture: a tap says where its previews centre on (the focus point)
-        Box(Modifier.size(96.dp).clip(RoundedCornerShape(8.dp))
+        Box(Modifier.size(96.dp).clip(corners(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .then(if (moving) Modifier else Modifier.pointerInput(a.token, a.id) {
                 detectTapGestures { pos ->

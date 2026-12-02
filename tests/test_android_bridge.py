@@ -1132,6 +1132,16 @@ class BridgeThemeTest(_Base):
         for word in ("reply", "boost", "like", "liked", "more", "refresh", "send"):
             self.assertIn("<svg", pics[word].get("svg", "") or open(pics[word]["png"]).read(4))
 
+    def test_square_corners_and_relief_reach_the_phone(self):
+        # appearance.corners = "square" and appearance.relief: the windows and the page
+        # had them, the phone drew Material's rounded controls whatever was set
+        self.demo()
+        self.assertEqual(self.call("theme")["shape"], {"square": False, "relief": False})
+        self.call("setting_set", "ui", "corners", json.dumps("square"))
+        self.call("setting_set", "ui", "relief", json.dumps(True))
+        self.call("settings_apply")
+        self.assertEqual(self.call("theme")["shape"], {"square": True, "relief": True})
+
     def test_emoji_picker(self):
         # the editor's ☺: every emoji of my server, as the picker draws them
         self.demo()

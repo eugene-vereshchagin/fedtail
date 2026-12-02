@@ -23,9 +23,9 @@ details.en = "Built in: `system` (as in KDE), `terminal`, `juick`, `juick-classi
 [[feature]]
 id = "corners-relief"
 status = "has"
-android = "no"
-android_note.ru = "пока нет: телефон рисует свои элементы Material"
-android_note.en = "not yet: the phone draws Material's own controls"
+android = "partly"
+android_note.ru = "углы — везде; рельеф — рамкой из света и тени у кнопок и полей, но нажатая кнопка не вдавливается (у Material своя отдача)"
+android_note.en = "the corners everywhere; the relief as a frame of light and shade on buttons and fields, but a pressed button doesn't sink (Material's own feedback)"
 since = "0.25.1"
 name.ru = "Прямые углы и рельеф кнопок и полей"
 name.en = "Square corners and a relief for buttons and fields"
@@ -35,8 +35,8 @@ api.en = "own"
 others.ru = "нет"
 others.en = "none"
 clients = []
-details.ru = "Поверх любой темы: `corners = \"square\"` — ни одного скруглённого угла (кнопки, поля, карточки, вкладки; `\"theme\"` — как в теме); `relief = true` — кнопки выпуклые, поля вдавленные, рамкой из света и тени в их собственных цветах, нажатая кнопка вдавливается — как на рабочих столах старого образца. В окнах Qt и GTK и на веб-странице; терминал рисует знаками."
-details.en = "Over any theme: `corners = \"square\"` — not a rounded corner anywhere (buttons, fields, cards, tabs; `\"theme\"` — as the theme has them); `relief = true` — buttons raised and fields sunk, a frame of light and shade in their own colours, a pressed button sinking — as on the desktops of old. In the Qt and GTK windows and on the web page; the terminal draws with characters."
+details.ru = "Поверх любой темы: `corners = \"square\"` — ни одного скруглённого угла (кнопки, поля, карточки, вкладки; `\"theme\"` — как в теме); `relief = true` — кнопки выпуклые, поля вдавленные, рамкой из света и тени в их собственных цветах, нажатая кнопка вдавливается — как на рабочих столах старого образца. В окнах Qt и GTK, на веб-странице и на телефоне; терминал рисует знаками."
+details.en = "Over any theme: `corners = \"square\"` — not a rounded corner anywhere (buttons, fields, cards, tabs; `\"theme\"` — as the theme has them); `relief = true` — buttons raised and fields sunk, a frame of light and shade in their own colours, a pressed button sinking — as on the desktops of old. In the Qt and GTK windows, on the web page and on the phone; the terminal draws with characters."
 
 [[feature]]
 id = "line-spacing"

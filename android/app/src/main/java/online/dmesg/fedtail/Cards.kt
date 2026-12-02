@@ -55,7 +55,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -644,7 +643,7 @@ fun PostCard(p: PostItem, act: CardActions, hideSensitive: Boolean) {
     val surface = MaterialTheme.colorScheme.surface
     val dm = directOf(p, act)
     val dc = directColor(act)
-    Surface(shape = RoundedCornerShape(12.dp),
+    Surface(shape = corners(12.dp),
         color = if (dm == "fill") mixed(surface, dc, 0.11f) else surface,
         border = when (dm) {
             "frame" -> androidx.compose.foundation.BorderStroke(2.dp, mixed(surface, dc, 0.75f))
@@ -681,7 +680,7 @@ fun PostCard(p: PostItem, act: CardActions, hideSensitive: Boolean) {
                     MetaLine(p, act, if (tint == null) p.via else "")
                     if (tint != null && p.via.isNotBlank()) {  // whose: in that account's colour
                         Text(p.via, fontSize = 12.sp, color = Color.White,
-                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(tint)
+                            modifier = Modifier.clip(corners(4.dp)).background(tint)
                                 .padding(horizontal = 6.dp, vertical = 1.dp))
                     }
                 }
@@ -728,7 +727,7 @@ fun ThreadRow(p: PostItem, focused: Boolean, act: CardActions, hideSensitive: Bo
         if (depth > 0) {
             Box(Modifier.padding(top = 4.dp, bottom = 4.dp, end = 10.dp).width(2.dp)
                 .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(1.dp)))
+                .background(MaterialTheme.colorScheme.outlineVariant, corners(1.dp)))
         }
         Column(Modifier.weight(1f).padding(top = 10.dp, end = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -754,7 +753,7 @@ fun ThreadRow(p: PostItem, focused: Boolean, act: CardActions, hideSensitive: Bo
                     Text((if (away) "+ " else "− ") + p.branch.size, fontSize = 13.sp,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                        modifier = Modifier.clip(corners(6.dp))
                             .clickable { act.fold(p) }
                             .semantics { contentDescription = words }
                             .padding(horizontal = 8.dp, vertical = 2.dp))
@@ -817,7 +816,7 @@ private fun Head(p: PostItem, act: CardActions, dim: Boolean) {
             Text(stringResource(R.string.direct_badge), fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = act.onDirect ?: if (dc.luminance() > 0.45f) Color(0xFF111111) else Color.White,
-                modifier = Modifier.padding(end = 6.dp).clip(RoundedCornerShape(3.dp))
+                modifier = Modifier.padding(end = 6.dp).clip(corners(3.dp))
                     .background(dc).padding(horizontal = 5.dp))
         }
         // the name comes first: the handle gets what's left, at most a short piece
@@ -880,7 +879,7 @@ private fun EventRow(ev: EventItem, unread: Boolean, act: CardActions) {
                  else MaterialTheme.colorScheme.surface
     val text = if (unread) MaterialTheme.colorScheme.onSecondaryContainer
                else MaterialTheme.colorScheme.onSurface
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(ground)
+    Column(Modifier.fillMaxWidth().clip(corners(12.dp)).background(ground)
         .clickable(enabled = ev.postLink.isNotBlank()) { act.link(ev.postLink) }
         .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -975,7 +974,7 @@ private fun Body(p: PostItem, act: CardActions, hideSensitive: Boolean) {
         mutableStateOf(!folded || (act.expandCw && p.foldedBy.isBlank()))
     }
     if (folded) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+        Row(Modifier.fillMaxWidth().clip(corners(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable { open = !open }.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Text(listOf(p.foldedBy, if (p.warning.isNotBlank()) "⚠ " + p.warning else "")
@@ -1019,7 +1018,7 @@ private fun Body(p: PostItem, act: CardActions, hideSensitive: Boolean) {
     } else if (p.pollOptions.isNotEmpty() && p.pollShares.size == p.pollOptions.size) {
         PollResults(p, act)
     } else if (p.poll.isNotBlank()) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+        Row(Modifier.fillMaxWidth().clip(corners(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant).padding(start = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(p.poll, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
@@ -1036,13 +1035,13 @@ private fun Body(p: PostItem, act: CardActions, hideSensitive: Boolean) {
         Text(quoteLine.first, fontSize = 13.sp,
             color = if (quoteLine.second.isNotBlank()) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
+            modifier = Modifier.fillMaxWidth().clip(corners(10.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, corners(10.dp))
                 .clickable(enabled = quoteLine.second.isNotBlank()) { act.link(quoteLine.second) }
                 .padding(10.dp))
     } else if (!p.quoteOff && p.quoteText.isNotBlank()) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
+        Column(Modifier.fillMaxWidth().clip(corners(10.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, corners(10.dp))
             .clickable(enabled = p.quoteWho.isNotBlank()) { act.open(p.copy(sid = p.quoteId)) }
             .padding(10.dp)) {
             if (p.quoteWho.isNotBlank()) {
@@ -1070,13 +1069,13 @@ private fun Body(p: PostItem, act: CardActions, hideSensitive: Boolean) {
 @Composable
 private fun PollResults(p: PostItem, act: CardActions) {
     val top = p.pollShares.maxOrNull() ?: 0
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+    Column(Modifier.fillMaxWidth().clip(corners(8.dp))
         .background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         p.pollOptions.forEachIndexed { i, title ->
             val share = p.pollShares[i]
             val lead = share == top && top > 0
-            Box(Modifier.fillMaxWidth().heightIn(min = 32.dp).clip(RoundedCornerShape(6.dp))
+            Box(Modifier.fillMaxWidth().heightIn(min = 32.dp).clip(corners(6.dp))
                 .background(MaterialTheme.colorScheme.surface)) {
                 Box(Modifier.matchParentSize()) {  // the bar: the option's share of the width
                     Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceIn(0, 100) / 100f)
@@ -1107,7 +1106,7 @@ private fun PollResults(p: PostItem, act: CardActions) {
 @Composable
 private fun Vote(p: PostItem, act: CardActions) {
     var picked by remember(p.key) { mutableStateOf(setOf<Int>()) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+    Column(Modifier.fillMaxWidth().clip(corners(8.dp))
         .background(MaterialTheme.colorScheme.surfaceVariant).padding(6.dp)) {
         p.pollOptions.forEachIndexed { i, title ->
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(i in picked,
@@ -1130,8 +1129,8 @@ private fun Vote(p: PostItem, act: CardActions) {
 
 @Composable
 private fun Link(c: LinkCard, act: CardActions) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
+    Row(Modifier.fillMaxWidth().clip(corners(10.dp))
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, corners(10.dp))
         .clickable { act.link(c.url) }, verticalAlignment = Alignment.CenterVertically) {
         if (c.image.isNotBlank()) {
             AsyncImage(model = c.image, contentDescription = null, contentScale = ContentScale.Crop,
@@ -1162,7 +1161,7 @@ fun MediaGrid(media: List<MediaItem>, blurred: Boolean, look: MediaLook = MediaL
     val hold: ((Int) -> Unit)? = if (menu != null && shown) { i ->
         scope.launch { items = runCatching { menu(i) }.getOrNull()?.takeIf { it.length() > 0 } }
     } else null
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))) {
+    Box(Modifier.fillMaxWidth().clip(corners(10.dp))) {
         if (media.size == 1) {
             val m = media[0]
             val ratio = if (m.w > 0 && m.h > 0) (m.w.toFloat() / m.h).coerceIn(0.66f, 2.2f) else 1.6f
@@ -1203,7 +1202,7 @@ fun MediaGrid(media: List<MediaItem>, blurred: Boolean, look: MediaLook = MediaL
         if (!shown) {
             Text(stringResource(R.string.media_sensitive), color = Color.White, fontSize = 14.sp,
                 fontWeight = FontWeight.Medium, modifier = Modifier.align(Alignment.Center)
-                    .clip(RoundedCornerShape(8.dp)).background(Color(0x99000000))
+                    .clip(corners(8.dp)).background(Color(0x99000000))
                     .padding(horizontal = 12.dp, vertical = 8.dp))
         }
     }
@@ -1297,7 +1296,7 @@ private fun Tile(m: MediaItem, modifier: Modifier, shown: Boolean, look: MediaLo
         if (m.alt.isNotBlank() && shown && look.alt != "caption") {
             Text("ALT", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
-                    .clip(RoundedCornerShape(4.dp)).background(Color(0x99000000))
+                    .clip(corners(4.dp)).background(Color(0x99000000))
                     .padding(horizontal = 4.dp, vertical = 1.dp))
         }
     }
@@ -1402,7 +1401,7 @@ private fun CardMenu(p: PostItem, act: CardActions, open: Boolean, setOpen: (Boo
 @Composable
 private fun SheetTool(word: String, picture: String, fallback: ImageVector, on: Boolean = false,
                       onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(RoundedCornerShape(12.dp))
+    Column(Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(corners(12.dp))
         .background(if (on) MaterialTheme.colorScheme.secondaryContainer
                     else MaterialTheme.colorScheme.surfaceVariant)
         .clickable(onClick = onClick)
@@ -1505,7 +1504,7 @@ private fun SheetItems(items: org.json.JSONArray, p: PostItem, act: CardActions,
 
 @Composable
 private fun SheetLine(words: String, trailing: String = "", onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(corners(8.dp))
         .clickable(onClick = onClick).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(words, fontSize = 15.sp, modifier = Modifier.weight(1f))

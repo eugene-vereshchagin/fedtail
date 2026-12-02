@@ -73,7 +73,6 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -82,7 +81,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -420,7 +418,7 @@ private fun LaneChip(title: String, count: String, icon: String, main: Boolean,
     }
     val fg = if (on) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
     val said = if (on) stringResource(R.string.lane_current, title) else title
-    Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(bg)
+    Row(Modifier.heightIn(min = 44.dp).clip(corners(22.dp)).background(bg)
         .clickable(onClick = onClick)
         .semantics(mergeDescendants = true) {
             contentDescription = if (count.isBlank()) said else "$said, $count"
@@ -482,7 +480,7 @@ private fun LanePill(model: AppModel, name: String, onExpand: () -> Unit, onSwit
     val icon = model.strip.firstOrNull { it.name == name }?.icon ?: ""
     val sw = model.laneSwitches
     val words = stringResource(R.string.show_header, model.title)
-    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+    Surface(shape = corners(22.dp), color = MaterialTheme.colorScheme.surfaceVariant,
         shadowElevation = 3.dp,
         modifier = Modifier.heightIn(min = 48.dp)
             .combinedClickable(onClick = onExpand, onLongClick = onSwitcher)
@@ -585,7 +583,7 @@ private fun Switcher(model: AppModel, close: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp))
+            Row(Modifier.fillMaxWidth().height(44.dp).clip(corners(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Search, null, Modifier.size(18.dp),
@@ -648,8 +646,8 @@ private fun CommandBar(model: AppModel) {
                 Text(">", fontFamily = FontFamily.Monospace, fontSize = 18.sp,
                     color = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+                Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(corners(8.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, corners(8.dp))
                     .padding(horizontal = 10.dp, vertical = 10.dp),
                     contentAlignment = Alignment.CenterStart) {
                     if (model.cmdText.isEmpty()) {

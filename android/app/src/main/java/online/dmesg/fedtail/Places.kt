@@ -38,19 +38,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -113,7 +109,7 @@ fun AskDialogs(model: AppModel) {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         if (a.text.isNotBlank()) Text(a.text, Modifier.padding(bottom = 8.dp))
                         a.options.forEach { (key, label) ->
-                            Text(label, Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                            Text(label, Modifier.fillMaxWidth().clip(corners(8.dp))
                                 .clickable { model.asking = null; a.pick(key, ticked) }
                                 .padding(horizontal = 8.dp, vertical = 12.dp),
                                 style = MaterialTheme.typography.bodyLarge)
@@ -339,7 +335,7 @@ private fun PageRowView(
             buttons()
         }
         r.kind == "account" && r.account != null -> Column(Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
+            .clip(corners(14.dp)).background(MaterialTheme.colorScheme.surface)
             .clickable { model.openProfile(r.account.id) }.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -370,7 +366,7 @@ private fun PageRowView(
             HtmlText(r.html, onLink, Modifier.fillMaxWidth().padding(horizontal = 4.dp))
             buttons()
         }
-        else -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+        else -> Column(Modifier.fillMaxWidth().clip(corners(14.dp))
             .background(MaterialTheme.colorScheme.surface)
             .padding(start = 14.dp, end = 6.dp, top = 10.dp,
                 bottom = if (r.buttons.isEmpty()) 10.dp else 2.dp)) {
@@ -546,7 +542,7 @@ fun ProfilePlace(model: AppModel, p: Place.Profile, snack: SnackbarHostState, op
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (view.counts.isNotBlank()) Text(view.counts, style = MaterialTheme.typography.bodySmall)
                         view.moved?.let { (words, who) ->
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                            Row(Modifier.fillMaxWidth().clip(corners(8.dp))
                                 .background(MaterialTheme.colorScheme.secondaryContainer).padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Text("📦 $words", Modifier.weight(1f),
@@ -562,7 +558,7 @@ fun ProfilePlace(model: AppModel, p: Place.Profile, snack: SnackbarHostState, op
                         view.featured.forEach { f -> Featured(model, f) }
                         if (view.note.isNotBlank()) HtmlText(view.note, onLink)
                         view.fields.forEach { (name, value, verified) ->
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                            Column(Modifier.fillMaxWidth().clip(corners(8.dp))
                                 .background(if (verified) MaterialTheme.colorScheme.secondaryContainer
                                             else MaterialTheme.colorScheme.surfaceVariant)
                                 .padding(8.dp)) {

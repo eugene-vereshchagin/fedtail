@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 
 /**
  * The look of the mockups' variant A ("calm"): a cool grey ground, white cards, one blue
@@ -59,6 +62,7 @@ private val Dark = darkColorScheme(
 fun FedtailTheme(colors: Map<String, String>? = null, light: Boolean = true,
                  font: androidx.compose.ui.text.font.FontFamily? = null, postScale: Float = 1f,
                  pictures: Map<String, ThemePic> = emptyMap(),
+                 shape: Shape = Shape(),
                  content: @Composable () -> Unit) {
     val scheme = colors?.takeIf { it.isNotEmpty() }?.let { themeScheme(it, light) }
         ?: if (isSystemInDarkTheme()) Dark else Light
@@ -77,9 +81,13 @@ fun FedtailTheme(colors: Map<String, String>? = null, light: Boolean = true,
             isAppearanceLightNavigationBars = lightBars
         }
     }
+    val none = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+    val shapes = if (shape.square) androidx.compose.material3.Shapes(
+        extraSmall = none, small = none, medium = none, large = none, extraLarge = none)
+        else androidx.compose.material3.Shapes()
     androidx.compose.runtime.CompositionLocalProvider(LocalPictures provides pictures,
-        LocalPostScale provides postScale) {
-        MaterialTheme(colorScheme = scheme, typography = type, content = content)
+        LocalPostScale provides postScale, LocalShape provides shape) {
+        MaterialTheme(colorScheme = scheme, typography = type, shapes = shapes, content = content)
     }
 }
 
@@ -263,4 +271,140 @@ fun ThemedIcon(
     }
     coil.compose.AsyncImage(model = request, contentDescription = description,
         modifier = modifier.then(androidx.compose.ui.Modifier.size(24.dp)))
+}
+
+
+// ---- appearance.corners and appearance.relief, as the windows and the web page have them --
+/** ui.corners = "square" (square: no rounded corners anywhere) and ui.relief (buttons
+ *  raised, fields sunk: a frame of light above and shade below) — bridge.theme's "shape". */
+data class Shape(val square: Boolean = false, val relief: Boolean = false)
+
+val LocalShape = androidx.compose.runtime.staticCompositionLocalOf { Shape() }
+
+/** A rounded shape of r — square with appearance.corners = "square". */
+@Composable
+fun corners(r: androidx.compose.ui.unit.Dp): androidx.compose.ui.graphics.Shape =
+    if (LocalShape.current.square) RectangleShape
+    else androidx.compose.foundation.shape.RoundedCornerShape(r)
+
+/** A control's own shape (a button's pill, a field's corners) — square when asked. */
+@Composable
+fun themed(shape: androidx.compose.ui.graphics.Shape): androidx.compose.ui.graphics.Shape =
+    if (LocalShape.current.square) RectangleShape else shape
+
+/** appearance.relief: a frame of light and shade along the shape — light above for a
+ *  raised control (a button), shade above for a sunk one (a field). Nothing without it. */
+@Composable
+fun Modifier.relief(raised: Boolean, shape: androidx.compose.ui.graphics.Shape): Modifier {
+    if (!LocalShape.current.relief) return this
+    val light = Color.White.copy(alpha = 0.75f)
+    val shade = Color.Black.copy(alpha = 0.35f)
+    val brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+        if (raised) listOf(light, shade) else listOf(shade, light))
+    return this.border(androidx.compose.foundation.BorderStroke(1.5.dp, brush), shape)
+}
+
+// The app's buttons and fields: material3's own, their shape and relief by the theme's
+// options. Same-package names: the screens call these (material3's are not imported).
+@Composable
+fun Button(
+    onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    shape: androidx.compose.ui.graphics.Shape = androidx.compose.material3.ButtonDefaults.shape,
+    colors: androidx.compose.material3.ButtonColors =
+        androidx.compose.material3.ButtonDefaults.buttonColors(),
+    elevation: androidx.compose.material3.ButtonElevation? =
+        androidx.compose.material3.ButtonDefaults.buttonElevation(),
+    border: androidx.compose.foundation.BorderStroke? = null,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues =
+        androidx.compose.material3.ButtonDefaults.ContentPadding,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    val s = themed(shape)
+    androidx.compose.material3.Button(onClick, modifier.relief(true, s), enabled, s, colors,
+        elevation, border, contentPadding, content = content)
+}
+
+@Composable
+fun OutlinedButton(
+    onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    shape: androidx.compose.ui.graphics.Shape =
+        androidx.compose.material3.ButtonDefaults.outlinedShape,
+    colors: androidx.compose.material3.ButtonColors =
+        androidx.compose.material3.ButtonDefaults.outlinedButtonColors(),
+    border: androidx.compose.foundation.BorderStroke? =
+        androidx.compose.material3.ButtonDefaults.outlinedButtonBorder(enabled),
+    contentPadding: androidx.compose.foundation.layout.PaddingValues =
+        androidx.compose.material3.ButtonDefaults.ContentPadding,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    val s = themed(shape)
+    androidx.compose.material3.OutlinedButton(onClick, modifier.relief(true, s), enabled, s,
+        colors, null, if (LocalShape.current.relief) null else border, contentPadding,
+        content = content)
+}
+
+@Composable
+fun TextButton(
+    onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    shape: androidx.compose.ui.graphics.Shape = androidx.compose.material3.ButtonDefaults.textShape,
+    colors: androidx.compose.material3.ButtonColors =
+        androidx.compose.material3.ButtonDefaults.textButtonColors(),
+    contentPadding: androidx.compose.foundation.layout.PaddingValues =
+        androidx.compose.material3.ButtonDefaults.TextButtonContentPadding,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    // a word to tap (no frame of its own in Material): square, but no relief
+    androidx.compose.material3.TextButton(onClick, modifier, enabled, themed(shape), colors,
+        null, null, contentPadding, content = content)
+}
+
+@Composable
+fun OutlinedTextField(
+    value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, readOnly: Boolean = false,
+    textStyle: androidx.compose.ui.text.TextStyle =
+        androidx.compose.material3.LocalTextStyle.current,
+    label: (@Composable () -> Unit)? = null, placeholder: (@Composable () -> Unit)? = null,
+    leadingIcon: (@Composable () -> Unit)? = null, trailingIcon: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null, isError: Boolean = false,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation =
+        androidx.compose.ui.text.input.VisualTransformation.None,
+    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions =
+        androidx.compose.foundation.text.KeyboardOptions.Default,
+    keyboardActions: androidx.compose.foundation.text.KeyboardActions =
+        androidx.compose.foundation.text.KeyboardActions.Default,
+    singleLine: Boolean = false, maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+) {
+    val s = themed(androidx.compose.material3.OutlinedTextFieldDefaults.shape)
+    androidx.compose.material3.OutlinedTextField(value = value, onValueChange = onValueChange,
+        modifier = modifier.relief(false, s), enabled = enabled, readOnly = readOnly,
+        textStyle = textStyle, label = label, placeholder = placeholder,
+        leadingIcon = leadingIcon, trailingIcon = trailingIcon,
+        supportingText = supportingText, isError = isError,
+        visualTransformation = visualTransformation, keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions, singleLine = singleLine, maxLines = maxLines,
+        minLines = minLines, shape = s)
+}
+
+@Composable
+fun OutlinedTextField(
+    value: androidx.compose.ui.text.input.TextFieldValue,
+    onValueChange: (androidx.compose.ui.text.input.TextFieldValue) -> Unit,
+    modifier: Modifier = Modifier, enabled: Boolean = true,
+    textStyle: androidx.compose.ui.text.TextStyle =
+        androidx.compose.material3.LocalTextStyle.current,
+    label: (@Composable () -> Unit)? = null, placeholder: (@Composable () -> Unit)? = null,
+    supportingText: (@Composable () -> Unit)? = null,
+    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions =
+        androidx.compose.foundation.text.KeyboardOptions.Default,
+    singleLine: Boolean = false, maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    minLines: Int = 1,
+) {
+    val s = themed(androidx.compose.material3.OutlinedTextFieldDefaults.shape)
+    androidx.compose.material3.OutlinedTextField(value = value, onValueChange = onValueChange,
+        modifier = modifier.relief(false, s), enabled = enabled, textStyle = textStyle,
+        label = label, placeholder = placeholder, supportingText = supportingText,
+        keyboardOptions = keyboardOptions, singleLine = singleLine, maxLines = maxLines,
+        minLines = minLines, shape = s)
 }

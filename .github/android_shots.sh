@@ -8,6 +8,7 @@
 #   7-profile.png — someone's profile (Кот): the header, the buttons, the posts
 #   8-place.png  — a place of the windows' ≡ menu (the lists), as the phone draws it
 #   9-compose.png — the editor: words, a warning, pictures, a poll, the language
+#   9b-compose-square.png — the same with appearance.corners = "square" and the relief
 #   5-wide.png   — a tablet's screen (wm size): the overview, the lane and a thread side by side
 #   logcat.txt   — what Python and Android said meanwhile (a crash is there)
 # Run by reactivecircus/android-emulator-runner (android.yml) from the repository's root.
@@ -48,6 +49,9 @@ shot 8-place 25
 adb shell am force-stop "$APP"
 adb shell am start -W -n "$ACT" --ez demo true --ez compose true
 shot 9-compose 25
+adb shell am force-stop "$APP"
+adb shell am start -W -n "$ACT" --ez demo true --ez compose true --ez square_relief true
+shot 9b-compose-square 25
 adb shell am force-stop "$APP"
 adb shell wm size 2560x1600
 adb shell wm density 320

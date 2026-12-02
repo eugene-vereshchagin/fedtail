@@ -43,9 +43,12 @@ class MainActivity : ComponentActivity() {
             handleShared(intent)
         }
         if (!demo) askToNotify()  // the demo (CI's emulator): no system dialog over the screens
+        // the demo's own: square corners and the relief, for CI's photograph of them
+        val shapeShot = if (demo && intent.getBooleanExtra("square_relief", false))
+            Shape(square = true, relief = true) else null
         setContent {
             FedtailTheme(model.themeColors, model.themeLight, model.themeFont, model.themeScale,
-                model.themePictures) {
+                model.themePictures, shapeShot ?: model.themeShape) {
                 App(model, openBrowser = { url -> view(url) }, share = { path -> shareFile(path) })
             }
         }

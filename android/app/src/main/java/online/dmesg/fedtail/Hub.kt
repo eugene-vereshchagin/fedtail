@@ -43,7 +43,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -387,7 +386,7 @@ fun LaneTile(
         else -> plain
     }
     val fg = if (on) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
-    Column(modifier.height(92.dp).clip(RoundedCornerShape(16.dp)).background(bg)
+    Column(modifier.height(92.dp).clip(corners(16.dp)).background(bg)
         .clickable(onClick = onClick)
         .semantics(mergeDescendants = true) { role = Role.Button; selected = on }
         .padding(4.dp),
@@ -495,7 +494,7 @@ private fun HubRow(lane: HubLane, mine: Boolean, on: Boolean, onClick: () -> Uni
 
 @Composable
 fun Count(n: String, mine: Boolean) {
-    Box(Modifier.heightIn(min = 24.dp).clip(RoundedCornerShape(12.dp))
+    Box(Modifier.heightIn(min = 24.dp).clip(corners(12.dp))
         .background(if (mine) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary)
         .padding(horizontal = 8.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
         Text("$n", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
@@ -507,10 +506,10 @@ fun Count(n: String, mine: Boolean) {
 @Composable
 fun Chip(text: String, onClick: () -> Unit) {
     // 48 dp to touch, 36 to see (Fable's review, 09.11: the chips were 36 to touch too)
-    Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick)
+    Box(Modifier.heightIn(min = 48.dp).clip(corners(18.dp)).clickable(onClick = onClick)
         .semantics { role = Role.Button },
         contentAlignment = Alignment.Center) {
-    Box(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp))
+    Box(Modifier.height(36.dp).clip(corners(18.dp))
         .background(MaterialTheme.colorScheme.surface).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center) {
         Text(text, fontSize = 14.sp, maxLines = 1)
