@@ -5,9 +5,7 @@ What's new in the latest versions, and the plans.
 ## What's new
 
 <!-- include: parts/whats-new -->
-**0.25.1:**
-
-- Square corners and a relief for buttons and fields
+No new features yet.
 <!-- /include -->
 
 Everything that changed, fixes included, is in the
