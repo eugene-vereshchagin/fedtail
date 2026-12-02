@@ -103,6 +103,25 @@ class FlowTest {
         waitText(text, 1)  // says what the screen held
     }
 
+    /** The first fold button pressed till the branch is `folded` (or back): a press on a
+     *  thread being drawn anew was lost now and then on CI's emulator (the branch still
+     *  there, "− 2": 29.11, 02.12) — pressed again, as openSheet does. */
+    private fun fold(folded: Boolean) {
+        val button = "Fold or unfold this comment's branch"
+        val gone = { compose.onAllNodesWithText("/2").fetchSemanticsNodes().isEmpty() }
+        for (attempt in 1..3) {
+            compose.onAllNodesWithContentDescription(button).onFirst().performClick()
+            compose.waitForIdle()
+            try {
+                compose.waitUntil(5_000) { gone() == folded }
+                return
+            } catch (e: ComposeTimeoutException) {
+                if (attempt == 3) waitFor(if (folded) "the branch folded away"
+                                          else "the branch back", 1) { gone() == folded }
+            }
+        }
+    }
+
     /** A card's sheet opened by `press` (its ⋯, its long press): pressed again while the
      *  sheet isn't there — a press on a card being drawn anew was lost now and then on CI's
      *  emulator (the screen held the card, no sheet: 11.11, 30–31.10). The sheet's
@@ -333,21 +352,17 @@ class FlowTest {
         launch("thread" to "101")
         waitText("/1")
         waitText("/2")
-        fun second() = compose.onAllNodesWithText("/2").fetchSemanticsNodes()
-        val fold = "Fold or unfold this comment's branch"
-        waitDescription(fold)
-        compose.onAllNodesWithContentDescription(fold).onFirst().performClick()
-        waitFor("the branch folded away", 10_000) { second().isEmpty() }
+        waitDescription("Fold or unfold this comment's branch")
+        fold(true)
         waitText("+ 2")
-        compose.onAllNodesWithContentDescription(fold).onFirst().performClick()
-        waitFor("the branch back", 10_000) { second().isNotEmpty() }
+        fold(false)
     }
 
     @Test
     fun aFoldedBranchIsRememberedWhenAsked() {
         // threads.remember_folded (off by default): the branch folded is folded when the
         // thread is opened again — the core keeps it, the same for the windows
-        val fold = "Fold or unfold this comment's branch"
+        val foldButton = "Fold or unfold this comment's branch"
         fun second() = compose.onAllNodesWithText("/2").fetchSemanticsNodes()
         fun kept() = kotlinx.coroutines.runBlocking { Core.thread("101") }
             .optJSONArray("folded")?.length() ?: 0
@@ -360,17 +375,15 @@ class FlowTest {
             scenario?.close()
             launch("thread" to "101")
             waitText("/2")
-            waitDescription(fold)
-            compose.onAllNodesWithContentDescription(fold).onFirst().performClick()
-            waitFor("the branch folded away", 10_000) { second().isEmpty() }
+            waitDescription(foldButton)
+            fold(true)
             waitFor("the core told what is folded", 10_000) { kept() == 1 }
             scenario?.close()
             launch("thread" to "101")
             waitText("/1")
             waitText("+ 2")
             assertTrue("folded as it was left", second().isEmpty())
-            compose.onAllNodesWithContentDescription(fold).onFirst().performClick()
-            waitFor("the branch back", 10_000) { second().isNotEmpty() }
+            fold(false)
             waitFor("the core told nothing is folded", 10_000) { kept() == 0 }
         } finally {
             kotlinx.coroutines.runBlocking {
