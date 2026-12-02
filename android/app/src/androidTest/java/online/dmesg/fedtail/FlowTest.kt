@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -75,6 +77,30 @@ class FlowTest {
     /** Python starts slowly on an emulator: the first screen gets a minute and a half. */
     private fun waitText(text: String, ms: Long = 90_000) = waitFor("text \"$text\"", ms) {
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** Text in the open list wherever it stands, scrolled to as a hand would: a lazy list
+     *  composes only the cards on screen, and one come in below them isn't in the tree
+     *  at all (an answer to the thread's post: "− 3" counted it, the screen ended at /3
+     *  over the reply bar — CI, 30.11 and 01.12). */
+    private fun waitTextInList(text: String, ms: Long) {
+        val wanted = hasText(text, substring = true)
+        val until = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < until) {
+            if (compose.onAllNodes(wanted).fetchSemanticsNodes().isNotEmpty()) return
+            val lists = compose.onAllNodes(hasScrollToNodeAction())
+            for (i in lists.fetchSemanticsNodes().indices) {
+                try {
+                    lists[i].performScrollToNode(wanted)
+                    waitText(text, 5_000)
+                    return
+                } catch (e: AssertionError) {  // not (yet) in this list
+                } catch (e: IllegalStateException) {
+                }
+            }
+            Thread.sleep(500)
+        }
+        waitText(text, 1)  // says what the screen held
     }
 
     /** A card's sheet opened by `press` (its ⋯, its long press): pressed again while the
@@ -222,7 +248,8 @@ class FlowTest {
         waitText("/1")
         val words = "an answer from elsewhere " + System.currentTimeMillis()
         kotlinx.coroutines.runBlocking { Core.demoHappen("answer", "101", words) }
-        waitText(words, 40_000)
+        // it comes in under 101's branch, below what the screen holds: scrolled to
+        waitTextInList(words, 40_000)
     }
 
     @Test
