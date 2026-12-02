@@ -952,6 +952,10 @@ class Store:
             return row[0] if row else None
         if len(text) > CODE_LEN or any(c not in _B36 for c in text):
             return None
+        # what waits, taken before the file is asked: the background takes a code off
+        # only once it is in the file — so it is in one or the other, whichever moment
+        # (asked the other way round, one written in between was in neither: CI, 02.12)
+        waiting = [sid for sid, c in list(self._codes_soon.items()) if c.startswith(text)]
         with self._reading() as db:
             row = db.execute(
                 "SELECT k.status_id FROM short_ids k LEFT JOIN statuses s ON s.id = k.status_id "
@@ -959,9 +963,7 @@ class Store:
                 (text, text + "~")).fetchone()
         if row:
             return row[0]
-        # a card's code not in the file yet (aliases: written by the background)
-        waiting = [sid for sid, c in list(self._codes_soon.items()) if c.startswith(text)]
-        return max(waiting) if waiting else None
+        return max(waiting) if waiting else None  # a card's code not in the file yet
 
     def missing_set(self, ids):
         ids = list(ids)
@@ -1712,10 +1714,11 @@ class Store:
         return json.loads(row[0]) if row else None
 
     def list_drafts(self):
+        waiting = list(self._drafts_soon.items())  # (before the file: see by_alias)
         with self._reading() as db:
             rows = {k: (d, u) for k, d, u in db.execute(
                 "SELECT key, data, updated FROM drafts")}
-        for key, (text, updated) in list(self._drafts_soon.items()):
+        for key, (text, updated) in waiting:
             if text is None:
                 rows.pop(key, None)
             else:

@@ -103,22 +103,13 @@ class FlowTest {
         waitText(text, 1)  // says what the screen held
     }
 
-    /** The first fold button pressed till the branch is `folded` (or back): a press on a
-     *  thread being drawn anew was lost now and then on CI's emulator (the branch still
-     *  there, "− 2": 29.11, 02.12) — pressed again, as openSheet does. */
+    /** The first fold button pressed once: the branch away (folded) or back. Not pressed
+     *  again when slow — it toggles, a second press would undo a slow first one. */
     private fun fold(folded: Boolean) {
-        val button = "Fold or unfold this comment's branch"
-        val gone = { compose.onAllNodesWithText("/2").fetchSemanticsNodes().isEmpty() }
-        for (attempt in 1..3) {
-            compose.onAllNodesWithContentDescription(button).onFirst().performClick()
-            compose.waitForIdle()
-            try {
-                compose.waitUntil(5_000) { gone() == folded }
-                return
-            } catch (e: ComposeTimeoutException) {
-                if (attempt == 3) waitFor(if (folded) "the branch folded away"
-                                          else "the branch back", 1) { gone() == folded }
-            }
+        compose.onAllNodesWithContentDescription("Fold or unfold this comment's branch")
+            .onFirst().performClick()
+        waitFor(if (folded) "the branch folded away" else "the branch back", 10_000) {
+            compose.onAllNodesWithText("/2").fetchSemanticsNodes().isEmpty() == folded
         }
     }
 

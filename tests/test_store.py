@@ -363,3 +363,33 @@ class WindowWritesDontWaitTest(unittest.TestCase):
         self._written(t)
         with self.st._reading() as db:
             self.assertEqual([r[0] for r in db.execute("SELECT key FROM drafts")], ["new"])
+
+
+class WrittenInBetweenTest(unittest.TestCase):
+    """What waits for the background is found whenever the background writes it — also
+    between the question to the file and the look at what waits (CI, 02.12: a short code
+    written just then was in neither and by_alias said None)."""
+
+    def test_written_right_after_the_file_was_asked(self):
+        import contextlib
+        with tempfile.TemporaryDirectory() as d:
+            st = Store(Path(d) / "s.db")
+            real = st._reading
+            st._wake.set = lambda: None  # (the background writes only when this test says)
+
+            @contextlib.contextmanager
+            def then_written():
+                with real() as db:
+                    yield db
+                with st.lock:  # the background, the moment the file was asked
+                    st._write_soon()
+            st._drafts_soon["d"] = (json.dumps({"text": "hi"}), "2099-01-01T00:00:00")
+            name = st.aliases(["NEW"])["NEW"]
+            self.assertTrue(st._codes_soon)
+            st._reading = then_written
+            self.assertEqual(st.by_alias(name), "NEW")
+            self.assertFalse(st._codes_soon)  # (it was written meanwhile)
+            self.assertEqual([k for k, _d, _u in st.list_drafts()], ["d"])
+            self.assertFalse(st._drafts_soon)
+            st._reading = real
+            st.close()
