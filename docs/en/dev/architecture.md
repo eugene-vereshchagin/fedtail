@@ -284,6 +284,7 @@ docs/                ru/dev/, en/dev/ — the developer docs, in both languages
 | `fedtail_*` pool (4) | user actions: favourite, open thread, profile… (`core.submit`) |
 | `fedtail-send` pool (2) | a post and an edit (`core.sends`): out at once, never behind a slow thread or profile in the pool above |
 | `fedtail-read` pool (1) | after read marks: the lanes' counts made anew (`core.reads`) |
+| `fedtail-store` | the store's background (`Store._behind`): the interfaces' small states (`kv_set_soon`), a card's short code and a draft the window couldn't write at once (the lock busy), the WAL checkpointed — the window's thread never waits for a write going on |
 | `fedtail-log` | writes the session log (`diag.Behind`): every other thread only queues its line, none waits for the disk or the file's lock |
 | `fedtail-bg` pool (2) | background work: parents, "did I reply?", subscriptions on demand, honest counters |
 | `fedtail-img` pool (4) | image downloads and saving (in `Images`) — a backlog of avatars never delays sending a post |

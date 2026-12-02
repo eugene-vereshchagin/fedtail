@@ -5226,6 +5226,26 @@ class QtSmokeTest(unittest.TestCase):
             if old is not None:
                 os.environ[player.HW_ENV] = old
 
+    def test_no_encoders_looked_for(self):
+        # fedtail never encodes video: Qt's FFmpeg looked for hardware encoders as the
+        # first player was made all the same — 1.4 s of a frozen window (a tester, NVIDIA)
+        import os
+
+        from fedtail.frontends.qt import player
+        old = os.environ.pop(player.ENC_ENV, None)
+        try:
+            for how in ("hardware", "software"):
+                os.environ.pop(player.ENC_ENV, None)
+                player.choose_decoding(how)
+                self.assertEqual(os.environ[player.ENC_ENV], "none")
+            os.environ[player.ENC_ENV] = "vaapi"  # set by hand: left alone
+            player.choose_decoding("hardware")
+            self.assertEqual(os.environ[player.ENC_ENV], "vaapi")
+        finally:
+            os.environ.pop(player.ENC_ENV, None)
+            if old is not None:
+                os.environ[player.ENC_ENV] = old
+
     def test_status_messages_stay_message_percent_longer(self):
         """ui.message_percent: every showMessage's time, scaled in one place."""
         self.core.cfg["ui"]["message_percent"] = 300

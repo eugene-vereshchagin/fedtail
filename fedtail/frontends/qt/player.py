@@ -111,6 +111,7 @@ class SeekSlider(QSlider):
 
 
 HW_ENV = "QT_FFMPEG_DECODING_HW_DEVICE_TYPES"
+ENC_ENV = "QT_FFMPEG_ENCODING_HW_DEVICE_TYPES"
 
 
 def choose_decoding(how):
@@ -123,6 +124,10 @@ def choose_decoding(how):
     if how == "software" and HW_ENV not in os.environ:
         os.environ[HW_ENV] = "none"  # a name no decoder has: the list ends up empty
         log.info("video: software decoding (ui.video_decode)")
+    # fedtail never encodes video; Qt's FFmpeg looks for hardware encoders all the same
+    # as the first player is made (Vulkan, VAAPI, NVENC…): 0.3 s here, 1.4 s on a
+    # tester's NVIDIA card, the window frozen at the first video. None looked for.
+    os.environ.setdefault(ENC_ENV, "none")
 
 
 AV_LOG_FATAL = 8  # libavutil's log levels: what FFmpeg says goes to stderr from here up —

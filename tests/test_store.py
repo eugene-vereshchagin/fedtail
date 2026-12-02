@@ -282,3 +282,84 @@ class ReadersDontWaitTest(unittest.TestCase):
             self.assertEqual(seen_by_writer, ["new"])        # the writer: its own rows
             self.assertEqual(st.get_status("1")["content"], "new")
             st.close()
+
+
+class WindowWritesDontWaitTest(unittest.TestCase):
+    """What the window writes as it draws and as one types — a card's short code, the
+    editor's draft — doesn't wait for a write going on (a clean-up held the lock: 6.6 s
+    frozen on short codes, 02.12); the background writes it, and it is seen meanwhile."""
+
+    def setUp(self):
+        import threading
+        self._tmp = tempfile.TemporaryDirectory()
+        self.st = Store(Path(self._tmp.name) / "s.db")
+        self.inside, self.release = threading.Event(), threading.Event()
+
+    def tearDown(self):
+        self.release.set()
+        self.st.close()
+        self._tmp.cleanup()
+
+    def _hold(self):
+        import threading
+
+        def writer():
+            with self.st._tx():
+                self.inside.set()
+                self.release.wait(10)
+        t = threading.Thread(target=writer)
+        t.start()
+        self.assertTrue(self.inside.wait(5))
+        return t
+
+    def _quick(self, call):
+        import time
+        began = time.monotonic()
+        got = call()
+        self.assertLess(time.monotonic() - began, 0.5)
+        return got
+
+    def _written(self, t):
+        import time
+        self.release.set()
+        t.join(5)
+        until = time.monotonic() + 10
+        while (self.st._codes_soon or self.st._drafts_soon) and time.monotonic() < until:
+            time.sleep(0.05)
+        self.assertEqual((self.st._codes_soon, self.st._drafts_soon), ({}, {}))
+
+    def test_short_codes(self):
+        t = self._hold()
+        got = self._quick(lambda: self.st.aliases(["111", "222"]))
+        self.assertEqual(len(got["111"]), 5)
+        self.assertEqual(self.st.by_alias(got["222"]), "222")  # found while waiting
+        self._written(t)
+        self.assertEqual(self.st.aliases(["111", "222"]), got)  # the same names after
+        self.assertEqual(self.st.by_alias(got["111"]), "111")
+        with self.st._reading() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM short_ids").fetchone()[0], 2)
+
+    def test_a_clash_with_a_waiting_code_makes_both_longer(self):
+        from unittest import mock
+
+        from fedtail.core import store as store_mod
+        codes = {"a": "kabcde12", "b": "kabcde34"}  # the same first five
+        with mock.patch.object(store_mod, "short_code", lambda sid: codes[sid]):
+            t = self._hold()
+            self.assertEqual(self._quick(lambda: self.st.aliases(["a"])), {"a": "kabcd"})
+            self.assertEqual(self.st.aliases(["b"]), {"b": "kabcde3"})
+            self.assertEqual(self.st.aliases(["a"]), {"a": "kabcde1"})
+            self._written(t)
+            self.assertEqual(self.st.aliases(["a", "b"]), {"a": "kabcde1", "b": "kabcde3"})
+
+    def test_drafts(self):
+        self.st.save_draft("old", {"text": "kept"})
+        t = self._hold()
+        self._quick(lambda: self.st.save_draft("new", {"text": "typing"}))
+        self._quick(lambda: self.st.delete_draft("old"))
+        self.assertEqual(self.st.get_draft("new"), {"text": "typing"})
+        self.assertIsNone(self.st.get_draft("old"))
+        self.assertEqual([k for k, _d, _u in self.st.list_drafts()], ["new"])
+        self._written(t)
+        with self.st._reading() as db:
+            self.assertEqual([r[0] for r in db.execute("SELECT key FROM drafts")], ["new"])

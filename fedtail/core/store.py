@@ -297,6 +297,12 @@ class Store:
         # (29.10)
         self.db.execute("PRAGMA wal_autocheckpoint=0")
         self._soon = {}  # kv to write, by the background (kv_set_soon)
+        # short codes given to posts on screen and not in the file yet: written by the
+        # background too — the window drew cards waiting for the store's lock to note
+        # them (6.6 s behind a clean-up, 02.12); status id → code
+        self._codes_soon = {}
+        # drafts saved (or deleted: None) while a write held the lock: key → (json, time)
+        self._drafts_soon = {}
         self._wake = threading.Event()
         self._behind_thread = None
         # a new file frees its pages as it goes (an old one is converted in _migrate)
@@ -441,6 +447,27 @@ class Store:
             self.db.execute("INSERT OR REPLACE INTO kv VALUES (?, ?)", (key, value))
             if self._soon.get(key) == value:
                 self._soon.pop(key, None)
+        for key, row in list(self._drafts_soon.items()):
+            self._draft_write(key, *row)
+            if self._drafts_soon.get(key) == row:
+                self._drafts_soon.pop(key, None)
+        codes = list(self._codes_soon.items())
+        if codes:
+            own = not self.db.in_transaction
+            if own:
+                self.db.execute("BEGIN")
+            try:
+                self.db.executemany("INSERT OR IGNORE INTO short_ids VALUES (?, ?)",
+                                    [(c, sid) for sid, c in codes])
+            except BaseException:
+                if own:
+                    self.db.execute("ROLLBACK")
+                raise
+            if own:
+                self.db.execute("COMMIT")
+            for sid, c in codes:  # (aliases and by_alias find them one place or the other)
+                if self._codes_soon.get(sid) == c:
+                    self._codes_soon.pop(sid, None)
 
     def _tx(self):
         return _Tx(self)
@@ -833,25 +860,40 @@ class Store:
         any other gets its derived one (short_code), remembered so it can be looked up
         — cut to SHORT_LEN, or longer while another known post shares the beginning."""
         ids = list(dict.fromkeys(status_ids))
-        out = {}
-        with self._tx() as db:
+        out, noted = {}, set()
+        # read only, never waiting for a write going on: the window draws cards with
+        # these; the codes new to the file are written by the background (_write_soon)
+        with self._reading() as db:
             for i in range(0, len(ids), 500):
                 chunk = ids[i:i + 500]
                 marks = ",".join("?" * len(chunk))
                 for sid, n in db.execute(
                         f"SELECT status_id, n FROM aliases WHERE status_id IN ({marks})", chunk):
                     out[sid] = alias_text(n)
+                noted.update(r[0] for r in db.execute(
+                    f"SELECT status_id FROM short_ids WHERE status_id IN ({marks})", chunk))
             codes = {sid: short_code(sid) for sid in ids if sid not in out}
-            db.executemany("INSERT OR IGNORE INTO short_ids VALUES (?, ?)",
-                           [(c, sid) for sid, c in codes.items()])
+            fresh = {sid: c for sid, c in codes.items() if sid not in noted}
+            self._codes_soon.update(fresh)
+            waiting = dict(self._codes_soon)
             for sid, code in codes.items():
                 n = SHORT_LEN
-                while n < CODE_LEN and db.execute(
-                        "SELECT COUNT(*) FROM short_ids WHERE code >= ? AND code < ?",
-                        (code[:n], code[:n] + "~")).fetchone()[0] > 1:
+                while n < CODE_LEN and self._code_shared(db, code[:n], sid, waiting):
                     n += 1
                 out[sid] = code[:n]
+        if fresh:
+            self.behind()
+            self._wake.set()
         return out
+
+    @staticmethod
+    def _code_shared(db, prefix, sid, waiting):
+        """Another known post's code begins so too — in the file or waiting for it."""
+        if any(c.startswith(prefix) for s, c in waiting.items() if s != sid):
+            return True
+        return db.execute("SELECT 1 FROM short_ids WHERE code >= ? AND code < ? AND "
+                          "status_id != ? LIMIT 1", (prefix, prefix + "~", sid)).fetchone() \
+            is not None
 
     def number_comments(self, root_id, statuses):
         """Give the comments of root_id's thread their numbers (/1, /2… as on Point):
@@ -915,7 +957,11 @@ class Store:
                 "SELECT k.status_id FROM short_ids k LEFT JOIN statuses s ON s.id = k.status_id "
                 "WHERE k.code >= ? AND k.code < ? ORDER BY s.created_at DESC LIMIT 1",
                 (text, text + "~")).fetchone()
-        return row[0] if row else None
+        if row:
+            return row[0]
+        # a card's code not in the file yet (aliases: written by the background)
+        waiting = [sid for sid, c in list(self._codes_soon.items()) if c.startswith(text)]
+        return max(waiting) if waiting else None
 
     def missing_set(self, ids):
         ids = list(ids)
@@ -1627,25 +1673,55 @@ class Store:
         return {i for i in status_ids if i in known}
 
     # ---- drafts ---------------------------------------------------------------
+    # The editor saves its draft as one types (post.autosave_ms), from the window's
+    # thread: written at once when the store is free, else by the background a moment
+    # later (_write_soon) — the window never waits for a clean-up's write to keep a
+    # draft. get_draft and list_drafts see it either way.
     def save_draft(self, key, data):
-        with self.lock:
+        self._draft_soon(key, json.dumps(data))
+
+    def delete_draft(self, key):
+        self._draft_soon(key, None)
+
+    def _draft_soon(self, key, text):
+        row = (text, now_iso())
+        if self.lock.acquire(blocking=False):
+            try:
+                self._drafts_soon.pop(key, None)  # (this one is newer)
+                self._draft_write(key, *row)
+            finally:
+                self.lock.release()
+            return
+        self._drafts_soon[key] = row
+        self.behind()
+        self._wake.set()
+
+    def _draft_write(self, key, text, updated):
+        if text is None:
+            self.db.execute("DELETE FROM drafts WHERE key=?", (key,))
+        else:
             self.db.execute("INSERT OR REPLACE INTO drafts VALUES (?, ?, ?)",
-                            (key, json.dumps(data), now_iso()))
+                            (key, text, updated))
 
     def get_draft(self, key):
+        waiting = self._drafts_soon.get(key)
+        if waiting is not None:
+            return json.loads(waiting[0]) if waiting[0] is not None else None
         with self._reading() as db:
             row = db.execute("SELECT data FROM drafts WHERE key=?", (key,)).fetchone()
         return json.loads(row[0]) if row else None
 
-    def delete_draft(self, key):
-        with self.lock:
-            self.db.execute("DELETE FROM drafts WHERE key=?", (key,))
-
     def list_drafts(self):
         with self._reading() as db:
-            rows = db.execute("SELECT key, data, updated FROM drafts "
-                                   "ORDER BY updated DESC").fetchall()
-        return [(k, json.loads(d), u) for k, d, u in rows]
+            rows = {k: (d, u) for k, d, u in db.execute(
+                "SELECT key, data, updated FROM drafts")}
+        for key, (text, updated) in list(self._drafts_soon.items()):
+            if text is None:
+                rows.pop(key, None)
+            else:
+                rows[key] = (text, updated)
+        return [(k, json.loads(d), u) for k, (d, u)
+                in sorted(rows.items(), key=lambda kv: kv[1][1], reverse=True)]
 
     # ---- "Statistics" (feed.stats): what came and what I did, by day ------------------
     def stats_since(self, since, me_id, source="home", top=5):

@@ -7,6 +7,17 @@
 
 ## What's next
 
+- **The window doesn't wait for the database to draw a card or keep a draft.** Drawing
+  cards noted each new post's short name (`#a3f2k`) in the database, and the editor
+  saved its draft there as one typed, both on the window's own thread and both waiting
+  while a clean-up held the database (6.6 s frozen in a tester's log). Now the names are
+  worked out from what is read and the draft is written at once when the database is
+  free; otherwise both wait in memory for the store's background thread, and are found
+  there meanwhile.
+- **The first video opens without a second's freeze.** Qt's FFmpeg looked for hardware
+  video encoders as the first player was made (1.4 s on a tester's NVIDIA card, 0.3 s
+  elsewhere); fedtail never encodes video, so none are looked for now (the windows; a
+  `QT_FFMPEG_ENCODING_HW_DEVICE_TYPES` set by hand still wins).
 - **Where to write a post is set in "Writing", not in "Window".** `compose` (a panel
   or a window of its own) and `compose_size` were looked for among the writing options
   and stood among the window's (a tester). They are `post.compose` and
