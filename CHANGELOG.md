@@ -5,6 +5,8 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
+## What's next
+
 ## 0.25.1 — 2026-12-02
 
 - **"Sending…" no longer hangs for a minute and a half until a second click sends at
