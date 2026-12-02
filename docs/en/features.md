@@ -549,7 +549,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | What | Status | Since | Config | API / protocol | Others |
 |---|---|---|---|---|---|
 | A video's cover; picture descriptions in a post's edit | has | 0.20.0 | — | `/api/v2/media` `thumbnail`; `PUT /api/v1/statuses/:id` `media_attributes` | Mastodon web, Ivory, Elk |
-| The compose panel and drafts | has | 0.1.0 | `window.compose`, `window.compose_size`, `post.drafts_autosave`, `post.autosave_ms` | `statuses` | everyone |
+| The compose panel and drafts | has | 0.1.0 | `post.compose`, `post.compose_size`, `post.drafts_autosave`, `post.autosave_ms` | `statuses` | everyone |
 | Visibility: private by default, a reply never wider than the post | has | 0.1.0 | `post.default_visibility`, `post.reply_never_wider` | `visibility`, `/api/v1/preferences` | only in fedtail (never wider) |
 | Markdown | has | 0.1.0 | `post.markdown`, `post.plain_posts` | `content_type` | GoToSocial and Akkoma clients |
 | Preview before sending | has | 0.14.0 | `post.preview` | own | Fedilab |
@@ -585,7 +585,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 
 **A video's cover; picture descriptions in a post's edit.** A video or a sound among the attachments gets “Cover…”: a picture shown until it's played. Editing your post, its pictures can be described anew and their focus set (in the terminal — the description only).
 
-**The compose panel and drafts.** `window.compose = "inline"` — a panel inside the main window (the keyboard layout isn't reset: KDE keeps it per window); `"window"` — a window of its own. The panel's size — in percent of the window (`compose_size`), the ⤡ button switches normal and big. Drafts are saved as you type and survive closing. The panel is dragged by its title anywhere in the window — off the lane you read — and the next one stands there too; a double click on the title — the middle again.
+**The compose panel and drafts.** `post.compose = "inline"` — a panel inside the main window (the keyboard layout isn't reset: KDE keeps it per window); `"window"` — a window of its own. The panel's size — in percent of the window (`compose_size`), the ⤡ button switches normal and big. Drafts are saved as you type and survive closing. The panel is dragged by its title anywhere in the window — off the lane you read — and the next one stands there too; a double click on the title — the middle again.
 
 **Visibility: private by default, a reply never wider than the post.** A new post goes to followers by default (`"private"`); `"server"` — as set on the server. A reply is never more public than the original post.
 

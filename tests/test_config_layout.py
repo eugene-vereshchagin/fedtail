@@ -113,5 +113,57 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(config.validate(both)[0]["ui"]["theme"], "nord")
 
 
+class MovedTest(unittest.TestCase):
+    """window.compose and window.compose_size live in "Writing" ([post]) now (a tester,
+    01.12): a file that has them in [window] reads as it did, and is moved by the
+    update and by a change from the settings."""
+
+    OLD = ('[window]\n# my own note\ncompose = "window"  # mine\nesc = "tray"\n'
+           '[post]\ndefault_visibility = "unlisted"\n')
+
+    def test_read_where_it_stood(self):
+        cfg, warnings = config.validate(tomllib.loads(self.OLD))
+        self.assertEqual(cfg["ui"]["compose"], "window")
+        self.assertEqual(cfg["ui"]["esc"], "tray")
+        self.assertFalse([w for w in warnings if "unknown" in w.lower()], warnings)
+        both = tomllib.loads(self.OLD + 'compose = "inline"\n')  # (under [post])
+        self.assertEqual(config.validate(both)[0]["ui"]["compose"], "inline")  # new wins
+
+    def test_the_update_moves_it(self):
+        from fedtail.core import config_update
+        example = config.example_text("en")
+        report = {}
+        new = config_update.update(self.OLD, example, report)
+        self.assertEqual(report["moved"], ["window.compose → post.compose"])
+        cfg = tomllib.loads(new)
+        self.assertEqual(cfg["post"]["compose"], "window")
+        self.assertNotIn("compose", cfg["window"])
+        self.assertIn("# my own note", new)  # the person's note isn't ours: it stays
+        self.assertEqual(config.validate(cfg)[0], config.validate(tomllib.loads(self.OLD))[0])
+        self.assertEqual(config_update.update(new, example, {}), new)  # once is enough
+
+    def test_a_change_from_the_settings_goes_to_the_new_place(self):
+        from fedtail.core import config_edit
+        new = config_edit.apply(self.OLD, {("ui", "compose"): "inline"})
+        cfg = tomllib.loads(new)
+        self.assertEqual(cfg["post"]["compose"], "inline")
+        self.assertNotIn("compose", cfg["window"])
+        self.assertTrue(config_edit.is_set(self.OLD, "ui", "compose"))
+
+    def test_the_button_on_the_settings_does_it_and_keeps_the_values(self):
+        import os
+        import tempfile
+
+        from fedtail.core import config_edit
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "config.toml")
+            with open(path, "w") as f:
+                f.write(self.OLD)
+            report = config_edit.bring_up_to_date(path)
+            self.assertIn("window.compose → post.compose", report["moved"])
+            with open(path, "rb") as f:
+                self.assertEqual(tomllib.load(f)["post"]["compose"], "window")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -82,11 +82,10 @@ def mentioned(text):
 def _has(have, sec, key):
     """The file mentions sec.key — where the file keeps it, or in its place of 0.20 and
     before (config.FILE_LAYOUT)."""
-    from .config import older_place
+    from .config import older_places
     if key in have.get(sec, set()):
         return True
-    old = older_place(sec, key)
-    return old is not None and key in have.get(old[0], set())
+    return any(key in have.get(old[0], set()) for old in older_places(sec, key))
 
 
 # The sets of lanes and their words ([[lanes.sets.<set>]], [lanes.words.<lane>],
@@ -202,6 +201,45 @@ def renamed(user_text, report=None):
     return "\n".join(out) + ("\n" if user_text.endswith("\n") else "")
 
 
+def moved(user_text, example_text="", report=None):
+    """Options set in a table they stood in before (config.MOVED_TABLES) put where the
+    file keeps them now, their explanation with them; one set in the new place already
+    wins and the older line goes."""
+    import tomllib
+
+    from . import config_edit
+    from .config import MOVED_TABLES, file_place
+    docs = {sec: {key: block[:-1] for key, block in opts}
+            for sec, opts in parse_example(example_text).items()}
+    done = []
+    for (inner, key), tables in MOVED_TABLES.items():
+        new = file_place(inner, key)[0]
+        for old in tables:
+            lines = user_text.splitlines()
+            found = config_edit._find(lines, old, key)  # noqa: SLF001 — the same module family
+            if found is None or found[2]:
+                continue  # not there, or only commented out (refresh drops it)
+            first, last, _c = found
+            try:
+                value = tomllib.loads("\n".join(lines[first:last + 1]))[key]
+            except (tomllib.TOMLDecodeError, KeyError):
+                continue  # left as it is: still read where it stands
+            start = first  # its explanation goes along — ours, not the person's note
+            while start > 0 and _is_comment(lines[start - 1]):
+                start -= 1
+            if not _ours(lines[start:first], docs.get(new, {}).get(key)):
+                start = first
+            del lines[start:last + 1]
+            user_text = "\n".join(lines) + ("\n" if user_text.endswith("\n") else "")
+            here = config_edit._find(user_text.splitlines(), new, key)  # noqa: SLF001
+            if here is None or here[2]:
+                user_text = config_edit.set_value(user_text, new, key, value, example_text)
+            done.append(f"{old}.{key} → {new}.{key}")
+    if report is not None:
+        report["moved"] = done
+    return user_text
+
+
 def refresh(user_text, example_text, report=None):
     """Explanations above options brought up to date; commented-out options this
     version doesn't know dropped (with their explanation). Values untouched."""
@@ -264,6 +302,7 @@ def update(user_text, example_text, report=None):
 
 def _update(user_text, example_text, rep):
     user_text = renamed(user_text, rep)
+    user_text = moved(user_text, example_text, rep)
     rep["added"] = missing(user_text, example_text)
     user_text = refresh(user_text, example_text, rep)
     have = mentioned(user_text)

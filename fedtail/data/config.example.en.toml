@@ -1389,16 +1389,6 @@ command_line = false
 # and off in the ≡ menu → "What's this?". No shortcut on purpose (F1 is next to Esc).
 whats_this = false
 
-# Where to write a post: "inline" — a panel inside the main window (the keyboard layout isn't
-# reset: KDE keeps it per window, and a new window may open with another one);
-# "window" — a window of its own, as before.
-compose = "inline"
-
-# The size of the post panel — in percent of the main window (and following it when the window
-# changes size): 50, 80, 100… 0 — as before, at most 820 × 540. The ⤡ button in the panel
-# switches between normal and big (90 %) and remembers the choice.
-compose_size = 0
-
 # The settings window: "double_click" — an option is changed only after a double click on
 # it, and written by its Save (Cancel — as it was): scrolling past or a stray click changes
 # nothing; "direct" — every control works at once and writes at once.
@@ -2308,6 +2298,16 @@ drafts_place = true
 # Whether the server understands Markdown: "auto" (ask the server), "on", "off".
 # GoToSocial / Akkoma do, vanilla Mastodon doesn't.
 markdown = "auto"
+
+# Where to write a post: "inline" — a panel inside the main window (the keyboard layout isn't
+# reset: KDE keeps it per window, and a new window may open with another one);
+# "window" — a window of its own, as before.
+compose = "inline"
+
+# The size of the post panel — in percent of the main window (and following it when the window
+# changes size): 50, 80, 100… 0 — as before, at most 820 × 540. The ⤡ button in the panel
+# switches between normal and big (90 %) and remembers the choice.
+compose_size = 0
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════

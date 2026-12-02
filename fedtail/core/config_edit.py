@@ -183,11 +183,9 @@ def unset(text, section, key, default=None):
 
 def is_set(text, section, key):
     """Set in the file — where its layout keeps it, or where 0.20 and before did."""
-    from .config import file_place, older_place
+    from .config import file_place, older_places
     lines = text.splitlines()
-    for place in (file_place(section, key), older_place(section, key)):
-        if place is None:
-            continue
+    for place in (file_place(section, key), *older_places(section, key)):
         found = _find(lines, *place)
         if found is not None and not found[2]:
             return True
@@ -276,15 +274,14 @@ def set_tables(text, section, key, tables):
 
 def apply(text, changes, example_text=""):
     """Every change {(section, key): value or UNSET} put in the text."""
-    from .config import DEFAULTS, file_place, internal_place, older_place
+    from .config import DEFAULTS, file_place, internal_place, older_places
     for (named, key), value in changes.items():
         if named == "lanes" and key.startswith(SET):  # a set of lanes: its tables, whole
             text = set_tables(text, named, key, [] if value is UNSET else list(value))
             continue
         # where the file's layout keeps it; its line in an older place goes
         section, _k = file_place(named, key)
-        older = older_place(named, key)
-        if older is not None:
+        for older in older_places(named, key):
             text = _drop(text, *older)
         if (section, key) in TABLES:
             text = set_tables(text, section, key, [] if value is UNSET else list(value))

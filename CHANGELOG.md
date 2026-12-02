@@ -7,6 +7,14 @@
 
 ## What's next
 
+- **Where to write a post is set in "Writing", not in "Window".** `compose` (a panel
+  or a window of its own) and `compose_size` were looked for among the writing options
+  and stood among the window's (a tester). They are `post.compose` and
+  `post.compose_size` now. A file that has them under `[window]` reads as before;
+  `--update-config` and the settings' "Add the new options" move the lines with their
+  explanations (the person's own notes stay where they are), and a change made in the
+  settings is written to the new place, the older line taken out.
+
 ## 0.25.1 — 2026-12-02
 
 - **"Sending…" no longer hangs for a minute and a half until a second click sends at

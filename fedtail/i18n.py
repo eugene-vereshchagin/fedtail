@@ -1519,7 +1519,7 @@ _STRINGS = {
         "followed_now": "Подписка на {acct}: теперь можно и в список",
         "follow_asked_list": "Запрос на подписку отправлен: в список добавлю, как подтвердят",
         "filter_boosts": "Бусты",
-        "compose_bigger_tip": "Побольше / поменьше (window.compose_size)",
+        "compose_bigger_tip": "Побольше / поменьше (post.compose_size)",
         "lang_other": "Другой язык…",
         "lang_other_title": "Другой язык",
         "lang_other_ask": "Код языка (ISO 639): eo, es, cv, jbo, tok… — останется в списке",
@@ -1651,7 +1651,7 @@ _STRINGS = {
         "restart_apply": "Перезапустить — применить конфиг",
         "settings_twice_tip": "Двойной щелчок — изменить (потом «Сохранить»)",
         "compose_move_tip": "Тащи за заголовок — панель встанет, где удобно, и останется там; "
-            "двойной щелчок — снова в середину. Отдельным окном: window.compose = \"window\"",
+            "двойной щелчок — снова в середину. Отдельным окном: post.compose = \"window\"",
         "settings_update": "Дописать новые опции ({n})",
         "settings_updated": "В {file} дописано новых опций: {n} — каждая в своей главе, со "
             "значением по умолчанию и пояснением; твои значения не тронуты, прежний файл — "
@@ -3488,7 +3488,7 @@ _STRINGS = {
         "followed_now": "Following {acct}: lists can take them now",
         "follow_asked_list": "Follow request sent: into a list once it's accepted",
         "filter_boosts": "Boosts",
-        "compose_bigger_tip": "Bigger / smaller (window.compose_size)",
+        "compose_bigger_tip": "Bigger / smaller (post.compose_size)",
         "lang_other": "Another language…",
         "lang_other_title": "Another language",
         "lang_other_ask": "Language code (ISO 639): eo, es, cv, jbo, tok… — it stays on the list",
@@ -3621,7 +3621,7 @@ _STRINGS = {
         "settings_twice_tip": "Double-click to change it (then Save)",
         "compose_move_tip": "Drag it by the title: the panel stands where you put it and "
             "stays there; a double click — the middle again. As a window of its own: "
-            "window.compose = \"window\"",
+            "post.compose = \"window\"",
         "settings_update": "Add the new options ({n})",
         "settings_updated": "{n} new option(s) written into {file} — each in its chapter, at "
             "its default, with its explanation; your values untouched, the file as it was is "

@@ -274,6 +274,7 @@ def main(argv=None):
             return 0
         print(f"fedtail: updated {where.config_file} (the old one is config.toml.bak)")
         for what, keys in (("renamed", report.get("renamed", [])),
+                           ("moved to its chapter", report.get("moved", [])),
                            ("added", report["added"]),
                            ("explanation refreshed", report["refreshed"]),
                            ("dropped (no longer exists, was commented out)",

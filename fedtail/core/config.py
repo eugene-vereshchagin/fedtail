@@ -694,8 +694,7 @@ FILE_LAYOUT = (
                            "dock_commands sidebar_groups sidebar_width sidebar_footer "
                            "start_lane tiles tray close_to_tray esc post_keys number_keys pin_tabs "
                            "command_line "
-                           "whats_this compose compose_size settings_edit icon_count "
-                           "icon_count_except "
+                           "whats_this settings_edit icon_count icon_count_except "
                            "desktop_entry")),
     ("keys", _keys("keys", "new_post send search find find_next find_previous command_line "
                            "refresh close_tab quit next_post previous_post reply like boost "
@@ -751,7 +750,8 @@ FILE_LAYOUT = (
                            "chain preview "
                            "format_bar lang_check "
                            "link_quote send_in_background scheduled_to_draft drafts_place")
-     + _keys("account", "markdown")),
+     + _keys("account", "markdown")
+     + _keys("ui", "compose compose_size")),
     ("notify", _keys("notify", "enabled lanes except privacy max_lines seconds when_focused "
                                "backend filtered")
      + _keys("ui", "announcements")),
@@ -804,11 +804,33 @@ def internal_place(section, key):
     return section, key
 
 
+# options the file kept in another of its tables before: (the program's section, key) →
+# the file's tables they stood in. Read there still; --update-config and the settings'
+# "Add the new options" move the line (config_update.moved), a change written from the
+# settings goes to the new place and takes the older line out.
+MOVED_TABLES = {
+    # where to write a post was in "Window" (a tester, 01.12: looked for in "Writing")
+    ("ui", "compose"): ("window",),
+    ("ui", "compose_size"): ("window",),
+}
+MOVED_FROM = {(t, key): section for (section, key), tables in MOVED_TABLES.items()
+              for t in tables}
+
+
 def older_place(section, key):
     """Where a file of 0.20 and before had it (the program's section), when that isn't
     where the file keeps it now; else None."""
     inner = internal_place(section, key)
     return inner if file_place(*inner)[0] != inner[0] else None
+
+
+def older_places(section, key):
+    """Every place an older file may have it, besides where the file keeps it now: the
+    program's section (0.20 and before) and the tables it moved from (MOVED_TABLES)."""
+    inner = internal_place(section, key)
+    out = [p for p in [older_place(section, key)] if p is not None]
+    out += [(t, key) for t in MOVED_TABLES.get(inner, ()) if (t, key) not in out]
+    return out
 
 
 # options taken out, as the file names them → what to say instead of "unknown"
@@ -864,6 +886,11 @@ def from_file(user):
             if (table, key) in INTERNAL:
                 section = INTERNAL[(table, key)]
                 own.add((section, key))
+            elif (table, key) in MOVED_FROM:  # a table it stood in before (MOVED_TABLES)
+                section = MOVED_FROM[(table, key)]
+                if (section, key) in own:
+                    continue
+                older.append(f"{table}.{key}")
             elif table in DEFAULTS:
                 section = table  # the older layout — or an older name validate knows
                 if key in DEFAULTS[table]:

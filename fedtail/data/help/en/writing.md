@@ -7,7 +7,7 @@ The compose panel and everything in it.
 Write (`Ctrl+N`) opens a panel right in the main window: the keyboard layout isn't reset. ⤡ —
 bigger / smaller, ✕ or Esc — close. Drag it by its title to where it doesn't hide what you read —
 it stays there (a double click on the title: the middle again); a window of its own instead —
-`window.compose = "window"`. The draft is saved as you type: close the panel and nothing
+`post.compose = "window"`. The draft is saved as you type: close the panel and nothing
 is lost. `Ctrl+Enter` — send.
 
 Several new posts at once: "New draft" in the panel sets the text in it aside and gives a clean
