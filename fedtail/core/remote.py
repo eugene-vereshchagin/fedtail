@@ -26,6 +26,8 @@ from urllib.parse import urljoin, urlsplit
 
 import requests
 
+from . import conns
+
 log = logging.getLogger(__name__)
 
 JSON_MAX = 2 * 1024 * 1024
@@ -142,11 +144,11 @@ def _pinned(base, own):
     return Pinned
 
 
-class Adapter(requests.adapters.HTTPAdapter):
+class Adapter(conns.Adapter):
     """requests' adapter for other people's servers: every connection to an address
     checked when it is made (see the module's words). own: the user's own hosts, exempt
     from the public-address rule. Through a proxy (net.proxy) the proxy resolves, as the
-    user chose."""
+    user chose. Its connections kept fresh as all of fedtail's (core/conns.py)."""
 
     def __init__(self, *args, own=(), **kw):
         self.own = set(own)
@@ -160,7 +162,8 @@ class Adapter(requests.adapters.HTTPAdapter):
                     {"ConnectionCls": _pinned(HTTPConnection, self.own)})
         https = type("PinnedTLSPool", (HTTPSConnectionPool,),
                      {"ConnectionCls": _pinned(HTTPSConnection, self.own)})
-        self.poolmanager.pool_classes_by_scheme = {"http": http, "https": https}
+        self.poolmanager.pool_classes_by_scheme = {"http": conns.fresh_pool(http),
+                                                   "https": conns.fresh_pool(https)}
 
 
 _SHARED = None

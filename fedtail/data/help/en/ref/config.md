@@ -512,6 +512,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `server.proxy_at_login` | `false` | A "Proxy" field in the login window: set it before the first request to the server (when the server can't be reached without it). What you type is written here, in proxy. |
 | `server.signup_url` | `"https://joinmastodon.org/servers"` | "No account?" under the login window's server field, with a link to this page of servers to sign up at (an account is made on a server, not in fedtail). "" — not said. |
 | `server.retry_seconds` | `20` | A connect that failed — the server slow to answer, no network — is said and tried again after so many seconds (5 at least). |
+| `server.idle_seconds` | `30` | A connection to a server that sat idle longer than this many seconds isn't used again: a new one is made (and keepalive probes go on the open ones from that age). A router or a proxy may drop an idle connection silently, and a request sent on it waits to its timeout ("Sending…" for a minute and a half). 0 — reused as long as it lasts. |
 
 ### `[updates]`
 

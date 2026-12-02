@@ -122,6 +122,9 @@ fedtail/
     remote.py        the one way to GET what other servers and posts point at: allowed
                      schemes, public addresses only (my server exempt), redirects checked
                      one by one, the body capped; never a token
+    conns.py         every session's connections kept fresh: one idle longer than
+                     server.idle_seconds is closed and made anew, keepalive probes on
+                     the open ones (a silently dropped one hung a post to its timeout)
     events.py        tiny event bus (handlers run in the emitting thread)
     hashtags.py      one-case hashtags for the CamelCase hint
     links.py         @mentions, #tags, fediverse links → in-app links

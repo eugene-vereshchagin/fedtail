@@ -2647,6 +2647,12 @@ signup_url = "https://joinmastodon.org/servers"
 # after so many seconds (5 at least).
 retry_seconds = 20
 
+# A connection to a server that sat idle longer than this many seconds isn't used again:
+# a new one is made (and keepalive probes go on the open ones from that age). A router
+# or a proxy may drop an idle connection silently, and a request sent on it waits to
+# its timeout ("Sending…" for a minute and a half). 0 — reused as long as it lasts.
+idle_seconds = 30
+
 [updates]
 # At start and then once a day fedtail asks the project's website whether a newer
 # version is out; if so, Activity says it ("FedTail 0.22.4 — a new version is out"), its

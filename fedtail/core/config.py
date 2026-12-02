@@ -374,6 +374,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "proxy": "",               # http://host:port, socks5h://host:port; "" — none (or env)
         "proxy_at_login": False,   # a proxy field in the login window
         "retry_seconds": 20,       # a connect that failed: tried again after so long
+        "idle_seconds": 30,        # a connection idle longer: not reused (0 — reused)
         "signup_url": "https://joinmastodon.org/servers",  # "no account?": "" — not said
     },
     "storage": {
@@ -573,6 +574,7 @@ SYNC_WHAT = ("read", "threads", "lanes", "drafts", "activity", "tiles",
              "lane_rules", "people")  # sync.<each>
 MINIMUM = {
     ("net", "retry_seconds"): 5,
+    ("net", "idle_seconds"): 0,
     ("post", "photo_quality"): 1, ("post", "png_quality"): 1,  # (over 100: 100)
     ("post", "photo_max_side"): 0, ("post", "png_max_side"): 0,
     ("ui", "video_max_mb"): 1,
@@ -766,7 +768,7 @@ FILE_LAYOUT = (
      + _keys("read", "sync_markers mentions_by_marker")),
     ("server", _keys("poll", "interval_seconds stream stream_gap_seconds slow_minutes "
                              "announcements_minutes")
-     + _keys("net", "proxy proxy_at_login signup_url retry_seconds")),
+     + _keys("net", "proxy proxy_at_login signup_url retry_seconds idle_seconds")),
     ("updates", _keys("updates", "check url every_hours")),
     ("storage", _keys("storage", "max_mb keep_per_lane keep_activity gc_hours grace_hours")),
     ("debug", _keys("debug", "level mode log_dir log_mb keep_mb stats_minutes trim_memory "
@@ -1233,4 +1235,6 @@ def load(path):
             user = tomllib.load(f)
     cfg, warnings = validate(user)
     apply_proxy(cfg)
+    from . import conns
+    conns.configure(cfg)
     return cfg, warnings

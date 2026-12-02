@@ -7,6 +7,15 @@
 
 ## 0.25.1 — 2026-12-02
 
+- **"Sending…" no longer hangs for a minute and a half until a second click sends at
+  once.** By a tester's log the post was never stuck behind anything: it went out on a
+  connection to the server kept open from before, which a router or a proxy on the way
+  had dropped without a word. The request was written into it and the answer waited for
+  until the timeout (90 s; threads and pictures waited 30 s and 12 s the same way, a
+  few times an hour), while the same request on a new connection took 0.1 s. Now a
+  connection that sat idle longer than `server.idle_seconds` (30) isn't used again: a new
+  one is made, and TCP keepalive probes keep the open ones alive or find them gone — for
+  the API, the pictures, other servers and sync, in every interface and on the phone.
 - **The terminal: End goes to the last post, not only to the lane's end.** Home, End,
   PgUp and PgDn scrolled the list of posts and left the cursor where it was: End showed
   the last post, and the next `j` went on from the old one. Now they move the cursor —

@@ -782,7 +782,7 @@ class View:
 
         from ..version import USER_AGENT
         from . import remote
-        session = requests.Session()
+        session = requests.Session()  # (fresh: remote.open_url's Adapter)
         session.headers["User-Agent"] = USER_AGENT
         with remote.open_url(session, url, timeout=(6, 30), schemes=("https", "http"),
                              own_hosts=self._core._own_hosts()) as r:
@@ -809,7 +809,7 @@ class View:
             except OSError:
                 pass
             return path.read_bytes()
-        session = requests.Session()
+        session = requests.Session()  # (fresh: remote.open_url's Adapter)
         session.headers["User-Agent"] = USER_AGENT
         with remote.open_url(session, url, timeout=(6, 30), schemes=("https", "http"),
                              own_hosts=self._core._own_hosts()) as r:

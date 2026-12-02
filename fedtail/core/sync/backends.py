@@ -32,6 +32,7 @@ from typing import Any
 import requests
 
 from ... import version
+from .. import conns
 
 log = logging.getLogger(__name__)
 
@@ -83,7 +84,7 @@ class HttpBackend:
         from . import crypto
         self.url = url.rstrip("/")
         self.where = f"server {self.url}"
-        self.s = session or requests.Session()
+        self.s = conns.fresh(session)  # (core/conns.py)
         self.s.headers["User-Agent"] = version.USER_AGENT
         if key is not None:
             self.s.headers["Authorization"] = f"Bearer {crypto.journal_secret(key)}"
@@ -429,7 +430,7 @@ class DavTree:
         from urllib.parse import urlsplit
         self.url = url.rstrip("/") + "/"
         self.base = urlsplit(self.url).path
-        self.s = session or requests.Session()
+        self.s = conns.fresh(session)  # (core/conns.py)
         self.s.headers["User-Agent"] = version.USER_AGENT
         self.s.auth = (user, password)
         self._made = set()

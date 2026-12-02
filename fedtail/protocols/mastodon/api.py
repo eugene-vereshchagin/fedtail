@@ -16,7 +16,7 @@ from urllib.parse import quote, urlencode, urlsplit
 import requests
 
 from ... import version
-from ...core import health
+from ...core import conns, health
 from ...core.remote import cleartext_ok  # noqa: F401 — the address rule, the core's
 from ..base import Budget, Capabilities, RateLimited, ServerError, media_type  # noqa: F401
 
@@ -314,7 +314,8 @@ class Api:
         self._last = threading.local()  # the latest response's headers, per thread
         self.budget = Budget()  # the server's rate limit, as its latest answer said
         self.requests = 0       # made so far (the core paces its polls by it)
-        self.s = session or requests.Session()
+        # (a connection idle too long isn't reused: a dropped one hung a post 90 s)
+        self.s = conns.fresh(session)
         self.s.headers["User-Agent"] = USER_AGENT
         if token:
             self.s.headers["Authorization"] = f"Bearer {token}"

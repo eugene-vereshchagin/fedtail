@@ -23,6 +23,7 @@ class OffByDefaultTest(unittest.TestCase):
         cfg, _w = config.validate({})
         self.assertEqual(cfg["net"], {"proxy": "", "proxy_at_login": False,
                                       "retry_seconds": 20,  # (as it was nailed in, 23.11)
+                                      "idle_seconds": 30,  # (02.12: a dropped one hung a post)
                                       "signup_url": "https://joinmastodon.org/servers"})
         self.assertEqual(cfg["ui"]["number_keys"], "alt")
         self.assertFalse(cfg["ui"]["pin_tabs"])
