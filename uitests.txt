@@ -1,0 +1,86 @@
+ok   FlowTest.theOverviewOpensALaneAndAThread (3.683 s)
+ok   FlowTest.aRefusedTokenSaysSoAndLeadsToLoggingInAgain (1.655 s)
+ok   FlowTest.anAnsweredRequestKeepsThePlace (23.872 s)
+ok   FlowTest.aMentionReachesTheShade (0.762 s)
+ok   FlowTest.aLongPressOnAPictureGivesItsMenu (1.722 s)
+ok   FlowTest.theEditorsEmojiAndPollAreThereAndLeadToTheSettings (4.004 s)
+ok   FlowTest.theOverviewIsStillThereAfterATurn (1.737 s)
+ok   FlowTest.anAnswerFromElsewhereGrowsTheOpenThread (1.059 s)
+ok   FlowTest.allReadInTwoLanesInARowKeepsBoth (7.971 s)
+ok   FlowTest.aLongPressOnACardOpensItsMenu (1.232 s)
+ok   FlowTest.aReplyInAThreadStaysInSight (1.891 s)
+ok   FlowTest.aSelectionLetsGoOnATapAndOnBack (1.487 s)
+FAIL FlowTest.aThreadsBranchFoldsAndUnfolds:
+java.lang.AssertionError: waited 10 s for the branch folded away; the screen:
+К
+Кот Учёный
+07:13
+− 2 [Fold or unfold this comment's branch]
+/1
+🔒 Followers only
+@mira перед тем как менять — протри контакты и поставь умную розетку на мониторинг. У меня ровно так же было: дело оказалось в блоке питания.
+[Reply]
+[Like]
+[Bookmark]
+[More]
+М
+Мира
+07:15
+/2
+🔒 Followers only
+@kot а розетку какую взял? Чтобы без облака, только по локальной сети.
+[Reply]
+[Like]
+[Bookmark]
+[More]
+К
+Кот Учёный
+07:18
+/3
+🔒 Followers only
+@mira обычную на Zigbee, прошитую. Облака там нет вообще.
+[Reply]
+[Like]
+[Bookmark]
+[More]
+О
+Остап
+07:35
+/4
+🔒 Followers only
+@mira а я свой просто перевернул вверх ногами — перестал греться. Десять лет работает.
+[Reply]
+[Like]
+[Bookmark]
+[More]
+Reply to @mira…
+who sees it: as the post
+[Back]
+Thread #d82cn
+post and 4 replies
+[Refresh]
+Following
+
+at online.dmesg.fedtail.FlowTest.waitFor(FlowTest.kt:161)
+at online.dmesg.fedtail.FlowTest.fold(FlowTest.kt:111)
+at online.dmesg.fedtail.FlowTest.aThreadsBranchFoldsAndUnfolds(FlowTest.kt:347)
+... 53 trimmed
+Caused by: androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:441)
+at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:306)
+at online.dmesg.fedtail.FlowTest.waitFor(FlowTest.kt:152)
+... 56 more
+
+
+ok   FlowTest.aSettingGoesIntoTheConfigFile (2.254 s)
+ok   FlowTest.theInterfaceLanguageIsTheAppsToo (2.899 s)
+ok   FlowTest.theMenuOpensAPlaceOfTheWindows (0.888 s)
+ok   FlowTest.theSwitcherFindsALaneByName (1.364 s)
+ok   FlowTest.myProfileIsInTheMenu (0.885 s)
+ok   FlowTest.aRefreshKeepsThePlaceInTheLane (4.919 s)
+ok   FlowTest.theEditorStaysWhenThePhoneIsTurned (1.736 s)
+ok   FlowTest.theTilesCanBeChanged (0.76 s)
+ok   FlowTest.aLikeTappedTwiceIsAskedOnce (5.701 s)
+ok   FlowTest.aFoldedBranchIsRememberedWhenAsked (3.1 s)
+ok   FlowTest.theArrowStaysAfterMarkAllRead (1.063 s)
+ok   FlowTest.aCardsMenuIsTheWindowsAndLeadsToTheProfile (0.957 s)
