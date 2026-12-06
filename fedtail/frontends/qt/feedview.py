@@ -191,12 +191,15 @@ class FeedView(QScrollArea):
         fh = self._foot.sizeHint().height() if self.footer.count() else 0
         self._total = self.strip.lay_out(w, hh, fh)
         ys = self._ys
-        if hh:
+        # shown while anything is in them, even of no height yet: a hidden one's layout
+        # is never activated, and what comes into it later asks for no new height (the
+        # who-liked tab, 04.12: "shown: 6", the six rows in a header nobody laid out)
+        if self.header.count():
             self._head.setGeometry(x, self.strip.head[0], w, hh)
             self._head.show()
         else:
             self._head.hide()
-        if fh:
+        if self.footer.count():
             self._foot.setGeometry(x, self.strip.foot_top, w, fh)
             self._foot.show()
         else:

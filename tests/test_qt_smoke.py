@@ -4324,6 +4324,13 @@ class QtSmokeTest(unittest.TestCase):
         tab = self.win.tabs.currentWidget()
         self.assertIsInstance(tab, AccountsWidget)
         self.pump(until=lambda: tab.count == 1)
+        # and seen: the rows came into a header that was empty when first laid out —
+        # its layout never activated, it stayed hidden ("shown: 6" over nothing, 04.12)
+        from fedtail.frontends.qt.social import AccountRow
+        self.win.show()
+        self.win.tabs.setCurrentWidget(tab)
+        self.pump(until=lambda: all(r.isVisible() and r.height() > 20
+                                    for r in tab.findChildren(AccountRow)))
         self.win.on_link("fedtail:readone/011")
         self.assertNotIn("011", self.core.unread_ids([(None, st)]))
         # quotes of my post, trends, suggestions, the server

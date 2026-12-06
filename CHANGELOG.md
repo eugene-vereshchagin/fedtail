@@ -7,6 +7,11 @@
 
 ## What's next
 
+- **"Who liked" and "who boosted" show the people again** (the windows). The tab said
+  "shown: 6" over an empty page: the rows went into a part of the page that was empty
+  when first laid out and was never laid out again. The same for suggestions and the
+  directory.
+
 ## 0.25.2 — 2026-12-03
 
 - **The phone: square corners and the relief too.** `appearance.corners = "square"` and
