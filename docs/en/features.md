@@ -913,18 +913,19 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 
 The core knows nothing about a GUI; interfaces are plugins. Which one to start — `window.frontend` (by default `"auto"` — the window installed: Qt, else GTK), or `--ui` for one run.
 
-| What | Status | Since | Config | Others |
-|---|---|---|---|---|
-| A Qt window | has | 0.1.0 | `window.frontend = "qt"` | the main one |
-| Commands in a terminal | has | 0.9.0 | `[cli]`: `enabled`, `color`, `max_lines`, `tail_lanes` | tut (TUI), toot (CLI) |
-| Android: a phone and a tablet | partly | 0.19.0 | `[phone]`: `overview`, `layout`, `to_new`, `lane_strip` | Tusky, Fedilab, Moshidon |
-| A terminal interface (Textual) | has | 0.10.0 | `window.frontend = "tui"`, `[tui]`: `theme`, `lanes_width`, `cursor`, `show_context`, `pictures`, `picture_rows`, `viewer`, `video` | tut |
-| The terminal in Turbo Vision's clothes | has | 0.25.0 | `window.frontend = "tv"` (`--ui tv`), `[tv]`: `theme`, `beside`; `tui.theme`: `turbo`, `amiga` | — |
-| Web on localhost | has | 0.10.0 | `window.frontend = "web"`, `[web]`: `host`, `port`, `open_browser` | Phanpy, Elk — web clients |
-| The terminal — everything the windows have | partly | 0.19.0 | `window.frontend = "tui"`, `tui.sound` | — |
-| The web — everything the windows have | partly | 0.19.0 | `window.frontend = "web"` | — |
-| GTK4 + libadwaita | has | 0.17.0 | `window.frontend = "gtk"`, `appearance.adwaita` | Tuba |
-| Toga (BeeWare) | planned | — | — | — |
+| What | Status | Since | Config | API / protocol | Others |
+|---|---|---|---|---|---|
+| A Qt window | has | 0.1.0 | `window.frontend = "qt"` | — | the main one |
+| Commands in a terminal | has | 0.9.0 | `[cli]`: `enabled`, `color`, `max_lines`, `tail_lanes` | — | tut (TUI), toot (CLI) |
+| Android: a phone and a tablet | partly | 0.19.0 | `[phone]`: `overview`, `layout`, `to_new`, `lane_strip` | — | Tusky, Fedilab, Moshidon |
+| A terminal interface (Textual) | has | 0.10.0 | `window.frontend = "tui"`, `[tui]`: `theme`, `lanes_width`, `cursor`, `mouse`, `show_context`, `pictures`, `picture_rows`, `viewer`, `video` | — | tut |
+| The mouse in the terminal: all of it, clicks only, or none | has | next | `tui.mouse` | own | — |
+| The terminal in Turbo Vision's clothes | has | 0.25.0 | `window.frontend = "tv"` (`--ui tv`), `[tv]`: `theme`, `beside`; `tui.theme`: `turbo`, `amiga` | — | — |
+| Web on localhost | has | 0.10.0 | `window.frontend = "web"`, `[web]`: `host`, `port`, `open_browser` | — | Phanpy, Elk — web clients |
+| The terminal — everything the windows have | partly | 0.19.0 | `window.frontend = "tui"`, `tui.sound` | — | — |
+| The web — everything the windows have | partly | 0.19.0 | `window.frontend = "web"` | — | — |
+| GTK4 + libadwaita | has | 0.17.0 | `window.frontend = "gtk"`, `appearance.adwaita` | — | Tuba |
+| Toga (BeeWare) | planned | — | — | — | — |
 
 <details><summary>In detail</summary>
 
@@ -933,6 +934,8 @@ The core knows nothing about a GUI; interfaces are plugins. Which one to start �
 **Android: a phone and a tablet.** An APK in every release (`fedtail-X.Y.Z-android.apk`), dev builds from CI. Native screens (Kotlin, Jetpack Compose) over the same Python core the desktop runs. Home is the overview of lanes (your account's avatar in its corner: your profile, or the accounts when there are more) by the windows' sidebar sections (“Timelines”, “Personal”, “Lists”, “Tags”): the set's own lanes as tiles four in a row, lists and tags as rows (`phone.overview`: `lanes`, `all` — every one a tile, `list` — a list with each lane's first unread post); tiles of your own — which and in which order — are picked with a long press and travels to the other devices with sync (`sync.tiles`), “Read in a row” — yours first. Over a lane — one bar: ⊞ (the overview), the strip of lanes — first the main ones (your tiles or the set's lanes) as their picture and count, after a line the others with news by name, the open one as picture, name and count (`phone.lane_strip`) — the filters as one button, and ⋮; reading, it folds into a pill, a little scroll back brings it whole. In a lane — a post's text the card's whole width under the line with the avatar (as in the windows), “↓ N” to the new over the “write” button, by the thumb (`phone.to_new`: `bottom`, `top` — in the ⋮ menu of the lane's bar), the lanes with news as a strip, a switcher with a search, “read → next” at the end and a swipe there. Threads as trees, replies, likes, pictures with a viewer, video and sound in a player of its own; every place of the windows' ≡ menu (search, lists, filters, silence, trends, the server, help, editing the profile, accounts), profiles with their buttons, pinned posts and “more” as far back as their own server, the windows' ⋯ menu on every card (a long press on the card opens it too, as a right click in the windows; a long press on a post's words selects them to copy, `phone.hold_text`: `select`, `menu` — the menu there too), voting, quotes; the editor — pictures with descriptions, a warning, the language, a poll, edits and quotes. Refresh — ⟳ on every screen and a pull: from the top, or, read “as a forum” (oldest first), up from the bottom; the place in the lane doesn't jump. Notifications into the shade (the windows' `notify.*`), with the app closed — every 15 minutes. The windows' themes as colours (`appearance.theme`); settings as a page (each option of the config with its explanation, written into the same file) or the file itself, read marks synced. On a tablet — two or three columns, as on the desktop (`phone.layout`). Point's command line is off on the phone (`window.command_line`).
 
 **A terminal interface (Textual).** Lanes on the left, posts on the right, the command line at the bottom. The same keys, `x` — the lane is read, `:` — the command line, Home / End / PgUp / PgDn take the cursor to the first post, the last one and a screenful on; the post under the cursor — a bar down its left side and a faint tint, its words in their own colours (`tui.cursor`: `bar`, `fill` — the whole post in the theme's cursor colour). Lanes — `[` / `]`, digits `1`…`9`, `h` — into the lane list (`j` / `k` there), `l` — back to the posts, Tab — to and fro. “Activity” and “Follow requests” have rows of their own (in requests `a` — accept, `d` — reject). Pictures — the first one small right in the lane (`tui.pictures`, `tui.picture_rows`), `v` — all of them full screen, ← / → between them, `o` — the original in the browser; needs Pillow (`python3-pil`). Since 0.19 real ones (sixel in Konsole, WezTerm, foot; the kitty protocol in kitty) through `textual-image` (fedtail carries it: Debian has none), otherwise chafa's symbols or half blocks in any true colour terminal; with `chafa`, `timg` or kitty's `icat` there, `v` hands the picture to them, the interface stepping aside until Enter (`tui.viewer`). Video and gifs play in `mpv` (since 0.19): right in the terminal, a console player (space, arrows, `q` back), when the terminal shows pictures (sixel in Konsole, kitty), else in a window of their own on a desktop or as coloured text; no mpv — the browser (`tui.video`). Works over ssh. Needs `python3-textual`.
+
+**The mouse in the terminal: all of it, clicks only, or none.** What the terminal tells fedtail of the mouse (in `tv` too): `all` — clicks, the wheel and its moves (the post under the mouse lit); `clicks` — clicks and the wheel only: the terminal isn't asked for the moves — where moving the mouse scrolls or does things of its own (a tester's urxvt and xterm did); `off` — the mouse stays the terminal's, its own selection of text works.
 
 **The terminal in Turbo Vision's clothes.** The same terminal interface dressed as Borland's programs of the nineties: a menu bar on top (F10, Alt+letter, the mouse; ← → — the menu beside, a letter — its item), a grey desk, windows side by side in double frames with their shadows — “Lanes” (1) and the open lane (2), a thread or a profile as a third window at the right (`tv.beside` — how much of the lane's room it takes, 0 — over everything; a click on the lane or Alt+2 — back), a place or the editor as a window over them with [■] to close it; questions, lines to type and the ≡ / ⋯ menus as grey dialogs with a shadow and buttons; the status line at the bottom — the window's keys. Windows are tiled, not free: F6 — the next one, Alt+1…9 — window N, F5 — over the whole desk. Every key, `[tui]` switch, place and command is `--ui tui`'s. Colours — `tv.theme`: `turbo` (blue windows on grey, a cyan choice) or `amiga` (AmigaOS / AROS grey windows on blue); Window → turbo / amiga tries one. Both themes are in the plain terminal too (`tui.theme`).
 
@@ -1110,6 +1113,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | A Qt window | · | not a phone thing |
 | Commands in a terminal | · | not a phone thing |
 | A terminal interface (Textual) | · | not a phone thing |
+| The mouse in the terminal: all of it, clicks only, or none | · | not a phone thing |
 | The terminal in Turbo Vision's clothes | · | not a phone thing |
 | Web on localhost | · | not a phone thing |
 | The terminal — everything the windows have | · | not a phone thing |

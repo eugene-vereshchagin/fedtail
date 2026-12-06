@@ -11,6 +11,40 @@ import sys
 log = logging.getLogger(__name__)
 
 
+# tui.mouse = "clicks": the terminal is asked for clicks and the wheel (1000, with drags:
+# 1002) but not for every move of the mouse (1003, Textual's any-event tracking) — a
+# tester's urxvt and xterm scrolled and did things of their own as the mouse went over
+# fedtail (100, 0.25), which nothing here could reproduce; this way the moves don't come.
+CLICKS_ONLY = "\x1b[?1003l\x1b[?1002h"
+
+
+def mouse_mode(cfg):
+    """tui.mouse: "all", "clicks" or "off"."""
+    mode = ((cfg or {}).get("tui") or {}).get("mouse", "all")
+    return mode if mode in ("all", "clicks", "off") else "all"
+
+
+def clicks_only(driver_class):
+    """A Textual driver that asks the terminal for clicks and the wheel, not moves."""
+    class ClicksOnly(driver_class):
+        def _enable_mouse_support(self):
+            super()._enable_mouse_support()
+            if getattr(self, "_mouse", True):
+                self.write(CLICKS_ONLY)
+                self.flush()
+    ClicksOnly.__name__ = "ClicksOnly" + driver_class.__name__
+    return ClicksOnly
+
+
+def run_app(app, cfg):
+    """The app run with tui.mouse: the terminal's mouse as the profile wants it."""
+    mode = mouse_mode(cfg)
+    if mode == "clicks":
+        app.driver_class = clicks_only(app.driver_class)
+    log.info("tui: mouse %s", mode)
+    app.run(mouse=mode != "off")
+
+
 def run(core, instance, argv):
     from . import pictures
     # textual-image asks the terminal what it can show: only before Textual takes it
@@ -19,7 +53,7 @@ def run(core, instance, argv):
     from .app import FedtailApp
     app = FedtailApp(core, instance)
     try:
-        app.run()
+        run_app(app, core.cfg)
         code = app.return_code or 0
     finally:
         core.shutdown()

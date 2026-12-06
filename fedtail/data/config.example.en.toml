@@ -2851,6 +2851,12 @@ lanes_width = 26
 # in their own colours; "fill" — the whole post in the theme's cursor colour, its words bold.
 cursor = "bar"
 
+# The mouse in the terminal (and in tv): "all" — clicks, the wheel and its moves (a post
+# lit under it); "clicks" — clicks and the wheel only, its moves not asked of the terminal
+# (where moving the mouse scrolls or does things of its own: some urxvt and xterm setups);
+# "off" — the mouse is the terminal's own: its selection of text, no clicks in fedtail.
+mouse = "all"
+
 # Over a reply — a line "↳ @who: the start of what it answers". false — without it.
 show_context = true
 

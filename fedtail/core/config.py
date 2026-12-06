@@ -410,6 +410,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "sound": "bell",
         "lanes_width": 26,
         "cursor": "bar",  # the post under the cursor: "bar" at its side, "fill" (whole)
+        "mouse": "all",   # what the terminal tells of the mouse: "all", "clicks", "off"
         "show_context": True,
         "pictures": "auto",
         "picture_rows": 8,
@@ -543,6 +544,7 @@ CHOICES = {
     ("tui", "pictures"): {"auto", "blocks", "key", "off", "inline"},  # inline: before 0.19
     ("tui", "viewer"): {"auto", "app"},
     ("tui", "cursor"): {"bar", "fill"},
+    ("tui", "mouse"): {"all", "clicks", "off"},
     ("ui", "video_via"): {"auto", "server", "disk"},
     ("ui", "corners"): {"theme", "square"},
     ("ui", "settings_edit"): {"double_click", "direct"},
@@ -777,8 +779,8 @@ FILE_LAYOUT = (
                              "leak_samples object_census tracemalloc memory_map report_repo "
                              "issue_repo raw_json")),
     ("cli", _keys("cli", "enabled color max_lines tail_lanes")),
-    ("tui", _keys("tui", "theme sound lanes_width cursor show_context pictures picture_rows viewer "
-                         "video keys")),
+    ("tui", _keys("tui", "theme sound lanes_width cursor mouse show_context pictures "
+                         "picture_rows viewer video keys")),
     ("tv", _keys("tv", "theme beside")),
     ("web", _keys("web", "host port open_browser login_days keys")),
     ("phone", _keys("phone", "overview layout to_new hold_text free_memory lane_strip push "

@@ -7,6 +7,11 @@
 
 ## What's next
 
+- **The terminal's mouse can be told off its moves** (the terminal and tv:
+  `tui.mouse`). In a tester's urxvt and xterm moving the mouse over fedtail scrolled the
+  text and did things of its own. `"clicks"` asks the terminal for clicks and the wheel
+  only, `"off"` leaves the mouse to the terminal (its own selection of text); `"all"`,
+  as before, is the default.
 - **A thread opened again is opened anew** (the windows). Opened a fifth time while its
   tab was still open, a thread showed the lights and the "you came from here" of the
   first opening and nothing that came since: its tab was only brought forward. Now it is

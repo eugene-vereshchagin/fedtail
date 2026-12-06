@@ -10,13 +10,13 @@ log = logging.getLogger(__name__)
 
 
 def run(core, instance, argv):
-    from ..tui import pictures, relaunch
+    from ..tui import pictures, relaunch, run_app
     pictures.prepare(pictures.mode(core.cfg))
     log.info("pictures in the lane: %s", pictures.how(pictures.mode(core.cfg)))
     from .app import TvApp
     app = TvApp(core, instance)
     try:
-        app.run()
+        run_app(app, core.cfg)
         code = app.return_code or 0
     finally:
         core.shutdown()

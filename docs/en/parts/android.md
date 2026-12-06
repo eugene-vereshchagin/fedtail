@@ -66,6 +66,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | A Qt window | · | not a phone thing |
 | Commands in a terminal | · | not a phone thing |
 | A terminal interface (Textual) | · | not a phone thing |
+| The mouse in the terminal: all of it, clicks only, or none | · | not a phone thing |
 | The terminal in Turbo Vision's clothes | · | not a phone thing |
 | Web on localhost | · | not a phone thing |
 | The terminal — everything the windows have | · | not a phone thing |
