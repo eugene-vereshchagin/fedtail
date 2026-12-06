@@ -96,6 +96,10 @@ def world():
         w.act(f"act{i}", kind, who, router if kind != "follow" else None, minute=i)
     w.lists = {"L1": {"title": "Новости", "exclusive": True, "members": {NEWS["id"]}},
                "L2": {"title": "Мемасики", "exclusive": True, "members": set()}}
+    # the cat is read by many: a list long enough to scroll (the phone's test that a
+    # list comes back where it was left, under a profile opened from it — 103)
+    w.followers_of[KOT["id"]] = [acct(f"R{i}", f"reader{i}@readers.example")
+                                 for i in range(40)]
     del router
     _recent(w)
     return w

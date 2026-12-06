@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -268,7 +267,7 @@ fun PagePlace(model: AppModel, p: Place.Page, snack: SnackbarHostState, openBrow
             if (b.act.size == 3 && b.act[0] == "post" && b.act[1] == "thread") model.openThread(b.act[2])
             else model.pageAct(b, formJson())
         }
-        LazyColumn(mod, state = rememberLazyListState(),
+        LazyColumn(mod, state = model.scrollOf(p),  // kept under a profile opened from it
             contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (view.hint.isNotBlank()) item {
                 Text(view.hint, style = MaterialTheme.typography.bodySmall,
@@ -521,7 +520,7 @@ fun ProfilePlace(model: AppModel, p: Place.Profile, snack: SnackbarHostState, op
             return@PlaceScaffold
         }
         val a = view.account
-        LazyColumn(mod, contentPadding = PaddingValues(bottom = 96.dp),
+        LazyColumn(mod, state = model.scrollOf(p), contentPadding = PaddingValues(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 Column {

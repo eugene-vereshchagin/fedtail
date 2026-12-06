@@ -324,6 +324,8 @@ class FakeApi:
         return [a for a in self.w.accounts() if a["id"] in self.w.following], None
 
     def followers(self, acc_id, max_id=None, limit=40):
+        if acc_id in self.w.followers_of:  # someone's readers (a long list to scroll)
+            return list(self.w.followers_of[acc_id]), None
         if self.w.followers_list is not None:  # a list of its own (core/derived.py tests)
             return list(self.w.followers_list), None
         return list(self.w.accounts())[:2], None
@@ -826,6 +828,7 @@ class World:
         self.held, self.answered = [], []  # notification requests; answers to them
         self.me = ME
         self.followers_list = None   # [account] my followers, when a test sets them
+        self.followers_of = {}       # account id → [account]: someone else's followers
         self.followers_count = None  # …and what the server says their count is
         self.remote = {}  # uri -> status my server hasn't got yet (search resolves it)
         self.languages = []  # the language of each post, "" — none given

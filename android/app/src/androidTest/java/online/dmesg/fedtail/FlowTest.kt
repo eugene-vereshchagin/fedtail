@@ -35,6 +35,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -745,5 +746,26 @@ class FlowTest {
         // it stays, or takes the answered row's place: no more than a row's way
         assertTrue("the lane jumped: $under $was → ${now!!.first}",
             kotlin.math.abs(now.first - was) <= was - at + 4f)
+    }
+
+    @Test
+    fun aListComesBackWhereItWasLeft() {
+        // someone's followers, one opened, back: the list stood at its top again (103)
+        launch()
+        overview()
+        scenario!!.onActivity {
+            ViewModelProvider(it)[AppModel::class.java].openPage("people", "K", "followers")
+        }
+        waitText("reader0@", 60_000)
+        val far = hasText("reader30@", substring = true)
+        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(far)
+        compose.waitForIdle()
+        compose.onAllNodes(far).onFirst().performClick()
+        waitText("Posts and replies", 30_000)          // their profile
+        back()
+        waitText("reader30@", 30_000)                  // where it was left…
+        assertTrue("the list went back to its top",    // …not at its start
+            compose.onAllNodes(hasText("reader0@", substring = true)).fetchSemanticsNodes()
+                .none { it.boundsInRoot.top > 0f })
     }
 }

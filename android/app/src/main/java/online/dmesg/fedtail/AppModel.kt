@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.LocaleList
 import android.webkit.MimeTypeMap
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -324,8 +325,21 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** Said under the opossum while starting: the server not answering, tried again. */
     var startingNote by mutableStateOf("")
 
-    var places by mutableStateOf(listOf<Place>())
+    private var stack by mutableStateOf(listOf<Place>())
+    var places: List<Place>
+        get() = stack
+        set(v) {
+            stack = v
+            scrolls.keys.retainAll(v.toSet())  // a place gone: where it stood goes too
+        }
     val place: Place? get() = places.lastOrNull()
+
+    /** Where each place in the stack stands scrolled, kept here rather than in the
+     *  screen: a place under another isn't drawn, and its own state went with it — back
+     *  from a profile opened from someone's followers, the list stood at its top again
+     *  (a tester, 103). Kept while the place is in the stack. */
+    private val scrolls = mutableMapOf<Place, LazyListState>()
+    fun scrollOf(p: Place): LazyListState = scrolls.getOrPut(p) { LazyListState() }
 
     var threadPosts by mutableStateOf(listOf<PostItem>())
     // the windows' head over a thread: {title, info ("12 answers · #k7q"), via, subscribed,
