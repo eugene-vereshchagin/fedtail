@@ -1876,9 +1876,24 @@ class MainWindow(Gtk.ApplicationWindow):
         """A thread in a tab of its own; post: a Post, a Share or a post id; at: where it
         stands once drawn (common/links.py THREAD_AT) — the post or its first unread."""
         root = real(post).id if not isinstance(post, str) else post
-        page = self.threads.get(root)
-        if page is not None:
-            self.tabs.set_current_page(self.tabs.page_num(page))
+        # its tab, opened from this post or from another of the thread (as Qt finds it)
+        key = root if root in self.threads else next(
+            (k for k, p in self.threads.items()
+             if any(x.id == root for x in getattr(p, "posts", ()))), None)
+        if key is not None:
+            page = self.threads[key]
+            from ..common import postkeys
+            if not postkeys.reopens_anew(self.cfg):  # threads.reopen_anew off: as left
+                self.tabs.set_current_page(self.tabs.page_num(page))
+                return
+            # opened anew in its place: read again, lit what is new now, standing on
+            # this post (04.12: the lights and "you came from here" of the first time)
+            place = self.tabs.page_num(page)
+            self.close_thread(key)
+            self.open_thread(root, at)
+            page = self.threads.get(root)
+            if page is not None and place >= 0:
+                self.tabs.reorder_child(page, place)
             return
         page, box, title = self._new_tab(_("thread_loading"),
                                          lambda: self.close_thread(root))

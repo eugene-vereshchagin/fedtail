@@ -7,6 +7,12 @@
 
 ## What's next
 
+- **A thread opened again is opened anew** (the windows). Opened a fifth time while its
+  tab was still open, a thread showed the lights and the "you came from here" of the
+  first opening and nothing that came since: its tab was only brought forward. Now it is
+  read again from the server, lights what is new now and stands on the post it is opened
+  from (`threads.reopen_anew`, on; off — as before). In GTK a thread opened from another
+  of its comments no longer gets a second tab.
 - **"Who liked" and "who boosted" show the people again** (the windows). The tab said
   "shown: 6" over an empty page: the rows went into a part of the page that was empty
   when first laid out and was never laid out again. The same for suggestions and the

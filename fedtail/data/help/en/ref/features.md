@@ -252,6 +252,7 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 | "To the next new one" in a thread | has | 0.23.4 | `threads.next_new` | own | Point, Juick (not fediverse clients) |
 | Following the replies to all of someone's posts | has | 0.22.0 | `people.watch_replies` | own (their posts and their threads' `/context`) | only in fedtail |
 | A thread's new comments stay lit while it is open | has | 0.24.0 | `threads.highlight_new` | own | Point, Juick (not fediverse clients) |
+| A thread opened again is opened anew | has | next | `threads.reopen_anew` | own | — |
 
 <details><summary>In detail</summary>
 
@@ -288,6 +289,8 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 **Following the replies to all of someone's posts.** A rare one: seeing who answers some account — a bot of yours, say. With `people.watch_replies = true` a profile has "Follow replies to all their posts": their latest 10 posts' threads followed at once, each new one's as soon as a round brings it (their posts are asked every round). The replies go to the lanes of followed threads — Comments, Subscriptions. Off by default — not even the button.
 
 **A thread's new comments stay lit while it is open.** The comments that were new when a thread opened keep a tinted background until the thread is closed — though on screen they count as read at once and lose their mark of the new. Those that come while it is open are lit too. The colour is the theme's colour of the new. `false` — only the usual mark of the new.
+
+**A thread opened again is opened anew.** A thread opened again while its tab is still open (from a card, a notification, a link) is opened anew in the same tab: read again from the server, lit what is new now — not what was new the first time —, standing on the post it is opened from now (or its first unread, as `threads.open_at` says), "you came from here" over it. The tab is found whichever post of the thread opened it. `false` — the tab is only brought forward, as it was left. The terminal, the web page and the phone have no tabs — a thread is opened anew there anyway.
 
 </details>
 
@@ -978,6 +981,7 @@ fedtail is a Qt window (KDE, Windows), a GTK window (GNOME), a terminal, a web p
 |---|---|---|---|---|---|---|
 | Keys of your own ([keys]) | ✓ | ✓ | ◐ | ◐ | · | `[keys]` in the config: the Qt and GTK windows take all twenty actions. The terminal and the web page take the posts' keys from it (next/previous, reply, like, boost, bookmark, the thread; the terminal — a thread's comment keys too): a terminal and a browser keep Ctrl+N, Ctrl+W, F5 for themselves. Instead their own keys are set by name: any of the terminal's (`tui.keys`), the page's seven (`web.keys`: new, profile, all_read, refresh, quote, search, command); `fedtail --keys` lists the names. Android: The phone has no keyboard. |
 | Pinned tabs | ✓ | ✓ | · | · | · | ui.pin_tabs: right-click a thread's or a profile's tab. The terminal, the web page and the phone have no such tabs — a thread and a profile open over the lane and go with "back". Android: No tabs: screens stack, "back" is the one before. |
+| A thread opened again while its tab is open | ✓ | ✓ | · | · | · | threads.reopen_anew: in the Qt and GTK windows a thread opened again is opened anew in the same tab — read again, lit what is new now, standing on the post it is opened from. The terminal, the web page and the phone have no tabs: a thread is opened anew every time anyway. Android: No tabs: a thread is a screen, opened anew every time. |
 | The tray icon | ✓ | ✓ | · | · | · | A terminal and a browser tab have no tray. The unread number the windows put on the icon the web page writes into the tab's title ("(3) Home") and on the installed page's icon; the phone has it on the app's icon; the terminal shows it nowhere. Android: a phone has no tray |
 | The curtain (Esc closes the lanes) | ✓ | ✓ | · | · | · | In the terminal and on the web page Esc steps back; there is nothing to close. The curtain is there at start (`window.start_lane = "none"`), Enter opens the last lane. Android: a phone has no Esc |
 | Lanes in columns | ✓ | ✓ | · | ✓ | ✓ | The terminal — one lane at a time. The web page — columns by ❯, as the windows' (at a phone's width, one lane); the phone — on a tablet (the overview, a lane, a thread side by side). |

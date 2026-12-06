@@ -1970,10 +1970,14 @@ class MainWindow(QMainWindow):
         post = self.ctx.view.by_id(sid)
         if post:
             sid = post.id  # a boost's id: the post inside
+        from ..common import postkeys
         for w in self.extra_tabs():
             if isinstance(w, ThreadWidget) and sid in w.statuses:
                 self._front(w)
-                w.focus_on(self.ctx.view.thread_focus(sid, w.items, at))
+                if postkeys.reopens_anew(self.cfg):  # threads.reopen_anew
+                    w.reopen(sid, at)
+                else:
+                    w.focus_on(self.ctx.view.thread_focus(sid, w.items, at))
                 return
         self._add_tab(ThreadWidget(self, sid, at), _("thread_loading"))
 

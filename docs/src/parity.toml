@@ -169,6 +169,20 @@ android_note.ru = "Вкладок нет: экраны идут стопкой, 
 android_note.en = "No tabs: screens stack, \"back\" is the one before."
 keys = ["tab_pin", "tab_unpin", "tab_pinned", "tab_unpinned", "tab_pinned_stays"]
 
+[[capability]]
+id = "thread-reopen"
+area = "window"
+tui = "na"
+web = "na"
+android = "na"
+name.ru = "Тред, открытый снова, пока открыта его вкладка"
+name.en = "A thread opened again while its tab is open"
+note.ru = "threads.reopen_anew: в окнах Qt и GTK тред, открытый снова, открывается заново в той же вкладке — перечитан, подсвечено новое на сейчас, стоит на посте, с которого открыт. В терминале, вебе и на телефоне вкладок нет: тред и так всякий раз открывается заново."
+note.en = "threads.reopen_anew: in the Qt and GTK windows a thread opened again is opened anew in the same tab — read again, lit what is new now, standing on the post it is opened from. The terminal, the web page and the phone have no tabs: a thread is opened anew every time anyway."
+android_note.ru = "Вкладок нет: тред — экран, открывается заново всякий раз."
+android_note.en = "No tabs: a thread is a screen, opened anew every time."
+keys = []
+
 [[wording]]
 in = ["tui", "web"]
 why.ru = "«Архив темы (*.zip)» — имя фильтра в диалоге файла окон Qt и GTK. У терминала этих пунктов нет (theme-files), а веб-страница выбирает файл средствами браузера: фильтр там — список расширений, без слов."

@@ -746,6 +746,7 @@ class ThreadWidget(QWidget):
                                                 tip=_("thread_next_new_tip")))
         self.next_btn.hide()
         self._went = None  # the post the last press went to
+        self._reopened = None  # (sid, at): opened again, where to stand once read anew
         self.header.add(_button("", self.reload, icon="refresh", tip=_("refresh")))
         lay.addWidget(self.header)
         self.view = FeedView(win.ctx)
@@ -859,6 +860,18 @@ class ThreadWidget(QWidget):
             _("unsubbed" if on else "subbed"), 6000),
             fail=lambda e: (self.win.error(e), self.update_sub_button()))
 
+    def reopen(self, sid, at="post"):
+        """Opened again while its tab is open (threads.reopen_anew): as if opened
+        now — the lights are what is new now, not what was new the first time; it
+        stands on `sid` (or its first unread, `at`) at once, and again once read anew
+        from the server if that moved it (a comment come meanwhile)."""
+        self.at = at
+        self.fresh = set()  # _loaded lights what is unread now
+        self._went = None
+        self._reopened = (sid, at)
+        self.focus_on(self.core.thread_focus(sid, self.items, at))
+        self.reload()
+
     def focus_on(self, sid):
         self.focus_id = sid
         for key in self.view.keys():  # built or not (a big thread is windowed)
@@ -901,6 +914,12 @@ class ThreadWidget(QWidget):
             self.view.unfold_for(self.focus_id)  # (but not over the post it opens at)
         else:
             self.view.set_specs(specs, keep_position=self.loaded)
+        if self._reopened is not None:  # opened again: where this opening stands
+            sid, at = self._reopened
+            self._reopened = None
+            stand = self.core.thread_focus(sid, items, at)
+            if stand != self.focus_id:
+                self.focus_on(stand)
         root = posts[0] if posts else None
         self.root, self.posts = root, posts
         dock = getattr(self.win, "dock", None)

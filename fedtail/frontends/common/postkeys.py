@@ -124,6 +124,15 @@ def lights_new(cfg):
     return bool((cfg.get("feed") or {}).get("highlight_new", True))
 
 
+def reopens_anew(cfg):
+    """threads.reopen_anew: a thread asked for again while its tab is open (the
+    windows) is opened anew — read again, lit what is new now, standing where this
+    opening says (a reader opened the same thread five times and five times saw the
+    lights and the "you came from here" of the first, 04.12). Off: the tab is only
+    brought forward, as it was left."""
+    return bool(((cfg or {}).get("feed") or {}).get("reopen_anew", True))
+
+
 REMEMBERED = 300  # threads; the oldest go
 
 

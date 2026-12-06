@@ -2449,6 +2449,54 @@ class QtSmokeTest(unittest.TestCase):
         tab._loaded(tab.items)
         self.assertEqual(lit(), set())
 
+    def test_a_thread_opened_again_is_opened_anew(self):
+        """04.12: a thread opened five times showed five times the lights and the "you
+        came from here" of the first opening, and nothing new. threads.reopen_anew: read
+        again, lit what is new now, standing on the post it is opened from now; off —
+        only brought forward."""
+        from fedtail.frontends.qt.feed import ThreadWidget
+        self.world.add(status("8200", BOB, minute=1, text="корень"), home=True)
+        for i in (1, 2):
+            self.world.add(status(f"820{i}", NEWS, "8200", "B", minute=1 + i,
+                                  text=f"ответ {i}"))
+        self.win.start()
+        self.pump(until=lambda: self.core.me is not None)
+        self.core.mark_read(["8200", "8201"])
+        threads = lambda: [w for w in (self.win.tabs.widget(i)  # noqa: E731
+                                       for i in range(self.win.tabs.count()))
+                           if isinstance(w, ThreadWidget)]
+        self.win.open_thread("8200")
+        self.pump(until=lambda: threads() and threads()[0].loaded, timeout=15)
+        tab = threads()[0]
+        lit = lambda: {s.entry.id for s in tab.view.model if s.extra.get("fresh")}  # noqa: E731
+        focus = lambda: {s.key for s in tab.view.model if s.focus}  # noqa: E731
+        self.assertEqual(lit(), {"8202"})
+        # read meanwhile; a new comment came; opened again from comment 8201
+        self.core.mark_read(["8202"])
+        self.world.add(status("8203", NEWS, "8200", "B", minute=9, text="ещё"))
+        self.win.open_thread("8201")
+        self.assertEqual(focus(), {"8201"})  # at once
+        self.pump(until=lambda: len(tab.items) == 4, timeout=15)
+        self.assertEqual(threads(), [tab])  # the same tab
+        self.assertEqual(lit(), {"8203"})  # what is new now, not 8202 read since
+        self.assertEqual(focus(), {"8201"})
+        self.assertIs(self.win.tabs.currentWidget(), tab)
+        # at = first_unread: it stands on the new one once read anew
+        self.world.add(status("8204", NEWS, "8200", "B", minute=10, text="и ещё"))
+        self.core.mark_read(["8203"])
+        self.win.open_thread("8200", at="first_unread")
+        self.pump(until=lambda: len(tab.items) == 5, timeout=15)
+        self.assertEqual(focus(), {"8204"})
+        self.assertEqual(lit(), {"8204"})
+        # off: only brought forward, as it was left
+        self.core.cfg["feed"]["reopen_anew"] = False
+        self.addCleanup(self.core.cfg["feed"].__setitem__, "reopen_anew", True)
+        self.world.add(status("8205", NEWS, "8200", "B", minute=11, text="и ещё раз"))
+        self.win.open_thread("8201")
+        self.pump(0.5)
+        self.assertEqual(len(tab.items), 5)  # not read again
+        self.assertEqual(lit(), {"8204"})
+
     def test_thread_keys(self):
         """] / [ the next / previous top comment, - folds the branch and shows it again
         (common/postkeys: one rule with GTK, the terminal and the page) — by key presses."""
