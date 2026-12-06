@@ -7,6 +7,9 @@
 
 ## What's next
 
+- **The phone: the relief frames the editor's field, not its count.** With
+  `appearance.relief` the frame of light and shade went round the field and the
+  "0 / 5000" under it as one box; now along the field alone.
 - **The phone: back from a profile, the list is where it was left.** Someone's
   followers (or any list of a place, a profile's posts), a person opened, Back — the
   list stood at its top again, and going through them one by one meant scrolling down
