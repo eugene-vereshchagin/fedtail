@@ -502,6 +502,16 @@ def keys_and_title(page, core):
             if not (folded < before and page.evaluate(shown) == before + 1):  # (+ the answer)
                 ERRORS.append(f"thread: folding a branch showed {before} → {folded} → "
                               f"{page.evaluate(shown)} cards")
+            # read since, the thread opened again: opened anew — the answer no longer lit
+            # (the lights of the first opening stayed, opening after opening: 04.12)
+            lit = "() => [...document.querySelectorAll('#side-body .post.fresh')]" \
+                  ".some(c => c.innerText.includes('ещё один ответ'))"
+            if not page.evaluate(lit):
+                ERRORS.append("thread: an answer come while it is open is not lit")
+            core.mark_read([new_id])
+            page.evaluate("async () => { await openThread('001'); }")
+            if page.evaluate(lit):
+                ERRORS.append("thread: opened again, it kept the lights of the first opening")
         except Exception as e:  # noqa: BLE001 — said as a problem of the walk
             ERRORS.append(f"thread: no branch to fold on the page ({type(e).__name__})")
         page.evaluate("() => closeSide()")

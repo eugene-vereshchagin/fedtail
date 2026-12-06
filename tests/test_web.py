@@ -606,6 +606,9 @@ class WebTest(TmpDir):
         self.assertIn('card.classList.add("fresh")', js)
         self.assertIn("state.thread.fresh", js)
         self.assertIn(".post.fresh", web.static_text("app.css"))
+        # kept through a redraw only: opened again, it is opened anew (04.12)
+        self.assertIn("const redrawn = (again || grown) && state.thread", js)
+        self.assertIn("const fresh = redrawn && state.thread.fresh || new Set()", js)
 
     def test_the_tab_says_the_unread_number(self):
         """The windows put the unread number on the tray and the taskbar icon; the page

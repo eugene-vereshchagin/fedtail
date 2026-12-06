@@ -7,6 +7,10 @@
 
 ## What's next
 
+- **The phone: back from a profile, the list is where it was left.** Someone's
+  followers (or any list of a place, a profile's posts), a person opened, Back — the
+  list stood at its top again, and going through them one by one meant scrolling down
+  each time.
 - **The terminal's mouse can be told off its moves** (the terminal and tv:
   `tui.mouse`). In a tester's urxvt and xterm moving the mouse over fedtail scrolled the
   text and did things of its own. `"clicks"` asks the terminal for clicks and the wheel
@@ -17,7 +21,9 @@
   first opening and nothing that came since: its tab was only brought forward. Now it is
   read again from the server, lights what is new now and stands on the post it is opened
   from (`threads.reopen_anew`, on; off — as before). In GTK a thread opened from another
-  of its comments no longer gets a second tab.
+  of its comments no longer gets a second tab. The web page, which has no tabs, kept the
+  lights of the first opening as well when the same thread was opened again; now it
+  opens it anew too.
 - **"Who liked" and "who boosted" show the people again** (the windows). The tab said
   "shown: 6" over an empty page: the rows went into a part of the page that was empty
   when first laid out and was never laid out again. The same for suggestions and the

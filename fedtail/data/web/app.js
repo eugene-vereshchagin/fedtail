@@ -2237,15 +2237,19 @@ function watchThreadProgress(id, token, show) {
 // grown: the thread on screen got an answer from elsewhere — drawn again where the reader
 // stands, the branches they folded still folded (it went back to "loading…", jumped to
 // the post it opened at and unfolded everything, every time someone answered).
-async function openThread(id, at, show, grown) {
+// again: the open thread drawn again (grown, my answer sent, subscribed) — not opened anew
+async function openThread(id, at, show, grown, again) {
   const keep = grown && state.thread && state.thread.id === id ? {
     top: $("#side-body").scrollTop,
     folded: [...$("#side-body").querySelectorAll(".post.folded")].map((c) => c.dataset.id),
     was: [...$("#side-body").childNodes],
   } : null;
   // the comments new as it opened (threads.highlight_new): lit while this thread is the
-  // one open — through its redraws, whatever was read since
-  const fresh = state.thread && state.thread.id === id && state.thread.fresh || new Set();
+  // one open — through its redraws, whatever was read since. Opened again it is opened
+  // anew, lit what is new now (the windows' threads.reopen_anew: the lights of the first
+  // opening stayed, 04.12)
+  const redrawn = (again || grown) && state.thread && state.thread.id === id;
+  const fresh = redrawn && state.thread.fresh || new Set();
   const token = showSide(w("web_thread"));
   state.thread = { token, id, at, fresh };  // drawn again when my answer in it is sent
   // "loading…" with the opossum swinging beside it, as the windows have it
@@ -2354,7 +2358,7 @@ function threadHead(h, openedFrom) {
     try {
       const r = await api("/api/thread_act", { action: h.subscribed ? "unsub" : "sub", id: h.sid });
       toast(r.message);
-      openThread(openedFrom);
+      openThread(openedFrom, state.thread && state.thread.at, undefined, false, true);
     } catch (e) { toast(e.message); sub.disabled = false; }
   };
   row.append(sub);
@@ -3327,7 +3331,7 @@ async function send(e, extra) {
     // the thread open beside: drawn again with my answer (or my edit) in it — it showed
     // only after opening the thread anew (29.10)
     const th = state.thread;
-    if (th && state.side === th.token) openThread(th.id, th.at, r.id || undefined);
+    if (th && state.side === th.token) openThread(th.id, th.at, r.id || undefined, false, true);
   } catch (err) { toast(err.message); }
   finally { state.busy = false; $("#send").disabled = false; }
 }
@@ -3909,7 +3913,7 @@ async function follow() {
         const first = state.threadSeq === undefined;
         state.threadSeq = r.t;
         const th = state.thread;
-        if (!first && th && state.side === th.token) openThread(th.id, th.at, undefined, true);
+        if (!first && th && state.side === th.token) openThread(th.id, th.at, undefined, true, true);
       }
       for (const snd of r.sounds || []) playSound(snd);
       for (const note of r.notes || []) showNote(note);
