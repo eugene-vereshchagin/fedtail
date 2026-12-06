@@ -5,14 +5,16 @@ of `.github/workflows/ci.yml`, `site.yml` and `vendor.yml` is in these tables, i
 
 ## `ci.yml`: on every push
 
+Work goes to the `dev` branch; `main` holds what was released and gets `dev` merged in for a release.
 A push to `main` runs all of it: about an hour with the builds, so push in batches, not after every small change.
+A push to `dev` runs the checks and the tests, without the builds.
 A commit with `[skip ci]` in its message runs nothing.
 
 | job | when | what it does |
 |---|---|---|
 | `lint` | every push and PR | `ruff check .` (line length 100) |
 | `types` | every push and PR | `mypy` over `fedtail/model`, `fedtail/core` and `fedtail/protocols` (pyproject's `[tool.mypy]`), lenient: a function without annotations is looked into, none has to be annotated; warnings only, it never holds a release. Clean since 24.11 — keep it so: `~/.cache/fedtail/devenv/bin/python3 -m mypy` before a commit that touches the core |
-| `security` | every push and PR | the sync code faces the internet: `bandit` and ruff's bandit rules over `fedtail/core/sync`; the client against the real server (a checkout of fedtail-syncserver's main, whose version must be fedtail's), on Python 3.11 and 3.13 — the server's own tests run in its repository |
+| `security` | every push and PR | the sync code faces the internet: `bandit` and ruff's bandit rules over `fedtail/core/sync`; the client against the real server (a checkout of fedtail-syncserver's branch of the same name — `dev` with `dev` — or else its main; its version must be fedtail's), on Python 3.11 and 3.13 — the server's own tests run in its repository |
 | `audit` | every push and PR | known vulnerabilities in what fedtail runs on (`pip-audit`): warnings only, a new CVE upstream never holds a release |
 | `test` | every push and PR | all the tests on Python 3.11, 3.12 and 3.13 with Qt from pip, offscreen; then fedtail installed as a package and started |
 | `web-check` | every push and PR | the web page in Chromium (Playwright): `tools/web_check.py` — every lane, the ≡ and ⋯ menus, the editor, a thread, the viewer, a phone's width, holding the opening card, a column's reading; its screenshots kept when it fails; `release` waits for it |
@@ -38,7 +40,7 @@ A commit with `[skip ci]` in its message runs nothing.
 | `apt` | after `release` published one | the release's `.deb` into the apt repository: the `apt` branch (GitHub Pages serves it), its indexes made anew and signed with the repository's key (secret `APT_GPG_KEY`, an armored private key without a passphrase; `packaging/apt_repo.py`); without the key — a warning, nothing published; by hand for a release already out — `apt.yml` (Actions → apt → Run workflow, the version) |
 | `site` | after `release` published one (and after `apt`) | `site.yml` for the new version: the site rebuilt and waited for until it shows that release (below) |
 
-`android.yml` builds the phone's dev APK (its own id, `online.dmesg.fedtail.dev`, the dev key) on a push to `main`
+`android.yml` builds the phone's dev APK (its own id, `online.dmesg.fedtail.dev`, the dev key) on a push to `main` or `dev`
 touching `android/` or the core, starts it on an emulator — screenshots and the UI tests (`android/app/src/androidTest`),
 pushed to the `android-shots` branch — and attaches the APK to the run (android/README.md). With the release key in
 the secrets it also builds the same commit signed with it, `online.dmesg.fedtail`
@@ -70,11 +72,11 @@ checksum checked, listed in `fedtail/_vendor/VENDORED.toml`; a copy in the syste
 
 ## Making a release
 
-1. The `## What's next` section of `CHANGELOG.md` has everything user-visible since the last release.
-2. In one commit: `fedtail/__init__.py` says `X.Y.Z`, the CHANGELOG heading becomes `## X.Y.Z — <date>`,
+1. On `dev` (both repositories, fedtail-syncserver too): the `## What's next` section of `CHANGELOG.md` has everything user-visible since the last release.
+2. In one commit on `dev`: `fedtail/__init__.py` says `X.Y.Z`, the CHANGELOG heading becomes `## X.Y.Z — <date>`,
    the features that came in it have `since = "X.Y.Z"` instead of `"next"` in `docs/src/features/`, `python3 tools/docs_build.py`,
    `python3 tools/stats.py` (the READMEs' numbers counted anew, `docs/src/tokens.json` with them).
-3. Push. When CI is green, the `release` job tags and publishes; the site follows.
-4. Right after: bump to `X.Y.Z+1.dev0` with a new `## What's next` section — no number in it: which one comes next is decided at the release.
+3. `dev` merged into `main` (a fast-forward), in both repositories; the server pushed first, then fedtail. When CI is green, the `release` job tags and publishes; the site follows.
+4. Right after, on `dev`, in both: bump to `X.Y.Z+1.dev0` with a new `## What's next` section — no number in it: which one comes next is decided at the release.
 
 Releases are made only on the author's word.

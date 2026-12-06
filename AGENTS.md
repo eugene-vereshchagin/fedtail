@@ -74,6 +74,8 @@ Debian 13 packages: `python3-pyside6.qtwidgets python3-pyside6.qtdbus python3-re
   same files): change one, change the other in the same commit — `tests/test_dev_docs.py`
   compares their skeletons, and checks that `tools.md` lists every tool and `ci.md` every
   CI job. CHANGELOG.md is English only.
+* Branches: work goes to `dev` (in fedtail-syncserver too, the same name); `main` is what
+  was released, `dev` is merged into it (fast-forward) for a release (docs/en/dev/ci.md).
 * Versions: releases are tags `vX.Y.Z`; in the tagged commit `fedtail/__init__.py`
   says `X.Y.Z` and CHANGELOG has `## X.Y.Z — <date>`. Right after, bump to the next
   `X.Y.Z+1.dev0` with a section `## What's next` — no number there: whether the next is a

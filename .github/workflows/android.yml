@@ -8,7 +8,7 @@ name: Android
 # without the dev tools (fedtail-android-update-N). A release's APK is ci.yml's.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     paths:
       - "android/**"
       - "fedtail/**"

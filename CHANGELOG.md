@@ -5,6 +5,8 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
+## What's next
+
 ## 0.25.2 — 2026-12-03
 
 - **The phone: square corners and the relief too.** `appearance.corners = "square"` and

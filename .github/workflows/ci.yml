@@ -45,10 +45,24 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      # the server, a project of its own: its main, beside fedtail's code, one version
+      # the server, a project of its own, beside fedtail's code, one version: its branch
+      # of the same name (dev: the next version, in both), else its main
+      - name: The server's branch
+        id: server
+        shell: bash
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if git ls-remote --exit-code --heads \
+              https://github.com/eugene-vereshchagin/fedtail-syncserver "$BRANCH" >/dev/null; then
+            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v5
         with:
           repository: eugene-vereshchagin/fedtail-syncserver
+          ref: ${{ steps.server.outputs.ref }}
           path: fedtail-syncserver
       - run: python fedtail-syncserver/tools/same_version.py fedtail/__init__.py
       - run: pip install bandit ruff requests cryptography
