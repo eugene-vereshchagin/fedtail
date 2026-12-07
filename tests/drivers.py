@@ -986,6 +986,7 @@ class Tui(Driver):
             while len(self.app.screen_stack) > 1:
                 self.app.pop_screen()
             cmd = self.app.query_one("#cmd", Input)
+            cmd.display = True  # ui.command_line off: ":" would show it
             cmd.focus()
             cmd.value = line
             await self.pilot.press("enter")

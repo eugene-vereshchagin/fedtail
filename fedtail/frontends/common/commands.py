@@ -8,6 +8,12 @@ from ...model.text import reply_mentions, snippet
 from .actions import vis_word
 
 
+def line_always(cfg):
+    """Is the command line always on screen (ui.command_line)? Off — it comes when asked
+    (Ctrl+L; ":" in the terminal) and goes after Enter or Esc."""
+    return bool(cfg["ui"].get("command_line", False))
+
+
 class Failed(str):
     """A result that says it didn't work: the line stays for mending."""
 

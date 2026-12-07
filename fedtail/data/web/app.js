@@ -598,11 +598,6 @@ function renderActions(p, inThread) {
                                  () => window.open(p.url, "_blank", "noopener")); },
   };
   for (const word of p.buttons || []) if (draw[word]) draw[word]();
-  if (p.url && !(p.buttons || []).includes("open")) {  // the page's own: the post's address
-    const a = link("↗", p.url);
-    a.title = w("open_browser");
-    row.append(a);
-  }
   const more = btn("⋯", w("web_more"), false, null);
   more.onclick = (e) => { e.stopPropagation(); postMenu(p, more); };
   return row;

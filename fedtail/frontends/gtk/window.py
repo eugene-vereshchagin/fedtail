@@ -15,6 +15,7 @@ from ...model import only_private, real
 from ...version import NAME
 from .. import richtext
 from ..common import results, sidebar
+from ..common.commands import line_always
 from ..common.links import Links
 from . import login
 from .card import Card
@@ -386,7 +387,7 @@ class MainWindow(Gtk.ApplicationWindow):
         from .cmdline import CommandLine
         self.cmdline = CommandLine(self)
         (outer if self.split_mode else self.right).append(self.cmdline)
-        if not self.cfg["ui"]["command_line"] or \
+        if not line_always(self.cfg) or \
                 (self.split_mode and self.cfg["ui"].get("dock_commands", True)):
             self.cmdline.set_visible(False)  # off, or the input line takes the commands
         outer.append(bar)

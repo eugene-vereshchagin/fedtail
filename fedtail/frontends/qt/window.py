@@ -63,6 +63,7 @@ from .. import iconpack, themefile
 from ..common import results, sidebar
 
 # at the start, not at the first click on a lane: a cold disk read it in 460 ms (30.10)
+from ..common.commands import line_always
 from ..common.lanekeep import KeptLanes
 from ..common.links import Links
 from ..common.sound import Sounds
@@ -459,7 +460,7 @@ class MainWindow(QMainWindow):
         self.find_bar = FindBar(self)
         rv.addWidget(self.find_bar)
         self.cmdline = CommandBar(self)
-        self.cmdline.setVisible(self.cfg["ui"]["command_line"])
+        self.cmdline.setVisible(line_always(self.cfg))
         # "What's this?": longer hints on hover — for the session from the menu, or from
         # the start with ui.whats_this (no shortcut: F1 / Shift+F1 sit next to Esc)
         self.hints = HintMode(self, self.cfg["ui"].get("whats_this", False))

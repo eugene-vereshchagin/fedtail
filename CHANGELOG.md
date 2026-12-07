@@ -7,6 +7,13 @@
 
 ## What's next
 
+- **The terminal and tv honour `ui.command_line`** as the windows do. Off (the default)
+  the command line isn't drawn: `:` shows it, Enter runs the command and hides it, Esc
+  hides it — so the line at the bottom of the terminal and tv is gone unless asked for;
+  `ui.command_line = true` brings the always-there line back.
+- **A lane's `buttons` rule rules the page too.** The web page drew a "↗" link under
+  every post besides the buttons, so a lane whose rule left "open" out still had it; the
+  page now draws only the buttons, as the windows and the phone do.
 - **"Edit the picture…" where it can be seen** (the Qt and GTK windows). It was only inside the description, opened by a double click on the thumbnail that nothing pointed at; now a button by the attached picture, and both it and "Description…" in the thumbnail's right-click menu. `post.picture_edit_button = false` — no button, the double click as before.
 - **Pillow is required now** (every package and build). The picture editor, fitting a
   photo to the server's limits, WebP and AVIF in the GTK window and pictures in the

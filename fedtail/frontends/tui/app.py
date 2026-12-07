@@ -38,7 +38,7 @@ from ...model.text import html_to_text, snippet
 from ...version import NAME
 from ..common import sidebar, timed
 from ..common.cardtext import direct_mark, indent_of
-from ..common.commands import History
+from ..common.commands import History, line_always
 from ..common.lane import redraw_wait
 from ..common.strip import nearest_staying
 from ..richtext import openable
@@ -103,13 +103,30 @@ class CmdInput(Input):
         self.cursor_position = len(line)
 
 
-def _cmd_line():
+def _cmd_line(shown=True):
     """The command line. Focusing it must not select what "r" put there (Textual
-    selects on focus by default): what's typed goes after "#a3f ", not over it."""
+    selects on focus by default): what's typed goes after "#a3f ", not over it.
+    shown False (ui.command_line off): it is there but hidden until asked for."""
     try:
-        return CmdInput(placeholder=_("tui_cmd_hint"), id="cmd", select_on_focus=False)
+        line = CmdInput(placeholder=_("tui_cmd_hint"), id="cmd", select_on_focus=False)
     except TypeError:  # an older Textual, which doesn't select anyway
-        return CmdInput(placeholder=_("tui_cmd_hint"), id="cmd")
+        line = CmdInput(placeholder=_("tui_cmd_hint"), id="cmd")
+    line.display = shown
+    return line
+
+
+def _cmd_show(where):
+    """The line of this app or screen, shown and focused (":" / reply / new)."""
+    cmd = where.query_one("#cmd", Input)
+    cmd.display = True
+    cmd.focus()
+    return cmd
+
+
+def _cmd_hide(where, cmd):
+    """Done with the line (Enter, Esc): off the screen again unless ui.command_line."""
+    if not line_always(where.app.core.cfg):
+        cmd.display = False
 
 
 def render(shown):
@@ -583,10 +600,9 @@ class PostsMixin(Ui):
         if not st:
             return
         alias = self.app.core.short_ids([st]).get(real(st).id)
-        cmd = self.query_one("#cmd", Input)
+        cmd = _cmd_show(self)
         cmd.value = f"#{alias} " if alias else ""
         cmd.cursor_position = len(cmd.value)
-        cmd.focus()
 
     def action_open(self):
         st = self.current()
@@ -670,7 +686,7 @@ class ThreadScreen(Screen, PostsMixin):
     def compose(self) -> ComposeResult:
         yield Static(_("thread_loading"), id="title")
         yield PostList(id="posts")
-        yield _cmd_line()
+        yield _cmd_line(line_always(self.app.core.cfg))
         yield Footer()
 
     def on_mount(self):
@@ -854,7 +870,7 @@ class ThreadScreen(Screen, PostsMixin):
                        ok=lambda _r: (self.app.notify(_("subscribed")), self.load()))
 
     def action_command(self):
-        self.query_one("#cmd", Input).focus()
+        _cmd_show(self)
 
     def status_changed(self, st):
         self.load()
@@ -914,7 +930,7 @@ class ProfileScreen(Screen, PostsMixin):
         yield Static("", id="buttons")
         yield Static(_("tui_profile_posts"), id="posts-head")
         yield PostList(id="posts")
-        yield _cmd_line()
+        yield _cmd_line(line_always(self.app.core.cfg))
         yield Footer()
 
     def on_mount(self):
@@ -1182,7 +1198,7 @@ class ProfileScreen(Screen, PostsMixin):
                                    self.got_relation(rel)))
 
     def action_command(self):
-        self.query_one("#cmd", Input).focus()
+        _cmd_show(self)
 
     def status_changed(self, st):
         # ("s" pressed again before the answer: that one's posts aren't this kind's)
@@ -1337,7 +1353,7 @@ class FedtailApp(App, PostsMixin):
             with Vertical(id="main"):
                 yield Static("fedtail", id="title")
                 yield PostList(id="posts")
-        yield _cmd_line()
+        yield _cmd_line(line_always(self.core.cfg))
         yield Footer()
 
     def on_mount(self):
@@ -2324,6 +2340,7 @@ class FedtailApp(App, PostsMixin):
         line = field.value.strip()
         if not line:
             where.query_one("#posts", ListView).focus()
+            _cmd_hide(where, field)
             return
         fut, message = self.cmds.run(line)
         self.cmd_history.add(line)
@@ -2357,6 +2374,8 @@ class FedtailApp(App, PostsMixin):
             elif result is not None:  # a post went out
                 self.notify(message or _("sent"))
             where.query_one("#posts", ListView).focus()
+            if not field.value:
+                _cmd_hide(where, field)
 
         def fail(err):
             field.disabled = False
@@ -2414,11 +2433,10 @@ class FedtailApp(App, PostsMixin):
         self.notify(_("web_copied") + ": " + text)
 
     def put_in_command_line(self, text):
-        cmd = self._main("#cmd", Input) if self.screen is self.screen_stack[0] else \
-            self.screen.query_one("#cmd", Input)
+        main = self.screen is self.screen_stack[0]
+        cmd = _cmd_show(self.screen_stack[0] if main else self.screen)
         cmd.value = text
         cmd.cursor_position = len(text)
-        cmd.focus()
 
     def read_up_to(self, sid):
         """This post and everything older in the lane: read (⋯ → read up to here)."""
@@ -2807,12 +2825,10 @@ class FedtailApp(App, PostsMixin):
 
     # ---- actions -------------------------------------------------------------------
     def action_new(self):
-        cmd = self.query_one("#cmd", Input)
-        cmd.value = ""
-        cmd.focus()
+        _cmd_show(self).value = ""
 
     def action_command(self):
-        self.query_one("#cmd", Input).focus()
+        _cmd_show(self)
 
     def action_switch(self):
         if self.screen is not self.screen_stack[0]:  # a thread, a profile: Tab as usual
@@ -2904,6 +2920,7 @@ class FedtailApp(App, PostsMixin):
         cmd = self.query_one("#cmd", Input)
         if cmd.has_focus:
             self.query_one("#posts", ListView).focus()
+            _cmd_hide(self, cmd)
         elif getattr(self, "_found", None):  # Esc closes the find (find_close)
             self._found = None
             self.notify(_("find_close"), timeout=2)

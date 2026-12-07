@@ -495,7 +495,8 @@ class AnsweredRequestTest(Base):
             await pilot.pause(0.05)
             await pilot.press("a")
             await self.wait(pilot, lambda: len(posts.children) == 4, what="answered")
-            await pilot.pause(0.1)
+            await self.wait(pilot, lambda: posts.highlighted_child is not None,
+                            what="the cursor back on a row")
             self.assertEqual(posts.highlighted_child.key, rows[3])
 
 
@@ -683,6 +684,7 @@ class ActivityRequestsTest(Base):
             self.assertEqual(opened, [req.parts.people[0][1]] * 3)  # no post: the person
             # the real click on its "no" button
             no = req.parts.answers[0][1]
+            await pilot.pause(0.3)  # laid out (no command line under it now)
             await pilot.click(req.body, offset=(len(i18n._("ok_interaction")) + 4, 1))
             await self.wait(pilot, lambda: not w.requests, what="rejected by a click")
             self.assertTrue(no.startswith("fedtail:eventno/"))

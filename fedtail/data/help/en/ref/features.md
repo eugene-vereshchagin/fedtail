@@ -46,7 +46,11 @@ The main principles everything else grows from:
    the original.
 5. **Every behaviour is a config key.** The settings window is a face of the same
    `config.toml`: it shows its keys and writes back into it. The defaults are as the author
-   likes them; "like everyone else" is a flag away. New features come switchable.
+   likes them; "like everyone else" is a flag away. New features come switchable. Every visible
+   control — a button, a bar, a counter, a mark — can be hidden by a setting, whether or not
+   there is another way to what it does. Only the main menu never goes (≡ in the windows and
+   on the page, ⋮ on the phone, the menu key in the terminal, the menu bar in tv): it is the
+   way back to the settings.
 6. **Other servers get no token of yours.** Whatever fedtail takes straight from the author's
    server over ActivityPub goes anonymously: they see only your IP.
 7. **One core, many faces.** The Qt window, the GTK window, the terminal, the browser and the
@@ -650,7 +654,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 
 **A thread as a chain.** A line of nothing but `---` splits the text into posts: they go at once, each a reply to the one before, with the same visibility, CW and language; pictures and the poll go with the first. The character counter counts each part on its own. `post.chain = false` — `---` stays text.
 
-**A command line as on Point.** At the bottom of the window on `Ctrl+L` (`window.command_line = true` — always there): `#a3f` — open, `#a3f text` — reply, `S`/`U #a3f` — subscribe to a thread, `S`/`U @nick` — follow a person, `!` — boost, `~` — bookmark, `D` — delete your own, `@nick` — profile, `?` — help. Plain text without a command — a new post (`post.plain_posts = false` — commands only, no accidental posts).
+**A command line as on Point.** At the bottom of the window on `Ctrl+L` (`:` in the terminal and tv; it goes after Enter or Esc; `window.command_line = true` — always there): `#a3f` — open, `#a3f text` — reply, `S`/`U #a3f` — subscribe to a thread, `S`/`U @nick` — follow a person, `!` — boost, `~` — bookmark, `D` — delete your own, `@nick` — profile, `?` — help. Plain text without a command — a new post (`post.plain_posts = false` — commands only, no accidental posts).
 
 **Short post names the same on every device.** A name like `#kq3zt` is derived from the post's id, so the same post is called the same on the desktop, the laptop and the phone — read it out on one, open it on another. Five characters; when two known posts begin the same, their names are shown longer. Names fedtail gave earlier (three or four characters, by a counter) stay with their posts and still open them. A click on a post's name puts it into the command line when that's on (as on point.im), and without it opens the post's thread (`code_click = "auto"`; `"thread"`, `"line"` — always that).
 

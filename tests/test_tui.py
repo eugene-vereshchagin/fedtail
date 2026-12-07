@@ -255,6 +255,36 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             await pilot.press("escape")
             await pilot.press("q")
 
+    async def test_the_command_line_by_ui_command_line(self):
+        """ui.command_line off (the default): no line; ":" shows and focuses it, Esc hides
+        it, Enter on a command hides it too. On: it is always there."""
+        from textual.widgets import Input
+
+        from fedtail.frontends.tui.app import FedtailApp
+        for always in (False, True):
+            core, w = self.make()
+            core.cfg["ui"]["command_line"] = always
+            w.add(status("001", BOB, minute=1, text="open", vis="public"), home=True)
+            app = FedtailApp(core)
+            async with app.run_test(size=(120, 40)) as pilot:
+                core.poll_once()
+                await pilot.pause(0.3)
+                cmd = app.query_one("#cmd", Input)
+                self.assertEqual(cmd.display, always)
+                if always:
+                    await pilot.press("q")
+                    continue
+                await pilot.press("colon")
+                self.assertTrue(cmd.display)
+                self.assertTrue(cmd.has_focus)
+                await pilot.press("escape")
+                self.assertFalse(cmd.display)
+                await pilot.press("colon")
+                await pilot.press("enter")  # nothing typed: done
+                await pilot.pause(0.3)
+                self.assertFalse(cmd.display)
+                await pilot.press("q")
+
     async def test_private_thread_frames_none(self):
         """The thread screen marks a private message as the lanes do (a frame), and none
         in a thread of private messages only (model.only_private)."""

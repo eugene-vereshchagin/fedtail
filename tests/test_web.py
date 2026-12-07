@@ -1247,6 +1247,16 @@ class WebTest(TmpDir):
         self.assertTrue(hasattr(frontends.load("web"), "run"))
 
 
+class ActionsRowTest(unittest.TestCase):
+    def test_no_open_link_of_the_pages_own(self):
+        """The row under a post is common/actions.button_words alone, as the windows': a
+        lane's `buttons` rule that leaves "open" out leaves the plain ↗ link out too."""
+        js = web.static_text("app.js")
+        row = js[js.index("function renderActions"):js.index("function redraw")]
+        self.assertNotIn('link("↗"', row)
+        self.assertIn("for (const word of p.buttons || [])", row)
+
+
 class CssTest(unittest.TestCase):
     def test_card_lines_are_blocks(self):
         """The card's lines made of links (common/cardtext Bits: "in reply to…", the

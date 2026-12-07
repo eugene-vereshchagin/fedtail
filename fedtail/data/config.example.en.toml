@@ -1391,7 +1391,7 @@ number_keys = "alt"
 pin_tabs = false
 
 # A command line as on Point at the bottom of the window, always there. Off, Ctrl+L brings it
-# when it's needed.
+# when it's needed (":" in the terminal and tv), and it goes away after Enter or Esc.
 command_line = false
 
 # "What's this?" from the start: point the mouse at a button — a longer hint on what it

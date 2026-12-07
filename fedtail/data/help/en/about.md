@@ -15,7 +15,11 @@ The principles fedtail grows from, who wrote it and under which licence.
    the original.
 5. **Every behaviour is a config key.** The settings window is a face of the same
    `config.toml`: it shows its keys and writes back into it. The defaults are as the author
-   likes them; "like everyone else" is a flag away. New features come switchable.
+   likes them; "like everyone else" is a flag away. New features come switchable. Every visible
+   control — a button, a bar, a counter, a mark — can be hidden by a setting, whether or not
+   there is another way to what it does. Only the main menu never goes (≡ in the windows and
+   on the page, ⋮ on the phone, the menu key in the terminal, the menu bar in tv): it is the
+   way back to the settings.
 6. **Other servers get no token of yours.** Whatever fedtail takes straight from the author's
    server over ActivityPub goes anonymously: they see only your IP.
 7. **One core, many faces.** The Qt window, the GTK window, the terminal, the browser and the
