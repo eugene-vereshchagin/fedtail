@@ -185,6 +185,7 @@ class ComposeWindow(Gtk.Box):
         self.covers = {}            # path of a video or a sound -> its cover picture's path
         self._cover_labels = {}     # path -> the label saying which cover
         self._media_names = {}      # id(media item) -> the label naming its file
+        self._edit_btns = {}        # id(media item) -> its "Edit the picture…" button
         # edit: the post's attachments — [media id, description entry, focus, as they were]
         self.remote = []
         self.poll_box = self._build_poll()
@@ -1004,12 +1005,25 @@ class ComposeWindow(Gtk.Box):
             tip(aim, _("focus_tip"))
             aim.connect("clicked", lambda _b: self._focus_dialog(item))
             row.append(aim)
-        elif picture and self._can_edit(path):  # no focus point: the editor all the same
+        if picture and self._can_edit(path) and self._picture_edit_on():
+            # post.picture_edit_button: the editor where it can be seen
+            edit_btn = Gtk.Button(label="✎ " + _("img_edit"))
+            edit_btn.add_css_class("flat")
+            tip(edit_btn, _("img_edit_tip"))
+            edit_btn.connect("clicked", lambda _b: self.edit_picture(item))
+            self._edit_btns[id(item)] = edit_btn
+            row.append(edit_btn)
+        elif picture and not self.cfg["post"].get("focus_point", True) \
+                and self._can_edit(path):  # no focus point: the editor all the same
             pen = Gtk.Button(label="✎")
             pen.add_css_class("flat")
             tip(pen, _("img_edit_tip"))
             pen.connect("clicked", lambda _b: self._focus_dialog(item))
             row.append(pen)
+        right = Gtk.GestureClick.new()  # a right click on the row: description, editor
+        right.set_button(3)
+        right.connect("pressed", lambda _g, _n, x, y: self._row_menu(item, row, x, y))
+        row.add_controller(right)
         if path.lower().rsplit(".", 1)[-1] in COVERED:  # a video or a sound: a cover
             cover = Gtk.Button(label=_("media_cover"))
             cover.add_css_class("flat")
@@ -1045,6 +1059,65 @@ class ComposeWindow(Gtk.Box):
         buf.place_cursor(it)
         self.text.grab_focus()
 
+    def _picture_edit_on(self):
+        """post.picture_edit_button (and the editor itself): the button by the pictures."""
+        from ..common import imageedit
+        return imageedit.button_on(self.cfg)
+
+    def _row_menu(self, item, row, x=0, y=0):
+        """The right-click menu of an attached picture: its description, the editor."""
+        pop = Gtk.Popover()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+
+        def entry(label, call, tooltip=None):
+            b = Gtk.Button(label=label, halign=Gtk.Align.FILL)
+            b.add_css_class("flat")
+            if tooltip:
+                tip(b, tooltip)
+            b.connect("clicked", lambda _b: (pop.popdown(), call()))
+            box.append(b)
+            return b
+        entry(_("alt_title") + "…", lambda: self._focus_dialog(item))
+        if self._can_edit(item[0]):
+            self.row_edit_item = entry(_("img_edit"), lambda: self.edit_picture(item),
+                                       _("img_edit_tip"))
+        pop.set_child(box)
+        pop.set_parent(row)
+        rect = Gdk.Rectangle()
+        rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+        pop.set_pointing_to(rect)
+        pop.connect("closed", lambda p: GLib.idle_add(p.unparent))
+        self.row_menu = pop
+        pop.popup()
+        return pop
+
+    def edit_picture(self, item=None):
+        """The picture editor straight away, on `item` (else the first picture that can be
+        edited); done — the attachment is its edited copy."""
+        from pathlib import Path
+
+        from ..common import imageedit
+        from .imageedit import ImageEditDialog
+        if item is None:
+            item = next((m for m in self.media if self._can_edit(m[0])), None)
+        if item is None or not self._can_edit(item[0]):
+            return None
+        path = item[0]
+        folder = imageedit.edit_folder(self.cfg, self.view.paths.cache_dir, path)
+
+        def done(edit):
+            new = imageedit.apply(path, edit, folder)
+            if new == path:
+                return
+            item[0] = new
+            item[2] = None  # a crop moved the focus point
+            name = self._media_names.get(id(item))
+            if name is not None:
+                name.set_text("🖼 " + Path(new).name)
+            self._changed()
+        self.picture_editor = ImageEditDialog(self.get_root(), path, done)
+        return self.picture_editor
+
     def _can_edit(self, path):
         """Can "Edit the picture…" be offered for path (a still picture, Pillow)?"""
         from ..common import imageedit
@@ -1069,8 +1142,8 @@ class ComposeWindow(Gtk.Box):
             item[2] = focus
             self._changed()
         dlg = FocusDialog(self.get_root(), item[0], item[1].get_text(), item[2], done,
-                          edit_folder=self.view.paths.cache_dir / "edited"
-                          if imageedit.enabled(self.cfg) else None,
+                          edit_folder=imageedit.edit_folder(self.cfg, self.view.paths.cache_dir,
+                                                            item[0]),
                           with_focus=self.cfg["post"].get("focus_point", True))
         return dlg
 

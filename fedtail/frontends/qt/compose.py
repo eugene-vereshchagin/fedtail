@@ -349,6 +349,9 @@ class Compose(QDialog):
         self.media.setVisible(False)
         self.media.setToolTip(_("media_tip"))
         self.media.itemDoubleClicked.connect(self.edit_description)
+        self.media.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.media.customContextMenuRequested.connect(self._thumb_menu_at)
+        self.media.itemSelectionChanged.connect(self._media_or_poll)
         strip.addWidget(self.media, 1)
         theirs = QVBoxLayout()
         theirs.setSpacing(4)
@@ -369,6 +372,13 @@ class Compose(QDialog):
         self.sensitive_btn.setVisible(False)
         self.sensitive_btn.toggled.connect(lambda _on: self._changed())
         theirs.addWidget(self.sensitive_btn)
+        # post.picture_edit_button: the picture editor where it can be seen
+        self.edit_pic_btn = QPushButton(_("img_edit"))
+        self.edit_pic_btn.setObjectName("tool")
+        self.edit_pic_btn.setToolTip(_("img_edit_tip"))
+        self.edit_pic_btn.clicked.connect(lambda: self.edit_picture())
+        self.edit_pic_btn.setVisible(False)
+        theirs.addWidget(self.edit_pic_btn)
         pair = QHBoxLayout()
         pair.setSpacing(4)
         self.cover_btn = QPushButton(_("media_cover"))
@@ -883,11 +893,14 @@ class Compose(QDialog):
 
     def _media_or_poll(self):
         """A server takes pictures or a poll, not both: one closes the other's door."""
-        if not hasattr(self, "sensitive_btn"):
+        if not hasattr(self, "edit_pic_btn"):
             return  # still being built
         has_media = bool(self._media_list())
         self.poll_btn.setEnabled(not has_media and not self.edit)
         self.sensitive_btn.setVisible(has_media)
+        self.edit_pic_btn.setVisible(
+            self._picture_edit_on() and any(self._can_edit(self.media.item(i))
+                                            for i in range(self.media.count())))
         if getattr(self, "attach_btn", None) is not None:
             self.attach_btn.setEnabled(not self.poll_btn.isChecked() and not self.edit)
 
@@ -1121,18 +1134,77 @@ class Compose(QDialog):
             self.media.takeItem(self.media.row(it))
         self._changed()
 
+    def _picture_edit_on(self):
+        """post.picture_edit_button (and the editor itself): the button by the pictures."""
+        from ..common import imageedit
+        return imageedit.button_on(self.core.cfg)
+
+    def _edit_folder(self, it):
+        """Where the edited copy of the attachment `it` goes; None: it can't be edited."""
+        from ..common import imageedit
+        return imageedit.edit_folder(self.core.cfg, self.core.paths.cache_dir,
+                                     it.data(Qt.ItemDataRole.UserRole),
+                                     remote=bool(it.data(ROLE_REMOTE)))
+
+    def _can_edit(self, it):
+        return self._edit_folder(it) is not None
+
+    def _thumb_menu_at(self, pos):
+        it = self.media.itemAt(pos)
+        if it is not None:
+            self.media.setCurrentItem(it)
+            self._thumb_menu(it).exec(self.media.viewport().mapToGlobal(pos))
+
+    def _thumb_menu(self, it):
+        """The right-click menu of an attached picture: its description, the editor."""
+        menu = QMenu(self.media)
+        menu.addAction(_("alt_title") + "…").triggered.connect(
+            lambda: self.edit_description(it))
+        if self._can_edit(it):
+            act = menu.addAction(_("img_edit"))
+            act.setToolTip(_("img_edit_tip"))
+            act.triggered.connect(lambda: self.edit_picture(it))
+        return menu
+
+    def edit_picture(self, it=None):
+        """The picture editor straight away, on `it` — else the selected attachment, else
+        the first one that can be edited; done — the attachment is its edited copy."""
+        from ..common import imageedit
+        from .imageedit import ImageEditDialog
+        if it is None:
+            its = [self.media.item(i) for i in range(self.media.count())]
+            its = [x for x in its if self._can_edit(x)]
+            it = next((x for x in self.media.selectedItems() if x in its), None) \
+                or (its[0] if its else None)
+        if it is None or not self._can_edit(it):
+            return None
+        self.media.setCurrentItem(it)
+        path, folder = it.data(Qt.ItemDataRole.UserRole), self._edit_folder(it)
+        dlg = ImageEditDialog(self, path)
+
+        def done():
+            new = imageedit.apply(path, dlg.edit(), folder)
+            if new == path:
+                return
+            it.setData(Qt.ItemDataRole.UserRole, new)
+            it.setData(Qt.ItemDataRole.UserRole + 2, None)  # a crop moved the focus point
+            it.setIcon(QIcon(new))
+            self._label_item(it)
+            self._changed()
+        dlg.accepted.connect(done)
+        self.picture_editor = dlg
+        dlg.open()
+        return dlg
+
     def edit_description(self, it):
         """The picture's description and (post.focus_point) its focus point: a click on
         the picture puts the cross where the main thing is."""
-        from ..common import imageedit
         from .focus import FocusDialog
         dlg = FocusDialog(self, it.data(Qt.ItemDataRole.UserRole),
                           it.data(Qt.ItemDataRole.UserRole + 1) or "",
                           it.data(Qt.ItemDataRole.UserRole + 2),
                           with_focus=self.core.cfg["post"].get("focus_point", True),
-                          edit_folder=None if it.data(ROLE_REMOTE)
-                          or not imageedit.enabled(self.core.cfg)  # post.picture_editor
-                          else self.core.paths.cache_dir / "edited")
+                          edit_folder=self._edit_folder(it))  # post.picture_editor
 
         def done():
             if dlg.path != it.data(Qt.ItemDataRole.UserRole):  # edited: its copy goes

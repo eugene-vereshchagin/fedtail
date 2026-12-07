@@ -48,6 +48,22 @@ def enabled(cfg):
     return bool(((cfg or {}).get("post") or {}).get("picture_editor", True)) and available()
 
 
+def button_on(cfg):
+    """post.picture_edit_button on (and the editor itself enabled): "Edit the picture…"
+    stands by the attached picture, not only inside its description's window."""
+    return enabled(cfg) and bool(((cfg or {}).get("post") or {}).get("picture_edit_button", True))
+
+
+def edit_folder(cfg, cache_dir, path, remote=False):
+    """Where the edited copy of the attached picture at `path` goes — None: it can't be
+    edited (the editor off or no Pillow, an attachment of the post being edited, not a
+    still picture). The one rule of the windows' button, menu and description dialog."""
+    from .compose import picture_kind
+    if remote or not enabled(cfg) or not picture_kind(path):
+        return None
+    return Path(cache_dir) / "edited"
+
+
 def _num(v, lo, hi, default):
     try:
         v = float(v)

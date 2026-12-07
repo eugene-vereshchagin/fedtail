@@ -283,6 +283,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         # the editor's "Pictures:" — one post's otherwise, the settings untouched
         "picture_choice": True,
         "picture_editor": True,    # "Edit the picture…": crop, turn, light, marks, words
+        "picture_edit_button": True,  # …a button by the attached picture (Qt, GTK)
         "picture_presets": ["full = png 100 0", "light = jpeg 40 1024",
                             "small = jpeg 70 480", "original = original"],
         "check_media_types": True,
@@ -757,7 +758,7 @@ FILE_LAYOUT = (
                            "who_can_reply who_can_boost who_can_like schedule alt_reminder "
                            "redraft resize_images photo_format photo_quality photo_max_side "
                            "png_format png_quality png_max_side picture_choice picture_presets "
-                           "picture_editor "
+                           "picture_editor picture_edit_button "
                            "check_media_types focus_point "
                            "chain preview "
                            "format_bar lang_check "

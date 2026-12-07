@@ -279,7 +279,7 @@ config = "post.preview"
 help = "writing.md#markdown-cw-язык"
 
 [media_tip]
-text = "Двойной клик — подпись (alt) и точка фокуса. Без подписи fedtail спросит перед отправкой."
+text = "Двойной клик — подпись (alt) и точка фокуса; правый клик — то же и «Править картинку…». Без подписи fedtail спросит перед отправкой."
 config = "post.alt_reminder, post.focus_point"
 help = "writing.md#картинки"
 

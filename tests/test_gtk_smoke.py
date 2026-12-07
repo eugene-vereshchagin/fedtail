@@ -1616,6 +1616,41 @@ class GtkSmokeTest(_GtkBase):
         dlg._remove_media(dlg.media[0], dlg.media_rows.get_first_child())
         dlg.close()
 
+    def test_the_picture_editor_is_where_it_can_be_seen(self):
+        """"Edit the picture…" by the attached picture (post.picture_edit_button) and in
+        the row's right-click menu, as Qt's: found without the description's window."""
+        from fedtail.frontends.common import imageedit
+        from fedtail.i18n import _
+        if not imageedit.available():
+            self.skipTest("Pillow is not installed")
+        from PIL import Image
+        pic = Path(self._tmp.name) / "photo2.jpg"
+        Image.new("RGB", (400, 200), (90, 90, 90)).save(pic, "JPEG")
+        dlg = self.win.compose()
+        dlg._add_media(str(pic))
+        item = dlg.media[0]
+        btn = dlg._edit_btns[id(item)]
+        self.assertTrue(btn.get_visible())
+        self.assertEqual(btn.get_label(), "✎ " + _("img_edit"))
+        ed = dlg.edit_picture()
+        pump(timeout=0.1)
+        self.assertEqual(ed.path, str(pic))
+        ed.set_crop([0, 0, 1, 0.5])
+        ed.accept()
+        pump(timeout=0.1)
+        self.assertNotEqual(item[0], str(pic))
+        self.assertEqual(dlg._media_list()[0][0], item[0])
+        dlg._row_menu(item, dlg.media_rows.get_first_child())
+        self.assertTrue(dlg.row_edit_item is not None)
+        dlg.row_menu.popdown()
+        dlg._remove_media(item, dlg.media_rows.get_first_child())
+        # post.picture_edit_button off: no button
+        dlg.cfg["post"]["picture_edit_button"] = False
+        self.addCleanup(dlg.cfg["post"].__setitem__, "picture_edit_button", True)
+        dlg._add_media(str(pic))
+        self.assertNotIn(id(dlg.media[0]), dlg._edit_btns)
+        dlg.close()
+
     def test_one_posts_pictures(self):
         """"Pictures:" — a preset or one's own for this post, the settings untouched
         (a tester, 100), as Qt's: what the button says, its menu, the draft keeps it, the

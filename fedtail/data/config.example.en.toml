@@ -2284,6 +2284,12 @@ picture_presets = ["full = png 100 0", "light = jpeg 40 1024", "small = jpeg 70 
 # no editor.
 picture_editor = true
 
+# Where "Edit the picture…" stands in the Qt and GTK windows: true — a button by the
+# attached picture (and in the menu of a right click on it); false — only inside the
+# description's window, opened by a double click on the picture. The page and the phone
+# always have the button by the picture.
+picture_edit_button = true
+
 # A file the server won't take (it says itself which types it takes: usually pictures,
 # video, sound) — said at once, before the upload: "the server doesn't take book.pdf (it
 # takes: pictures, video, sound)", not a "422" after the wait. false — send as is, the

@@ -279,7 +279,7 @@ config = "post.preview"
 help = "writing.md#markdown-cw-language"
 
 [media_tip]
-text = "A double click — the description (alt) and the focus point. Without a description fedtail asks before sending."
+text = "A double click — the description (alt) and the focus point; a right click — the same and \"Edit the picture…\". Without a description fedtail asks before sending."
 config = "post.alt_reminder, post.focus_point"
 help = "writing.md#pictures"
 

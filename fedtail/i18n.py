@@ -673,7 +673,7 @@ _STRINGS = {
                        "ответ, а остальное — только то, что ему и так видно.",
         "cw_placeholder": "Предупреждение / заголовок под катом (можно пусто)",
         "text_placeholder": "Пиши.", "text_placeholder_md": "Пиши. Markdown работает.",
-        "media_tip": "Двойной клик — подпись к картинке (alt). "
+        "media_tip": "Двойной клик — подпись к картинке (alt), правый клик — меню. "
                      "Картинки можно перетаскивать сюда и вставлять Ctrl+V",
         "viewer_title": "Картинка",
         "viewer_keys": "← → или колесо — листать · двойной клик/Z — 1:1 · "
@@ -2668,7 +2668,8 @@ _STRINGS = {
                        "your reply, and of the rest only what they could see anyway.",
         "cw_placeholder": "Content warning / summary (optional)",
         "text_placeholder": "Write.", "text_placeholder_md": "Write. Markdown works.",
-        "media_tip": "Double-click to describe (alt text). Drop pictures here or paste with Ctrl+V",
+        "media_tip": "Double-click to describe (alt text), right-click for the menu. "
+                     "Drop pictures here or paste with Ctrl+V",
         "viewer_title": "Image",
         "viewer_keys": "← → or wheel: flip · double-click/Z: 1:1 · "
                        "S: save · O: browser · Esc/click: close",

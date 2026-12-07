@@ -7,6 +7,7 @@
 
 ## What's next
 
+- **"Edit the picture…" where it can be seen** (the Qt and GTK windows). It was only inside the description, opened by a double click on the thumbnail that nothing pointed at; now a button by the attached picture, and both it and "Description…" in the thumbnail's right-click menu. `post.picture_edit_button = false` — no button, the double click as before.
 - **Pillow is required now** (every package and build). The picture editor, fitting a
   photo to the server's limits, WebP and AVIF in the GTK window and pictures in the
   terminal all use it, but it came only with the terminal's extras, so the Qt and GTK

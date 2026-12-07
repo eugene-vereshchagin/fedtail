@@ -489,6 +489,49 @@ class QtSmokeTest(unittest.TestCase):
         self.assertFalse(hasattr(dlg.edit_description(it), "edit_btn"))
         dlg.reject()
 
+    def test_the_picture_editor_is_where_it_can_be_seen(self):
+        """"Edit the picture…" by the attached picture (post.picture_edit_button), and in
+        the thumbnail's right-click menu: found without a double click."""
+        from fedtail.frontends.common import imageedit
+        from fedtail.i18n import _
+        if not imageedit.available():
+            self.skipTest("Pillow is not installed")
+        import tempfile
+        from pathlib import Path
+
+        from PIL import Image
+        from PySide6.QtCore import Qt
+
+        from fedtail.frontends.qt.compose import Compose
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, tmp, True)
+        pic = tmp / "photo.jpg"
+        Image.new("RGB", (400, 200), (90, 90, 90)).save(pic, "JPEG")
+        dlg = Compose(self.win)
+        dlg.show()
+        self.assertFalse(dlg.edit_pic_btn.isVisible())  # nothing attached
+        dlg.add_paths([str(pic)])
+        self.pump(0.1)
+        self.assertTrue(dlg.edit_pic_btn.isVisible())
+        it = dlg.media.item(0)
+        self.assertEqual([a.text() for a in dlg._thumb_menu(it).actions()],
+                         [_("alt_title") + "…", _("img_edit")])
+        ed = dlg.edit_pic_btn.click() or dlg.picture_editor  # the first when none chosen
+        self.pump(0.1)
+        self.assertEqual(ed.path, str(pic))
+        ed.set_crop([0, 0, 1, 0.5])
+        ed.accept()
+        self.pump(0.1)
+        self.assertNotEqual(it.data(Qt.ItemDataRole.UserRole), str(pic))
+        self.assertEqual(dlg._media_list()[0][0], it.data(Qt.ItemDataRole.UserRole))
+        # post.picture_edit_button off: no button, the menu all the same
+        self.core.cfg["post"]["picture_edit_button"] = False
+        self.addCleanup(self.core.cfg["post"].__setitem__, "picture_edit_button", True)
+        dlg._media_or_poll()
+        self.assertFalse(dlg.edit_pic_btn.isVisible())
+        self.assertEqual(len(dlg._thumb_menu(it).actions()), 2)
+        dlg.reject()
+
     def test_later_stands_in_its_row(self):
         """"⏰ Later": the glyph came from an emoji font, taller than the row's, and the
         button stood out of it (a tester's screenshot, 01.12). The theme's clock now."""
