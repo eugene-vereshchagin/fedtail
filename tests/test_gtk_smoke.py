@@ -1818,6 +1818,36 @@ class GtkSmokeTest(_GtkBase):
         self.assertEqual(win.get_title(), "notes.txt")
         win.close()
 
+    def test_a_video_my_server_wouldnt_take_is_a_video_tile(self):
+        """feed.media_from_origin: an attachment given as "unknown" (too big for my
+        server) with the picture from its author's — a video tile, not a file line."""
+        from unittest import mock
+
+        from fedtail.frontends.gtk.card import Card
+        from tests import test_origin_media as om
+        self.win.ctx.cfg["feed"]["media_from_origin"] = True
+
+        def card(doc, i):
+            st = om.post(om.PT_URI + i, om.unknown(om.PT_FILE), i)
+            with mock.patch.object(self.core, "_origin_json", lambda url: doc), \
+                    mock.patch.object(self.core.bg, "submit", lambda f, *a: f(*a)), \
+                    mock.patch.object(self.core, "_origin_api_json", lambda url: None):
+                entry = self.view.entry(st)
+            self.assertEqual([m.kind for m in entry.media], ["video"])
+            return Card(self.win.ctx, i, entry), entry
+        c, entry = card(om.PEERTUBE, "81")
+        self.assertTrue(entry.media[0].preview)
+        marks = [w.get_label() or "" for w in _walk(c) if isinstance(w, Gtk.Label)]
+        self.assertFalse(any("📄" in m for m in marks), marks)
+        self.assertTrue([w for w in _walk(c.media_box)
+                         if isinstance(w, (Gtk.Picture, Gtk.Image, Gtk.Button))])
+        c, entry = card({"type": "Note"}, "82")  # no picture anywhere: still a video
+        self.assertEqual(entry.media[0].preview, "")
+        marks = [w.get_label() or "" for w in _walk(c) if isinstance(w, Gtk.Label)]
+        self.assertFalse(any("📄" in m for m in marks), marks)
+        self.assertTrue(any("▶" in m for m in marks + [
+            w.get_label() or "" for w in _walk(c) if isinstance(w, Gtk.Button)]), marks)
+
     def test_settings_qt_honoured_and_gtk_ignored(self):
         """feed.collapse_tags, post.cw_field, post.focus_point: GTK did as Qt does only
         with their defaults (21.11)."""

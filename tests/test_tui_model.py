@@ -48,6 +48,23 @@ class TuiModelTest(TmpDir):
         self.assertEqual(model.show_post(core, st, number=2, parent=parent).head[0],
                          ("num", "/2"))
 
+    def test_a_video_my_server_wouldnt_take_has_its_play_mark(self):
+        """feed.media_from_origin: the terminal says "▶ play" of it, and not the file's line."""
+        from unittest import mock
+
+        from . import test_origin_media as om
+        core, _w = self.make()
+        view = View(core)
+        core._origin_json = lambda url: om.PEERTUBE
+        core._origin_api_json = lambda url: None
+        st = om.post(om.PT_URI, om.unknown(om.PT_FILE))
+        with mock.patch.object(core.bg, "submit", lambda f, *a: f(*a)):
+            shown = model.show_post(view, view.entry(st))
+        self.assertIn("▶ " + i18n._("tui_play_mark"), shown.foot)
+        self.assertNotIn("📄", shown.foot)
+        core.cfg["feed"]["media_from_origin"] = False
+        self.assertIn("📄", model.show_post(view, view.entry(st)).foot)
+
     def test_link_cards_and_tag_tails(self):
         """feed.link_cards and feed.collapse_tags, as the windows and the page show them
         (the terminal had no link card at all, and every tag of a tail: 21.11)."""

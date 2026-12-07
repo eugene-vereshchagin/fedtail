@@ -289,6 +289,9 @@ class View:
         filled = getattr(self._core, "emoji_filled", None)  # bare emoji: the author's server's
         if filled is not None and isinstance(raw, dict):
             raw = filled(raw) or raw
+        mediated = getattr(self._core, "media_filled", None)  # a video the server wouldn't take
+        if mediated is not None and isinstance(raw, dict):
+            raw = mediated(raw) or raw
         sized = getattr(self._core, "thread_sized", None)  # the Thread button's number
         if sized is not None and isinstance(raw, dict):
             raw = sized(raw) or raw

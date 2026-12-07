@@ -1606,6 +1606,36 @@ class QtSmokeTest(unittest.TestCase):
         texts = [w.text() for w in row.findChildren(QLabel)]
         self.assertTrue(any(t.startswith("▶") for t in texts), texts)
 
+    def test_a_video_my_server_wouldnt_take_is_a_video_tile(self):
+        """feed.media_from_origin: an attachment my server gave as "unknown" (too big), its
+        picture from the author's server — a tile with the picture (and ▶ on a click),
+        not a file line; with no picture: the stand-in, still a video."""
+        from unittest import mock
+
+        from PySide6.QtWidgets import QLabel
+
+        from fedtail.frontends.qt.card import CardSpec, PostRow
+        from tests import test_origin_media as om
+        self.win.ctx.cfg["feed"]["media_from_origin"] = True
+
+        def card(doc, i):
+            st = om.post(om.PT_URI + i, om.unknown(om.PT_FILE), i)
+            with mock.patch.object(self.core, "_origin_json", lambda url: doc), \
+                    mock.patch.object(self.core.bg, "submit", lambda f, *a: f(*a)), \
+                    mock.patch.object(self.core, "_origin_api_json", lambda url: None):
+                entry = self.win.ctx.view.entry(st)
+            self.assertEqual([m.kind for m in entry.media], ["video"])
+            return PostRow(CardSpec(key=i, entry=entry), self.win.ctx), entry
+        row, entry = card(om.PEERTUBE, "71")
+        self.assertTrue(entry.media[0].preview)
+        names = [w.accessibleName() for w in row.findChildren(QLabel)]
+        self.assertIn(i18n._("media_video"), names)  # a tile of its own…
+        self.assertFalse(any("📄" in w.text() for w in row.findChildren(QLabel)))  # …no file
+        row, entry = card({"type": "Note"}, "72")
+        self.assertEqual(entry.media[0].preview, "")
+        texts = [w.text() for w in row.findChildren(QLabel)]
+        self.assertTrue(any(t.startswith("▶") for t in texts), texts)
+
     def test_a_cards_thread_links_follow_its_lane(self):
         """NOTES/15: "Commented posts" (open_at = "first_unread") — the Qt card's
         "N new comments" line and its time opened the thread at its first post; the

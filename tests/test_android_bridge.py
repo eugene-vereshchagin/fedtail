@@ -442,6 +442,29 @@ class BridgeTest(_Base):
         self.assertIn("look at this", p["text"])
         self.assertEqual(p["words"]["quote_inner"]["link"], "fedtail:thread/100")
 
+    def test_a_video_my_server_wouldnt_take_is_a_video_for_the_phone(self):
+        """feed.media_from_origin: the phone draws from the page's JSON — a video with the
+        picture from its author's server and its own address to play, not a file line;
+        with no picture anywhere: still a video (Kotlin's tile has its ▶ and no picture)."""
+        self.demo()
+        from tests import test_origin_media as om
+        from tests.fakes import FakeApi
+        core = self.bridge._core()
+        FakeApi.world.add(om.post(om.PT_URI, om.unknown(om.PT_FILE), "970"), home=True)
+        pic = om.post(om.MA_URI, om.unknown(om.MA_FILE), "971")
+        FakeApi.world.add(pic, home=True)
+        docs = {om.PT_URI: om.PEERTUBE}
+        core._origin_json = lambda url: docs.get(url)
+        core._origin_api_json = lambda url: None
+        with mock.patch.object(core.bg, "submit", lambda f, *a: f(*a)):
+            core.poll_once()
+            posts = {x["sid"]: x for x in self.call("lane", "home", True)["posts"]}
+        tube, bare = posts["970"]["media"][0], posts["971"]["media"][0]
+        self.assertEqual((tube["kind"], tube["url"]), ("video", om.PT_FILE))
+        self.assertTrue(tube["preview"])
+        self.assertNotIn("file", tube)
+        self.assertEqual((bare["kind"], bare["url"], bare["preview"]), ("video", om.MA_FILE, ""))
+
     def test_the_demo_brings_an_answer_and_the_open_thread_hears(self):
         """demo_happen (the UI tests on the emulator): someone's answer comes by a round;
         the thread open on the phone hears of it — the "threads" count its watch loop reads

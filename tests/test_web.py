@@ -9,6 +9,7 @@ import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
+from unittest import mock
 
 from fedtail import i18n
 from fedtail.frontends.web import server as web
@@ -42,6 +43,24 @@ class WebTest(TmpDir):
         self.addCleanup(self.srv.server_close)
         self.addCleanup(self.srv.shutdown)
         self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+
+    def test_a_video_my_server_wouldnt_take_is_a_video_tile(self):
+        """feed.media_from_origin: the page gets a video with the picture from its
+        author's server and its own address to play from, not a file line."""
+        from fedtail.core.view import View
+        from tests import test_origin_media as om
+        view = View(self.core)
+        self.core._origin_json = lambda url: om.PEERTUBE
+        self.core._origin_api_json = lambda url: None
+        st = om.post(om.PT_URI, om.unknown(om.PT_FILE))
+        with mock.patch.object(self.core.bg, "submit", lambda f, *a: f(*a)):
+            (m,) = web.post_json(view, view.entry(st))["media"]
+        self.assertEqual((m["kind"], m["url"]), ("video", om.PT_FILE))
+        self.assertIn("thumbnails%2F850.jpg", m["preview"])
+        self.assertNotIn("file", m)
+        self.core.cfg["feed"]["media_from_origin"] = False  # off: as it was, a file
+        (m,) = web.post_json(view, view.entry(st))["media"]
+        self.assertEqual(m["kind"], "unknown")
 
     def test_notifications_and_places(self):
         """What the windows notify about comes to the page with the news (the browser

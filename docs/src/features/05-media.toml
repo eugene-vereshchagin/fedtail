@@ -77,6 +77,21 @@ others.en = "only in fedtail"
 clients = []
 
 [[feature]]
+id = "video-from-origin"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Видео, которое сервер не взял: картинка с сервера автора"
+name.en = "A video your server wouldn't take: its picture from the author's server"
+config = "`appearance.media_from_origin`"
+api.ru = "ActivityPub-объект поста (`icon`, `duration`); публичный `/api/v1/statuses/<id>` сервера автора"
+api.en = "the post's ActivityPub object (`icon`, `duration`); the author's server's public `/api/v1/statuses/<id>`"
+others.ru = "—"
+others.en = "—"
+details.ru = "Большое видео или неизвестного серверу типа приходит строкой-файлом (`unknown`, без картинки). fedtail спрашивает сервер автора — раз на пост, в фоне, без твоего токена (он видит только IP), ответ запоминается: сначала ActivityPub-объект поста (PeerTube: само видео, его `icon` нескольких размеров — берётся самый маленький от 480 px; у Mastodon — `icon` вложения, если автор поставил обложку), потом, если картинки нет, публичный API сервера автора (Mastodon). Берутся ещё длина, размер и blurhash. Вложение рисуется видео с картинкой и ▶ и играет с сервера автора по щелчку, как любое видео; не нашлось картинки — видео-плитка с ▶ (по имени файла или типу, который назвал сервер автора). `appearance.media_from_origin = false` — строка-файл, как раньше. Во всех интерфейсах и на телефоне."
+details.en = "A video that is too big for your server, or of a type it doesn't take, arrives as a file line (`unknown`, no picture). fedtail asks the author's server — once per post, in the background, without your token (it sees only the IP), the answer kept: first the post's ActivityPub object (PeerTube: the video itself, its `icon` in several sizes — the smallest one at least 480 px wide is taken; Mastodon: the attachment's `icon`, when the author set a cover), then, with no picture, the author's server's public API (Mastodon). The length, the size and the blurhash are taken too. The attachment is drawn as a video with the picture and ▶ and plays from the author's server on a click, as any video; no picture found — a video tile with ▶ (by the file's name, or the type the author's server names). `appearance.media_from_origin = false` — a file line, as before. Every interface and the phone."
+
+[[feature]]
 id = "save-media"
 status = "has"
 android = "has"

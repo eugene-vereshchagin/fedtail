@@ -108,3 +108,8 @@ class CoreState:
             "lists": {},    # host → {"at", "emojis": {shortcode: url}}
             "asked": set(),  # hosts being asked now
             "lock": threading.Lock()}
+        # ---- a video the server wouldn't take, from the author's (origin_media.py) --------
+        self._origin_media: dict[str, Any] = {
+            "got": OrderedDict(),  # a post's uri → {"at", "items": {address: what is known}}
+            "asked": set(),        # posts being asked now
+            "lock": threading.Lock()}

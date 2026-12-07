@@ -18,7 +18,7 @@ def protocol():
     from . import adapter, api, counters, probe, raw, stream
     urls = SimpleNamespace(search=api.search_url, lookup=api.lookup_url,
                            statuses=api.statuses_url, public=api.public_url, tag=api.tag_url,
-                           emojis=api.emojis_url)
+                           emojis=api.emojis_url, status=api.status_url)
     return Protocol(PROTO, api.Api, api.ApiError, api.capabilities_from_instance, adapter,
                     stream, address=api.server_address, tune=_tune, probe=probe,
                     counters=counters, urls=urls, raw=raw)

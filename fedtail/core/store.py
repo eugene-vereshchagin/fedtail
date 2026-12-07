@@ -637,6 +637,10 @@ class Store:
             out["kv"] = db.execute(
                 "DELETE FROM kv WHERE key LIKE 'replies_checked:%' AND substr(key, 17) "
                 "NOT IN (SELECT id FROM statuses)").rowcount
+            # what the authors' servers said of a post's video (origin_media.py), a month on
+            out["kv"] += db.execute(
+                "DELETE FROM kv WHERE key LIKE 'origin_media:%' AND "
+                "json_extract(value, '$.at') < ?", (time.time() - 30 * 86400,)).rowcount
             if drop_read:
                 out["read"] = db.execute(
                     "DELETE FROM read WHERE status_id NOT IN (SELECT id FROM statuses)"

@@ -472,6 +472,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Picture descriptions (alt) | has | 0.9.0 | `media.alt_text` | `description` | everyone |
 | Video, audio, gifs inside the window | has | 0.11.0 | `media.video_player`, `media.links_in_player`, `media.gifv`, `media.gifv_max`, `media.gifv_fps` | `media_attachments` | everyone |
 | Video without a hardware decoder (the default) | has | 0.16.0 | `media.video_decode` | — | only in fedtail |
+| A video your server wouldn't take: its picture from the author's server | has | next | `appearance.media_from_origin` | the post's ActivityPub object (`icon`, `duration`); the author's server's public `/api/v1/statuses/<id>` | — |
 | Save a picture, video, gif | has | 0.2.0 | `media.save_dir` | — | Tusky, Ivory |
 | Search the web for a picture | has | 0.22.4 | `media.image_search` | none: a link opened in the browser | — |
 | Pictures and video ahead of time, a disk cache | has | 0.13.0 | `media.prefetch`, `media.image_disk_mb`, `media.video_disk_mb`, `media.video_via`, `media.video_max_mb` | own | only in fedtail |
@@ -487,6 +488,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 **Picture descriptions (alt).** `"tooltip"` — on hover; `"caption"` — also as a caption under the pictures. Descriptions are found by `Ctrl+F`.
 
 **Video, audio, gifs inside the window.** A video plays over the window (Space — pause, ← → — seek, M — sound, O — to the browser, Esc — close), audio — with a player in the card. Needs QtMultimedia (Debian: `python3-pyside6.qtmultimedia python3-pyside6.qtmultimediawidgets`); without it — a still frame with ▶ and the browser. Mastodon's gifs (short silent videos): `"play"` — loop in the card while it's on screen (at most three at once), `"click"` — a still frame, a click plays it over the window. A link in the text to a .mp4, .mp3… (a server that didn't take a big attachment leaves it) plays there too — `media.links_in_player`.
+
+**A video your server wouldn't take: its picture from the author's server.** A video that is too big for your server, or of a type it doesn't take, arrives as a file line (`unknown`, no picture). fedtail asks the author's server — once per post, in the background, without your token (it sees only the IP), the answer kept: first the post's ActivityPub object (PeerTube: the video itself, its `icon` in several sizes — the smallest one at least 480 px wide is taken; Mastodon: the attachment's `icon`, when the author set a cover), then, with no picture, the author's server's public API (Mastodon). The length, the size and the blurhash are taken too. The attachment is drawn as a video with the picture and ▶ and plays from the author's server on a click, as any video; no picture found — a video tile with ▶ (by the file's name, or the type the author's server names). `appearance.media_from_origin = false` — a file line, as before. Every interface and the phone.
 
 **Save a picture, video, gif.** The ⤓ button, the S key in the viewer, a right click on a picture in a lane. `""` — into the desktop's Downloads.
 

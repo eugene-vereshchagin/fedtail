@@ -61,6 +61,80 @@ def media_remote(m):
     return m.get("remote_url")
 
 
+VIDEO_EXT = (".mp4", ".webm", ".mov", ".m4v", ".mkv", ".ogv")
+
+
+def _ext(url):
+    path = str(url or "").split("?", 1)[0].split("#", 1)[0].lower().rsplit("/", 1)[-1]
+    return "." + path.rsplit(".", 1)[1] if "." in path else ""
+
+
+def video_name(url):
+    """Does the file's name say it is a video?"""
+    return _ext(url) in VIDEO_EXT
+
+
+def media_unseen(m):
+    """The address on the author's server of an attachment fedtail can't draw as it is —
+    one the server called unknown (a video too big for it, a type it doesn't take; a
+    file with a video's name or no extension), or a video with no picture — else ""."""
+    remote = (media_remote(m) if isinstance(m, dict) else "") or ""
+    if not remote.startswith("https://"):
+        return ""
+    kind = m.get("type")
+    if kind in ("video", "gifv"):
+        pic = media_preview(m) or ""
+        return remote if not pic or pic in (remote, m.get("url")) else ""
+    if kind == "unknown" or not kind:
+        return remote if _ext(remote) in VIDEO_EXT + ("",) else ""
+    return ""
+
+
+def media_with(m, info):
+    """The attachment as a video with what the author's server told of it (info: kind,
+    preview, duration, width, height, blurhash — what is known of it, none of it needed)."""
+    out = dict(m)
+    if info.get("kind") == "video" and out.get("type") in ("unknown", None, ""):
+        out["type"] = "video"
+    if not out.get("url"):
+        out["url"] = media_remote(m)
+    if info.get("preview") and not media_preview(out):
+        out["preview_url"] = info["preview"]
+    if info.get("blurhash") and not out.get("blurhash"):
+        out["blurhash"] = info["blurhash"]
+    meta = dict(out.get("meta") or {})
+    size = dict(meta.get("original") or {})
+    for key in ("duration", "width", "height"):
+        if info.get(key) and not size.get(key):
+            size[key] = info[key]
+    if size:
+        meta["original"] = size
+        out["meta"] = meta
+    return out
+
+
+def with_media(st, media):
+    """The same status with these attachments."""
+    return dict(st, media_attachments=media)
+
+
+def media_infos(doc):
+    """What a post's own server says of its attachments, from the post as its public API
+    gives it: [(addresses, info)] — the addresses an attachment goes by (its copy's and
+    its original's), and what is known of it (see media_with)."""
+    out = []
+    for m in (doc or {}).get("media_attachments") or ():
+        if not isinstance(m, dict):
+            continue
+        size = (m.get("meta") or {}).get("original") or {}
+        info = {"kind": "video" if m.get("type") in ("video", "gifv") else "",
+                "preview": m.get("preview_url") or "", "blurhash": m.get("blurhash") or "",
+                "duration": size.get("duration") or 0, "width": size.get("width") or 0,
+                "height": size.get("height") or 0}
+        out.append(((m.get("url"), m.get("remote_url")), info))
+    return out
+
+
 def liked(st):
     """Did I like it?"""
     return bool(st.get("favourited"))

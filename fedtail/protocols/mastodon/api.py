@@ -258,6 +258,19 @@ def public_url(host, max_id="", local=True, limit=20):
             + ("&local=true" if local else "") + (f"&max_id={quote(max_id)}" if max_id else ""))
 
 
+def status_url(uri):
+    """A stranger's post by its address (its ActivityPub uri), as that server's public API
+    gives it — "" when the address isn't one of a server's posts: Mastodon's
+    `/users/x/statuses/<id>`, the page's `/@x/<id>`."""
+    import re
+    from urllib.parse import urlsplit
+    u = urlsplit(str(uri or ""))
+    m = re.search(r"/(?:statuses|@[^/]+)/([0-9A-Za-z]{1,40})/?$", u.path)
+    if u.scheme != "https" or not u.hostname or u.port or not m:
+        return ""
+    return f"https://{u.hostname}/api/v1/statuses/{m.group(1)}"
+
+
 def emojis_url(host):
     """A stranger's server: its own emoji, with their pictures (public)."""
     return f"https://{host}/api/v1/custom_emojis"

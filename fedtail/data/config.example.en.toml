@@ -1249,6 +1249,13 @@ custom_emoji = true
 # token (it sees only the IP). false — such an emoji stays text.
 emoji_from_origin = true
 
+# A video your server wouldn't take (too big, or a type it doesn't know: it shows only a
+# file link): its picture, its length and size from the author's server, drawn as a video
+# with a ▶, played from there on a click. Asked once per post, in the background, the
+# answer kept; no token of yours goes there, the author's server sees only your IP.
+# false — such a video stays a file link.
+media_from_origin = true
+
 # Markdown typed in a post drawn as the author meant: their client or server (Mastodon)
 # knows none, and it came as typed — **bold**, *italic*, `code`, ~~struck~~, lists of two
 # lines and more ("- ", "1. "), quotes ("> "), ```code```. Not in links and not in code; a

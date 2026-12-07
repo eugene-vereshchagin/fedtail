@@ -7,6 +7,14 @@
 
 ## What's next
 
+- **A video your server wouldn't take shows its picture** (every interface, the phone
+  too). A video too big for your server, or of a type it doesn't take, came as a file
+  line. Now fedtail asks the author's server, once per post and without your token (it
+  sees only the IP): the post's ActivityPub object (a PeerTube video's own thumbnail and
+  length, an attachment's cover), then Mastodon's public API for the still frame. The
+  attachment is drawn as a video with that picture and ▶ and plays from the author's
+  server on a click; with no picture found, a video tile all the same.
+  `appearance.media_from_origin` (on by default); `false` — a file line as before.
 - **The editor laid out by one idea** (the Qt and GTK windows, the page). Its buttons had
   piled up in three rows as features came. Now: by the text — what goes into the post,
   the formatting and, after a line, what is put in (a file, an emoji, a poll, a warning),
