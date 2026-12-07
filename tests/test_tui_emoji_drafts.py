@@ -136,3 +136,72 @@ class TuiEmojiDraftsTest(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+    async def test_one_posts_pictures(self):
+        """"Pictures:" — a preset or one's own for this post, the settings untouched
+        (a tester, 100), as the windows' editor has it: the button and Ctrl+O say it, a
+        line not understood is refused, the draft keeps it, the sending asks fit_media."""
+        from unittest import mock
+
+        from textual.widgets import Button
+
+        from fedtail.frontends.tui.screens import AskScreen, ComposeScreen, MenuScreen
+        core, w = self.make()
+        app = self.app_of(core)
+        _ = i18n._
+        async with app.run_test(size=(120, 40)) as pilot:
+            editor = await self.open_editor(pilot, app)
+            btn = editor.query_one("#c-pics", Button)
+            self.assertEqual(str(btn.label), _("pics_choice", name=_("pics_as_set")))
+            # by keys: Ctrl+O → "Pictures: as set" → the third, "crushed"
+            await pilot.press("ctrl+o")
+            await self.wait(pilot, lambda: isinstance(app.screen, MenuScreen))
+            self.assertIn("🖼 " + _("pics_choice", name=_("pics_as_set")),
+                          app.screen.labels())
+            app.screen.dismiss("pics")
+            await self.wait(pilot, lambda: isinstance(app.screen, MenuScreen) and
+                            any(_("pics_light") in x for x in app.screen.labels()))
+            await pilot.press("down", "down", "enter")
+            await self.wait(pilot, lambda: app.screen is editor)
+            self.assertEqual(editor.pictures, "light")
+            self.assertEqual(str(btn.label), _("pics_choice", name=_("pics_light")))
+            # one's own, from the button: understood — this post's
+            btn.press()
+            await self.wait(pilot, lambda: isinstance(app.screen, MenuScreen))
+            app.screen.dismiss("own")
+            await self.wait(pilot, lambda: isinstance(app.screen, AskScreen))
+            app.screen.query_one("#ask").value = "jpeg 70  480"
+            await pilot.press("enter")
+            await self.wait(pilot, lambda: app.screen is editor)
+            self.assertEqual(editor.pictures, "jpeg 70 480")
+            self.assertEqual(str(btn.label), _("pics_choice", name="jpeg 70 480"))
+            # not understood: said, the choice as it was
+            btn.press()
+            await self.wait(pilot, lambda: isinstance(app.screen, MenuScreen))
+            app.screen.dismiss("own")
+            await self.wait(pilot, lambda: isinstance(app.screen, AskScreen))
+            app.screen.query_one("#ask").value = "gif 5"
+            await pilot.press("enter")
+            await self.wait(pilot, lambda: app.screen is editor)
+            self.assertEqual(editor.pictures, "jpeg 70 480")
+            self.assertTrue(any("gif 5" in n for n in self.notes), self.notes)
+            # the draft keeps it; the editor opened again brings it back
+            await pilot.press(*"with a picture")
+            await pilot.press("escape")
+            await self.wait(pilot, lambda: not isinstance(app.screen, ComposeScreen))
+            self.assertEqual(core.get_draft("new")["pictures"], "jpeg 70 480")
+            again = await self.open_editor(pilot, app)
+            self.assertEqual(again.pictures, "jpeg 70 480")
+            self.assertEqual(str(again.query_one("#c-pics", Button).label),
+                             _("pics_choice", name="jpeg 70 480"))
+            seen = {}
+
+            def fit(media, cfg, caps, folder, images=None, pictures=""):
+                seen["pictures"] = pictures
+                return media
+            before = len(w.posted)
+            with mock.patch("fedtail.frontends.common.compose.fit_media", fit):
+                await pilot.press("ctrl+s")
+                await self.wait(pilot, lambda: len(w.posted) == before + 1, what="sent")
+            self.assertEqual(seen["pictures"], "jpeg 70 480")
+            self.assertEqual(core.cfg["post"]["photo_format"], "webp")  # untouched

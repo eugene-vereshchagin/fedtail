@@ -1249,8 +1249,11 @@ custom_emoji = true
 # token (it sees only the IP). false — such an emoji stays text.
 emoji_from_origin = true
 
-# ~~text~~ — struck out, as the author meant: their client or server (Mastodon) knows no
-# Markdown, and the tildes came as they were. Not in links and not in code. false — tildes as they came.
+# Markdown typed in a post drawn as the author meant: their client or server (Mastodon)
+# knows none, and it came as typed — **bold**, *italic*, `code`, ~~struck~~, lists of two
+# lines and more ("- ", "1. "), quotes ("> "), ```code```. Not in links and not in code; a
+# post its server marked up itself stays as it came. The terminal shows the text as typed.
+# false — the marks as they came.
 text_markup = true
 
 
@@ -2253,6 +2256,16 @@ photo_max_side = 2560
 png_format = "webp"
 png_quality = 80
 png_max_side = 2560
+
+# The editor's "Pictures:" — one post's pictures otherwise than the above, the settings
+# untouched: a preset, or one's own typed there ("jpeg 70 480"). A line: "name = format
+# quality side" — format "webp", "jpeg", "png" or "original" (the file as it is, its EXIF
+# kept: made smaller only if the server won't take it), quality 1–100, the longest side in
+# pixels (0 — any). fedtail's own names are said in the interface's language: full (whole,
+# without loss: a long screenshot readable), light (crushed: traffic saved), small (480),
+# original (as it is: the EXIF as proof); any other name is shown as written. [] — no
+# presets, one's own only.
+picture_presets = ["full = png 100 0", "light = jpeg 40 1024", "small = jpeg 70 480", "original = original"]
 
 # A file the server won't take (it says itself which types it takes: usually pictures,
 # video, sound) — said at once, before the upload: "the server doesn't take book.pdf (it

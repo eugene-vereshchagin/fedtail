@@ -2953,7 +2953,7 @@ async function act(action, p) {
 function draftSnap() {
   return { text: $("#text").value, cw: $("#cw").hidden ? "" : $("#cw").value,
            visibility: $("#vis").value, language: $("#lang").value || null,
-           sensitive: state.sensitive,
+           sensitive: state.sensitive, pictures: picsChoice(),
            poll: state.poll && !state.media.length ? {
              options: state.poll.options, expires_in: state.poll.expires_in,
              multiple: state.poll.multiple } : null };
@@ -2980,6 +2980,7 @@ function startFrom(st) {  // the core's start: the draft kept, or a reply's name
   if (st.text !== undefined) $("#text").value = st.text;
   if (st.cw) { $("#cw").value = st.cw; showCw(true); }
   if (st.language) { $("#lang").value = st.language; spellLang(); }
+  setPics(st.pictures || "", st.pictures_label);
   state.sensitive = !!st.sensitive;
   if (st.poll) { state.poll = st.poll; drawPoll(); }
   if (st.hint) hint(st.hint);
@@ -3003,6 +3004,7 @@ function compose(replyTo) {
   $("#sched-at").value = "";
   $("#lang").value = (state.me.editor || {}).language || "";
   spellLang();
+  setPics("");
   fillFrom(replyTo);
   const t = $("#text");
   $("#compose-title").textContent = replyTo ? w("reply") : w("web_new_post");
@@ -3279,7 +3281,7 @@ function postBody(extra) {
   return Object.assign({
     text: $("#text").value.trim(), reply_to: state.replyTo ? state.replyTo.sid : null,
     visibility: $("#vis").value, cw: $("#cw").hidden ? "" : $("#cw").value,
-    lang: $("#lang").value, edit: state.edit, quote: state.quote,
+    lang: $("#lang").value, edit: state.edit, quote: state.quote, pictures: picsChoice(),
     media: state.media.map((m) => ({ token: m.token, alt: m.alt, focus: m.focus || null,
                                      cover: m.cover ? m.cover.token : null })),
     media_edit: state.edit ? (state.editMedia || []).map((m) => ({
@@ -3363,6 +3365,36 @@ async function preview() {
     $("#preview-send").textContent = r.send;
     $("#preview-dlg").showModal();
   } catch (e) { toast(e.message); }
+}
+
+// this post's pictures (post.picture_presets): a preset, or one's own ("jpeg 70 480")
+// asked for and checked by the core — the settings untouched (a tester, 100)
+function picsChoice() {
+  const v = $("#pics").value;
+  return v && !v.startsWith("\x00") ? v : "";
+}
+
+function setPics(choice, label) {
+  const sel = $("#pics");
+  if (choice && ![...sel.options].some((o) => o.value === choice)) {
+    const o = el("option", "", label || choice);
+    o.value = choice;
+    o.dataset.own = "1";
+    sel.insertBefore(o, sel.lastElementChild);  // before "One's own…"
+  }
+  sel.value = choice;
+  sel.dataset.was = sel.value;
+}
+
+async function ownPictures() {
+  const sel = $("#pics");
+  const text = window.prompt(w("pics_own_q"), sel.dataset.was || "");
+  if (text === null) { sel.value = sel.dataset.was || ""; return; }
+  try {
+    const r = await api("/api/pictures_choice", { text });
+    setPics(r.choice, r.label);
+    saveDraftSoon();
+  } catch (e) { toast(e.message); sel.value = sel.dataset.was || ""; }
 }
 
 // "Another language…": a code asked for, kept in the list from then on
@@ -4049,6 +4081,10 @@ async function start() {
   formatBar((me.editor || {}).format_bar, (me.editor || {}).format_place);
   $("#preview-back").onclick = () => $("#preview-dlg").close();
   $("#preview-send").onclick = () => { $("#preview-dlg").close(); send(null); };
+  $("#pics").addEventListener("change", () => {
+    if ($("#pics").value.startsWith("\x00")) ownPictures();
+    else { $("#pics").dataset.was = $("#pics").value; saveDraftSoon(); }
+  });
   $("#lang").addEventListener("change", () => {
     if ($("#lang").value === "\x00other") otherLanguage();
     else $("#lang").dataset.was = $("#lang").value;
@@ -4099,6 +4135,13 @@ async function start() {
     const o = el("option", "", label);
     o.value = code;
     $("#lang").append(o);
+  }
+  $("#pics").title = w("pics_tip");
+  for (const [choice, label] of (me.editor || {}).pictures || [["", ""]]) {
+    // "Pictures: as set" on the closed list, each choice by its own words when open
+    const o = el("option", "", choice === "" ? w("pics_choice").replace("{name}", label) : label);
+    o.value = choice;
+    $("#pics").append(o);
   }
   $("#attach").title = w("attach");
   $("#attach").onclick = () => $("#files").click();

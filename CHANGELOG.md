@@ -7,6 +7,14 @@
 
 ## What's next
 
+- **Markdown in others' posts drawn as meant.** Mastodon knows none, so **bold**,
+  *italic*, `code`, lists, quotes ("> ") and ```code``` came as typed; only ~~struck~~
+  was drawn. Now all of them are (`appearance.text_markup`), in the windows, on the page
+  and the phone; a post its server marked up itself is left as it came.
+- **One post's pictures otherwise, the settings untouched.** "Pictures:" in the editor
+  (every interface): whole without loss (a long screenshot readable), crushed, 480 px, the
+  original with its EXIF, or one's own — "jpeg 70 480". The presets are
+  `post.picture_presets`; the choice is kept in the draft.
 - **The phone: the relief frames the editor's field, not its count.** With
   `appearance.relief` the frame of light and shade went round the field and the
   "0 / 5000" under it as one box; now along the field alone.

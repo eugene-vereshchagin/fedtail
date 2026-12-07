@@ -1427,6 +1427,57 @@ class GtkSmokeTest(_GtkBase):
         self.assertEqual(back.poll_options[1].get_text(), "нет")
         back.close()
 
+    def test_one_posts_pictures(self):
+        """"Pictures:" — a preset or one's own for this post, the settings untouched
+        (a tester, 100), as Qt's: what the button says, its menu, the draft keeps it, the
+        sending asks fit_media for it."""
+        from unittest import mock
+
+        from fedtail.frontends.gtk import dialogs
+        dlg = self.win.compose()
+        self.assertEqual(dlg.pics_btn.get_label(),
+                         i18n._("pics_choice", name=i18n._("pics_as_set")))
+        self.assertEqual(dlg.pics_btn._ft_tip, i18n._("pics_tip"))
+        dlg.set_pictures("light")
+        self.assertEqual(dlg.pics_btn.get_label(),
+                         i18n._("pics_choice", name=i18n._("pics_light")))
+        # the menu: the presets, this one marked, and one's own at the bottom
+        items = _children(dlg._pics_menu().get_child())
+        marked = [c.get_label() for c in items
+                  if isinstance(c, Gtk.CheckButton) and c.get_active()]
+        self.assertEqual(marked, [i18n._("pics_light")])
+        self.assertEqual(items[-1].get_label(), i18n._("pics_own"))
+        items[0].set_active(True)  # "as set"
+        self.assertEqual(dlg.pictures, "")
+
+        def answer(text):
+            return lambda _p, _t, _q, then, **_k: then(text)
+        with mock.patch.object(dialogs, "ask_text", answer("jpeg 70  480")):
+            dlg._pics_own()
+        self.assertEqual(dlg.pictures, "jpeg 70 480")
+        with mock.patch.object(dialogs, "ask_text", answer("gif 5")):
+            dlg._pics_own()
+        self.assertEqual(dlg.pictures, "jpeg 70 480")  # not understood: as it was
+        self.assertIn("gif 5", dlg.hint.get_label())
+        dlg.buffer.set_text("с картинкой")
+        dlg.save_draft()
+        self.assertEqual(self.view.get_draft(dlg.key)["pictures"], "jpeg 70 480")
+        dlg.close()
+        pump(timeout=0.2)
+        again = self.win.compose()  # the draft back: the choice too
+        self.assertEqual(again.pictures, "jpeg 70 480")
+        self.assertIn("jpeg 70 480", again.pics_btn.get_label())
+        seen = {}
+
+        def fit(media, cfg, caps, folder, images=None, pictures=""):
+            seen["pictures"] = pictures
+            return media
+        with mock.patch("fedtail.frontends.common.compose.fit_media", fit):
+            again.send()
+        self.assertTrue(pump(lambda: again.sent, 10))
+        self.assertEqual(seen["pictures"], "jpeg 70 480")
+        self.assertEqual(self.view.cfg["post"]["photo_format"], "webp")  # untouched
+
     def test_notifications(self):
         shown = []
         n = self.win.notifier

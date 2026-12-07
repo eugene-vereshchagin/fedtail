@@ -150,6 +150,21 @@ details.ru = "Фото (JPEG, HEIC, AVIF, TIFF) и PNG (скриншоты, ри
 details.en = "Photos (JPEG, HEIC, AVIF, TIFF) and PNGs (screenshots, drawings) — each kind by its own settings: what to make it (WebP, JPEG, PNG or as it is), the quality (80 by default) and the longest side (2560 px by default). WebP only where the server says it takes it, JPEG otherwise. The copy is made anew from the pixels: no EXIF goes (where and when it was taken, the camera), the photo stands as it was held, its colours (ICC) are kept. A 4–8 MB photo off a phone becomes a few hundred KB. Your file isn't touched; GIF, WebP, video and sound go as they are."
 
 [[feature]]
+id = "one-posts-pictures"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Картинки одного поста иначе: заготовки и своё"
+name.en = "One post's pictures otherwise: presets and one's own"
+config = "`post.picture_presets`"
+api.ru = "своё"
+api.en = "own"
+others.ru = "—"
+others.en = "—"
+details.ru = "«Картинки:» в редакторе — как облегчить картинки именно этого поста, не трогая настроек: «целиком, без потерь» (PNG в полный размер: длинный скриншот читаем), «зашакалить» (JPEG 40, 1024 px), «маленькие (480)», «оригинал, с EXIF» (файл как есть — уменьшается, только если сервер иначе не примет) или своё — «jpeg 70 480». Заготовки — строки `имя = формат качество сторона` в `post.picture_presets`. Выбор хранится в черновике. На телефоне чип появляется, когда приложена картинка."
+details.en = "\"Pictures:\" in the editor — how this post's pictures are made lighter, the settings untouched: \"whole, without loss\" (PNG at full size: a long screenshot readable), \"crushed\" (JPEG 40, 1024 px), \"small (480)\", \"original, with EXIF\" (the file as it is — made smaller only if the server won't take it) or one's own — \"jpeg 70 480\". The presets are lines `name = format quality side` in `post.picture_presets`. The choice is kept in the draft. On the phone the chip comes once a picture is attached."
+
+[[feature]]
 id = "media-types"
 status = "has"
 android = "has"

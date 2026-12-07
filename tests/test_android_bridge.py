@@ -1336,6 +1336,22 @@ class BridgeGapsTest(_Base):
         log = self.call("page", "log")
         self.assertEqual(log["name"], "log")
 
+    def test_one_posts_pictures(self):
+        """The editor's Pictures (post.picture_presets): the chip's words and the
+        presets in the facts, one's own checked by the core, the choice in the draft."""
+        self.demo()
+        facts = self.call("editor")
+        self.assertIn("light", [c for c, _l in facts["pictures"]])
+        self.assertIn("{name}", facts["pictures_title"])
+        self.assertTrue(facts["pictures_own_q"])
+        self.assertEqual(self.call("pictures_choice", "png 100")["choice"], "png 100")
+        self.assertIn("error", json.loads(self.bridge.pictures_choice("gif 5")))
+        self.call("draft_save", "new", json.dumps({"text": "с картинкой",
+                                                   "pictures": "small"}))
+        st = self.call("draft_start")
+        self.assertEqual(st["pictures"], "small")
+        self.assertTrue(st["pictures_label"])
+
     def test_background_round_keeps_slow_mode(self):
         self.demo()
         core = self.bridge._s["core"]

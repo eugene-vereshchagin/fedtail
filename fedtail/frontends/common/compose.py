@@ -48,6 +48,7 @@ class Start:
     media: list = field(default_factory=list)   # [(path, description, focus?)]
     sensitive: bool = False
     poll: dict | None = None
+    pictures: str = ""   # this post's pictures: a preset's name, one's own, "" — as set
     hint: str = ""
     restored: bool = False
 
@@ -67,6 +68,7 @@ def start(view, key, reply_to=None, start_text="", invite=False):
         s.media = [tuple(m) for m in d.get("media", [])]
         s.sensitive = bool(d.get("sensitive"))
         s.poll = d.get("poll") or None
+        s.pictures = str(d.get("pictures") or "")
         s.hint, s.restored = "draft_restored", True
     else:
         if start_text:
@@ -85,10 +87,13 @@ def start(view, key, reply_to=None, start_text="", invite=False):
     return s
 
 
-def snapshot(text, cw, visibility, media, language, sensitive, poll):
-    """A draft as it is kept."""
-    return {"text": text, "cw": cw, "visibility": visibility, "media": media,
+def snapshot(text, cw, visibility, media, language, sensitive, poll, pictures=""):
+    """A draft as it is kept (pictures: the post's own, when chosen)."""
+    snap = {"text": text, "cw": cw, "visibility": visibility, "media": media,
             "language": language, "sensitive": sensitive, "poll": poll}
+    if pictures:
+        snap["pictures"] = pictures
+    return snap
 
 
 def keep(snap, initial, has_draft):
@@ -502,12 +507,99 @@ def picture_rule(cfg, path):
             int(post.get(side, 0) or 0))
 
 
-def fit_media(media, cfg, caps, folder, images=None):
+# ---- the pictures of one post: a preset or one's own, not the settings changed --------
+# A post now and then wants its pictures otherwise than post.photo_* / post.png_* say —
+# a long screenshot whole and readable, a picture crushed to nothing, a photo with its
+# EXIF as proof, 480 px on its longest side — without the settings changed and changed
+# back (a tester, 100). post.picture_presets: lines "name = format quality side";
+# format webp | jpeg | png | original (the file as it is, its metadata kept: made smaller
+# only if the server won't take it). The editor's "Pictures:" chooses one for the post.
+PICTURE_FORMATS = ("webp", "jpeg", "png", "original")
+PICTURE_PRESET_WORDS = ("full", "light", "small", "original")  # their names in i18n
+
+
+def picture_spec(text):
+    """"jpeg 70 480" → ("jpeg", 70, 480); "original" → ("", 90, 0); "png" →
+    ("png", 90, 0) — format, quality (1–100), longest side (0 — any). None — not one."""
+    words = str(text or "").split()
+    if not words or words[0].lower() not in PICTURE_FORMATS or len(words) > 3:
+        return None
+    fmt = words[0].lower()
+    try:
+        quality = int(words[1]) if len(words) > 1 else 90
+        side = int(words[2]) if len(words) > 2 else 0
+    except ValueError:
+        return None
+    if not (1 <= quality <= 100) or side < 0:
+        return None
+    return ("" if fmt == "original" else fmt), quality, side
+
+
+def picture_presets(cfg):
+    """post.picture_presets as [(name, label, spec)]: the label in the interface's
+    language for fedtail's own names (full, light, small, original), else as written;
+    lines that say nothing sensible are left out."""
+    from ...i18n import _
+    out = []
+    for line in ((cfg or {}).get("post") or {}).get("picture_presets") or ():
+        name, eq, spec = str(line).partition("=")
+        name, got = name.strip(), picture_spec(spec)
+        if not eq or not name or got is None:
+            continue
+        label = _("pics_" + name) if name in PICTURE_PRESET_WORDS else name
+        out.append((name, label, got))
+    return out
+
+
+def picture_choice(cfg, choice):
+    """The pictures one post asked for: a preset's name, or one's own "jpeg 70 480" →
+    (format, quality, side); "" or not understood — None (as post.* says)."""
+    choice = str(choice or "").strip()
+    if not choice:
+        return None
+    for name, _label, spec in picture_presets(cfg):
+        if name == choice:
+            return spec
+    return picture_spec(choice)
+
+
+def picture_label(cfg, choice):
+    """What the editor's chooser says: "as set", a preset's label, or the spec itself."""
+    from ...i18n import _
+    choice = str(choice or "").strip()
+    for name, label, _spec in picture_presets(cfg):
+        if name == choice:
+            return label
+    return choice if picture_spec(choice) else _("pics_as_set")
+
+
+def picture_menu(cfg):
+    """The chooser's items for every interface: [(choice, label)] — "as set" first,
+    then the presets; "One's own…" (pics_own) is each interface's own question."""
+    from ...i18n import _
+    return [("", _("pics_as_set"))] + [(n, lb) for n, lb, _s in picture_presets(cfg)]
+
+
+def with_pictures(cfg, choice):
+    """cfg for one post's pictures: post.photo_* and post.png_* as `choice` says (both
+    kinds alike); the config as it is when nothing was chosen."""
+    spec = picture_choice(cfg, choice)
+    if spec is None:
+        return cfg
+    post = dict((cfg or {}).get("post") or {})
+    for kind in PICTURE_KEYS.values():
+        post.update(zip(kind, spec, strict=True))
+    return {**(cfg or {}), "post": post}
+
+
+def fit_media(media, cfg, caps, folder, images=None, pictures=""):
     """The editor's media tuples (path, …) with each picture made to fit the server
     (post.resize_images) and as light as its kind asks (post.photo_*, post.png_*) —
     fit_for_server; images: the toolkit's, else Pillow's when it is there. One rule
     for every editor: the windows', their input lines, the terminal's, the page's and
-    the phone's."""
+    the phone's. pictures: this post's choice (a preset, or "jpeg 70 480") — over
+    post.photo_* and post.png_*."""
+    cfg = with_pictures(cfg, pictures)
     media = [tuple(m) for m in media]
     limits = bool(((cfg or {}).get("post") or {}).get("resize_images", True))
     rules = [picture_rule(cfg, m[0]) for m in media]

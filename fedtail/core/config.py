@@ -279,6 +279,9 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "png_format": "webp",
         "png_quality": 80,
         "png_max_side": 2560,
+        # the editor's "Pictures:" — one post's otherwise, the settings untouched
+        "picture_presets": ["full = png 100 0", "light = jpeg 40 1024",
+                            "small = jpeg 70 480", "original = original"],
         "check_media_types": True,
         "chain": True,
         "preview": True,
@@ -749,7 +752,8 @@ FILE_LAYOUT = (
                            "invite "
                            "who_can_reply who_can_boost who_can_like schedule alt_reminder "
                            "redraft resize_images photo_format photo_quality photo_max_side "
-                           "png_format png_quality png_max_side check_media_types focus_point "
+                           "png_format png_quality png_max_side picture_presets "
+                           "check_media_types focus_point "
                            "chain preview "
                            "format_bar lang_check "
                            "link_quote send_in_background scheduled_to_draft drafts_place")

@@ -252,16 +252,126 @@ def strike_tildes(h):
     return "".join(out)
 
 
+def _outside_raw(h, sub):
+    """sub(text) on the text between tags, never inside links or code."""
+    out, raw = [], 0
+    for part in _TAG.split(h):
+        if part.startswith("<"):
+            name = part[1:].lstrip("/").split(None, 1)[0].rstrip(">/").lower() if \
+                len(part) > 2 else ""
+            if name in _RAW and not part.endswith("/>"):
+                raw = max(0, raw + (-1 if part.startswith("</") else 1))
+            out.append(part)
+        else:
+            out.append(part if raw else sub(part))
+    return "".join(out)
+
+
+_CODE_SPAN = re.compile(r"`([^`\n]+)`")
+_BOLD = re.compile(r"(?<![*\w])\*\*(?=\S)(.+?)(?<=\S)\*\*(?![*\w])")
+_ITALIC = re.compile(r"(?<![*\w])\*(?=[^\s*])([^*]+?)(?<=[^\s*])\*(?![*\w])")
+_P = re.compile(r"<p>(.*?)</p>", re.S)
+_BR = re.compile(r"<br\s*/?>", re.I)
+_BULLET = re.compile(r"^\s*[-*•]\s+(?=\S)")
+_NUMBER = re.compile(r"^\s*\d{1,3}[.)]\s+(?=\S)")
+_QUOTE = re.compile(r"^\s*&gt;\s?")
+_FENCE = re.compile(r"^\s*```[\w+-]*\s*$")
+
+
+def _inline(h):
+    """`code`, **bold**, *italic*, ~~struck~~ between the tags (not in links, code)."""
+    if "`" in h:
+        h = _outside_raw(h, lambda t: _CODE_SPAN.sub(r"<code>\1</code>", t))
+    if "*" in h:
+        h = _outside_raw(h, lambda t: _ITALIC.sub(r"<em>\1</em>",
+                                                  _BOLD.sub(r"<strong>\1</strong>", t)))
+    return strike_tildes(h)
+
+
+def _kind(line):
+    text = _TAG.sub("", line)
+    if _FENCE.match(text):
+        return "fence"
+    if _QUOTE.match(text):
+        return "quote"
+    if _BULLET.match(text):
+        return "ul"
+    if _NUMBER.match(text):
+        return "ol"
+    return "text"
+
+
+def _cut(line, pattern):
+    """The line without its leading mark (the mark is plain text, before any tag)."""
+    return pattern.sub("", line, count=1)
+
+
+def _blocks(inner):
+    """One paragraph's lines (<br>-separated) as Markdown means them: lists (two lines
+    and more), quotes ("> "), ```code```; the rest stays its paragraph."""
+    lines = _BR.split(inner)
+    kinds = [_kind(x) for x in lines]
+    out, para, i = [], [], 0
+
+    def flush():
+        if para:
+            out.append("<p>" + _inline("<br>".join(para)) + "</p>")
+            para.clear()
+    while i < len(lines):
+        k = kinds[i]
+        if k == "fence":
+            end = next((j for j in range(i + 1, len(lines)) if kinds[j] == "fence"), None)
+            if end is not None:
+                flush()
+                out.append("<pre>" + "\n".join(lines[i + 1:end]) + "</pre>")
+                i = end + 1
+                continue
+        run = i
+        while run < len(lines) and kinds[run] == k:
+            run += 1
+        if k == "quote":
+            flush()
+            out.append("<blockquote>" + _inline(
+                "<br>".join(_cut(x, _QUOTE) for x in lines[i:run])) + "</blockquote>")
+            i = run
+            continue
+        if k in ("ul", "ol") and run - i >= 2:
+            flush()
+            mark = _BULLET if k == "ul" else _NUMBER
+            out.append(f"<{k}>" + "".join("<li>" + _inline(_cut(x, mark)) + "</li>"
+                                          for x in lines[i:run]) + f"</{k}>")
+            i = run
+            continue
+        para.append(lines[i])
+        i += 1
+    flush()
+    return "".join(out)
+
+
+def text_markup(h):
+    """Markdown typed where nothing reads it (a client and a server without it:
+    Mastodon) drawn as the writer meant: `code`, **bold**, *italic*, ~~struck~~, lists
+    of two lines and more ("- ", "* ", "1. "), quotes ("> "), ```code``` (a tester, 100).
+    Not inside links or code; a post with HTML of its own markup is left alone."""
+    if not any(c in h for c in "`*~-•&123456789") or \
+            re.search(r"<(strong|em|b|i|ul|ol|blockquote|pre|code)\b", h, re.I):
+        return strike_tildes(h)  # its server marked it up itself: as it came
+    if "<p>" not in h:
+        return _inline(h)
+    return _P.sub(lambda m: _blocks(m.group(1)), h)
+
+
 def clean(content, link_color=None, markup=False, link_chars=LINK_TEXT):
-    """markup: ~~text~~ struck out too (feed.text_markup); link_chars: a bare URL's text
-    cut at so many characters (feed.link_chars, 0 — whole)."""
+    """markup: Markdown typed as text drawn (feed.text_markup: text_markup);
+    link_chars: a bare URL's text cut at so many characters (feed.link_chars, 0 —
+    whole)."""
     h = _SCRIPTY.sub("", content or "")
     h = _INVISIBLE.sub("", h)
     h = _ELLIPSIS.sub(r"\1…", h)
     h = _IMG.sub(lambda m: esc(m.group(1) or ""), h)  # custom emoji → :shortcode:
     h = sanitize(h)
     if markup:
-        h = strike_tildes(h)
+        h = text_markup(h)
     h = _fit_text(h, link_chars)
     style = "text-decoration:none;" + (f"color:{link_color};" if link_color else "")
     return h.replace("<a ", f'<a style="{style}" ')

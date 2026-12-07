@@ -849,6 +849,7 @@ class ComposeScreen(Screen):
     ComposeScreen #c-row { height: auto; }
     ComposeScreen #c-tools { height: 1; }
     ComposeScreen #c-tools Button { height: 1; min-width: 8; border: none; margin: 0 1 0 0; }
+    ComposeScreen #c-tools #c-pics { width: auto; }
     ComposeScreen #c-row Select { width: 30; }
     ComposeScreen #c-row Input { width: 1fr; }
     """
@@ -868,6 +869,7 @@ class ComposeScreen(Screen):
         self.edit_alts = {}    # editing my post: its picture's id -> the new description
         self.poll = None       # {"options", "expires_in", "multiple"}
         self.sensitive = False
+        self.pictures = ""     # this post's pictures: a preset, one's own, "" — as set
         self.when = ""         # "2026-10-23 09:30": later, else now
         self.alt_ok = False    # "send as is" said once: pictures without a description go
 
@@ -945,6 +947,11 @@ class ComposeScreen(Screen):
                        tooltip=_("drafts_waiting_tip"))
             b.display = n > 0
             yield b
+            # this post's pictures (post.picture_presets): a preset or one's own, the
+            # settings untouched (a tester, 100) — Ctrl+O has it too; an edit keeps its own
+            if self.edit is None:
+                yield Button(_("pics_choice", name=_("pics_as_set")), id="c-pics",
+                             tooltip=_("pics_tip"))
         from ..common import markup
         where = markup.place(core.cfg, getattr(core, "markdown", False))
         # the formatting buttons (post.format_bar), clicked with the mouse (the terminal's
@@ -986,6 +993,9 @@ class ComposeScreen(Screen):
         elif bid == "c-drafts":
             e.stop()
             self.app.push_screen(PlaceScreen("drafts"))
+        elif bid == "c-pics":
+            e.stop()
+            self.pictures_menu()
         elif bid.startswith("fmt-"):
             e.stop()
             self.format_text(bid[4:])
@@ -1010,6 +1020,7 @@ class ComposeScreen(Screen):
         self.query_one("#c-text", TextArea).load_text("")
         self.query_one("#c-cw", Input).value = ""
         self.media, self.covers, self.poll, self.sensitive = [], {}, None, False
+        self.set_pictures("")
         self.show_extras()
         self.show_count()
         self.start.restored = False
@@ -1053,6 +1064,8 @@ class ComposeScreen(Screen):
         self.media = [tuple(m)[:2] for m in self.start.media or ()]
         self.sensitive = bool(self.start.sensitive)
         self.poll = self.start.poll or None
+        if self.edit is None and self.start.pictures:
+            self.set_pictures(self.start.pictures)
         self.show_extras()
         self.show_count()
         ta.focus()
@@ -1200,7 +1213,48 @@ class ComposeScreen(Screen):
         from ..common import compose as cc
         text, cw, vis, lang = self._fields()
         return cc.snapshot(text, cw, vis, [list(m) for m in self.media], lang or None,
-                           self.sensitive, self.poll)
+                           self.sensitive, self.poll, self.pictures)
+
+    # ---- this post's pictures: a preset or one's own ("Pictures:", Ctrl+O) ----------------
+    def pictures_menu(self):
+        """"Pictures:" — how this post's pictures are made lighter: as set, a preset
+        (post.picture_presets) or one's own line ("jpeg 70 480"); the settings stay."""
+        from ..common import compose as cc
+        items = [(("● " if choice == self.pictures else "  ") + label, ("pics", choice))
+                 for choice, label in cc.picture_menu(self.app.core.cfg)]
+        items += ["-", ("  " + _("pics_own"), "own")]
+
+        def chosen(v):
+            if v == "own":
+                self.app.push_screen(AskScreen(_("pics_own").rstrip("…"), _("pics_own_q"),
+                                               self.pictures, allow_empty=True),
+                                     self._pictures_own)
+            elif isinstance(v, tuple):
+                self.set_pictures(v[1])
+        self.app.push_screen(MenuScreen(_("pics_choice", name=self._pictures_label()),
+                                        items), chosen)
+
+    def _pictures_own(self, text):
+        """One's own line typed: understood — this post's; not — said, the old choice kept."""
+        from ..common import compose as cc
+        if text is None:
+            return
+        text = " ".join(text.split())
+        if text and cc.picture_choice(self.app.core.cfg, text) is None:
+            self.app.show_error(_("pics_bad", text=text))
+            return
+        self.set_pictures(text)
+
+    def _pictures_label(self):
+        from ..common import compose as cc
+        return cc.picture_label(self.app.core.cfg, self.pictures)
+
+    def set_pictures(self, choice):
+        """This post's pictures: a preset's name, one's own ("jpeg 70 480"), "" — as set."""
+        self.pictures = choice or ""
+        for b in self.query("#c-pics"):
+            b.label = _("pics_choice", name=self._pictures_label())
+        self._autosave_soon()
 
     # ---- pictures, a poll, later (Ctrl+O) -------------------------------------------------
     def show_extras(self):
@@ -1252,6 +1306,7 @@ class ComposeScreen(Screen):
         if self.app.core.cfg["post"].get("schedule", True) or self.when:  # post.schedule
             items.append(((_("detach") + " " if self.when else "") + _("schedule"), "when"))
         if self.edit is None:
+            items.append(("🖼 " + _("pics_choice", name=self._pictures_label()), "pics"))
             items.append((_("lang_other"), "lang"))
         if self.app.core.cfg["post"].get("spellcheck", True):
             items.append(("abc " + _("spell_check") + " (F7)", "spell"))
@@ -1298,6 +1353,9 @@ class ComposeScreen(Screen):
                     self.app.push_screen(AskScreen(_("schedule"), _("tui_when")),
                                          self._scheduled)
                     return
+            elif v == "pics":
+                self.pictures_menu()
+                return
             elif v == "lang":
                 self.app.push_screen(AskScreen(_("lang_other_title"), _("lang_other_ask")),
                                      self._language)
@@ -1519,7 +1577,8 @@ class ComposeScreen(Screen):
                             # a picture bigger than the server takes made to fit
                             # (post.resize_images, Pillow), as the windows send it
                             media=cc.fit_media(self._media_out(), core.cfg, core.caps,
-                                               core.paths.cache_dir),
+                                               core.paths.cache_dir,
+                                               pictures=self.pictures),
                             sensitive=self.sensitive and bool(self.media),
                             poll=None if self.media else self.poll,
                             scheduled_at=cc.when_utc(self.when),

@@ -533,7 +533,8 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
     val editing = model.editId != null
     // kept as it goes (post.drafts_autosave): a moment after the typing stops
     LaunchedEffect(model.composeText, model.composeCw, model.composeCwOn, model.composeVisibility,
-        model.composeLang, model.pollOn, model.pollOptions, model.composeSensitive) {
+        model.composeLang, model.pollOn, model.pollOptions, model.composeSensitive,
+        model.composePictures) {
         delay(model.autosaveMs())  // post.autosave_ms, as the windows wait
         model.saveDraft()
     }
@@ -817,6 +818,9 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
                         onClick = { model.pollOn = !model.pollOn },
                         label = { ChipLabel(stringResource(R.string.poll)) }) }
                     if (model.languages().isNotEmpty()) add { m -> LanguagePick(model, m) }
+                    // this post's pictures, the settings untouched: with pictures attached
+                    if (model.editId == null && model.attachments.any { it.kind == "image" } &&
+                        model.pictureMenu().isNotEmpty()) add { m -> PicturesPick(model, m) }
                 }
                 // my server's own emoji, all of them as pictures: a tap puts ":code: " at
                 // the cursor (typing ":" offers them too, in the chips over the keyboard)
@@ -907,6 +911,41 @@ private fun pickWhen(context: android.content.Context, done: (String) -> Unit) {
         }, now.get(java.util.Calendar.HOUR_OF_DAY), 0, true).show()
     }, now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH),
         now.get(java.util.Calendar.DAY_OF_MONTH)).show()
+}
+
+@Composable
+private fun PicturesPick(model: AppModel, chipModifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    Box(chipModifier) {
+        FilterChip(selected = model.composePictures.isNotBlank(), onClick = { open = true },
+            modifier = Modifier.fillMaxWidth(), label = { ChipLabel(model.picturesWords()) })
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            model.pictureMenu().forEach { (choice, words) ->
+                DropdownMenuItem(text = { Text(words) },
+                    onClick = { open = false; model.setPictures(choice) })
+            }
+            model.picturesOwnWords()?.let { words ->
+                DropdownMenuItem(text = { Text(words) }, onClick = { open = false; asking = true })
+            }
+        }
+    }
+    if (asking) {
+        var text by remember { mutableStateOf(model.composePictures) }
+        androidx.compose.material3.AlertDialog(onDismissRequest = { asking = false },
+            title = { Text(model.picturesOwnWords()?.trimEnd('…') ?: "") },
+            text = {
+                OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true,
+                    supportingText = { Text(model.picturesQuestion()) })
+            },
+            confirmButton = {
+                TextButton(onClick = { asking = false; model.ownPictures(text) }) {
+                    Text(stringResource(android.R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) }
+            })
+    }
 }
 
 @Composable

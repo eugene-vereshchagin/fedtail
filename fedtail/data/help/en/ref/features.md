@@ -387,7 +387,7 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 | The Thread button counts the whole thread's comments | has | 0.24.0 | `card.thread_size_minutes` (60) | `GET /api/v1/statuses/:id/context` | only in fedtail |
 | Who quoted my post | has | 0.11.0 | — | `statuses/:id/quotes`, `…/quotes/:id/revoke` | Mastodon 4.5+ |
 | Folding hashtag padding | has | 0.14.0 | `card.collapse_tags` | own | Phanpy |
-| `~~text~~` struck out when the server knows no Markdown | has | 0.14.0 | `appearance.text_markup` | own | — |
+| Markdown in posts when the server knows none: **bold**, *italic*, `code`, ~~struck~~, lists, quotes | has | 0.14.0 | `appearance.text_markup` | own | — |
 | Labels on the card | has | 0.14.0 | `card.old_days`; “bot” — always | own | Sengi |
 | Sending emoji reactions | has | 0.20.0 | ⋯ → “React…” | `PUT/DELETE /api/v1/pleroma/statuses/:id/reactions/:emoji`, `POST /api/v1/statuses/:id/react\|unreact/:emoji` | Phanpy, Elk, Fedilab |
 | A post's character count | has | 0.23.1 | `card.char_count` | own | none: clients show the count only while writing |
@@ -444,6 +444,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 **Who quoted my post.** The list of quotes of my post and “take my post out of this quote”.
 
 **Folding hashtag padding.** A paragraph of nothing but hashtags (more than three) in a lane folds into the first three and “… +N” in small type; in an open thread it's whole, but small too. Hashtags inside the text aren't touched.
+
+**Markdown in posts when the server knows none: **bold**, *italic*, `code`, ~~struck~~, lists, quotes.** Mastodon knows no Markdown, and what was typed comes as it is. fedtail draws it as the author meant: **bold**, *italic*, `code`, ~~struck~~, lists of two lines and more ("- ", "* ", "1. "), quotes ("> "), ```code``` blocks. Not in links and not in code; one line with a hyphen is no list; a post its server marked up itself (Akkoma, Misskey) as it came. The windows, the page, the phone (there lists and quotes as lines); the terminal shows the text as typed.
 
 **Boost carousel.** Boosts in a row — as one strip scrolled sideways (as in Phanpy). Won't do: sideways is awkward to read, and it fits badly with “nothing jumps” and read marks. The same job is done by the “Boosts” tick in the filter, “without their boosts” on a profile and relays in a list of their own.
 
@@ -561,6 +563,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Pictures: drag, paste, description, focus | has | 0.2.0 | `post.alt_reminder`, `post.focus_point` | `/api/v2/media`, `focus` | everyone (focus — Mastodon web, Ivory) |
 | Shrinking pictures to the server's limit | has | 0.14.0 | `post.resize_images` | `instance.configuration.media_attachments` | Fedilab |
 | Lighter pictures before the upload: WebP, size, no EXIF | has | 0.24.1 | `post.photo_format`, `post.photo_quality`, `post.photo_max_side`, `post.png_format`, `post.png_quality`, `post.png_max_side` | `instance.configuration.media_attachments.supported_mime_types` | Fedilab (compression, on or off), Tusky (to the server's limit) |
+| One post's pictures otherwise: presets and one's own | has | next | `post.picture_presets` | own | — |
 | A file the server won't take — said at once | has | 0.22.6 | `post.check_media_types` | `instance.configuration.media_attachments.supported_mime_types` | none |
 | Completing #tags, @nicks, :emoji: | has | 0.7.0 | `post.complete_tags`, `post.complete_mentions`, `post.complete_emoji`, `post.emoji_standard` | `accounts/search`, `custom_emojis` | everyone |
 | An emoji picker in the editor: the standard ones and the server's | has | 0.23.3 | `post.emoji_standard`, `post.complete_emoji` | `custom_emojis` | many have it |
@@ -605,6 +608,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 **Shrinking pictures to the server's limit.** The server says what picture it takes (in pixels and bytes). Bigger — before the upload fedtail shrinks a copy to the pixel limit and recompresses it as JPEG (with transparency — PNG) under the byte limit, instead of being refused. Your file isn't touched, gifs aren't flattened. `post.resize_images = false` — as is.
 
 **Lighter pictures before the upload: WebP, size, no EXIF.** Photos (JPEG, HEIC, AVIF, TIFF) and PNGs (screenshots, drawings) — each kind by its own settings: what to make it (WebP, JPEG, PNG or as it is), the quality (80 by default) and the longest side (2560 px by default). WebP only where the server says it takes it, JPEG otherwise. The copy is made anew from the pixels: no EXIF goes (where and when it was taken, the camera), the photo stands as it was held, its colours (ICC) are kept. A 4–8 MB photo off a phone becomes a few hundred KB. Your file isn't touched; GIF, WebP, video and sound go as they are.
+
+**One post's pictures otherwise: presets and one's own.** "Pictures:" in the editor — how this post's pictures are made lighter, the settings untouched: "whole, without loss" (PNG at full size: a long screenshot readable), "crushed" (JPEG 40, 1024 px), "small (480)", "original, with EXIF" (the file as it is — made smaller only if the server won't take it) or one's own — "jpeg 70 480". The presets are lines `name = format quality side` in `post.picture_presets`. The choice is kept in the draft. On the phone the chip comes once a picture is attached.
 
 **A file the server won't take — said at once.** The server says which file types it takes (usually pictures, video, sound). PDF, EPUB, FB2 and anything else not on its list fedtail doesn't upload but says at once: “The server doesn't take such files: book.pdf (it takes: pictures, video, sound)” — the text stays in the draft. fedtail knows a file's type itself, the same on every system (.md, .fb2, .epub — on Windows too), so a server that takes documents (Akkoma, Pleroma) gets them with the right type. A server that gives no list decides itself. `post.check_media_types = false` — no check.
 
@@ -1003,7 +1008,7 @@ fedtail is a Qt window (KDE, Windows), a GTK window (GNOME), a terminal, a web p
 | Tools over the post under the mouse | ✓ | ✓ | · | ✓ | · | ui.hover_tools: in the Qt and GTK windows and on the web page the post under the mouse has at its top right — open in the browser, copy the link, translate, quote, follow the thread, mute it, read up to here, and on my own one edit and delete; its ⋯ menu has them no more there. The terminal has no mouse — all of it in the post's menu. Android: a phone has no mouse: all of it in the card's ⋯ menu |
 | Someone's older posts from their own server | ✓ | ✓ | ◐ | ✓ | ✓ | The web page as the windows: the page's addresses at once, the posts four at a time, a live “n of N” on the button. The terminal fetches a whole page with “more” and then says how many came — no live count. In the terminal's profile itself — the `M` key (“more”): my server first, then theirs. |
 | The buttons under a post: pictures, words or both (`card.actions`), ✓ “read” (`reading.read_button`) | ✓ | ✓ | · | ✓ | — | The terminal has no buttons under a post: all is letters and the post's menu (“Mark read” is there). Android: a phone's row has room for pictures only; the words are in the ⋯ sheet |
-| How long the line over a reply and the links are (`card.reply_context_chars`, `card.link_chars`), ~~struck~~ (`appearance.text_markup`) | ✓ | ✓ | ◐ | ✓ | ✓ | The terminal cuts the line over a reply to its own width, writes links whole (the terminal itself picks them out), and leaves struck text as written. |
+| How long the line over a reply and the links are (`card.reply_context_chars`, `card.link_chars`), Markdown in posts (`appearance.text_markup`) | ✓ | ✓ | ◐ | ✓ | ✓ | The terminal cuts the line over a reply to its own width, writes links whole (the terminal itself picks them out), and leaves Markdown (bold, italic, lists, struck) as typed. On the phone lists and quotes are lines. |
 
 ### Pictures and video
 

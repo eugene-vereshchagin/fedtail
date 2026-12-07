@@ -927,6 +927,12 @@ def format_text(body_json):
     return _answer(lambda: _s["web"].format_text(json.loads(body_json or "{}")))
 
 
+def pictures_choice(text):
+    """The editor's Pictures → "One's own…": is it one ("jpeg 70 480")? → {choice,
+    label}, or the error saying what it takes (Web.pictures_choice)."""
+    return _answer(lambda: _s["web"].pictures_choice(text))
+
+
 def add_language(code):
     """The editor's "Another language…": a code it lists from then on → {code, label}."""
     return _answer(lambda: _s["web"].add_language(code))

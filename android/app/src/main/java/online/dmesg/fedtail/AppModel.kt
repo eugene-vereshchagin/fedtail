@@ -1532,6 +1532,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             str(d, "cw").takeIf { it.isNotBlank() }?.let { composeCw = it; composeCwOn = true }
             str(d, "visibility").takeIf { it.isNotBlank() }?.let { composeVisibility = it }
             if (!d.isNull("language")) composeLang = str(d, "language")
+            composePictures = str(d, "pictures")
+            composePicturesLabel = str(d, "pictures_label")
             composeSensitive = d.optBoolean("sensitive")
             d.optJSONObject("poll")?.let { pl ->
                 val o = pl.optJSONArray("options") ?: JSONArray()
@@ -1567,6 +1569,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 (p.replyTo?.sid ?: replyToId)?.let { body.put("reply_to", it) }
                 composeVisibility?.let { body.put("visibility", it) }
                 if (composeLang.isNotBlank()) body.put("lang", composeLang)
+                if (composePictures.isNotBlank()) body.put("pictures", composePictures)
                 quoteId?.let { body.put("quote", it) }
                 val media = attachments.filter { it.token.isNotBlank() }
                 if (media.isNotEmpty()) {
@@ -2194,6 +2197,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var composeCw by mutableStateOf("")
     var composeCwOn by mutableStateOf(false)
     var composeLang by mutableStateOf("")
+    /** This post's pictures (post.picture_presets): a preset's name, one's own
+     *  ("jpeg 70 480"), "" — as set; the settings untouched (a tester, 100). */
+    var composePictures by mutableStateOf("")
+    var composePicturesLabel by mutableStateOf("")
     var composeSensitive by mutableStateOf(false)
     var attachments by mutableStateOf(listOf<Attachment>())
     var uploading by mutableStateOf(0)
@@ -2239,6 +2246,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         .put("cw", if (composeCwOn) composeCw else "")
         .put("visibility", composeVisibility ?: defaultVisibility)
         .put("language", composeLang.ifBlank { JSONObject.NULL })
+        .put("pictures", composePictures)
         .put("sensitive", composeSensitive)
         .put("poll", if (pollOn) JSONObject().put("options", JSONArray(pollOptions))
             .put("expires_in", pollExpires).put("multiple", pollMultiple) else JSONObject.NULL)
@@ -2334,6 +2342,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         composeCw = ""
         composeCwOn = cwAtStart()  // post.cw_field: the warning's field open from the start
         composeLang = editorFacts?.optString("language") ?: ""
+        composePictures = ""
+        composePicturesLabel = ""
         composeSensitive = false
         attachments = emptyList()
         editId = null
@@ -2394,6 +2404,44 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             Core.failed(got)?.let { message = it; return@launch }
             composeLang = got.optString("code")
             loadEditorFacts()
+        }
+    }
+
+    /** The editor's Pictures: [(choice, words)] — "as set" first, then the presets;
+     *  "One's own…" apart (picturesOwnWords). */
+    fun pictureMenu(): List<Pair<String, String>> {
+        val arr = editorFacts?.optJSONArray("pictures") ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONArray(it) }
+            .filterNot { it.optString(0).startsWith("\u0000") }
+            .map { it.optString(0) to it.optString(1) }
+    }
+
+    fun picturesOwnWords(): String? {
+        val arr = editorFacts?.optJSONArray("pictures") ?: return null
+        return (0 until arr.length()).map { arr.getJSONArray(it) }
+            .firstOrNull { it.optString(0).startsWith("\u0000") }?.optString(1)
+    }
+
+    fun picturesQuestion(): String = editorFacts?.optString("pictures_own_q") ?: ""
+
+    /** "Pictures: as set" — the chip's words for the choice now. */
+    fun picturesWords(): String {
+        val name = pictureMenu().firstOrNull { it.first == composePictures }?.second
+            ?: composePicturesLabel.ifBlank { composePictures }
+        return (editorFacts?.optString("pictures_title") ?: "{name}").replace("{name}", name)
+    }
+
+    fun setPictures(choice: String, label: String = "") {
+        composePictures = choice
+        composePicturesLabel = label
+    }
+
+    /** "One's own…": checked by the core (common/compose.picture_choice). */
+    fun ownPictures(text: String) {
+        viewModelScope.launch {
+            val got = Core.picturesChoice(text)
+            Core.failed(got)?.let { message = it; return@launch }
+            setPictures(got.optString("choice"), got.optString("label"))
         }
     }
 

@@ -135,7 +135,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `appearance.emoji` | `true` | Emoji in the feed at all. false — turn off every last one: servers' pictures (:blobcat:), ordinary Unicode ones (🔥 😂 🇬🇪), and the reactions line under a post. A name made only of emoji shows the login. fedtail's own glyphs (⚠ ↔ ❯) aren't touched. |
 | `appearance.custom_emoji` | `true` | Servers' own emoji (:blobcat: and the rest) — as pictures in posts and names. false — leave them as text :blobcat: (and don't fetch their pictures). |
 | `appearance.emoji_from_origin` | `true` | An emoji your server passed on without its picture (`:acceptable:` left as text): the picture from the author's server — its list of emoji, asked once a week, without your token (it sees only the IP). false — such an emoji stays text. |
-| `appearance.text_markup` | `true` | ~~text~~ — struck out, as the author meant: their client or server (Mastodon) knows no Markdown, and the tildes came as they were. Not in links and not in code. false — tildes as they came. |
+| `appearance.text_markup` | `true` | Markdown typed in a post drawn as the author meant: their client or server (Mastodon) knows none, and it came as typed — **bold**, *italic*, `code`, ~~struck~~, lists of two lines and more ("- ", "1. "), quotes ("> "), ```code```. Not in links and not in code; a post its server marked up itself stays as it came. The terminal shows the text as typed. false — the marks as they came. |
 
 ## 3. Window and layout
 
@@ -395,6 +395,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `post.png_format` | `"webp"` |  |
 | `post.png_quality` | `80` |  |
 | `post.png_max_side` | `2560` |  |
+| `post.picture_presets` | `["full = png 100 0", "light = jpeg 40 1024", "small = jpeg 70 480", "original = original"]` | The editor's "Pictures:" — one post's pictures otherwise than the above, the settings untouched: a preset, or one's own typed there ("jpeg 70 480"). A line: "name = format quality side" — format "webp", "jpeg", "png" or "original" (the file as it is, its EXIF kept: made smaller only if the server won't take it), quality 1–100, the longest side in pixels (0 — any). fedtail's own names are said in the interface's language: full (whole, without loss: a long screenshot readable), light (crushed: traffic saved), small (480), original (as it is: the EXIF as proof); any other name is shown as written. [] — no presets, one's own only. |
 | `post.check_media_types` | `true` | A file the server won't take (it says itself which types it takes: usually pictures, video, sound) — said at once, before the upload: "the server doesn't take book.pdf (it takes: pictures, video, sound)", not a "422" after the wait. false — send as is, the server decides. |
 | `post.focus_point` | `true` | A double click on a picture in a post — its description and the focus point: click the picture where the main thing is, and the preview (where it's cut) shows exactly that. false — the description only. |
 | `post.chain` | `true` | A thread as a chain: a line of nothing but "---" splits the text into posts — they go at once, each a reply to the one before (pictures and the poll go with the first). The character counter counts each part on its own. false — "---" stays plain text (a horizontal rule in Markdown). |

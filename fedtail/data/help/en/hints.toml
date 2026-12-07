@@ -418,3 +418,8 @@ help = "reading.md#the-post-card"
 text = "Reply quoting the post's text (what's selected — only that)."
 config = "ui.hover_tools"
 help = "reading.md#the-post-card"
+
+[pics_tip]
+text = "This post's pictures, the settings untouched: whole without loss, crushed, small (480), the original with EXIF, or one's own — “jpeg 70 480”."
+config = "post.picture_presets"
+help = "writing.md#pictures"

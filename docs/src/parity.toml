@@ -1066,11 +1066,11 @@ keys = []
 id = "terminal-text"
 area = "reading"
 android = "has"
-name.ru = "Длина цитаты над ответом и ссылок (`card.reply_context_chars`, `card.link_chars`), ~~зачёркнутое~~ (`appearance.text_markup`)"
-name.en = "How long the line over a reply and the links are (`card.reply_context_chars`, `card.link_chars`), ~~struck~~ (`appearance.text_markup`)"
+name.ru = "Длина цитаты над ответом и ссылок (`card.reply_context_chars`, `card.link_chars`), Markdown в постах (`appearance.text_markup`)"
+name.en = "How long the line over a reply and the links are (`card.reply_context_chars`, `card.link_chars`), Markdown in posts (`appearance.text_markup`)"
 tui = "partly"
-note.ru = "Терминал режет строку над ответом по своей ширине, ссылки пишет целиком (их выделяет сам терминал), зачёркнутое оставляет как написано."
-note.en = "The terminal cuts the line over a reply to its own width, writes links whole (the terminal itself picks them out), and leaves struck text as written."
+note.ru = "Терминал режет строку над ответом по своей ширине, ссылки пишет целиком (их выделяет сам терминал), Markdown (жирный, курсив, списки, зачёркнутое) оставляет как набран. На телефоне списки и цитаты — строками."
+note.en = "The terminal cuts the line over a reply to its own width, writes links whole (the terminal itself picks them out), and leaves Markdown (bold, italic, lists, struck) as typed. On the phone lists and quotes are lines."
 keys = []
 
 [[capability]]

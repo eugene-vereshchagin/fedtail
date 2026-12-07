@@ -258,3 +258,44 @@ class VideoPreviewTest(unittest.TestCase):
         m = adapter.media({"id": "4", "type": "image", "url": "https://s/a.png",
                            "preview_url": "https://s/a.png"})
         self.assertEqual(m.preview, "https://s/a.png")
+
+
+class TextMarkupTest(unittest.TestCase):
+    """Markdown typed in a post where nothing reads it (Mastodon) drawn as meant:
+    feed.text_markup (a tester, 100)."""
+
+    def setUp(self):
+        from fedtail.frontends.richtext import text_markup
+        self.md = text_markup
+
+    def test_inline(self):
+        self.assertEqual(
+            self.md("<p>Это **жирно**, это *курсив*, `код` и ~~нет~~.</p>"),
+            "<p>Это <strong>жирно</strong>, это <em>курсив</em>, <code>код</code> и "
+            "<s>нет</s>.</p>")
+
+    def test_lists_quotes_code(self):
+        self.assertEqual(self.md("<p>Список:<br>- раз<br>- два</p><p>1. a<br>2. b</p>"),
+                         "<p>Список:</p><ul><li>раз</li><li>два</li></ul>"
+                         "<ol><li>a</li><li>b</li></ol>")
+        self.assertEqual(self.md("<p>&gt; цитата<br>&gt; вторая</p><p>ответ</p>"),
+                         "<blockquote>цитата<br>вторая</blockquote><p>ответ</p>")
+        self.assertEqual(self.md("<p>```<br>def f():<br>  **x**<br>```</p>"),
+                         "<pre>def f():\n  **x**</pre>")  # nothing marked inside
+
+    def test_left_alone(self):
+        for keep in ("<p>2*3*4 и snake_case и a*b</p>",
+                     "<p>- одна строка с дефисом</p>",           # one line: no list
+                     "<p><strong>свой</strong> **x**</p>",        # its server marked it up
+                     "<p>```<br>не закрыт</p>",                   # a fence never closed
+                     "<p>* звёздочка и пробел *</p>"):
+            self.assertEqual(self.md(keep), keep)
+        self.assertEqual(self.md('<p><a href="https://x/*a*">*a*</a> *b*</p>'),
+                         '<p><a href="https://x/*a*">*a*</a> <em>b</em></p>')
+
+    def test_clean_with_it(self):
+        from fedtail.frontends.richtext import clean
+        got = clean("<p>**да**<br>- а<br>- б</p>", markup=True)
+        self.assertIn("<strong>да</strong>", got)
+        self.assertIn("<ul><li>а</li><li>б</li></ul>", got)
+        self.assertNotIn("<strong>", clean("<p>**да**</p>", markup=False))

@@ -1521,6 +1521,16 @@ _STRINGS = {
         "filter_boosts": "Бусты",
         "compose_bigger_tip": "Побольше / поменьше (post.compose_size)",
         "lang_other": "Другой язык…",
+        "pics_choice": "Картинки: {name}", "pics_as_set": "как в настройках",
+        "pics_full": "целиком, без потерь", "pics_light": "зашакалить",
+        "pics_small": "маленькие (480)", "pics_original": "оригинал, с EXIF",
+        "pics_own": "Своё…",
+        "pics_own_q": "Формат, качество и длинная сторона: например «jpeg 70 480», «png»,\n"
+                      "«original» — файл как есть, с EXIF. Пусто — как в настройках.",
+        "pics_bad": "Не понял «{text}»: формат webp, jpeg, png или original, качество "
+                    "1–100, сторона в пикселях",
+        "pics_tip": "Картинки этого поста: целиком, зашакалить, оригинал с EXIF или своё — "
+                    "настройки не меняются (post.picture_presets)",
         "lang_other_title": "Другой язык",
         "lang_other_ask": "Код языка (ISO 639): eo, es, cv, jbo, tok… — останется в списке",
         "origin_fetching": "подтягиваю с {host}: {n} из {total}…",
@@ -3490,6 +3500,16 @@ _STRINGS = {
         "filter_boosts": "Boosts",
         "compose_bigger_tip": "Bigger / smaller (post.compose_size)",
         "lang_other": "Another language…",
+        "pics_choice": "Pictures: {name}", "pics_as_set": "as set",
+        "pics_full": "whole, without loss", "pics_light": "crushed",
+        "pics_small": "small (480)", "pics_original": "original, with EXIF",
+        "pics_own": "One's own…",
+        "pics_own_q": "Format, quality and longest side: say \"jpeg 70 480\", \"png\",\n"
+                      "\"original\" — the file as it is, with EXIF. Empty — as set.",
+        "pics_bad": "Didn't understand \"{text}\": format webp, jpeg, png or original, "
+                    "quality 1–100, the side in pixels",
+        "pics_tip": "This post's pictures: whole, crushed, the original with EXIF or one's "
+                    "own — the settings stay as they are (post.picture_presets)",
         "lang_other_title": "Another language",
         "lang_other_ask": "Language code (ISO 639): eo, es, cv, jbo, tok… — it stays on the list",
         "origin_fetching": "fetching from {host}: {n} of {total}…",

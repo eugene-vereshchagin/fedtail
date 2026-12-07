@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -353,6 +354,15 @@ class Compose(QDialog):
         self.lang.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self._fill_languages()
         row.addWidget(self.lang)
+        # this post's pictures (post.picture_presets): a preset or one's own, the
+        # settings untouched (100)
+        self.pictures = ""
+        self.pics_btn = QPushButton(_("pics_choice", name=_("pics_as_set")))
+        self.pics_btn.setObjectName("tool")
+        self.pics_btn.setToolTip(_("pics_tip"))
+        self.pics_btn.clicked.connect(self._pics_menu)
+        row.addWidget(self.pics_btn)
+        self.pics_btn.setVisible(not self.edit)  # an edit keeps its pictures
         add = QPushButton(QIcon.fromTheme("mail-attachment"), _("attach"))
         self.attach_btn = add
         add.setObjectName("tool")
@@ -515,6 +525,35 @@ class Compose(QDialog):
         self.spell = Spell(self, self.text)
         self.lang.currentIndexChanged.connect(self.spell.repick)
 
+    def _pics_menu(self):
+        menu = QMenu(self)
+        for choice, label in rules.picture_menu(self.core.cfg):
+            a = menu.addAction(label, lambda c=choice: self.set_pictures(c))
+            a.setCheckable(True)
+            a.setChecked(choice == self.pictures)
+        menu.addSeparator()
+        menu.addAction(_("pics_own"), self._pics_own)
+        menu.exec(self.pics_btn.mapToGlobal(self.pics_btn.rect().bottomLeft()))
+
+    def _pics_own(self):
+        from PySide6.QtWidgets import QInputDialog
+        text, ok = QInputDialog.getText(self, _("pics_own").rstrip("…"), _("pics_own_q"),
+                                        text=self.pictures)
+        if not ok:
+            return
+        text = " ".join((text or "").split())
+        if text and rules.picture_choice(self.core.cfg, text) is None:
+            self.hint.setText(_("pics_bad", text=text))
+            return
+        self.set_pictures(text)
+
+    def set_pictures(self, choice):
+        """This post's pictures: a preset's name, one's own ("jpeg 70 480"), "" — as set."""
+        self.pictures = choice or ""
+        self.pics_btn.setText(_("pics_choice",
+                                name=rules.picture_label(self.core.cfg, self.pictures)))
+        self._changed()
+
     def _language(self):
         code = self.lang.currentData()
         return "" if code == OTHER_LANG else code
@@ -591,6 +630,8 @@ class Compose(QDialog):
                     else None
                 self._add_media(path, desc, rest[0] if rest else None, cover)
         self.sensitive_btn.setChecked(st.sensitive)
+        if st.pictures:
+            self.set_pictures(st.pictures)
         if st.poll:
             self.poll_btn.setChecked(True)
             for e, text in zip(self.poll_options, st.poll.get("options", []), strict=False):
@@ -707,7 +748,8 @@ class Compose(QDialog):
     def _snapshot(self):
         return rules.snapshot(self.text.toPlainText(), self.cw.text(), self.vis.currentData(),
                               self._media_list(), self._language(),
-                              self.sensitive_btn.isChecked(), self.poll_data())
+                              self.sensitive_btn.isChecked(), self.poll_data(),
+                              self.pictures)
 
     # ---- a poll -------------------------------------------------------------------
     POLL_TIMES = rules.POLL_TIMES
@@ -1131,7 +1173,8 @@ class Compose(QDialog):
         # made to fit the server, and lighter by its kind (post.resize_images, photo_*,
         # png_*): one rule for every editor
         media = rules.fit_media(media, self.core.cfg, self.core.caps,
-                                self.core.paths.cache_dir, _QtImages)
+                                self.core.paths.cache_dir, _QtImages,
+                                pictures=self.pictures)
         if not text and not media and not (self.edit and self.media_changes()):
             return
         bare = [i for i in range(self.media.count())

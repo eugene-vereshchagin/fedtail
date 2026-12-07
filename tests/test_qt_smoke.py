@@ -378,6 +378,46 @@ class QtSmokeTest(unittest.TestCase):
         self.assertGreater(len(tops), 1)  # more than one row
         dlg.reject()
 
+    def test_one_posts_pictures(self):
+        """"Pictures:" — a preset or one's own for this post, the settings untouched
+        (a tester, 100): what the button says, the draft keeps it, the sending asks
+        fit_media for it."""
+        from unittest import mock
+
+        from fedtail.frontends.qt.compose import Compose
+        from fedtail.i18n import _
+        self.win.start()
+        self.pump(until=lambda: self.core.me is not None)
+        dlg = Compose(self.win)
+        self.assertEqual(dlg.pics_btn.text(), _("pics_choice", name=_("pics_as_set")))
+        dlg.set_pictures("light")
+        self.assertEqual(dlg.pics_btn.text(), _("pics_choice", name=_("pics_light")))
+        with mock.patch("PySide6.QtWidgets.QInputDialog.getText",
+                        return_value=("jpeg 70  480", True)):
+            dlg._pics_own()
+        self.assertEqual(dlg.pictures, "jpeg 70 480")
+        with mock.patch("PySide6.QtWidgets.QInputDialog.getText",
+                        return_value=("gif 5", True)):
+            dlg._pics_own()
+        self.assertEqual(dlg.pictures, "jpeg 70 480")  # not understood: as it was
+        self.assertIn("gif 5", dlg.hint.text())
+        dlg.text.setPlainText("с картинкой")
+        dlg.save_draft()
+        self.assertEqual(self.core.get_draft(dlg.key)["pictures"], "jpeg 70 480")
+        again = Compose(self.win)  # the draft back: the choice too
+        self.assertEqual(again.pictures, "jpeg 70 480")
+        seen = {}
+
+        def fit(media, cfg, caps, folder, images=None, pictures=""):
+            seen["pictures"] = pictures
+            return media
+        with mock.patch("fedtail.frontends.common.compose.fit_media", fit):
+            again.send()
+        self.pump(until=lambda: again.sent, timeout=10)  # (gone before the store closes)
+        self.assertEqual(seen["pictures"], "jpeg 70 480")
+        self.assertEqual(self.core.cfg["post"]["photo_format"], "webp")  # untouched
+        dlg.reject()
+
     def test_later_stands_in_its_row(self):
         """"⏰ Later": the glyph came from an emoji font, taller than the row's, and the
         button stood out of it (a tester's screenshot, 01.12). The theme's clock now."""

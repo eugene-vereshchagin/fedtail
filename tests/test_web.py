@@ -160,6 +160,46 @@ class WebTest(TmpDir):
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read() or b"{}")
 
+    def test_one_posts_pictures(self):
+        """The editor's "Pictures:" (post.picture_presets): the presets and "One's own…"
+        listed, one's own checked by the core, kept in the draft, sent with the post —
+        the settings untouched (a tester, 100)."""
+        from unittest import mock
+
+        from fedtail.frontends.common import compose as cc
+        me = json.loads(self.req("/api/me")[2])
+        menu = me["editor"]["pictures"]
+        self.assertEqual(menu[0][0], "")
+        self.assertIn("light", [c for c, _l in menu])
+        self.assertEqual(menu[-1][0], cc.OTHER_LANG)  # "One's own…" last
+        got = json.loads(self.req("/api/pictures_choice", {"text": " jpeg  70 480 "})[2])
+        self.assertEqual(got["choice"], "jpeg 70 480")
+        code, _h, body = self.req("/api/pictures_choice", {"text": "gif 5"})
+        self.assertEqual(code, 400)
+        self.assertIn("gif 5", body)
+        self.req("/api/draft_save", {"key": "new", "snap": {"text": "с картинкой",
+                                                            "pictures": "light"}})
+        st = json.loads(self.req("/api/draft_start", {})[2])
+        self.assertEqual(st["pictures"], "light")
+        seen = {}
+        real = cc.fit_media
+
+        def fit(*a, **kw):
+            seen["pictures"] = kw.get("pictures")
+            return real(*a, **kw)
+        _code, tok = self.upload(b"\x89PNG fake", "кот.png")
+        with mock.patch.object(cc, "fit_media", fit):
+            code, _h, body = self.req("/api/post", {
+                "text": "смотрите", "visibility": "public", "pictures": "small",
+                "media": [{"token": tok["token"], "alt": "кот"}]})
+        self.assertEqual(code, 200, body)
+        self.assertEqual(seen["pictures"], "small")
+        self.assertEqual(self.core.cfg["post"]["photo_format"], "webp")  # untouched
+        js = web.static_text("app.js")
+        self.assertIn("pictures: picsChoice()", js)
+        self.assertIn('"/api/pictures_choice"', js)
+        self.assertIn('id="pics"', web.static_text("index.html"))
+
     def test_editor_media_poll_schedule_and_lane_choices(self):
         """The editor as the windows': a picture with its description, a poll, later;
         a lane's choices (common/lane.py): posts only, the media funnel."""

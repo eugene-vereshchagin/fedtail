@@ -1279,6 +1279,12 @@ class Web:
                 "max_media": int(getattr(caps, "max_media", 4) or 4),
                 "max_options": int(getattr(caps, "max_poll_options", 4) or 4),
                 "languages": langs, "language": self.core.cfg["post"].get("language", ""),
+                # this post's pictures (post.picture_presets): "as set", the presets, then
+                # "One's own…" (the page asks; pictures_choice says whether it's one)
+                "pictures": [list(x) for x in cc.picture_menu(self.core.cfg)]
+                + [[cc.OTHER_LANG, _("pics_own")]],
+                "pictures_title": _("pics_choice", name="{name}"),  # (the phone's chip)
+                "pictures_own_q": _("pics_own_q"),
                 # all accounts in one window: whom a post may go from, whole @name@server
                 "accounts": [[k, _("post_from", acct=h)] for k, h in accounts]
                 if len(accounts) > 1 else [],
@@ -2166,6 +2172,15 @@ class Web:
         got = core.vote(p, choices).result() or p
         return post_json(core, got, core.short_ids([got]).get(got.id))
 
+    def pictures_choice(self, text):
+        """"One's own…" of the editor's Pictures: is it one ("jpeg 70 480")? → {choice,
+        label}; not — an error saying what it takes."""
+        from ..common import compose as cc
+        text = " ".join(str(text or "").split())
+        if text and cc.picture_choice(self.core.cfg, text) is None:
+            raise ValueError(_("pics_bad", text=text))
+        return {"choice": text, "label": cc.picture_label(self.core.cfg, text)}
+
     def add_language(self, code):
         """"Another language…": a code the editor lists from then on (kept as the windows
         keep it: languages_added); its row for the page's list."""
@@ -2196,6 +2211,8 @@ class Web:
         accounts, first = core.post_accounts(parent)
         return {"key": key, "text": st.text, "cw": st.cw, "visibility": st.visibility,
                 "language": st.language, "sensitive": st.sensitive, "poll": st.poll,
+                "pictures": st.pictures,
+                "pictures_label": cc.picture_label(core.cfg, st.pictures),
                 "restored": st.restored, "hint": _(st.hint) if st.hint else "",
                 # "New draft" is the core's to offer: a new post's, with Drafts on
                 "shelvable": bool(core.shelvable(key)
@@ -2213,7 +2230,8 @@ class Web:
         snap = cc.snapshot(str(snap.get("text") or ""), str(snap.get("cw") or ""),
                            str(snap.get("visibility") or cc.DEFAULT_VIS), [],
                            snap.get("language"), bool(snap.get("sensitive")),
-                           snap.get("poll") if isinstance(snap.get("poll"), dict) else None)
+                           snap.get("poll") if isinstance(snap.get("poll"), dict) else None,
+                           str(snap.get("pictures") or ""))
         what = cc.keep(snap, None, bool(self.core.get_draft(key)))
         if what == "delete":
             self.core.delete_draft(key)
@@ -2444,7 +2462,8 @@ class Web:
                                   **({"language": lang} if lang else {})}, keep=True)
         from ..common.compose import fit_media
         given = media
-        media = fit_media(media, core.cfg, core.caps, self.uploads_dir())  # too big: smaller
+        media = fit_media(media, core.cfg, core.caps, self.uploads_dir(),  # too big: smaller
+                          pictures=str(body.get("pictures") or ""))  # this post's own
         fut = core.post(text, vis, parent, cw, language=lang, quote=quote,
                         media=media, sensitive=bool(body.get("sensitive")), poll=poll,
                         scheduled_at=when, draft_key=key, **extra)
@@ -2642,6 +2661,7 @@ WORDS = ("direct_badge", "direct_badge_tip", "mark_one_read", "gif_click_play",
          "find_everywhere", "find_everywhere_tip", "find_searching", "find_archive_none",
          "poll_results", "poll_refresh", "poll_sending", "preview", "preview_tip",
          "discard", "discard_q", "discard_q_title", "lang_other_title", "lang_other_ask",
+         "pics_choice", "pics_own_q", "pics_tip",
          "edit_media_kept", "focus_at", "focus_centre", "focus_none", "focus_tip",
          "media_cover", "media_cover_tip", "media_cover_set", "alt_title",
          "viewer_save", "viewer_save_tip", "viewer_keys", "viewer_unreachable", "saving",
@@ -2929,6 +2949,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/compose_check": lambda: web.compose_check(body),
             "/api/format": lambda: web.format_text(body),
             "/api/add_language": lambda: web.add_language(body.get("code")),
+            "/api/pictures_choice": lambda: web.pictures_choice(body.get("text")),
             "/api/preview": lambda: web.preview(body),
             "/api/save": lambda: web.save_media(body.get("url")),
             "/api/older": lambda: web.older(body.get("name"), bool(body.get("ahead"))),

@@ -185,6 +185,14 @@ class ComposeWindow(Gtk.Box):
         tip(self.lang, _("lang_tip"))
         self._fill_languages()
         bar.append(self.lang)
+        # this post's pictures (post.picture_presets): a preset or one's own, the
+        # settings untouched (100); the menu made anew each time it opens (as Qt's)
+        self.pictures = ""
+        self.pics_btn = Gtk.MenuButton(label=_("pics_choice", name=_("pics_as_set")))
+        tip(self.pics_btn, _("pics_tip"))
+        self.pics_btn.set_create_popup_func(lambda _b: self._pics_menu())
+        bar.append(self.pics_btn)
+        self.pics_btn.set_visible(self.edit is None)  # an edit keeps its pictures
         self.attach_btn = Gtk.Button(label="📎 " + _("attach"))
         self.attach_btn.connect("clicked", lambda _b: self.attach())
         bar.append(self.attach_btn)
@@ -512,6 +520,60 @@ class ComposeWindow(Gtk.Box):
         self.lang.set_selected(self._lang_before)
         dialogs.ask_text(self.get_root(), _("lang_other_title"), _("lang_other_ask"), got)
 
+    # ---- this post's pictures -----------------------------------------------------------
+    def _pics_menu(self):
+        """The popover of "Pictures:": as set, the presets (this one marked), one's own."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        for m in ("start", "end", "top", "bottom"):
+            getattr(box, "set_margin_" + m)(6)
+        pop = Gtk.Popover()
+        first = None
+        for choice, label in rules.picture_menu(self.cfg):
+            c = Gtk.CheckButton(label=label)
+            if first is None:
+                first = c
+            else:
+                c.set_group(first)
+            c.set_active(choice == self.pictures)
+
+            def picked(b, choice=choice):
+                if b.get_active() and choice != self.pictures:
+                    pop.popdown()
+                    self.set_pictures(choice)
+            c.connect("toggled", picked)
+            box.append(c)
+        own = Gtk.Button(label=_("pics_own"))
+        own.add_css_class("flat")
+
+        def ask(_b):
+            pop.popdown()
+            self._pics_own()
+        own.connect("clicked", ask)
+        box.append(own)
+        pop.set_child(box)
+        self.pics_btn.set_popover(pop)
+        return pop
+
+    def _pics_own(self):
+        """One's own ("jpeg 70 480"), asked as a line; not understood — said, kept as was."""
+        from . import dialogs
+
+        def got(text):
+            text = " ".join((text or "").split())
+            if text and rules.picture_choice(self.cfg, text) is None:
+                self.hint.set_text(_("pics_bad", text=text))
+                return
+            self.set_pictures(text)
+        dialogs.ask_text(self.get_root(), _("pics_own").rstrip("…"), _("pics_own_q"), got,
+                         text=self.pictures, allow_empty=True)
+
+    def set_pictures(self, choice):
+        """This post's pictures: a preset's name, one's own ("jpeg 70 480"), "" — as set."""
+        self.pictures = choice or ""
+        self.pics_btn.set_label(_("pics_choice",
+                                  name=rules.picture_label(self.cfg, self.pictures)))
+        self._changed()
+
     # ---- what it starts with -------------------------------------------------------------
     def _about(self):
         if self.edit:
@@ -598,6 +660,8 @@ class ComposeWindow(Gtk.Box):
                 if len(rest) > 1 and rest[1] and Path(rest[1]).exists():
                     self.pick_cover(path, rest[1])
         self.sensitive_btn.set_active(st.sensitive)
+        if st.pictures:
+            self.set_pictures(st.pictures)
         if st.poll:
             self.poll_btn.set_active(True)
             for e, text in zip(self.poll_options, st.poll.get("options", []), strict=False):
@@ -770,7 +834,8 @@ class ComposeWindow(Gtk.Box):
     def _snapshot(self):
         return rules.snapshot(self._text(), self.cw.get_text(), self.visibility(),
                               self._media_list(), self.language() or None,
-                              self.sensitive_btn.get_active(), self.poll_data())
+                              self.sensitive_btn.get_active(), self.poll_data(),
+                              self.pictures)
 
     # ---- pictures and a poll -------------------------------------------------------------
     def attach(self):
@@ -1031,7 +1096,7 @@ class ComposeWindow(Gtk.Box):
         # made to fit the server, and lighter by its kind (post.resize_images, photo_*,
         # png_*): one rule for every editor
         media = rules.fit_media(media, self.cfg, self.view.caps, self.view.paths.cache_dir,
-                                _PixbufImages)
+                                _PixbufImages, pictures=self.pictures)
         if not text and not media and not (self.edit and self.media_changes()):
             return
         if any(not m[1] for m in media) and not getattr(self, "_alt_ok", False) and \
