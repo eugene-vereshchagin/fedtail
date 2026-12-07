@@ -15,3 +15,6 @@
 - A simple picture editor before sending
 - The windows' status bar and tabs can go
 - The mouse in the terminal: all of it, clicks only, or none
+- The terminal's line of key hints can be hidden
+- tv's shadows, desk pattern and window frames, each apart
+- The phone's strip of lanes and the thread's reply bar can be hidden

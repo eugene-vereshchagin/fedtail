@@ -445,10 +445,14 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "viewer": "auto",
         "video": "auto",
         "keys": [],  # the terminal's own keys by their names: ["quit = Ctrl+Q"]
+        "key_hints": True,  # the line of key hints at the foot of every screen (tv: status line)
     },
     "tv": {
         "theme": "turbo",
         "beside": 55,  # % of the lane's room a thread or a profile takes beside it; 0: over
+        "shadows": True,  # the windows' and dialogs' shadows
+        "desk": True,     # the ░ pattern of the desk
+        "frames": True,   # the windows' frames and title bars (a dialog keeps its own)
     },
     "web": {
         "host": "127.0.0.1",
@@ -463,7 +467,8 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "to_new": "bottom",  # the "↓ N new" button: "bottom" (by the thumb), "top"
         "hold_text": "select",  # a long press on a post's words: "select" them, "menu"
         "free_memory": "background",  # caches let go: "background", "low", "off"
-        "lane_strip": "icons",  # the strip over a lane: main lanes "icons" or "names"
+        "lane_strip": "icons",  # the strip over a lane: main lanes "icons", "names", "off"
+        "thread_reply_bar": True,  # the "Reply in thread to @x" bar at a thread's foot
         "push": "auto",
         "stream": "always",        # the live stream: "always", "wifi" (Wi-Fi only), "off"
     },
@@ -567,7 +572,7 @@ CHOICES = {
     ("phone", "to_new"): {"bottom", "top"},
     ("phone", "hold_text"): {"select", "menu"},
     ("phone", "free_memory"): {"background", "low", "off"},
-    ("phone", "lane_strip"): {"icons", "names"},
+    ("phone", "lane_strip"): {"icons", "names", "off"},
     ("phone", "push"): {"auto", "off"},
     ("ui", "esc"): {"curtain", "tray", "off"},
     ("ui", "fonts"): {"theme", "system", "custom"},
@@ -817,11 +822,11 @@ FILE_LAYOUT = (
                              "issue_repo raw_json")),
     ("cli", _keys("cli", "enabled color max_lines tail_lanes")),
     ("tui", _keys("tui", "theme sound lanes_width cursor mouse show_context pictures "
-                         "picture_rows viewer video keys")),
-    ("tv", _keys("tv", "theme beside")),
+                         "picture_rows viewer video key_hints keys")),
+    ("tv", _keys("tv", "theme beside shadows desk frames")),
     ("web", _keys("web", "host port open_browser login_days keys")),
-    ("phone", _keys("phone", "overview layout to_new hold_text free_memory lane_strip push "
-                             "stream")),
+    ("phone", _keys("phone", "overview layout to_new hold_text free_memory lane_strip "
+                             "thread_reply_bar push stream")),
 )
 # (internal section, key) → the file's table; (the file's table, key) → internal section
 FILE_TABLE = {opt: table for table, opts in FILE_LAYOUT for opt in opts}

@@ -1,10 +1,12 @@
 """The window's bars, without a toolkit: ui.status_bar says when the status bar at the foot
 of the Qt and GTK windows is drawn, ui.tab_bar whether their tab bar is, ui.tab_close
-whether a tab has its ×. Both windows ask here, so one decision serves both.
+whether a tab has its ×. Both windows ask here, so one decision serves both; the
+terminal and tv ask for tui.key_hints, tv's chrome (shadows, desk, frames) from here too.
 
     if chrome.status_resident(cfg): ...        # "on": the bar is always there
     if chrome.status_shows(cfg, text): ...     # may this message be seen at all?
     if chrome.tab_bar_off(cfg): ...            # the tab bar never shown
+    if chrome.key_hints_on(cfg): ...           # the terminal's line of key hints
 """
 
 from __future__ import annotations
@@ -45,3 +47,14 @@ def tab_bar_off(cfg):
 def tab_close_on(cfg):
     """ui.tab_close: does a tab have its ×?"""
     return bool((cfg.get("ui") or {}).get("tab_close", True))
+
+
+def key_hints_on(cfg):
+    """tui.key_hints: does every screen of the terminal and tv have its line of key hints?"""
+    return bool((cfg.get("tui") or {}).get("key_hints", True))
+
+
+def tv_on(cfg, part):
+    """tv.shadows / tv.desk / tv.frames ("shadows", "desk", "frames"): is this part of tv's
+    look drawn? A dialog keeps its frame whatever tv.frames says; the menu bar always stays."""
+    return bool((cfg.get("tv") or {}).get(part, True))

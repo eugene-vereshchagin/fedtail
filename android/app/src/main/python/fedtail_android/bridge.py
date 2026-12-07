@@ -474,6 +474,7 @@ def open():  # noqa: A001 — what Kotlin calls it
         out["layout"] = core.cfg["phone"]["layout"]
         out["to_new"] = core.cfg["phone"].get("to_new", "bottom")
         out["hold_text"] = core.cfg["phone"].get("hold_text", "select")
+        out["thread_reply_bar"] = bool(core.cfg["phone"].get("thread_reply_bar", True))
         out["image_viewer"] = core.cfg["ui"].get("image_viewer", "internal")
         out["push"] = core.cfg["phone"]["push"]
         out["merged"] = bool(_s["web"].merged())

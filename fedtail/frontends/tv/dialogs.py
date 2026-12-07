@@ -25,7 +25,7 @@ CSS = """
 .tv-dialog-box Input { background: $tv-input; color: $tv-input-text; border: none;
                        height: 1; margin: 1 0; }
 .tv-dialog-box #menu-title, .tv-dialog-box #choose-title { display: none; }
-.tv-buttons { height: 2; width: auto; margin: 1 0 0 0; }
+.tv-buttons { height: auto; width: auto; margin: 1 0 0 0; }
 """
 
 # the width each dialog had, now its box's: the screens' own CSS sized their box by a

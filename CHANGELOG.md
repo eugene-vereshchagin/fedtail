@@ -7,6 +7,17 @@
 
 ## What's next
 
+- **The terminal's line of key hints, tv's shadows, desk pattern and frames, the phone's
+  strip of lanes and thread reply bar can be hidden.** `tui.key_hints = false` — no line
+  of keys at the foot of any screen of the terminal and tv (tv's status line; Textual's
+  command-palette hint with it); the keys work as before and the ≡ menu key stays.
+  `tv.shadows`, `tv.desk` (a plain desk instead of the ░) and `tv.frames` (no frame or
+  title bar: the window is its content, the lane's title is then in its own title line;
+  with frames that line no longer repeats the window's title) — dialogs keep their frame
+  and the menu bar never goes. On the phone `phone.lane_strip = "off"` takes away the strip
+  of lanes over a lane (the overview, swipes and the switcher still change lanes) and
+  `phone.thread_reply_bar = false` the "Reply in thread" bar (the ↩ by each comment stays).
+  The settings window has a tick or a choice for each.
 - **The post editor's buttons and strips can be hidden, each apart, and the character
   counter set to "near" or off** (every interface). `post.editor_parts` lists what the
   editor draws (`attach` 📎, `emoji` ☺, `poll` 📊, `cw` ⚠, `visibility`, `language`,

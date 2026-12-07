@@ -471,7 +471,8 @@ private fun ThreadPlace(
             // a reply to the thread, by the thumb (09.11): whom it answers and who will see
             // it said; a tap — the editor, the post answered above its text. Any comment is
             // answered from its own ↩.
-            root?.let { r ->
+            // (phone.thread_reply_bar off: no bar; the ↩ by each comment stays)
+            root?.takeIf { model.threadReplyBar }?.let { r ->
                 val words = stringResource(R.string.reply_in_thread, r.handle)
                 Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                     color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {

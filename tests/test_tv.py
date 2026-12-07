@@ -48,8 +48,8 @@ class TvTest(TmpDir, unittest.IsolatedAsyncioTestCase):
                 return True
         self.fail("condition not reached")
 
-    def world(self):
-        core, w = self.make(feed={"first_run_mark_read": False})
+    def world(self, **over):
+        core, w = self.make(feed={"first_run_mark_read": False}, **over)
         mine = w.add(status("001", ME, minute=1, text="my post", vis="public"), home=True)
         w.add(status("002", BOB, mine["id"], "ME", minute=2, text="a reply to me"),
               home=True, mention=True)
@@ -120,6 +120,56 @@ class TvTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             # [■] closes it
             await pilot.click(TitleBar, offset=(3, 0))
             await self.wait(pilot, lambda: not isinstance(app.screen, ThreadScreen))
+
+    async def test_the_look_parts_can_be_left_out(self):
+        """tv.shadows / desk / frames off: no Shade, no ░ Pattern, no TitleBar, the lane's
+        title in its own line; on, the window's title bar names the lane and the line
+        doesn't repeat it. The menu bar is always there."""
+        await self.look(True)
+        await self.look(False)
+
+    async def look(self, on):
+        from textual.widgets import Footer, Static
+
+        from fedtail.frontends.tui.app import ThreadScreen
+        from fedtail.frontends.tv.app import TvApp
+        from fedtail.frontends.tv.chrome import MenuBar, Pattern, Shade, TitleBar, TvWindow
+        core, _w = self.world(tv={"shadows": on, "desk": on, "frames": on},
+                              tui={"key_hints": on})
+        app = TvApp(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await self.started(app, pilot)
+            await self.wait(pilot, lambda: app.query(TvWindow).first().number)
+            line = str(app.query_one("#title", Static).render())
+            for kind in (Shade, Pattern, TitleBar):
+                self.assertEqual(len(app.screen.query(kind)) > 0, on, kind)
+            self.assertEqual(bool(app.screen.query(".tv-bare")), not on)
+            self.assertEqual("Home" in line, not on, line)
+            self.assertEqual(len(app.screen.query(MenuBar)), 1)
+            self.assertEqual(len(app.screen.query(Footer)), 1 if on else 0)
+            app.query_one("#posts").focus()
+            await pilot.press("enter")
+            await self.wait(pilot, lambda: isinstance(app.screen, ThreadScreen))
+            await pilot.pause(0.1)
+            for kind in (Shade, Pattern, TitleBar):
+                self.assertEqual(len(app.screen.query(kind)) > 0, on, kind)
+            self.assertEqual(len(app.screen.query(MenuBar)), 1)
+
+    async def test_a_dialog_keeps_its_frame_without_the_frames(self):
+        from fedtail.frontends.tui.screens import ConfirmScreen
+        from fedtail.frontends.tv.app import TvApp
+        from fedtail.frontends.tv.chrome import Shade, TvButton
+        core, _w = self.world()
+        core.cfg["tv"].update({"frames": False, "shadows": False})
+        app = TvApp(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await self.started(app, pilot)
+            app.push_screen(ConfirmScreen("sure?", "really?"))
+            await self.wait(pilot, lambda: isinstance(app.screen, ConfirmScreen))
+            await pilot.pause(0.1)
+            self.assertTrue(app.screen.query(".tv-dialog-box"))  # its double border stays
+            self.assertEqual(len(app.screen.query(Shade)), 0)
+            self.assertEqual(len(app.screen.query(TvButton)), 2)
 
     async def test_zoom_and_the_themes(self):
         from fedtail.frontends.tv.app import TvApp

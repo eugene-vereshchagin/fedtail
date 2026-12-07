@@ -3035,6 +3035,12 @@ viewer = "auto"
 # "browser" — open in the browser. No mpv — the browser, and it says so.
 video = "auto"
 
+# The line of key hints at the foot of every screen (Textual's footer: the keys of what
+# is in front, and the command palette's hint). In tv it is the status line. false — none,
+# on every screen; the keys work as before, and the ≡ menu key stays (it is the way to
+# the menu and the settings).
+key_hints = true
+
 # The terminal's own keys by their names — any of them, beside what [keys] gives the
 # posts' keys (j, k, r, f, b, m, ], [, - follow [keys] here too): a name is what the key
 # does, as `fedtail --keys` lists them (quit, new, command, refresh, post_menu,
@@ -3059,6 +3065,20 @@ theme = "turbo"
 # the lane's room (the lanes' window stays as it is); 0 — over the whole desk instead.
 # A click on the lane, Alt+1 or Alt+2 — back to the lanes and the lane, the thread closed.
 beside = 55
+
+# The shadows of the windows and dialogs (at the right and under them). false — none, and
+# the room they took is the window's.
+shadows = true
+
+# The ░ pattern of the desk between and around the windows. false — a plain background
+# in the desk's colour.
+desk = true
+
+# The windows' frames: the double and single lines with the title bar (the number, [■]
+# and the title). false — no frame: a window is its content; its title is then in the lane's
+# own title line instead. A dialog ("sure?", a line to type, a choice, the ≡ / ⋯ menus)
+# keeps its frame: without one it is unreadable over the lane. The menu bar is never hidden.
+frames = true
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════
@@ -3132,8 +3152,14 @@ free_memory = "background"
 # The strip of lanes over a lane: first the main ones — your tiles, or (none chosen) the
 # set's lanes with a picture of their own (Home, mentions, replies, threads…), then, after
 # a line, every other lane with news. "icons" — the main ones as their picture and count
-# (the lane open: picture, name and count), the rest by name; "names" — all by name.
+# (the lane open: picture, name and count), the rest by name; "names" — all by name;
+# "off" — no strip, the lane's name alone over it (the overview, the swipes and the
+# switcher still change lanes).
 lane_strip = "icons"
+
+# At a thread's foot, a bar "Reply in thread to @x" (the answer to the whole thread).
+# false — none (the ↩ by each comment stays).
+thread_reply_bar = true
 
 # Notifications at once, with the app closed: "auto" — through UnifiedPush when the phone
 # has a distributor for it (ntfy, Sunup, NextPush…): your server pushes to it, the app

@@ -13,10 +13,11 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Footer, Label, ListItem, ListView, Markdown, Static
+from textual.widgets import Label, ListItem, ListView, Markdown, Static
 
 from ...i18n import _
 from ...model import real
+from .footer import footer
 from .keymap import named
 from .model import poll_line, when
 
@@ -68,7 +69,7 @@ class PollScreen(ModalScreen):
             yield Static("📊 @" + self.post.author.handle, id="poll-title")
             yield ListView(id="options")
             yield Static("", id="poll-line")
-        yield Footer()
+        yield from footer(self.app.core.cfg)
 
     async def on_mount(self):
         await self.draw()
@@ -191,7 +192,7 @@ class PreviewScreen(ModalScreen):
                 else:
                     yield Static(self.text)
             yield Static(_("preview_tip"), id="pv-line")
-        yield Footer()
+        yield from footer(self.app.core.cfg)
 
 
 class TextFileScreen(ModalScreen):
@@ -211,7 +212,7 @@ class TextFileScreen(ModalScreen):
             yield Static("📄 " + self.name_, id="pv-title")
             with VerticalScroll():
                 yield Static(_("image_loading"), id="tf-text", markup=False)
-        yield Footer()
+        yield from footer(self.app.core.cfg)
 
     def fill(self, words):
         self.query_one("#tf-text", Static).update(Text(words))

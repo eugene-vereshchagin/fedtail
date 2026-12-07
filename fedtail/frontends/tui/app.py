@@ -28,7 +28,7 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
 from textual.screen import Screen
-from textual.widgets import Footer, Input, Label, ListItem, ListView, Static
+from textual.widgets import Input, Label, ListItem, ListView, Static
 
 from ... import sysenv
 from ...core.view import View
@@ -43,6 +43,7 @@ from ..common.lane import redraw_wait
 from ..common.strip import nearest_staying
 from ..richtext import openable
 from . import keymap, pictures, termcaps, themes
+from .footer import footer
 from .keymap import named
 from .model import (
     Commands,
@@ -351,7 +352,7 @@ class PictureScreen(Screen):
         yield Static("", id="pic-title")
         yield Static("…", id="pic")
         yield Static("", id="pic-alt")
-        yield Footer()
+        yield from footer(self.app.core.cfg)
 
     def on_mount(self):
         self.show()
@@ -688,7 +689,7 @@ class ThreadScreen(Screen, PostsMixin):
         yield Static(_("thread_loading"), id="title")
         yield PostList(id="posts")
         yield _cmd_line(line_always(self.app.core.cfg))
-        yield Footer()
+        yield from footer(self.app.core.cfg)
 
     def on_mount(self):
         self.query_one("#posts", ListView).focus()
@@ -932,7 +933,7 @@ class ProfileScreen(Screen, PostsMixin):
         yield Static(_("tui_profile_posts"), id="posts-head")
         yield PostList(id="posts")
         yield _cmd_line(line_always(self.app.core.cfg))
-        yield Footer()
+        yield from footer(self.app.core.cfg)
 
     def on_mount(self):
         core = self.app.core
@@ -1355,7 +1356,7 @@ class FedtailApp(App, PostsMixin):
                 yield Static("fedtail", id="title")
                 yield PostList(id="posts")
         yield _cmd_line(line_always(self.core.cfg))
-        yield Footer()
+        yield from footer(self.core.cfg)
 
     def on_mount(self):
         # the keys as the config says them ([keys] for the posts', tui.keys for the rest)
@@ -1647,12 +1648,15 @@ class FedtailApp(App, PostsMixin):
             rows.append((sp.key, e, post))
         title = core.lane_title(name)
         n_unread = len(unread) + events_unread
-        line = Text(title, style="bold") + Text(f"  {_('tui_unread', n=n_unread)}"
-                                                if n_unread else "", style="dim")
+        line = Text(title, style="bold") if self.title_in_line() else Text()
+        gap = "  " if line.plain else ""  # without the title the line starts at its info
+        if n_unread:
+            line.append(gap + _("tui_unread", n=n_unread), style="dim")
+            gap = "  "
         if built.info:
-            line += Text("  · " + built.info, style="yellow")
+            line.append(gap + "· " + built.info, style="yellow")
         elif m.current_filter() != "all" or m.conversations():
-            line += Text("  · " + self.lane_choice_words(m), style="dim")
+            line.append(gap + "· " + self.lane_choice_words(m), style="dim")
         shown = self._main("#title", Static)
         shown.display = lanetools.tool_on(core.cfg, "info")  # ui.lane_tools: the info line
         shown.update(line)
@@ -1886,6 +1890,11 @@ class FedtailApp(App, PostsMixin):
         if name not in models:
             models[name] = LaneModel(self.core, name)
         return models[name]
+
+    def title_in_line(self):
+        """Does the lane's line (#title) carry the lane's name? Here it does; tv, whose
+        window's title bar names it, says it only without its frames."""
+        return True
 
     def lane_choice_words(self, m):
         bits = [m.filter_words(m.current_filter())[0]]
@@ -3007,7 +3016,7 @@ class LoginScreen(Screen, Ui):
             yield Input(str(self.app.core.cfg["net"].get("proxy") or ""),
                         placeholder="socks5h://127.0.0.1:1080", id="proxy")
         yield Static("", id="url")
-        yield Footer()
+        yield from footer(self.app.core.cfg)
 
     def on_mount(self):
         self.step = "server"

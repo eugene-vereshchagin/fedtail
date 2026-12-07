@@ -19,7 +19,6 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import (
     Button,
     Checkbox,
-    Footer,
     Input,
     Label,
     ListItem,
@@ -37,6 +36,7 @@ from textual.widgets.option_list import Option
 from ...i18n import _
 from ...model import real
 from ..common import places as places_mod
+from .footer import footer
 from .keymap import named
 
 log = logging.getLogger(__name__)
@@ -344,7 +344,7 @@ class PlaceScreen(Screen):
         yield VerticalScroll(id="form")
         from .app import PostList  # app imports this module
         yield PostList(id="posts")
-        yield Footer()
+        yield from footer(self.app.core.cfg)
 
     async def on_mount(self):
         try:
@@ -988,7 +988,7 @@ class ComposeScreen(Screen):
         yield Static("", id="c-suggest")
         yield Static("", id="c-count")
         yield Static("", id="c-extras")
-        yield Footer()
+        yield from footer(self.app.core.cfg)
 
     def _format_buttons(self, box, markup):
         with box(id="c-format", classes="column" if box is Vertical else "row"):

@@ -25,7 +25,7 @@ programs of the nineties: the same fedtail, dressed so.
 
 | piece | where | what it does |
 |---|---|---|
-| `Pattern`, `Shade` | `tv/chrome.py` | the desk's ░; a shadow, two columns at the right and a line under |
+| `Desk`, `Pattern`, `Shade` | `tv/chrome.py` | the desk's ░ (`Desk` is the plain piece, `tv.desk` off); a shadow, two columns at the right and a line under (`tv.shadows`; `tv.frames` off leaves a window without `TitleBar`, a dialog keeps its frame — `chrome.tv_on` decides, `desk_piece()` makes the piece) |
 | `TitleBar`, `TvWindow` | `tv/chrome.py` | `╔═[■]═══ Title ═══ 2 ═╗`, double when active, single when not; the window's inside in three edges |
 | `Slot` | `tv/chrome.py` | a window with its shadow, as Turbo Vision drew it |
 | `MenuBar`, `DropMenu` | `tv/chrome.py` | the menus' names with their letters; a menu dropped under its name, ← → to the next |

@@ -70,6 +70,8 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | A terminal interface (Textual) | · | not a phone thing |
 | The mouse in the terminal: all of it, clicks only, or none | · | not a phone thing |
 | The terminal in Turbo Vision's clothes | · | not a phone thing |
+| The terminal's line of key hints can be hidden | · | not a phone thing |
+| tv's shadows, desk pattern and window frames, each apart | · | not a phone thing |
 | Web on localhost | · | not a phone thing |
 | The terminal — everything the windows have | · | not a phone thing |
 | The web — everything the windows have | · | not a phone thing |

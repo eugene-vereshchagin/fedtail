@@ -19,6 +19,7 @@ from textual.widget import Widget
 from textual.widgets import ListItem, ListView, Static
 
 from ...i18n import _
+from ..common import chrome as look
 from ..tui.keymap import named
 
 DOUBLE = {"left": "╔", "right": "╗", "line": "═"}
@@ -35,6 +36,13 @@ def run_compose(node):
     except ImportError:
         from textual._compose import compose
     return compose(node)
+
+
+def flag(widget, part):
+    """Is this part of tv's look drawn (tv.shadows, tv.desk, tv.frames)? Asked of the app's
+    config; true where there is none (a widget alone)."""
+    core = getattr(widget.app, "core", None)
+    return look.tv_on(core.cfg, part) if core is not None else True
 
 
 def hot(label):
@@ -69,13 +77,26 @@ def hot_key(label):
     return text[i].lower() if 0 <= i < len(text) else ""
 
 
-class Pattern(Widget):
-    """The desk: ░ all over."""
+class Desk(Widget):
+    """The desk's piece between and around the windows: a plain one (tv.desk off) in the
+    desk's colour; Pattern is the one with the ░."""
 
-    DEFAULT_CSS = "Pattern { background: $tv-desk; color: $tv-desk-pattern; }"
+    DEFAULT_CSS = "Desk { background: $tv-desk; color: $tv-desk-pattern; }"
+
+    def render_line(self, y):
+        return Strip([Segment(" " * self.size.width, self.rich_style)])
+
+
+class Pattern(Desk):
+    """The desk: ░ all over."""
 
     def render_line(self, y):
         return Strip([Segment("░" * self.size.width, self.rich_style)])
+
+
+def desk_piece(cfg, **kw):
+    """A piece of the desk: the pattern, or (tv.desk off) the plain colour."""
+    return (Pattern if look.tv_on(cfg, "desk") else Desk)(**kw)
 
 
 class Shade(Widget):
@@ -142,6 +163,7 @@ class TvWindow(Vertical):
     TvWindow:focus-within > .tv-body { border-left: double $tv-frame;
                                        border-right: double $tv-frame;
                                        border-bottom: double $tv-frame; }
+    TvWindow.tv-bare > .tv-body, TvWindow.tv-bare:focus-within > .tv-body { border: none; }
     """
 
     def __init__(self, title, number, *body, closable=False, **kw):
@@ -150,7 +172,11 @@ class TvWindow(Vertical):
         self._body = body
 
     def compose(self):
-        yield TitleBar()
+        # tv.frames off: no frame and no title bar, a window is what it holds
+        framed = flag(self, "frames")
+        self.set_class(not framed, "tv-bare")
+        if framed:
+            yield TitleBar()
         with Vertical(classes="tv-body"):
             yield from self._body
 
@@ -213,9 +239,9 @@ class Slot(Vertical):
     Slot { width: 1fr; height: 1fr; }
     Slot > .tv-top { height: 1fr; }
     Slot > .tv-top > .tv-side { width: 2; }
-    Slot > .tv-top > .tv-side > Pattern, Slot > .tv-top > .tv-side > Gap { height: 1; }
+    Slot > .tv-top > .tv-side > Desk, Slot > .tv-top > .tv-side > Gap { height: 1; }
     Slot > .tv-bottom { height: 1; }
-    Slot > .tv-bottom > Pattern, Slot > .tv-bottom > Gap { width: 2; }
+    Slot > .tv-bottom > Desk, Slot > .tv-bottom > Gap { width: 2; }
     Slot.tv-over { width: auto; height: auto; }
     Slot.tv-over > .tv-top { height: auto; width: auto; }
     Slot.tv-over > .tv-top > .tv-side { height: auto; }
@@ -250,15 +276,18 @@ class Slot(Vertical):
                 shade.styles.width = width
 
     def compose(self):
-        under = Gap if self.over else Pattern
+        shadow = flag(self, "shadows")  # tv.shadows off: the window alone, its room whole
+        under = Gap if self.over else (Pattern if flag(self, "desk") else Desk)
         with Horizontal(classes="tv-top"):
             yield self.window
-            with Vertical(classes="tv-side"):
+            if shadow:
+                with Vertical(classes="tv-side"):
+                    yield under()
+                    yield Shade()
+        if shadow:
+            with Horizontal(classes="tv-bottom"):
                 yield under()
                 yield Shade()
-        with Horizontal(classes="tv-bottom"):
-            yield under()
-            yield Shade()
 
 
 class TvButton(Widget):
@@ -274,16 +303,21 @@ class TvButton(Widget):
         self.label, self.then = f" {label} ", then
 
     def get_content_width(self, container, viewport):
-        return len(self.label) + 1
+        return len(self.label) + (1 if self.shadowed() else 0)
+
+    def shadowed(self):
+        return flag(self, "shadows")
 
     def get_content_height(self, container, viewport, width):
-        return 2
+        return 2 if self.shadowed() else 1
 
     def render_line(self, y):
         v = self.app.get_css_variables()
         face = Style.parse(f"{v.get('tv-button-text', 'black')} on {v.get('tv-button', 'green')}")
         shade = Style.parse(f"{v.get('tv-shadow', 'black')}")
         n = len(self.label)
+        if not self.shadowed():
+            return Strip([Segment(self.label, face)]) if y == 0 else Strip([])
         if y == 0:
             return Strip([Segment(self.label, face), Segment("▄", shade)])
         if y == 1:
@@ -409,16 +443,19 @@ class DropMenu(ModalScreen):
                 rows.append(DropItem(it[0], it[1], it[2] if len(it) > 2 else "", width))
         # the frame's size, known before layout: the rows, their padding, the frame's
         outer = (width + 6, len(rows) + 2)
+        shadow = flag(self, "shadows")
         with Vertical():
             with Horizontal(classes="tv-drop-row"):
                 with Vertical(classes="tv-drop"):
                     yield ListView(*rows)
-                right = Static("", classes="tv-shade-right")
-                right.styles.height = outer[1] - 1
-                yield right
-            bottom = Static("", classes="tv-shade-bottom")
-            bottom.styles.width = outer[0]
-            yield bottom
+                if shadow:
+                    right = Static("", classes="tv-shade-right")
+                    right.styles.height = outer[1] - 1
+                    yield right
+            if shadow:
+                bottom = Static("", classes="tv-shade-bottom")
+                bottom.styles.width = outer[0]
+                yield bottom
 
     def on_mount(self):
         self.query_one(Vertical).styles.offset = self.at

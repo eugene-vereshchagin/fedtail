@@ -458,6 +458,37 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             self.assertEqual(lit(), set())
 
+    async def test_key_hints_off_no_footer_anywhere(self):
+        """tui.key_hints = false: no Footer on the lane, a thread or the editor (and so no
+        palette hint); on, each has one. The ≡ menu key stays bound."""
+        await self.footers(True)
+        await self.footers(False)
+
+    async def footers(self, hints):
+        from textual.widgets import Footer
+
+        from fedtail.frontends.tui.app import FedtailApp, ThreadScreen
+        from fedtail.frontends.tui.screens import ComposeScreen
+        core, w = self.make(tui={"key_hints": hints})
+        w.add(status("700", BOB, minute=1, text="root", vis="public"), home=True)
+        app = FedtailApp(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            core.poll_once()
+            await self.wait(pilot, lambda: app.lane == "home")
+            self.assertEqual(len(app.screen.query(Footer)), 1 if hints else 0)
+            self.assertTrue(any(b.action == "main_menu" for bs in
+                                app._bindings.key_to_bindings.values() for b in bs))
+            thread = ThreadScreen("700")
+            app.push_screen(thread)
+            await self.wait(pilot, lambda: app.screen is thread)
+            await pilot.pause(0.1)
+            self.assertEqual(len(thread.query(Footer)), 1 if hints else 0)
+            await pilot.press("escape")
+            await self.wait(pilot, lambda: not isinstance(app.screen, ThreadScreen))
+            await pilot.press("w")
+            await self.wait(pilot, lambda: isinstance(app.screen, ComposeScreen))
+            self.assertEqual(len(app.screen.query(Footer)), 1 if hints else 0)
+
     async def test_thread_keys(self):
         """] / [ the next / previous top comment, - folds the branch and shows it again —
         pressed, as in Qt (common/postkeys); the terminal had no - (23.11)."""

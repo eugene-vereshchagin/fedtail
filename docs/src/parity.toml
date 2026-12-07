@@ -194,6 +194,47 @@ android_note.ru = "Ни строки состояния, ни вкладок: с
 android_note.en = "No status bar and no tabs: messages pop up, screens stack."
 
 [[capability]]
+id = "terminal-key-hints"
+area = "window"
+qt = "na"
+gtk = "na"
+web = "na"
+android = "na"
+name.ru = "Строка подсказок клавиш терминала и tv (`tui.key_hints`)"
+name.en = "The terminal's and tv's line of key hints (`tui.key_hints`)"
+note.ru = "Строка с клавишами внизу экрана есть только у терминала (в `tv` это строка состояния). У окон и страницы подсказки в кнопках и меню, их убирает своё; клавиша меню ≡ остаётся."
+note.en = "The line of keys at a screen's foot belongs to the terminal only (in `tv` it is the status line). The windows and the page have their hints in buttons and menus, taken away by their own switches; the ≡ menu key stays."
+android_note.ru = "На телефоне нет клавиатуры и такой строки."
+android_note.en = "The phone has no keyboard and no such line."
+
+[[capability]]
+id = "tv-look-parts"
+area = "window"
+qt = "na"
+gtk = "na"
+web = "na"
+android = "na"
+name.ru = "Тени, узор стола и рамки окон в tv (`tv.shadows`, `tv.desk`, `tv.frames`)"
+name.en = "tv's shadows, desk pattern and window frames (`tv.shadows`, `tv.desk`, `tv.frames`)"
+note.ru = "Это одежда `--ui tv` (Turbo Vision): рамок с заголовками, теней и узора стола у окон, страницы и телефона нет. Диалоги рамку сохраняют, строка меню не прячется никогда."
+note.en = "This is the clothes of `--ui tv` (Turbo Vision): the windows, the page and the phone have no frames with title bars, shadows or desk pattern. Dialogs keep their frame, the menu bar is never hidden."
+android_note.ru = "На телефоне нет tv."
+android_note.en = "The phone has no tv."
+
+[[capability]]
+id = "phone-bars"
+area = "window"
+qt = "na"
+gtk = "na"
+tui = "na"
+web = "na"
+android = "has"
+name.ru = "Полоса лент над лентой и полоса ответа в тред на телефоне (`phone.lane_strip`, `phone.thread_reply_bar`)"
+name.en = "The phone's strip of lanes and thread reply bar (`phone.lane_strip`, `phone.thread_reply_bar`)"
+note.ru = "Обе полосы — только телефона: у окон ленты в боковой колонке (её прячет `ui.sidebar_parts`), ответ в тред — кнопкой или клавишей."
+note.en = "Both bars are the phone's own: the windows have their lanes in the side column (hidden by `ui.sidebar_parts`), a reply to a thread is a button or a key."
+
+[[capability]]
 id = "pin-tabs"
 area = "window"
 tui = "na"

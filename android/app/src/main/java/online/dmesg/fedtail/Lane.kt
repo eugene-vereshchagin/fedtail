@@ -321,7 +321,13 @@ private fun LaneHeader(model: AppModel, name: String, pane: Boolean, state: Lazy
                     modifier = Modifier.size(48.dp)) {
                     Icon(Glyphs.Grid, stringResource(R.string.hub_title))
                 }
-                LaneStrip(model, name, Modifier.weight(1f), onSwitcher)
+                // phone.lane_strip = "off": no strip, the lane's title alone (the overview,
+                // the swipes and the switcher in ⋮ still change lanes)
+                if (model.stripOff) Text(model.laneTitle(name),
+                    style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                else LaneStrip(model, name, Modifier.weight(1f), onSwitcher)
                 val sw = model.laneSwitches
                 if (sw != null && hasFilters(sw)) {
                     val on = filtering(sw)

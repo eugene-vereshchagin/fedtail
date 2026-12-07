@@ -17,12 +17,14 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import Footer, ListView, Static
 
 from ...i18n import _
+from ..common import chrome as look
 from ..common.commands import line_always
 from ..tui import themes
 from ..tui.app import FedtailApp, PostList, ProfileScreen, ThreadScreen, _cmd_line
+from ..tui.footer import footer
 from ..tui.keymap import named
 from . import dialogs
-from .chrome import DropMenu, MenuBar, Pattern, Slot, TvWindow, hot, hot_key
+from .chrome import DropMenu, MenuBar, Slot, TvWindow, desk_piece, hot, hot_key
 
 log = logging.getLogger(__name__)
 
@@ -33,7 +35,7 @@ CSS = """
    bar and the status line — where it has no widget, the screen under it shows */
 .tv-beside-slot { dock: right; margin: 1 1 0 0; }
 #tiles { height: 1fr; }
-#tiles > Pattern, .tv-tiles > Pattern { width: 1; }
+#tiles > Desk, .tv-tiles > Desk { width: 1; }
 .tv-tiles { height: 1fr; }
 #w-lanes-slot { width: 30; }
 #lanes { width: 1fr; border-right: none; }
@@ -163,9 +165,9 @@ class TvApp(FedtailApp):
                                 PostList(id="posts"), _cmd_line(line_always(self.core.cfg)),
                                 id="w-lane"),
                        id="w-lane-slot")
-            yield Pattern(id="w-beside")  # the room a window beside the lane takes
-            yield Pattern()
-        yield Footer()
+            yield desk_piece(self.core.cfg, id="w-beside")  # the room a window beside takes
+            yield desk_piece(self.core.cfg)
+        yield from footer(self.core.cfg)
 
     def on_mount(self):
         # no super(): Textual calls FedtailApp.on_mount itself, after this one — called
@@ -199,6 +201,11 @@ class TvApp(FedtailApp):
     async def refresh_posts(self, first=False):
         await super().refresh_posts(first)
         self.title_lane()
+
+    def title_in_line(self):
+        """With frames the window's title bar names the lane: the line under it says only
+        the rest; without them the line carries the title, as in the terminal."""
+        return not look.tv_on(self.core.cfg, "frames")
 
     def title_lane(self):
         """The lane's window is titled with the lane open in it."""
@@ -395,8 +402,8 @@ def frame(app, screen, number, beside=False):
         else:
             with Horizontal(classes="tv-tiles"):
                 yield win
-                yield Pattern()
-        yield from footers or [Footer()]
+                yield desk_piece(app.core.cfg)
+        yield from footers or footer(app.core.cfg)
     screen.compose = framed
     screen._tv_framed = True
     screen._tv_beside = beside

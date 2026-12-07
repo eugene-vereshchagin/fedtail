@@ -316,6 +316,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var hubWithNews by mutableStateOf(0)
     var hubPinned by mutableStateOf(listOf<String>()) // phone.pinned, as lanes here
     var strip by mutableStateOf(listOf<StripLane>()) // the strip over a lane: the core's rule
+    var stripOff by mutableStateOf(false)   // phone.lane_strip = "off": no strip over a lane
+    var threadReplyBar by mutableStateOf(true) // phone.thread_reply_bar: "Reply in thread" bar
     var stripIcons by mutableStateOf(true)  // phone.lane_strip = "icons": the main ones so
     var offline by mutableStateOf(false)    // no network: said in the lane's line and pill
 
@@ -703,6 +705,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         overview = me.optString("overview", "lanes")
         layoutPref = me.optString("layout", "auto")
         toNewBottom = me.optString("to_new", "bottom") != "top"
+        threadReplyBar = me.optBoolean("thread_reply_bar", true)
         holdSelects = me.optString("hold_text", "select") != "menu"
         merged = me.optBoolean("merged")
         mergePinned = me.optBoolean("merge_pinned")
@@ -760,7 +763,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val st = got.optJSONArray("strip") ?: JSONArray()
         strip = (0 until st.length()).map { st.getJSONObject(it) }
             .map { StripLane(it.optString("name"), it.optString("icon"), it.optBoolean("main")) }
-        stripIcons = got.optString("lane_strip", "icons") != "names"
+        stripIcons = got.optString("lane_strip", "icons") == "icons"
+        stripOff = got.optString("lane_strip", "icons") == "off"
         val ov = got.optJSONArray("overview") ?: JSONArray()
         hubOverview = (0 until ov.length()).map { i ->
             val o = ov.getJSONObject(i)

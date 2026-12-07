@@ -852,6 +852,26 @@ class BridgePlacesTest(_Base):
         self.assertIn(str(ed["limit"]), got["over_line"])
         self.assertEqual(self.call("compose_check", json.dumps({"text": "hi"}))["over_line"], "")
 
+    def test_the_lane_strip_off_and_the_thread_reply_bar_reach_the_phone(self):
+        """phone.lane_strip = "off" comes with the hub, phone.thread_reply_bar with me; both
+        are on the phone's settings page and the config accepts "off"."""
+        from fedtail.core import config
+        self.demo()
+        core = self.bridge._core()
+        self.assertEqual(self.call("hub")["lane_strip"], "icons")
+        self.assertIs(self.call("open")["me"]["thread_reply_bar"], True)
+        core.cfg["phone"]["lane_strip"] = "off"
+        core.cfg["phone"]["thread_reply_bar"] = False
+        self.assertEqual(self.call("hub")["lane_strip"], "off")
+        self.assertIs(self.call("open")["me"]["thread_reply_bar"], False)
+        cfg, errors = config.validate({"phone": {"lane_strip": "off", "thread_reply_bar": False}})
+        self.assertEqual(errors, [])
+        self.assertEqual(cfg["phone"]["lane_strip"], "off")
+        keys = {(o["section"], o["key"]) for ch in self.call("settings")["chapters"]
+                for o in ch["options"]}
+        self.assertIn(("phone", "lane_strip"), keys)
+        self.assertIn(("phone", "thread_reply_bar"), keys)
+
     def test_the_picture_editor(self):
         """"Edit the picture…" on the phone (a tester, 102): the facts and words with the
         editor's, the core's preview, the edit applied — a new token, the file cropped."""
