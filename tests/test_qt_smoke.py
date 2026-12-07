@@ -1807,6 +1807,63 @@ class QtSmokeTest(unittest.TestCase):
         ui["visibility_mark"] = "off"
         self.assertFalse(seen(row("private"), "private"))
 
+    def test_lane_tools_and_sidebar_parts_left_out(self):
+        """ui.lane_tools = []: a lane's header keeps its title and none of the tools (no
+        note, "N new", filters, "To new", mark all, funnel, refresh, "Earlier"), and a
+        later "show it" changes nothing; ui.sidebar_parts = []: no face, name, Write,
+        search, ↔, ❯ and no numbers by the lanes — the ≡ stays."""
+        from PySide6.QtWidgets import QPushButton, QToolButton
+
+        from fedtail.frontends.qt.feed import LaneWidget
+        from fedtail.frontends.qt.window import LaneItem
+        ui = self.win.cfg["ui"]
+        was = ui["lane_tools"], ui["sidebar_parts"]
+
+        def restore():
+            ui["lane_tools"], ui["sidebar_parts"] = was
+        self.addCleanup(restore)
+        full = LaneWidget(self.win, "home")
+        self.assertIs(full.btn_first.parentWidget(), full.header)
+        self.assertIs(full.btn_all.parentWidget(), full.header)
+        ui["lane_tools"] = []
+        lane = LaneWidget(self.win, "home")
+        self.assertFalse(lane.header.title.isHidden())
+        # a tool left out is not in the header's row at all, and hidden (it keeps the
+        # header as its parent only so that a stray show() can't make a window of it)
+        row = [lane.header.h.itemAt(i).widget() for i in range(lane.header.h.count())]
+        for w in (lane.btn_first, lane.btn_all, lane.media_filter.btn, lane.pill,
+                  lane.filter_seg):
+            if w is not None:
+                self.assertNotIn(w, row)
+                self.assertTrue(w.isHidden(), w)
+        self.assertEqual(lane.header._words, {})  # no button in the header to reword
+        self.assertTrue(lane.header.info.isHidden())
+        lane.update_strip()
+        lane.header._apply(0)  # the resize's "room enough" pass
+        self.assertTrue(lane.header.info.isHidden())
+        lane._apply_filter("all")
+        self.assertTrue(lane.btn_older.isHidden())
+        self.assertTrue(lane.pill.isHidden())
+        ui["sidebar_parts"] = []
+        side = self.win._build_sidebar()
+        for w in (self.win.account_avatar, self.win.account_name, self.win.account_sub,
+                  self.win.wide_btn, self.win.columns_btn, self.win.search_box):
+            # in no layout of the column, and hidden (a child only so no window is made)
+            self.assertEqual(side.layout().indexOf(w), -1, w)
+            self.assertTrue(w.isHidden(), w)
+        compose = side.findChild(QPushButton, "compose")
+        self.assertTrue(compose is None or compose.isHidden())
+        menu = [b for b in side.findChildren(QToolButton) if b.toolTip() == i18n._("menu")]
+        self.assertEqual(len(menu), 1)
+        self.assertFalse(menu[0].isHidden())  # the ≡ never goes
+        item = next(iter(self.win.lane_items.values()))
+        item.set_count(5)
+        self.assertTrue(item.badge.isHidden())
+        ui["sidebar_parts"] = list(config.SIDEBAR_PARTS)
+        item = LaneItem("home", self.win.theme, 1, cfg=self.win.cfg)
+        item.set_count(5)
+        self.assertFalse(item.badge.isHidden())
+
     def test_a_text_file_attached(self):
         """12.11: a file attached — "📄 notes.txt" in the card; its link reads it in a
         window of its own (the words from the core, without the token)."""

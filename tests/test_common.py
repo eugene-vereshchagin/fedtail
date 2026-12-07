@@ -277,6 +277,36 @@ class CommonTest(TmpDir):
         self.assertEqual(o.kind, "choice")
         self.assertEqual({v for v, _w in o.choices}, {"always", "private", "off"})
 
+    def test_lane_tools_and_sidebar_parts_are_one_decision(self):
+        """ui.lane_tools / ui.sidebar_parts: lanetools decides; an unknown word is an
+        error; the settings offer a tick per word; the page's lane payload leaves out
+        the switches a left-out word names."""
+        from fedtail.core import config
+        from fedtail.frontends.common import lanetools, settings
+        cfg = config.validate({})[0]
+        self.assertEqual(cfg["ui"]["lane_tools"], list(config.LANE_TOOLS))
+        self.assertEqual(cfg["ui"]["sidebar_parts"], list(config.SIDEBAR_PARTS))
+        for name in config.LANE_TOOLS:
+            self.assertTrue(lanetools.tool_on(cfg, name))
+        for name in config.SIDEBAR_PARTS:
+            self.assertTrue(lanetools.part_on(cfg, name))
+        cfg["ui"]["lane_tools"] = ["refresh", "fly"]
+        cfg["ui"]["sidebar_parts"] = ["counts", "fly"]
+        self.assertEqual(lanetools.tool_words(cfg), ["refresh"])
+        self.assertEqual(lanetools.part_words(cfg), ["counts"])
+        self.assertFalse(lanetools.tool_on(cfg, "older"))
+        self.assertFalse(lanetools.part_on(cfg, "write"))
+        self.assertTrue(lanetools.part_on(cfg, "counts"))
+        for bad in ({"lane_tools": ["older", "fly"]}, {"sidebar_parts": ["fly"]}):
+            with self.assertRaises(config.ConfigError):
+                config.validate({"window": bad})
+        opts = {(o.section, o.key): o for c in settings.model(self.view) for o in c.options}
+        for key, known in (("lane_tools", config.LANE_TOOLS),
+                           ("sidebar_parts", config.SIDEBAR_PARTS)):
+            o = opts[("window", key)]
+            self.assertEqual(o.kind, "checks")
+            self.assertEqual({v for v, _w in o.choices}, set(known))
+
     def test_card_words_leave_out_the_parts(self):
         """The words every interface shares (card_words) drop the time, the mark of who
         sees it, the reactions, "you replied" and the conversation with ui.post_parts and

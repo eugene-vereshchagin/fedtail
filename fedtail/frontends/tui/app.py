@@ -36,7 +36,7 @@ from ...i18n import _
 from ...model import Share, only_private, real
 from ...model.text import html_to_text, snippet
 from ...version import NAME
-from ..common import sidebar, timed
+from ..common import lanetools, sidebar, timed
 from ..common.cardtext import direct_mark, indent_of
 from ..common.commands import History, line_always
 from ..common.lane import redraw_wait
@@ -485,24 +485,25 @@ class GroupItem(ListItem):
 
 
 class LaneItem(ListItem):
-    def __init__(self, name, title, n, fresh=0):
+    def __init__(self, name, title, n, fresh=0, counts=True):
         # kept by reference: a count can come before the item is mounted, when a query
         # for its Label finds nothing yet (and that error took the whole app down)
-        self.label = Label(self._text(title, n, fresh))
+        self.counts = counts  # ui.sidebar_parts lists "counts": the numbers by the lanes
+        self.label = Label(self._text(title, n, fresh, counts))
         super().__init__(self.label)
         self.lane = name
 
     @staticmethod
-    def _text(title, n, fresh=0):
+    def _text(title, n, fresh=0, counts=True):
         t = Text(title, style="bold" if n else "")
-        if n:
+        if n and counts:
             t.append(f" {n}", style="bold green")
             if fresh:  # of them, what the last update brought
                 t.append(f" +{fresh}", style="dim green")
         return t
 
     def update(self, title, n, fresh=0):
-        self.label.update(self._text(title, n, fresh))
+        self.label.update(self._text(title, n, fresh, self.counts))
 
 
 class Ui:
@@ -1467,6 +1468,7 @@ class FedtailApp(App, PostsMixin):
         await lv.append(item)
         lv.index = 0  # Enter on it opens the lane of last time
         self._rows, self._lo, self._hi = [], 0, 0
+        self._main("#title", Static).display = True
         self._main("#title", Static).update(Text(_("curtain_title"), style="bold"))
 
     def _curtain_text(self):
@@ -1516,12 +1518,14 @@ class FedtailApp(App, PostsMixin):
             title = sidebar.group_title(key)
             if title is not None and names:
                 n = sum(sidebar.lane_label(self.core, x)[1] for x in names) if key in folded else 0
-                items.append(GroupItem(key, title, key in folded, n))
+                items.append(GroupItem(key, title, key in folded,
+                                       n if lanetools.part_on(self.core.cfg, "counts") else 0))
                 if key in folded:
                     continue
             for name in names:
                 title_, n = sidebar.lane_label(self.core, name, self.lanes_width - 2)
-                items.append(LaneItem(name, title_, n, sidebar.fresh(self.core, name) if n else 0))
+                items.append(LaneItem(name, title_, n, sidebar.fresh(self.core, name) if n else 0,
+                                      lanetools.part_on(self.core.cfg, "counts")))
         if not lv.is_mounted:  # the app ended while the list was being cleared
             return
         await lv.extend(items)
@@ -1649,7 +1653,9 @@ class FedtailApp(App, PostsMixin):
             line += Text("  · " + built.info, style="yellow")
         elif m.current_filter() != "all" or m.conversations():
             line += Text("  · " + self.lane_choice_words(m), style="dim")
-        self._main("#title", Static).update(line)
+        shown = self._main("#title", Static)
+        shown.display = lanetools.tool_on(core.cfg, "info")  # ui.lane_tools: the info line
+        shown.update(line)
         # read.mark_read = "on_open": read as it opens (the windows' rule; the marks stay
         # on screen till next time) — the terminal only read on scrolling (21.11). A lane
         # opened before its posts came (the start): read when they first do

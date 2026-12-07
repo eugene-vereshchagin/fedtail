@@ -293,6 +293,36 @@ details.ru = "Над лентой можно оставить только те�
 details.en = "Over a lane you can leave only text, only pictures, gifs, video or only boosts. It's a quick look, not a setting: after a restart everything is as it was. Something rare (video) doesn't come a post at a time: \"Older\" with the funnel on asks several pages at once till some ten pass it — `lanes.funnel_fill_pages`; a browse lane fills itself so too."
 
 [[feature]]
+id = "lane-tools"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Инструменты над лентой — каждый отдельно"
+name.en = "The tools over a lane, each apart"
+config = "`window.lane_tools`"
+api.ru = "своё"
+api.en = "own"
+others.ru = "нет"
+others.en = "none"
+details.ru = "`lane_tools` — список: info (пометка ленты и «N новых» у заголовка; в терминале — строка над лентой), filters (Все / Только посты / Непрочитанные, быстрые фильтры Дома), conversations (Лента / Беседы), media (воронка), to_new («↓ К новым»; на телефоне плавающая «↓ N» — её место ещё задаёт `phone.to_new`, нужно разрешение обоих), read_all («Всё прочитано»; на странице ✓ в верхней полосе), clear («Очистить» в лентах событий), refresh (кнопка «Обновить»; потянуть ленту вниз на телефоне по-прежнему обновляет), older («Старше…» в конце ленты; при `older_ahead` лента всё равно подгружается сама). Заголовок ленты остаётся; шапка, где ничего не осталось, не рисуется. Терминал знает только info. В настройках — по галочке на слово."
+details.en = "`lane_tools` is a list: info (the lane's note and \"N new\" by the title; in the terminal, the line over the lane), filters (All / Posts only / Unread, Home's quick filters), conversations (Feed / Conversations), media (the funnel), to_new (\"↓ To new\"; on the phone the floating \"↓ N\" — `phone.to_new` also places it, both must allow), read_all (\"Mark all read\"; on the page the ✓ in the top bar), clear (\"Clear\" in event lanes), refresh (the refresh button; pulling a lane down on the phone still refreshes), older (\"Older…\" at a lane's end; with `older_ahead` the lane still loads by itself). The lane's title stays; a header left with nothing is not drawn. The terminal knows only info. In the settings, a tick for each word."
+
+[[feature]]
+id = "sidebar-parts"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Инструменты окна рядом с лентами — каждый отдельно"
+name.en = "The window's own tools beside the lanes, each apart"
+config = "`window.sidebar_parts`"
+api.ru = "своё"
+api.en = "own"
+others.ru = "нет"
+others.en = "none"
+details.ru = "`sidebar_parts` — список: account (моя картинка, имя и @адрес вверху колонки; на телефоне — картинка и строка в обзоре), write («Написать» / ✎ везде вне редактора, в том числе ✎ на телефоне), search (строка поиска в колонке), wide (↔ «на всю ширину»), columns (❯ «колонки»), counts (числа непрочитанного у лент и у свёрнутых групп; число в заголовке окна — `icon_count`). Кнопка меню ≡ не убирается никогда. Поиска в колонке нет у страницы и телефона, ↔ и ❯ — у телефона, терминал знает только counts. В настройках — по галочке на слово."
+details.en = "`sidebar_parts` is a list: account (my picture, name and @handle at the top of the column; on the phone the picture and the line of the overview), write (\"Write\" / ✎ everywhere outside the editor, the phone's ✎ too), search (the search box in the column), wide (↔ full width), columns (❯ columns), counts (the unread numbers by the lanes and by a folded group; the window title's count has `icon_count`). The ≡ menu button never goes. The page and the phone have no search box in the column, the phone no ↔ and ❯, the terminal knows only counts. In the settings, a tick for each word."
+
+[[feature]]
 id = "repeat-boosts"
 status = "has"
 android = "has"

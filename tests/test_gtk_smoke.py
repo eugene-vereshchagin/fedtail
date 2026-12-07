@@ -3482,6 +3482,36 @@ class GtkWindowSwitchesTest(_GtkBase):
 
 
 @unittest.skipUnless(HAVE_GTK, "no GTK 4 or no display")
+class GtkNoToolsTest(_GtkBase):
+    """ui.lane_tools = [] and ui.sidebar_parts = []: a lane's header keeps its title and
+    no tool (the strip of tools not there at all, no pill, no note, no "Earlier"), the
+    sidebar no face, Write, search, ↔, ❯ or numbers — the ≡ stays."""
+    UI = {"lane_tools": [], "sidebar_parts": []}
+
+    def test_the_lanes_tools_are_gone(self):
+        lane = self._lane("home")
+        self.assertIsNotNone(lane.title.get_parent())
+        self.assertFalse(lane.tools_row.get_visible())
+        for w in (lane.to_new, lane.pill, lane.info, lane.older):
+            self.assertTrue(w.get_parent() is None or not w.get_visible(), w)
+        lane._pill(3)
+        self.assertFalse(lane.pill.get_visible())
+        lane._older_set(True)
+        self.assertFalse(lane.older.get_visible())
+        self.assertTrue(lane._older_want)  # older_ahead still has its end
+
+    def test_the_sidebars_parts_are_gone(self):
+        win = self.win
+        for w in (win.write_btn, win.search, win.wide_btn, win.columns_btn, win.me_face,
+                  win.me_name.get_parent()):  # the picture, and the box of the names
+            self.assertFalse(w.get_visible(), w)
+        self.assertTrue(win.menu_btn.get_visible())  # the ≡ never goes
+        win.update_badges()
+        self.assertFalse(any(r.badge.get_visible() for r in win.lane_rows.values()))
+        self.assertTrue(win.lane_rows["home"].name)
+
+
+@unittest.skipUnless(HAVE_GTK, "no GTK 4 or no display")
 class AdwaitaMissingTest(unittest.TestCase):
     def test_said_not_a_trace(self):
         """ui.adwaita = "on" without libadwaita: a line that says what to install, not a

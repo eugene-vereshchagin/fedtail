@@ -1,5 +1,7 @@
 **What's next:**
 
+- The tools over a lane, each apart
+- The window's own tools beside the lanes, each apart
 - A thread opened again is opened anew
 - Which buttons stand under a post, the ⋯ among them
 - The numbers by the buttons can go

@@ -74,6 +74,19 @@ android_note.ru = "На телефоне нет клавиатуры."
 android_note.en = "The phone has no keyboard."
 
 [[capability]]
+id = "hide-window-tools"
+area = "window"
+tui = "partly"
+web = "partly"
+android = "partly"
+name.ru = "Убрать инструменты ленты и окна (`lane_tools`, `sidebar_parts`)"
+name.en = "Hide the lane's and the window's own tools (`lane_tools`, `sidebar_parts`)"
+note.ru = "Что рисует каждый интерфейс из двух списков. Qt и GTK: всё. Страница: всё, кроме поиска в колонке — его у страницы нет. Терминал: только «info» (строка над лентой) и «counts» (числа у лент) — остальное у него клавиши, а не видимые кнопки; меню на своей клавише не убирается."
+note.en = "What each interface draws of the two lists. Qt and GTK: everything. The page: everything but the search box in the column — it has none. The terminal: only \"info\" (the line over the lane) and \"counts\" (the numbers by the lanes) — the rest are keys there, not visible buttons; the menu on its key never goes."
+android_note.ru = "Телефон: всё, кроме поиска, ↔ и ❯ — их на телефоне нет; ⋮ остаётся всегда."
+android_note.en = "The phone: everything but the search box, ↔ and ❯ — it has none of them; the ⋮ always stays."
+
+[[capability]]
 id = "char-count-tip"
 area = "reading"
 tui = "na"

@@ -29,7 +29,7 @@ from ...i18n import _
 from ...model import Relationship, only_private
 from ...model import real as real_entry
 from ...model.text import snippet, snippet_html
-from ..common import activity, timed
+from ..common import activity, lanetools, timed
 from ..common import profile as profile_rules
 from ..common.lane import MEDIA_KINDS, LaneModel, jumps_to_new, redraw_wait
 from ..common.lane import MediaFilter as MediaChoice
@@ -83,7 +83,7 @@ class MediaFilter:
         from PySide6.QtWidgets import QToolButton
         if isinstance(self.btn, QToolButton):
             self.btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        header.add(self.btn)
+        header.add(self.btn, "media")
 
     def active(self):
         return self.state.active()
@@ -225,6 +225,9 @@ class _Header(QWidget):
         self.title.setObjectName("laneTitle")
         self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.h.addWidget(self.title, 3)
+        self.allowed = None  # ui.lane_tools' words (None: all): a tool left out is not added
+        self._unused = []    # …and kept here, for the lane to talk to
+        self.info_off = False  # ui.lane_tools without "info": the note is never drawn
         self.info = _ElidedLabel()
         self.info.setObjectName("laneInfo")
         self.info.setTextFormat(Qt.TextFormat.PlainText)
@@ -239,7 +242,12 @@ class _Header(QWidget):
         self._segs = []   # the choices: (widget, its place in the first row)
         self._level = 0
 
-    def add(self, w):
+    def add(self, w, tool=None):
+        if tool is not None and self.allowed is not None and tool not in self.allowed:
+            self._unused.append(w)  # not in the header: never drawn
+            w.setParent(self)  # a parent all the same: a stray show() can't make a window
+            w.hide()
+            return w
         # the split layout: a button with a picture shows only the picture, its words
         # in the tooltip — a row of words over every lane was a heap of buttons
         if COMPACT_HEADERS and isinstance(w, QPushButton) and not w.icon().isNull() \
@@ -264,7 +272,7 @@ class _Header(QWidget):
             else:
                 b.setText(text)
                 b.setToolTip(tip)
-        self.info.setVisible(level < 3)
+        self.info.setVisible(level < 3 and not self.info_off)
         below = level >= 4  # the choices on a row of their own
         for w, at in self._segs:
             if below and self.h.indexOf(w) >= 0:
@@ -317,10 +325,18 @@ class LaneWidget(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
+        # ui.lane_tools (common/lanetools): a tool left out is made but never shown
+        self.tools = set(lanetools.tool_words(self.cfg))
         self.header = _Header(self.theme, self.theme.word("lane_title", win.lane_title(name)))
-        self.pill = QLabel()
+        self.pill = QLabel(self.header)  # a parent even when left out (ui.lane_tools)
         self.pill.setObjectName("newPill")
-        self.header.h.insertWidget(1, self.pill)
+        self.pill.hide()
+        self.header.allowed = self.tools
+        if "info" in self.tools:
+            self.header.h.insertWidget(1, self.pill)
+        else:
+            self.header.info_off = True
+            self.header.info.hide()
         # what to show: everything / posts only / what's unread — one control, so the
         # three sit together; how: as a feed / as conversations — another
         options = [(k, *self.lm.filter_words(k)) for k in self.lm.filters]
@@ -328,7 +344,7 @@ class LaneWidget(QWidget):
         if len(options) > 1:
             self.filter_seg = _Segmented(options, self.lm.current_filter(), self.set_filter,
                                          self.theme.shape["posts_only"])
-            self.header.add(self.filter_seg)
+            self.header.add(self.filter_seg, "filters")
         self.view_seg = None
         if self.lm.conversations_offered():
             self.view_seg = _Segmented(
@@ -336,11 +352,11 @@ class LaneWidget(QWidget):
                  ("conversations", _("conv_mode"), _("conv_mode_tip"))],
                 "conversations" if self.core.choice(f"conversations.{name}") else "feed",
                 self.set_view, self.theme.shape["posts_only"])
-            self.header.add(self.view_seg)
+            self.header.add(self.view_seg, "conversations")
         self.btn_first = self.header.add(_button("↓ " + _("to_new"), self.jump_first_unread,
-                                                 tip=_("to_new_tip")))
+                                                 tip=_("to_new_tip")), "to_new")
         self.btn_all = self.header.add(_button(_("mark_all_read"), self.mark_all_read,
-                                               icon="mark_read"))
+                                               icon="mark_read"), "read_all")
         self.media_filter = MediaFilter(self.header, lambda: self.refresh(force=True),
                                         self.lm.media)
         # a lane of events only (Activity…): "Clear" — every notification, on the server
@@ -348,10 +364,10 @@ class LaneWidget(QWidget):
         if self.lm.events_only():
             self.clear_btn = self.header.add(_button(_("activity_clear"), self._clear,
                                                      icon="clear",
-                                                     tip=_("activity_clear_tip")))
-            self.clear_btn.setVisible(self.core.supports("dismiss"))
+                                                     tip=_("activity_clear_tip")), "clear")
+            self._clear_shown()
         self.header.add(_button("", self.refresh_now, icon="refresh",
-                                tip=_("refresh") + keys.hint(self.cfg, "refresh")))
+                                tip=_("refresh") + keys.hint(self.cfg, "refresh")), "refresh")
         lay.addWidget(self.header)
         self.view = FeedView(win.ctx)
         self.view.windowed = True
@@ -367,9 +383,21 @@ class LaneWidget(QWidget):
                                  self.load_older, name="older")
         (self.view.footer if self.newest_first else self.view.header).addWidget(self.btn_older)
         # nothing older to fetch in a lane of events only (they come with the poll), as GTK
-        self.btn_older.setVisible(not self.unread_only_on() and not self.lm.events_only())
+        self.btn_older.setVisible(self._older_wanted() and "older" in self.tools)
         # reading.older_ahead: the "older" end in sight — the core fetches a page itself
         self.view.verticalScrollBar().valueChanged.connect(self._older_in_sight)
+
+    def _clear_shown(self):
+        """"Clear": where the server can, and when ui.lane_tools lists it (else the button
+        is not in the header and must never be shown)."""
+        if self.clear_btn is not None and "clear" in self.tools:
+            self.clear_btn.setVisible(self.core.supports("dismiss"))
+
+    def _older_wanted(self, which=None):
+        """Is there an older end to fetch in this lane (not with "unread only", nor in a
+        lane of events only)? The button shows it, and `older_ahead` loads by it."""
+        unread = self.unread_only_on() if which is None else which == "unread"
+        return not unread and not self.lm.events_only()
 
     # ---- what to show, and how ---------------------------------------------------
     @property
@@ -392,7 +420,7 @@ class LaneWidget(QWidget):
         self.lm.set_filter(which)
         self.positioned = False  # a different list: start over at the first unread
         # older history is read: not with "unread only"; a lane of events only has none
-        self.btn_older.setVisible(which != "unread" and not self.lm.events_only())
+        self.btn_older.setVisible(self._older_wanted(which) and "older" in self.tools)
         self.refresh(force=True)
         self._initial_position()
         self.win.update_badges()
@@ -603,8 +631,7 @@ class LaneWidget(QWidget):
 
     def capabilities_changed(self):
         """The server answered for a feature: "Clear" as it can now, the rows' × tips."""
-        if self.clear_btn is not None:
-            self.clear_btn.setVisible(self.core.supports("dismiss"))
+        self._clear_shown()
         if getattr(self.core.lane_by_name.get(self.name), "events", False):
             self.refresh()
 
@@ -624,7 +651,9 @@ class LaneWidget(QWidget):
     def _older_in_sight(self, value):
         """Within a screen of the "older" end: ask the core (core.older_ahead decides —
         the setting, one at a time, none after an empty page)."""
-        if not self.btn_older.isVisible() or not self.btn_older.isEnabled():
+        shown = self.btn_older.isVisible() if "older" in self.tools else \
+            self.view.isVisible() and self._older_wanted()
+        if not shown or not self.btn_older.isEnabled():
             return
         bar = self.view.verticalScrollBar()
         screen = self.view.viewport().height()
@@ -668,7 +697,7 @@ class LaneWidget(QWidget):
             self.view.set_unread(read, False)
         n = len(self.view.unread_keys())
         self.pill.setText(_("new_n", n=n))
-        self.pill.setVisible(bool(n))
+        self.pill.setVisible(bool(n) and "info" in self.tools)
         # greyed, not hidden: buttons that come and go make the others jump about
         self.btn_all.setEnabled(bool(n))
         # nothing new: it still works — to the newest end of the lane

@@ -7,6 +7,16 @@
 
 ## What's next
 
+- **The tools over a lane and the window's own tools beside the lanes can be hidden, each
+  apart** (every interface). `ui.lane_tools` lists what stands over a lane and at its end
+  (`info` — the note and "N new" by the title, `filters`, `conversations`, `media`,
+  `to_new` — on the phone the floating "↓ N" too, `read_all`, `clear`, `refresh`,
+  `older` — with `older_ahead` the lane still loads by itself); the title stays, a header
+  left with nothing is not drawn; the terminal knows only `info` (the line over the lane).
+  `ui.sidebar_parts` lists `account`, `write` (every "Write" / ✎ outside the editor),
+  `search`, `wide` (↔), `columns` (❯) and `counts` (the unread numbers by the lanes); the
+  ≡ menu button never goes. The settings window has a tick for each word. The page's ↔
+  button is wired in a normal start too (it was only in the login-only one).
 - **Every part of a post's card can be hidden, and the mark of who sees it** (every
   interface). `ui.post_parts` lists the parts (`avatar`, `handle`, `time`, `unread`,
   `alias`, `via`, `reactions`, `replied`); a word left out is gone — the name stays when

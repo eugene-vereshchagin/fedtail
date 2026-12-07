@@ -914,6 +914,9 @@ class WebTest(TmpDir):
         self.assertTrue(me["post_more"] and me["post_counts"])  # ui.post_buttons/_counts
         from fedtail.core import config
         self.assertEqual(me["post_parts"], list(config.POST_PARTS))  # ui.post_parts
+        # the tools over a lane and beside the lanes (ui.lane_tools, ui.sidebar_parts)
+        self.assertEqual(me["lane_tools"], list(config.LANE_TOOLS))
+        self.assertEqual(me["sidebar_parts"], list(config.SIDEBAR_PARTS))
         tools = [t["tool"] for t in got["tools"]]
         self.assertEqual(tools[:2], ["open", "copy_link"])
         self.assertTrue(all(t["glyph"] for t in got["tools"]))
@@ -962,6 +965,21 @@ class WebTest(TmpDir):
         self.assertEqual(got["start"], unread[0])
         self.core.cfg["feed"]["start_at"] = "newest"
         self.assertIsNone(web.lane("home")["start"])  # the newest end
+
+    def test_the_lane_leaves_out_the_tools_left_out(self):
+        """ui.lane_tools: the switches the lane's payload carries (filters, conversations,
+        the funnel, "Clear") are not sent when their word is left out — the phone draws
+        what it gets."""
+        web = self.srv.web
+        full = web.lane("home")
+        self.assertTrue(full["filters"] and full["media"])
+        self.core.cfg["ui"]["lane_tools"] = ["info"]
+        got = web.lane("home")
+        self.assertEqual(got["filters"], [])
+        self.assertFalse(got["conversations"]["offered"])
+        self.assertIsNone(got["media"])
+        self.assertIsNone(got["clear"])
+        self.assertEqual(got["posts"], full["posts"])
 
     def test_quote_as_a_link_where_quoting_is_not(self):
         """A server without quotes (GoToSocial, 23.11): the post's menu (the phone's
@@ -1258,6 +1276,30 @@ class ActionsRowTest(unittest.TestCase):
         row = js[js.index("function renderActions"):js.index("function redraw")]
         self.assertNotIn('link("↗"', row)
         self.assertIn("for (const word of p.buttons || [])", row)
+
+    def test_the_lanes_and_the_windows_tools_are_the_cores_word(self):
+        """ui.lane_tools / ui.sidebar_parts reach the page through me(); the lane bar, the
+        top bar, Write, ↔, ❯, the account line, the numbers by the lanes and "Older"
+        are drawn only when told; "Older" stays in the observer's reach for older_ahead."""
+        js = web.static_text("app.js")
+        self.assertIn("state.me.lane_tools", js[js.index("function toolOn"):])
+        self.assertIn("state.me.sidebar_parts", js[js.index("function sideOn"):])
+        bar = js[js.index("function laneBar"):js.index("async function laneClear")]
+        for name in ("filters", "conversations", "media", "to_new", "clear", "info"):
+            self.assertIn(f'toolOn("{name}")', bar)
+        older = js[js.index("function olderButton"):js.index("// ---- columns")]
+        self.assertIn('toolOn("older")', older)
+        self.assertIn("older_ahead", older)
+        start = js[js.index('who.hidden = !sideOn("account")'):]
+        for needle in ('$("#write").hidden = !sideOn("write")',
+                       '$("#write2").hidden = !sideOn("write")',
+                       '$("#allread").hidden = !toolOn("read_all")',
+                       '$("#refresh").hidden = !toolOn("refresh")', "widthSetup(me)"):
+            self.assertIn(needle, start)
+        self.assertIn('btn.hidden = !sideOn("wide")', js)
+        self.assertIn('btn.hidden = !sideOn("columns")', js)
+        self.assertIn('sideOn("counts")', js[js.index("async function loadLanes"):])
+        self.assertIn('toolOn("info")', js[js.index("function countUnread"):])
 
     def test_the_more_button_and_the_numbers_are_the_cores_word(self):
         """ui.post_buttons / ui.post_counts reach the page through me(); the ⋯ is drawn

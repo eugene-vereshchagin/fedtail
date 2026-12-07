@@ -124,6 +124,17 @@ function partOn(name) {
   return !parts || parts.includes(name);
 }
 
+// ui.lane_tools / ui.sidebar_parts (common/lanetools): is this tool over a lane, or this
+// part beside the lanes, drawn? (the ≡ is in neither: it never goes)
+function toolOn(name) {
+  const tools = state.me && state.me.lane_tools;
+  return !tools || tools.includes(name);
+}
+function sideOn(name) {
+  const parts = state.me && state.me.sidebar_parts;
+  return !parts || parts.includes(name);
+}
+
 function renderPost(p, inThread) {
   const card = el("article", "post" + (p.unread ? " unread" : "") + (p.own ? " own" : ""));
   card.dataset.id = p.id;
@@ -1163,7 +1174,7 @@ async function loadLanes() {
     a.dataset.lane = l.name;
     if (l.tip) a.title = l.tip;
     a.append(el("span", "lt", l.title));
-    if (l.unread) {
+    if (l.unread && sideOn("counts")) {
       const n = el("span", "n " + (l.badge || "normal"), String(l.unread));
       // "of them new": what the last update brought — a smaller "+56", the words on hover
       if (l.fresh) {
@@ -1182,7 +1193,7 @@ async function loadLanes() {
     nav.append(a);
   }
   for (const h of nav.querySelectorAll("button.group.folded"))
-    if (h._n) h.append(el("span", "n", String(h._n)));
+    if (h._n && sideOn("counts")) h.append(el("span", "n", String(h._n)));
   if (!state.lane && $("#posts .curtain")) showCurtain();  // what piles up, as it comes
   return lanes;
 }
@@ -1205,14 +1216,14 @@ function laneBar(data) {  // the lane's choices, as the windows' header has them
     await api("/api/lane_set", Object.assign({ name: data.name }, body)).catch((e) => toast(e.message));
     selectLane(data.name, false);
   };
-  if (data.filters && data.filters.length)
+  if (toolOn("filters") && data.filters && data.filters.length)
     seg(data.filters.map(([f, label, tip]) => [label, tip, f === data.filter, () => set({ filter: f })]));
   const c = data.conversations;
-  if (c && c.offered)
+  if (toolOn("conversations") && c && c.offered)
     seg([[c.words[0], c.tips[0], !c.on, () => set({ conversations: false })],
          [c.words[1], c.tips[1], c.on, () => set({ conversations: true })]]);
   const m = data.media;
-  if (m) {
+  if (m && toolOn("media")) {
     const b = el("button", "tool" + (m.active ? " on" : ""), "▾ " + m.label);
     b.type = "button";
     b.title = m.tip;
@@ -1224,7 +1235,8 @@ function laneBar(data) {  // the lane's choices, as the windows' header has them
     };
     bar.append(b);
   }
-  if (data.posts.some((x) => x.unread)) {
+  if (!toolOn("to_new")) { /* ui.lane_tools: no "to new" */ }
+  else if (data.posts.some((x) => x.unread)) {
     const b = el("button", "tool", "↓ " + w("to_new"));
     b.type = "button";
     b.title = w("to_new_tip");
@@ -1237,14 +1249,14 @@ function laneBar(data) {  // the lane's choices, as the windows' header has them
     b.onclick = () => setCursor(state.me.order === "newest_first" ? 0 : state.posts.length - 1);
     bar.append(b);
   }
-  if (data.clear) {  // a lane of events only: every notification gone, the server's too
+  if (data.clear && toolOn("clear")) {  // a lane of events only: every notification gone, the server's too
     const b = el("button", "tool", data.clear.label);
     b.type = "button";
     b.title = data.clear.tip;
     b.onclick = () => laneClear(data.name);
     bar.append(b);
   }
-  if (data.info) bar.append(el("span", "muted", data.info));
+  if (data.info && toolOn("info")) bar.append(el("span", "muted", data.info));
   bar.hidden = !bar.childElementCount;
 }
 
@@ -1412,10 +1424,17 @@ function renderEvent(ev) {
 
 function olderButton() {
   if (!state.older) return null;
+  const shown = toolOn("older");
+  if (!shown && !state.me.older_ahead) return null;  // no button, nothing to load by
   // the windows' words: "▼ earlier" at the end when newest first, "▲ earlier" on top
   const words = w(state.me.order === "newest_first" ? "older_down" : "older_up");
   const b = el("button", "older", words);
   b.type = "button";
+  if (!shown) {  // ui.lane_tools without "older": not drawn, still in the observer's reach
+    b.tabIndex = -1;
+    b.setAttribute("aria-hidden", "true");
+    b.style.cssText = "visibility:hidden;height:1px;padding:0;margin:0;border:0";
+  }
   const fetch = async (ahead) => {
     b.disabled = true;
     try {
@@ -1461,7 +1480,7 @@ async function columnsStart() {
   cols.names = got.names;
   document.documentElement.style.setProperty("--colw", got.width + "px");
   const btn = $("#cols-btn");
-  btn.hidden = false;
+  btn.hidden = !sideOn("columns");
   btn.title = w("columns_tip");
   btn.setAttribute("aria-label", w("columns"));
   btn.onclick = () => setColumns(!cols.on);
@@ -1476,6 +1495,7 @@ async function columnsStart() {
 // button, the same remembered state ("full_width") for every interface
 function widthSetup(me) {
   const btn = $("#wide-btn");
+  btn.hidden = !sideOn("wide");  // ui.sidebar_parts
   const column = me.max_width || 760;  // 0 in the config: the whole width, ↔ off
   let full = me.full_width || !me.max_width;
   const apply = () => {
@@ -1824,7 +1844,7 @@ function swing(busy) {
 function countUnread() {  // the lane's posts and its events' rows not seen yet
   const unread = state.posts.filter((p) => p.unread).length +
     document.querySelectorAll("#posts .event.unread").length;
-  $("#count").textContent = unread ? "· " + unread : "";
+  $("#count").textContent = unread && toolOn("info") ? "· " + unread : "";
   navCount(state.lane, unread);
 }
 
@@ -4365,6 +4385,12 @@ async function start() {
   who.append(avatar(me.me, "ava small"), el("span", "", "@" + me.handle));
   who.title = me.server || "";
   who.onclick = () => openAccount(me.me.id);
+  who.hidden = !sideOn("account");  // ui.sidebar_parts; ≡ stays
+  // the tools over the lane (ui.lane_tools) and Write (ui.sidebar_parts): hidden, not gone
+  $("#write").hidden = !sideOn("write");
+  $("#write2").hidden = !sideOn("write");
+  $("#allread").hidden = !toolOn("read_all");
+  $("#refresh").hidden = !toolOn("refresh");
   // what the switch to another account said, shown on the page it led to
   try {
     const said = sessionStorage.getItem("fedtail-toast");
@@ -4379,6 +4405,7 @@ async function start() {
   $("#allread").onclick = markAllRead;
   $("#refresh").title = w("refresh");
   $("#refresh").onclick = refresh;
+  widthSetup(me);  // ↔ (ui.sidebar_parts "wide")
   $("#back").textContent = "← " + w("tui_back");
   $("#back").onclick = closeSide;
   $("#menu").onclick = () => (isNavOpen() ? closeNav() : openNav());

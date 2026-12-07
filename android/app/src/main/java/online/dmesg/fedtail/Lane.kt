@@ -177,9 +177,9 @@ fun LaneScreen(
         floatingActionButton = {
             Column(horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (model.toNewBottom && toNewWanted) ToNewButton(model, state, scope, unread,
+                if (model.toNewBottom && "to_new" in model.laneTools && toNewWanted) ToNewButton(model, state, scope, unread,
                     floating = true)
-                if (!model.commandLine) {
+                if (!model.commandLine && "write" in model.sidebarParts) {
                     FloatingActionButton(onClick = { model.compose(null) },
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary) {
@@ -235,7 +235,7 @@ fun LaneScreen(
             }
             // "earlier" where the older posts would come: on top, or at the end when newest first
             val earlier: @Composable () -> Unit = {
-                if (model.laneOlder) Earlier(model.loadingOlder,
+                if (model.laneOlder) Earlier(model.loadingOlder, shown = "older" in model.laneTools,
                     seen = { model.loadOlder(ahead = true) }) { model.loadOlder() }
             }
             PostList(model.posts, state, model.divider, act, model.hideSensitive,
@@ -339,7 +339,8 @@ private fun LaneHeader(model: AppModel, name: String, pane: Boolean, state: Lazy
                 }
                 // ⟳ in sight, as on every other screen: the pull alone was hard to find,
                 // up from the bottom in a lane read as a forum (10.11)
-                IconButton(onClick = { model.refresh() }, enabled = !model.refreshing && !model.pulling,
+                if ("refresh" in model.laneTools) IconButton(
+                    onClick = { model.refresh() }, enabled = !model.refreshing && !model.pulling,
                     modifier = Modifier.size(48.dp)) {
                     ThemedIcon("refresh", Icons.Filled.Refresh, stringResource(R.string.refresh))
                 }
@@ -350,7 +351,7 @@ private fun LaneHeader(model: AppModel, name: String, pane: Boolean, state: Lazy
             val whose = if (model.accountCount > 1 && !model.merged && model.handle.isNotBlank())
                 "@" + model.handle else ""
             val line = listOf(if (model.offline) unseen else "", whose, model.hubSlow,
-                model.laneSwitches?.info?.takeIf { model.posts.isNotEmpty() } ?: "")
+                model.laneSwitches?.info?.takeIf { model.posts.isNotEmpty() && "info" in model.laneTools } ?: "")
                 .filter { it.isNotBlank() }.joinToString(" · ")
             if (line.isNotBlank()) {
                 Text(line, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -453,7 +454,9 @@ private fun LaneMore(model: AppModel, name: String, state: LazyListState,
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val unread = model.posts.count { it.unread }
             // phone.to_new = "top": here, with how many (the windows' "↓ N"), when any
-            if (!model.toNewBottom && unread > 0) DropdownMenuItem(
+            // the menu itself is never trimmed; this item is the to_new tool's own place when
+            // phone.to_new = "top", so ui.lane_tools gates it
+            if (!model.toNewBottom && "to_new" in model.laneTools && unread > 0) DropdownMenuItem(
                 text = { Text(stringResource(R.string.to_new) + " $unread") },
                 onClick = { open = false; model.holdBreaks++; scope.launch {
                     aim(state, model.posts, model.newestFirst,
@@ -534,10 +537,13 @@ private fun ToNewButton(model: AppModel, state: LazyListState,
 
 /** "Earlier": the older posts of this lane, from the server. */
 @Composable
-private fun Earlier(busy: Boolean, seen: () -> Unit = {}, onClick: () -> Unit) {
+private fun Earlier(busy: Boolean, shown: Boolean = true, seen: () -> Unit = {},
+                    onClick: () -> Unit) {
     // composed — the list is near it: reading.older_ahead may fetch by itself (the core says)
     LaunchedEffect(Unit) { seen() }
-    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+    // ui.lane_tools without "older": no button, only the place the list's end reaches
+    if (!shown) Spacer(Modifier.height(1.dp))
+    else Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
         if (busy) CircularProgressIndicator(Modifier.size(28.dp))
         else TextButton(onClick = onClick) { Text(stringResource(R.string.earlier)) }
     }

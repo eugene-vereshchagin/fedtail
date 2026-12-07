@@ -95,7 +95,7 @@ fun HubScreen(model: AppModel, snack: SnackbarHostState, pane: Boolean = false) 
                     // whose lanes these are, at a glance (Fable's review, 09.11): my face —
                     // a tap, the accounts (switch, add) when there are more, else my profile
                     navigationIcon = {
-                        if (model.handle.isNotBlank()) {
+                        if (model.handle.isNotBlank() && "account" in model.sidebarParts) {
                             val many = model.accountCount > 1
                             val said = stringResource(if (many) R.string.accounts
                                                       else R.string.my_profile)
@@ -117,10 +117,14 @@ fun HubScreen(model: AppModel, snack: SnackbarHostState, pane: Boolean = false) 
                             model.openProfile(model.myId)
                         }) {
                             Text(stringResource(R.string.hub_title), fontWeight = FontWeight.Bold)
-                            Text((if (model.handle.isBlank()) "fedtail" else "@" + model.handle) +
-                                    (if (model.demo) " · demo" else "") +
-                                    // how fresh, slow mode: "updated at 14:32 · next at 14:45"
-                                    (if (model.hubSlow.isNotBlank()) " · " + model.hubSlow else ""),
+                            // ui.sidebar_parts without "account": no @handle on the line
+                            val line = listOf(
+                                if ("account" !in model.sidebarParts) ""
+                                else if (model.handle.isBlank()) "fedtail" else "@" + model.handle,
+                                if (model.demo) "demo" else "",
+                                // how fresh, slow mode: "updated at 14:32 · next at 14:45"
+                                model.hubSlow).filter { it.isNotBlank() }.joinToString(" · ")
+                            if (line.isNotBlank()) Text(line,
                                 fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -182,7 +186,7 @@ fun HubScreen(model: AppModel, snack: SnackbarHostState, pane: Boolean = false) 
             }
         },
         floatingActionButton = {
-            if (!pane) FloatingActionButton(onClick = { model.compose(null) },
+            if (!pane && "write" in model.sidebarParts) FloatingActionButton(onClick = { model.compose(null) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary) {
                 Icon(Icons.Filled.Edit, stringResource(R.string.write))
@@ -392,7 +396,7 @@ fun LaneTile(
         .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
-        if (news) {
+        if (news && lane.count.isNotEmpty()) {
             Text(lane.count, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = fg)
         }
         Text(lane.title, fontSize = 13.sp, lineHeight = 15.sp, color = fg,
@@ -451,7 +455,7 @@ private fun SectionHead(sec: HubSection) {
         Text(stringResource(words).uppercase(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.6.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f))
-        if (sum > 0) {
+        if (sum > 0 && sec.lanes.all { it.counted }) {
             Text("$sum", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -478,7 +482,7 @@ private fun HubRow(lane: HubLane, mine: Boolean, on: Boolean, onClick: () -> Uni
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if (lane.unread > 0) Column(horizontalAlignment = Alignment.End) {
+                if (lane.unread > 0 && lane.counted) Column(horizontalAlignment = Alignment.End) {
                     Count(lane.count, mine)
                     if (lane.fresh > 0) {
                         Text(stringResource(R.string.fresh_of_them, lane.fresh), fontSize = 12.sp,

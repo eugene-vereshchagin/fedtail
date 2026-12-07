@@ -76,9 +76,11 @@ data class HubLane(
     val fresh: Int = 0, // of them, what the last update brought ("of them new 56")
     val pos: Int = 0, // where the set (lanes.preset) puts it: the sidebar's order
     val group: String = "", // the set's section it stands under ("Timelines", "Personal"…)
+    val counted: Boolean = true, // ui.sidebar_parts lists "counts": the number is drawn
 ) {
-    /** The count as shown: "300+" when there may be more than the lane holds. */
-    val count: String get() = if (capped) "$unread+" else "$unread"
+    /** The count as shown: "300+" when there may be more than the lane holds; none when
+     *  ui.sidebar_parts leaves "counts" out. */
+    val count: String get() = if (!counted) "" else if (capped) "$unread+" else "$unread"
 }
 
 /** One of the server's announcements for the strip (bridge.announcements). */
@@ -294,6 +296,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var postCounts by mutableStateOf(true)  // ui.post_counts: the numbers by the buttons
     // ui.post_parts: the parts of a card drawn (avatar, handle, time, unread, alias, via)
     var postParts by mutableStateOf(setOf("avatar", "handle", "time", "unread", "alias", "via"))
+    // ui.lane_tools: what stands over a lane and at its end; ui.sidebar_parts: the overview's own
+    var laneTools by mutableStateOf(setOf("info", "filters", "conversations", "media", "to_new",
+        "read_all", "clear", "refresh", "older"))
+    var sidebarParts by mutableStateOf(setOf("account", "write", "search", "wide", "columns", "counts"))
     var overview by mutableStateOf("lanes") // phone.overview: lanes | all | list
     var layoutPref by mutableStateOf("auto") // phone.layout: auto | one | two | three
     var toNewBottom by mutableStateOf(true) // phone.to_new: the "↓ N" button by the thumb
@@ -692,6 +698,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         postMore = me.optBoolean("post_more", true)
         postCounts = me.optBoolean("post_counts", true)
         me.optJSONArray("post_parts")?.let { a -> postParts = (0 until a.length()).map { a.optString(it) }.toSet() }
+        me.optJSONArray("lane_tools")?.let { a -> laneTools = (0 until a.length()).map { a.optString(it) }.toSet() }
+        me.optJSONArray("sidebar_parts")?.let { a -> sidebarParts = (0 until a.length()).map { a.optString(it) }.toSet() }
         overview = me.optString("overview", "lanes")
         layoutPref = me.optString("layout", "auto")
         toNewBottom = me.optString("to_new", "bottom") != "top"
@@ -740,8 +748,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             HubSection(s.optString("key"), (0 until arr.length()).map { j ->
                 val l = arr.getJSONObject(j)
                 HubLane(l.optString("name"), l.optString("title"), l.optInt("unread"),
-                    l.optString("peek"), l.optBoolean("capped"), l.optInt("fresh"),
-                    l.optInt("pos"), l.optString("group"))
+                    l.optString("peek"), l.optBoolean("capped"),
+                    if (sidebarParts.contains("counts")) l.optInt("fresh") else 0,
+                    l.optInt("pos"), l.optString("group"), sidebarParts.contains("counts"))
             })
         }
         val order = got.optJSONArray("order") ?: JSONArray()

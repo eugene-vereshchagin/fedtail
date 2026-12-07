@@ -52,6 +52,12 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "start_lane": "none",
         "merge": [],
         "sidebar_footer": True,
+        # the window's own tools beside the lanes (common/lanetools.parts_on); a word left
+        # out is gone: the account block, Write, the search box, ↔, ❯, the unread numbers
+        "sidebar_parts": ["account", "write", "search", "wide", "columns", "counts"],
+        # the tools over a lane and at its end (common/lanetools.tool_on)
+        "lane_tools": ["info", "filters", "conversations", "media", "to_new", "read_all",
+                       "clear", "refresh", "older"],
         "sidebar_groups": True,
         "sidebar_width": 272,
         "command_line": False,
@@ -712,6 +718,7 @@ FILE_LAYOUT = (
                            "message_percent "
                            "themes_by_layout roster_on_top roster_threads split_tabs "
                            "dock_commands sidebar_groups sidebar_width sidebar_footer "
+                           "sidebar_parts lane_tools "
                            "start_lane tiles tray close_to_tray esc post_keys number_keys pin_tabs "
                            "command_line "
                            "whats_this settings_edit icon_count icon_count_except "
@@ -1007,6 +1014,11 @@ HOVER_TOOLS = ("open", "copy_link", "translate", "quote", "reply_quote", "sub_th
 # the buttons under a post ui.post_buttons may list (common/actions.button_words); "more" is ⋯
 POST_WORDS = ("reply", "boost", "like", "thread", "more")
 
+# the window's tools ui.sidebar_parts may list, and the lane's ui.lane_tools (common/lanetools)
+SIDEBAR_PARTS = ("account", "write", "search", "wide", "columns", "counts")
+LANE_TOOLS = ("info", "filters", "conversations", "media", "to_new", "read_all", "clear",
+              "refresh", "older")
+
 # the parts of a card ui.post_parts may list (common/cardparts)
 POST_PARTS = ("avatar", "handle", "time", "unread", "alias", "via", "reactions", "replied")
 
@@ -1163,6 +1175,10 @@ def validate(user):
     if bad_parts:
         errors.append(f"card.post_parts: unknown {bad_parts}; "
                       f"known: {', '.join(POST_PARTS)}")
+    for key, known in (("sidebar_parts", SIDEBAR_PARTS), ("lane_tools", LANE_TOOLS)):
+        bad = [x for x in cfg["ui"][key] if x not in known]
+        if bad:
+            errors.append(f"window.{key}: unknown {bad}; known: {', '.join(known)}")
     for section, key in (("ui", "image_search"), ("feed", "fact_check")):
         bad = [x for x in cfg[section][key]
                if not (isinstance(x, str) and "http" in x and "://" in x)]

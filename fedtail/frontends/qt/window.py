@@ -60,7 +60,7 @@ from ...model import Account, Post, Relationship, Share
 from ...model import real as real_entry
 from ...model.text import snippet
 from .. import iconpack, themefile
-from ..common import results, sidebar
+from ..common import lanetools, results, sidebar
 
 # at the start, not at the first click on a lane: a cold disk read it in 460 ms (30.10)
 from ..common.commands import line_always
@@ -133,6 +133,7 @@ class LaneItem(QWidget):
         self.name, self.theme = name, theme
         self.title = title or presets.title(name)
         self.current = False
+        self.counts_on = lanetools.part_on(cfg, "counts") if cfg else True  # ui.sidebar_parts
         self.setToolTip(sidebar.lane_tip(name, number, cfg, tip))
         h = QHBoxLayout(self)
         h.setContentsMargins(10, 8, 10, 8)
@@ -181,7 +182,7 @@ class LaneItem(QWidget):
             text = f"{text} <small>+{fresh}</small>"
         self.badge.setText(text)
         self.badge.setToolTip(sidebar.fresh_words(fresh) if fresh and n else "")
-        self.badge.setVisible(bool(n))
+        self.badge.setVisible(bool(n) and self.counts_on)
 
 
 class GroupHeader(QWidget):
@@ -189,9 +190,10 @@ class GroupHeader(QWidget):
     hidden, their unread summed up next to the title) — for screenshots, or for
     lists that are nobody's business."""
 
-    def __init__(self, title, on_toggle):
+    def __init__(self, title, on_toggle, counts=True):
         super().__init__()
         self.on_toggle = on_toggle
+        self.counts_on = counts  # ui.sidebar_parts lists "counts"
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip(_("group_fold_tip"))
         h = QHBoxLayout(self)
@@ -215,7 +217,7 @@ class GroupHeader(QWidget):
     def set_folded(self, folded, count):
         self.arrow.setText("▸" if folded else "▾")
         self.badge.setText(str(count) if count < 1000 else "999+")
-        self.badge.setVisible(folded and count > 0)
+        self.badge.setVisible(folded and count > 0 and self.counts_on)
 
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:
@@ -647,8 +649,12 @@ class MainWindow(QMainWindow):
         acc.setSpacing(12)
         self.account_avatar = QLabel()
         self.account_avatar.setFixedSize(44, 44)
-        self.account_avatar.setVisible(bool(t.shape["sidebar_avatar"]))
-        acc.addWidget(self.account_avatar)
+        # ui.sidebar_parts: a part left out is made (the window talks to it) but not put
+        # in a layout, so never drawn; ≡ is not one of them
+        parts = lanetools.part_words(self.cfg)
+        if "account" in parts:
+            self.account_avatar.setVisible(bool(t.shape["sidebar_avatar"]))
+            acc.addWidget(self.account_avatar)
         names = QVBoxLayout()
         names.setSpacing(0)
         # cut with "…" (all of it in the tooltip) when the buttons beside take the room:
@@ -659,9 +665,12 @@ class MainWindow(QMainWindow):
         self.account_sub.setObjectName("accountSub")
         for w in (self.account_name, self.account_sub):
             w.setTextFormat(Qt.TextFormat.PlainText)
-        names.addWidget(self.account_name)
-        names.addWidget(self.account_sub)
-        acc.addLayout(names, 1)
+        if "account" in parts:
+            names.addWidget(self.account_name)
+            names.addWidget(self.account_sub)
+            acc.addLayout(names, 1)
+        else:
+            acc.addStretch(1)  # ≡ keeps its place at the right
         # ≡ the menu, ↔ posts across the full width (remembered), ❯ lanes side by side
         # (for now; the start: as ui.layout says). One size, icons from one set — or all
         # three as glyphs — each centred: a menu's own popup arrow would push it aside,
@@ -676,8 +685,10 @@ class MainWindow(QMainWindow):
         self.columns_btn = self._side_button("columns", "❯", _("columns_tip"))
         self.columns_btn.setCheckable(True)
         self.columns_btn.toggled.connect(self.set_columns)
-        for b in (menu_btn, self.wide_btn, self.columns_btn):
-            acc.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
+        for word, b in (("menu", menu_btn), ("wide", self.wide_btn),
+                        ("columns", self.columns_btn)):
+            if word == "menu" or word in parts:
+                acc.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
         # a right click on who I am: the other accounts (profiles), to switch to
         for w in (self.account_avatar, self.account_name, self.account_sub):
             w.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -696,7 +707,8 @@ class MainWindow(QMainWindow):
         compose.setCursor(Qt.CursorShape.PointingHandCursor)
         compose.setToolTip(_("write") + keys.hint(self.cfg, "new_post"))
         compose.clicked.connect(lambda: self.compose())
-        v.addWidget(compose)
+        if "write" in parts:
+            v.addWidget(compose)
         # finding new people and tags: Enter opens the Search tab (Ctrl+K gets here)
         self.search_box = QLineEdit()
         self.search_box.setObjectName("sideSearch")
@@ -705,7 +717,18 @@ class MainWindow(QMainWindow):
         self.search_box.setToolTip(_("search_side_tip"))
         self.search_box.returnPressed.connect(
             lambda: (self.open_search(self.search_box.text()), self.search_box.clear()))
-        v.addWidget(self.search_box)
+        if "search" in parts:
+            v.addWidget(self.search_box)
+        # what ui.sidebar_parts left out: in no layout, but a child of the column all the
+        # same and hidden, so a stray show() (a theme's, a language's) can't make a window
+        left_out = {"account": (self.account_avatar, self.account_name, self.account_sub),
+                    "wide": (self.wide_btn,), "columns": (self.columns_btn,),
+                    "write": (compose,), "search": (self.search_box,)}
+        for word, ws in left_out.items():
+            if word not in parts:
+                for w in ws:
+                    w.setParent(side)
+                    w.hide()
 
         self.lanes = QListWidget()
         self.lanes.setObjectName("lanes")
@@ -1335,7 +1358,8 @@ class MainWindow(QMainWindow):
     def _section_header(self, title, group, plus=False):
         head = QListWidgetItem()
         head.setFlags(Qt.ItemFlag.NoItemFlags)
-        box = GroupHeader(self.theme.word("lane", title), lambda g=group: self.fold_group(g))
+        box = GroupHeader(self.theme.word("lane", title), lambda g=group: self.fold_group(g),
+                        counts=lanetools.part_on(self.cfg, "counts"))
         self.group_heads[group] = box
         h = box.layout_
         if plus:

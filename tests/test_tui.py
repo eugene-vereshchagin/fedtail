@@ -285,6 +285,36 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(cmd.display)
                 await pilot.press("q")
 
+    async def test_the_lanes_info_line_and_the_numbers_by_the_options(self):
+        """ui.lane_tools without "info": the line over the lane is not drawn (the title
+        of tv's window stays); ui.sidebar_parts without "counts": no numbers by the
+        lanes. With both there, the line says the title and the numbers show."""
+        from textual.widgets import Static
+
+        from fedtail.frontends.tui.app import FedtailApp, LaneItem
+        for tools, parts in ((["info"], ["counts"]), ([], [])):
+            core, w = self.make(read={"mark_read": "manual"},
+                                feed={"first_run_mark_read": False})
+            core.cfg["ui"]["lane_tools"] = tools
+            core.cfg["ui"]["sidebar_parts"] = parts
+            for i in range(2):
+                w.add(status(f"02{i}", BOB, minute=10 + i, text=f"post {i}", vis="public"),
+                      home=True)
+            core.poll_once()
+            app = FedtailApp(core)
+            async with app.run_test(size=(120, 40)) as pilot:
+                await self.wait(pilot, lambda app=app: app.lane == "home" and any(
+                    isinstance(i, LaneItem) and i.lane == "home"
+                    for i in app.query_one("#lanes").children))
+                await pilot.pause(0.5)
+                title = app.query_one("#title", Static)
+                home = next(i for i in app.query_one("#lanes").children
+                            if isinstance(i, LaneItem) and i.lane == "home")
+                digits = any(c.isdigit() for c in home.label.render().plain)
+                self.assertEqual(title.display, bool(tools))
+                self.assertEqual(digits, bool(parts))
+                await pilot.press("q")
+
     async def test_private_thread_frames_none(self):
         """The thread screen marks a private message as the lanes do (a frame), and none
         in a thread of private messages only (model.only_private)."""

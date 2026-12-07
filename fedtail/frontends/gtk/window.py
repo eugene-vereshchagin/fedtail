@@ -14,7 +14,7 @@ from ...i18n import _
 from ...model import only_private, real
 from ...version import NAME
 from .. import richtext
-from ..common import results, sidebar
+from ..common import lanetools, results, sidebar
 from ..common.commands import line_always
 from ..common.links import Links
 from . import login
@@ -80,6 +80,7 @@ class LaneRow(Gtk.ListBoxRow):
                  cfg=None, what=None):
         super().__init__()
         self.name = name
+        self.counts_on = lanetools.part_on(cfg, "counts") if cfg else True  # ui.sidebar_parts
         box = Gtk.Box(spacing=6)
         if theme is not None:  # the lane's picture, as the theme has it
             from .. import iconpack
@@ -112,7 +113,7 @@ class LaneRow(Gtk.ListBoxRow):
     def set_count(self, n, fresh=0):
         """The unread count; fresh: of them, what the last update brought — a smaller
         "+56" in the pill, the words on hover."""
-        self.badge.set_visible(n > 0)
+        self.badge.set_visible(n > 0 and self.counts_on)
         text = sidebar.badge_text(n)
         if fresh and n:
             self.badge.set_markup(f"{text} <small>+{fresh}</small>")
@@ -125,9 +126,10 @@ class SectionRow(Gtk.ListBoxRow):
     """A group's title in the sidebar: not a lane; a click folds the group away, and
     folded it shows how many are unread in it."""
 
-    def __init__(self, group, text, names, plus=None):
+    def __init__(self, group, text, names, plus=None, counts=True):
         super().__init__(selectable=False, activatable=True)
         self.group, self.names = group, list(names)
+        self.counts_on = counts  # ui.sidebar_parts lists "counts"
         box = Gtk.Box(spacing=6)
         box.set_margin_top(8)
         self.mark = Gtk.Label(label="▾")
@@ -152,7 +154,7 @@ class SectionRow(Gtk.ListBoxRow):
 
     def show_fold(self, folded, unread):
         self.mark.set_text("▸" if folded else "▾")
-        self.badge.set_visible(folded and unread > 0)
+        self.badge.set_visible(folded and unread > 0 and self.counts_on)
         self.badge.set_text(sidebar.badge_text(unread))
 
 
@@ -253,20 +255,23 @@ class MainWindow(Gtk.ApplicationWindow):
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         side.add_css_class("ft-sidebar")
         side.set_size_request(240, -1)  # the header's own needs widen it (width_chars)
-        side.append(self._me_head())
-        write = Gtk.Button(label=self.theme.word("compose", _("write")))  # as in Qt
+        parts = lanetools.part_words(self.cfg)  # ui.sidebar_parts: what a window draws
+        side.append(self._me_head(parts))
+        write = self.write_btn = Gtk.Button(label=self.theme.word("compose", _("write")))  # as Qt
         write.add_css_class("ft-primary")
         write.add_css_class("suggested-action")
         write.add_css_class("ft-write")
         write.connect("clicked", lambda _b: self.compose())
         for m in ("start", "end"):
             getattr(write, "set_margin_" + m)(8)
+        write.set_visible("write" in parts)
         side.append(write)
         self.search = Gtk.SearchEntry(placeholder_text=_("search_side"))
         self.search.connect("activate", lambda e: self.open_search(e.get_text()))
         tip(self.search, _("search_side_tip"))
         for m in ("start", "end"):
             getattr(self.search, "set_margin_" + m)(8)
+        self.search.set_visible("search" in parts)
         side.append(self.search)
         self.sidebar = Gtk.ListBox()
         self.sidebar.add_css_class("ft-sidebar")
@@ -879,7 +884,7 @@ class MainWindow(Gtk.ApplicationWindow):
         self._curtain_tiles()
 
     # ---- the head of the sidebar ---------------------------------------------------------
-    def _me_head(self):
+    def _me_head(self, parts):
         """My face and name (a click: my profile; a right click: the other accounts),
         and ≡ the menu, ↔ posts across the width, ❯ lanes side by side."""
         from .card import Avatar
@@ -900,6 +905,10 @@ class MainWindow(Gtk.ApplicationWindow):
         names.append(self.me_name)
         names.append(self.who)
         head.append(names)
+        if "account" not in parts:  # ui.sidebar_parts: no face, no name; ≡ keeps its place
+            self.me_face.set_visible(False)
+            names.set_visible(False)
+            head.append(Gtk.Box(hexpand=True))
         for w in (self.me_face, names):
             left = Gtk.GestureClick(button=1)
             left.connect("released", lambda *_a: self.my_profile())
@@ -915,10 +924,12 @@ class MainWindow(Gtk.ApplicationWindow):
         self.wide_btn.set_active(not self.cfg["ui"]["max_width"])
         tip(self.wide_btn, _("full_width_tip"))
         self.wide_btn.connect("toggled", lambda b: self.set_full_width(b.get_active()))
+        self.wide_btn.set_visible("wide" in parts)
         head.append(self.wide_btn)
         self.columns_btn = Gtk.ToggleButton(label="❯")
         tip(self.columns_btn, _("columns_tip"))
         self.columns_btn.connect("toggled", lambda b: self.set_columns(b.get_active()))
+        self.columns_btn.set_visible("columns" in parts)
         head.append(self.columns_btn)
         self._dress_head()
         for b in head:
@@ -1597,7 +1608,8 @@ class MainWindow(Gtk.ApplicationWindow):
                 continue
             if group:
                 head = SectionRow(group, sidebar.group_title(group), names,
-                                  plus=self.new_list if group == "lists" else None)
+                                  plus=self.new_list if group == "lists" else None,
+                                  counts=lanetools.part_on(self.cfg, "counts"))
                 self.sections[group] = head
                 self.sidebar.append(head)
             for name in names:

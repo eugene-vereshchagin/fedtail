@@ -465,6 +465,7 @@ def open():  # noqa: A001 — what Kotlin calls it
                                       "start_at", "mark_read", "visibility", "sensitive_media",
                                       "expand_cw", "dwell_ms", "bookmark_button",
                                       "post_more", "post_counts", "post_parts",
+                                      "lane_tools", "sidebar_parts",
                                       "read_button",
                                       "direct_mark", "media_grid", "alt_text", "gifv")}
         out["command_line"] = bool(core.cfg["ui"]["command_line"])
@@ -1518,7 +1519,9 @@ ONLY_ON_PHONE = {
            "char_count", "act_as",
            "account_colors", "links_in_player",
            "icon_count",
-           "icon_count_except"},
+           "icon_count_except",
+           # the tools over a lane, and the window's own beside the lanes (the overview)
+           "lane_tools", "sidebar_parts"},
     # the shade heeds these; how the desktop shows a note (backend) is the desktop's
     "notify": {"enabled", "lanes", "except", "privacy", "when_focused", "filtered"},
     "debug": {"level", "mode"},

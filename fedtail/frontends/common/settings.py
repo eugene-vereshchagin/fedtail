@@ -28,7 +28,9 @@ from ...i18n import _
 _LANE_LISTS = set(config.LANE_LISTS)
 _ITEMS = {("activity", "types"): config.ACTIVITY_TYPES, ("subs", "auto"): config.SUBS_AUTO,
           ("ui", "post_buttons"): config.POST_WORDS,
-          ("ui", "post_parts"): config.POST_PARTS}
+          ("ui", "post_parts"): config.POST_PARTS,
+          ("ui", "sidebar_parts"): config.SIDEBAR_PARTS,
+          ("ui", "lane_tools"): config.LANE_TOOLS}
 _LANE_CHOICE = {("ui", "start_lane")}
 # arrays of tables ([[lanes.custom]], [[lanes.tag_groups]]): no line to type them in — a
 # list's field would show them as text and write them back broken; the file is their place

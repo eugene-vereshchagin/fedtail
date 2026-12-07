@@ -35,7 +35,7 @@ from ...i18n import _
 from ...model import Account, Share, only_private, real
 from ...model.text import reply_mentions, snippet
 from .. import notifytext
-from ..common import actions, cardparts, timed
+from ..common import actions, cardparts, lanetools, timed
 from ..common.cardtext import (
     context_chars,
     context_on,
@@ -1003,6 +1003,9 @@ class Web:
                 "post_counts": actions.post_counts(c),
                 # the parts of a card (ui.post_parts; common/cardparts): the page draws these
                 "post_parts": cardparts.part_words(c),
+                # the tools over a lane and beside the lanes (ui.lane_tools, ui.sidebar_parts)
+                "lane_tools": lanetools.tool_words(c),
+                "sidebar_parts": lanetools.part_words(c),
                 # the buttons under a post: glyphs, words or both (card.actions); the ✓
                 # under an unread one (read.read_button) — the page drew neither (21.11)
                 "actions": c["ui"].get("actions", "both"),
@@ -1632,21 +1635,25 @@ class Web:
                 "divider": divider, "events": events, "start": start,
                 "start_where": where,
                 "older": bool(lane.source) and not lane.lazy, "empty_browse": built.empty,
+                # what ui.lane_tools leaves out is not sent: the phone draws what it gets
                 "filters": [[f, *m.filter_words(f)] for f in m.filters]
-                if len(m.filters) > 1 else [],
+                if len(m.filters) > 1 and lanetools.tool_on(core.cfg, "filters") else [],
                 "filter": m.current_filter(),
                 # a lane of events only: "Clear" (every notification, on the server too)
                 "clear": {"label": _("activity_clear"), "tip": _("activity_clear_tip")}
                 if m.events_only() and getattr(core, "supports", lambda _f: True)("dismiss")
-                else None,
-                "conversations": {"offered": m.conversations_offered(), "on": m.conversations(),
+                and lanetools.tool_on(core.cfg, "clear") else None,
+                "conversations": {"offered": m.conversations_offered()
+                                  and lanetools.tool_on(core.cfg, "conversations"),
+                                  "on": m.conversations(),
                                   "words": [_("view_feed"), _("conv_mode")],
                                   "tips": [_("view_feed_tip"), _("conv_mode_tip")]},
                 "media": {"active": m.media.active(), "label": _("media_filter"),
                           "tip": _("media_filter_tip"), "all": _("filter_all"),
                           "kinds": [[k, _("filter_" + k), k in m.media.wanted]
                                     for k in MEDIA_KINDS] +
-                                   [["boosts", _("filter_boosts"), m.media.boosts]]}}
+                                   [["boosts", _("filter_boosts"), m.media.boosts]]}
+                if lanetools.tool_on(core.cfg, "media") else None}
 
     def lane_set(self, body):
         """A lane's choice from its header: filter, conversations, the media funnel."""

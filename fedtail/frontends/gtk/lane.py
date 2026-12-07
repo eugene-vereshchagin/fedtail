@@ -29,6 +29,7 @@ from ... import diag
 from ...core import keys as keymap
 from ...i18n import _
 from ...model import Share, real
+from ..common import lanetools
 from ..common.cardtext import late_bit, thread_news_bit
 from ..common.lane import (
     MEDIA_KINDS,
@@ -121,6 +122,7 @@ class LaneView(Gtk.Box):
         # screen's top, until when) — or ("end", newest_end, until)
         self._target = None
 
+        self.tools = set(lanetools.tool_words(ctx.cfg))  # ui.lane_tools: what is drawn
         words = Gtk.Box(spacing=8)  # the title, "N new", what's shown; the buttons beside
         self.title = Gtk.Label(label=ctx.theme.word("lane_title", title), xalign=0)
         self.title.add_css_class("ft-lane-title")
@@ -132,12 +134,14 @@ class LaneView(Gtk.Box):
         self.pill.add_css_class("ft-new-pill")
         self.pill.set_visible(False)
         self.pill.set_valign(Gtk.Align.CENTER)  # the header two rows high: still a pill
-        words.append(self.pill)
+        if "info" in self.tools:
+            words.append(self.pill)
         self.info = Gtk.Label(xalign=1)
         self.info.add_css_class("ft-muted")
         self.info.set_ellipsize(Pango.EllipsizeMode.END)
         self.info.set_valign(Gtk.Align.CENTER)
-        words.append(self.info)
+        if "info" in self.tools:
+            words.append(self.info)
         # as Qt's header: All | Posts only | New, conversations, ↓ To new, Mark all
         # read, ▾ Show, Refresh (F5)
         # one row at the right where there's room, wrapping to more in a narrow window
@@ -147,6 +151,13 @@ class LaneView(Gtk.Box):
         tools.set_hexpand(False)
         header = side_by_side(words, tools, 8)  # not a box: GTK 4.18 (gi_setup.py)
         header.add_css_class("ft-lane-header")
+        drawn = []  # what went into `tools`: none — the strip is not there at all
+
+        def put(tool, widget):
+            """ui.lane_tools: a tool left out is made (the lane talks to it) but never drawn."""
+            if tool in self.tools:
+                tools.append(widget)
+                drawn.append(tool)
         self._filter_buttons = {}
         if len(self.lm.filters) > 1:
             group = None
@@ -167,7 +178,7 @@ class LaneView(Gtk.Box):
                 b.connect("toggled", lambda b, w=which: b.get_active() and self.set_filter(w))
                 self._filter_buttons[which] = b
                 seg.append(b)
-            tools.append(seg)
+            put("filters", seg)
         if self.lm.conversations_offered():  # as Qt's: Feed | Conversations
             seg = Gtk.Box()
             seg.add_css_class("linked")
@@ -179,17 +190,17 @@ class LaneView(Gtk.Box):
             conv.connect("toggled", lambda b: self.set_conversations(b.get_active()))
             seg.append(feed)
             seg.append(conv)
-            tools.append(seg)
+            put("conversations", seg)
         self.to_new = Gtk.Button(label="↓ " + _("to_new"))
         tip(self.to_new, _("to_new_tip"))
         self.to_new.connect("clicked", lambda _b: self.jump_first_unread())
-        tools.append(self.to_new)
+        put("to_new", self.to_new)
         read = Gtk.Button()
         self._dress(read, "mark_read", _("mark_all_read"), keep_words=True)
         read.connect("clicked", lambda _b: self.mark_all_read())
         if not self.lazy:
-            tools.append(read)
-        tools.append(self._media_button())
+            put("read_all", read)
+        put("media", self._media_button())
         # a lane of events only (Activity, Requests…): "Clear" — every notification, on
         # the server too (where the server can)
         self.clear_btn = None
@@ -198,18 +209,22 @@ class LaneView(Gtk.Box):
             tip(self.clear_btn, _("activity_clear_tip"))
             self.clear_btn.connect("clicked", lambda _b: self.clear())
             self.clear_btn.set_visible(ctx.supports("dismiss"))
-            tools.append(self.clear_btn)
+            put("clear", self.clear_btn)
         refresh = Gtk.Button()  # as Qt's: the theme's picture alone, or the words
         said = _("refresh") + keymap.hint(self.ctx.cfg, "refresh")  # the config's key
         self._dress(refresh, "refresh", said)
         tip(refresh, said)
         refresh.connect("clicked", lambda _b: ctx.view.refresh_by_hand())
-        tools.append(refresh)
+        put("refresh", refresh)
+        # a header with only its title: the strip of tools is not there at all
+        tools.set_visible(bool(drawn))
+        self.tools_row = tools
         self.append(header)
 
         self.older = Gtk.Button(label=_("older_down") if self.newest_first else _("older_up"))
         self.older.add_css_class("flat")
         self.older.connect("clicked", lambda _b: self.load_older())
+        self._older_want = False  # the oldest stored post is on screen (ui.lane_tools: "older")
         self.older.set_visible(False)  # only once the oldest stored post is on screen
 
         self.list = Body(self)  # the cards at their places (the strip's)
@@ -802,20 +817,26 @@ class LaneView(Gtk.Box):
     def _older_visible(self):
         """'Earlier' only when the oldest post stored is on screen (or nothing is)."""
         if self.lm.events_only():  # nothing older to fetch: events come with the poll
-            self.older.set_visible(False)
+            self._older_set(False)
             return
         if not self.keys:
-            self.older.set_visible(not self.lazy)
+            self._older_set(not self.lazy)
             return
         oldest = self.keys[-1] if self.newest_first else self.keys[0]
-        self.older.set_visible(oldest in self.rows and not self._pending())
+        self._older_set(oldest in self.rows and not self._pending())
+
+    def _older_set(self, want):
+        """The "older" end is in reach (what older_ahead asks); the button shows it unless
+        ui.lane_tools leaves "older" out."""
+        self._older_want = want
+        self.older.set_visible(want and "older" in self.tools)
 
     def _grow(self):
         """The cards near the screen now (scrolled): what was _grow in the run of rows."""
         self._realize()
 
     def _pill(self, n):
-        self.pill.set_visible(n > 0)
+        self.pill.set_visible(n > 0 and "info" in self.tools)
         if n:
             self.pill.set_text(_("new_n", n=n))
         # nothing new: it still works — to the newest end of the lane (as Qt says)
@@ -1049,7 +1070,7 @@ class LaneView(Gtk.Box):
     def _older_in_sight(self):
         """Within a screen of the "older" end: ask the core (core.older_ahead decides —
         the setting, one at a time, none after an empty page)."""
-        if not self.older.get_visible() or not self.older.get_sensitive():
+        if not self._older_want or not self.older.get_sensitive():
             return
         a = self.adj
         screen = a.get_page_size()
