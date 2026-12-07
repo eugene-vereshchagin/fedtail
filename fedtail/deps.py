@@ -169,6 +169,8 @@ NEEDS = (
     Need("requests", "core", "deps_requests", lambda: _module("requests"),
          "python3-requests", "requests>=2.28",
          arch="python-requests", rpm="python3-requests"),
+    Need("Pillow", "core", "deps_pil", lambda: _module("PIL"), "python3-pil", "Pillow>=9.1",
+         arch="python-pillow", rpm="python3-pillow"),
     Need("sqlite3 + JSON1", "core", "deps_sqlite", _sqlite_json, "libsqlite3-0",
          arch="sqlite", rpm="sqlite-libs"),
     # the window (Qt)
@@ -198,9 +200,6 @@ NEEDS = (
     Need("textual", "tui", "deps_textual", lambda: _module("textual"), "python3-textual",
          "textual>=0.86",
          arch="python-textual", rpm="python3-textual"),
-    Need("Pillow", "tui", "deps_pil", lambda: _module("PIL"), "python3-pil", "Pillow>=9.1",
-         "want",
-         arch="python-pillow", rpm="python3-pillow"),
     Need("mpv", "tui", "deps_mpv", _tool("mpv"), "mpv", "", "want",
          arch="mpv", rpm="mpv"),
     # a picture in its real size and colours (sixel, kitty, or colour text), the app

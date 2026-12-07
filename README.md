@@ -130,7 +130,7 @@ sudo apt install python3-requests python3-pyside6.qtwidgets python3-pyside6.qtsv
     hunspell-en-us python3-socks fonts-noto-color-emoji libnotify-bin xdg-utils git
 ```
 
-The window only, the least: `sudo apt install python3-requests python3-pyside6.qtwidgets`.
+The window only, the least: `sudo apt install python3-requests python3-pil python3-pyside6.qtwidgets`.
 
 Updated (`git pull`) — run `--check` again: a new version may need something new.
 Reporting a bug — attach the output of `python3 -m fedtail --check`: it shows at once what

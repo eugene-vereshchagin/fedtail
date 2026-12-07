@@ -46,8 +46,9 @@ if os.name != "nt":
 # fedtail's own frontends/tui is skipped by collect_submodules when they aren't there
 # (11.11: the binary said "No module named 'rich'"). GTK can't come: PyGObject and
 # GTK 4 are the system's (frontends.load says so)
+# Pillow (a must-have now) comes whole too: its image plugins are imported lazily
 tui, tui_data = [], []
-for pkg in ("textual", "rich"):
+for pkg in ("textual", "rich", "PIL"):
     tui += collect_submodules(pkg)
     tui_data += collect_data_files(pkg)
 

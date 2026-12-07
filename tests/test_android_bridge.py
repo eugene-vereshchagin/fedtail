@@ -826,11 +826,11 @@ class BridgePlacesTest(_Base):
         editor's, the core's preview, the edit applied — a new token, the file cropped."""
         import base64
 
-        from PIL import Image
-
         from fedtail.frontends.common import imageedit
         if not imageedit.available():
             self.skipTest("no Pillow")
+        from PIL import Image
+
         self.demo()
         pic = self.cache / "picked.jpg"
         Image.new("RGB", (120, 80), "#a03030").save(pic, "JPEG")

@@ -526,6 +526,9 @@ class QtSmokeTest(unittest.TestCase):
         theirs alone; the bottom row is how the post GOES, the rare things in "⋯". A
         column that doesn't fit the text's height gives the insert group a column of its
         own on the other side."""
+        from fedtail.frontends.common import imageedit
+        if not imageedit.available():
+            self.skipTest("no Pillow")
         from PIL import Image
         from PySide6.QtCore import QPoint, QRect
         from PySide6.QtWidgets import QFrame, QToolButton

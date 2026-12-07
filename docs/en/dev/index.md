@@ -42,9 +42,9 @@ python3 tools/docs_build.py              # after any change to docs/src/ or the 
 python3 tools/selfcheck.py --quick       # walks through every interface, 5 minutes
 ```
 
-Debian 13 packages: `python3-pyside6.qtwidgets python3-pyside6.qtdbus python3-requests`;
+Debian 13 packages: `python3-pyside6.qtwidgets python3-pyside6.qtdbus python3-requests python3-pil`;
 at run time also `qt6-image-formats-plugins` (webp/avif pictures) and `libnotify-bin`
-(notifications). Elsewhere with Python ≥ 3.11: `pip install requests PySide6-Essentials`.
+(notifications). Elsewhere with Python ≥ 3.11: `pip install requests Pillow PySide6-Essentials`.
 
 ## The rules, in short
 

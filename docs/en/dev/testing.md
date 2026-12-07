@@ -13,7 +13,7 @@ From the source on Windows — [windows.md](windows.md) (Python, git, running, t
 From the source, Debian 13 (trixie), KDE or any other desktop:
 
 ```sh
-sudo apt install python3-pyside6.qtwidgets python3-pyside6.qtdbus python3-requests \
+sudo apt install python3-pyside6.qtwidgets python3-pyside6.qtdbus python3-requests python3-pil \
     qt6-image-formats-plugins libnotify-bin fonts-noto-color-emoji
 git clone https://github.com/eugene-vereshchagin/fedtail.git
 cd fedtail

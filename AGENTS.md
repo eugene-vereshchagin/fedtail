@@ -42,7 +42,7 @@ python3 tools/web_check.py out/          # the web page in Chromium (Playwright)
 # ones also --maximized, qt_tour --pace N (waits N times longer)
 ```
 
-Debian 13 packages: `python3-pyside6.qtwidgets python3-pyside6.qtdbus python3-requests`
+Debian 13 packages: `python3-pyside6.qtwidgets python3-pyside6.qtdbus python3-requests python3-pil`
 (no QtTest there); at run time also `qt6-image-formats-plugins` (webp/avif pictures) and
 `libnotify-bin` (notify-send). The deb package's dependency list is in docs/en/dev/design.md.
 

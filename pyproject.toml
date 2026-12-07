@@ -10,7 +10,7 @@ readme = "README.md"
 license = { text = "GPL-3.0-or-later" }
 authors = [{ name = "Eugene Vereshchagin" }]
 requires-python = ">=3.11"
-dependencies = ["requests>=2.28,<3"]
+dependencies = ["requests>=2.28,<3", "Pillow>=9.1"]
 keywords = ["fediverse", "mastodon", "gotosocial", "akkoma", "client", "qt", "point.im", "juick"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -42,7 +42,7 @@ qt = ['PySide6-Essentials>=6.5,<6.12; python_version < "3.12"',
       'PySide6-Essentials>=6.5; python_version >= "3.12"']
 media = ['PySide6-Addons>=6.5,<6.12; python_version < "3.12"',  # video, audio (QtMultimedia)
          'PySide6-Addons>=6.5; python_version >= "3.12"']
-tui = ["textual>=0.86", "Pillow>=9.1"]
+tui = ["textual>=0.86"]
 sync = ["cryptography>=3.4"]
 langs = ["langdetect>=1.0.9"]
 

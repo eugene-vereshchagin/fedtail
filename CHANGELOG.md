@@ -7,6 +7,12 @@
 
 ## What's next
 
+- **Pillow is required now** (every package and build). The picture editor, fitting a
+  photo to the server's limits, WebP and AVIF in the GTK window and pictures in the
+  terminal all use it, but it came only with the terminal's extras, so the Qt and GTK
+  packages and the one-file builds lacked it and the editor silently vanished. Now the
+  deb `fedtail-common` depends on `python3-pil`, `pip install fedtail` installs Pillow,
+  the Arch and RPM packages require it, and the one-file builds and the Flatpak carry it.
 - **A video your server wouldn't take shows its picture** (every interface, the phone
   too). A video too big for your server, or of a type it doesn't take, came as a file
   line. Now fedtail asks the author's server, once per post and without your token (it

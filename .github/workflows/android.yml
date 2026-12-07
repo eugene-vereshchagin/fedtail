@@ -45,7 +45,7 @@ jobs:
           python-version: "3.12"
       - uses: gradle/actions/setup-gradle@v4
       - name: The Python door, on the desk first
-        run: pip install requests cryptography && python -m unittest tests.test_android_bridge -v
+        run: pip install requests Pillow cryptography && python -m unittest tests.test_android_bridge -v
       - name: Build the dev APK
         working-directory: android
         env:

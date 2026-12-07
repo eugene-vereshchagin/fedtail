@@ -29,7 +29,7 @@ git --version
 ```powershell
 git clone https://github.com/eugene-vereshchagin/fedtail.git
 cd fedtail
-py -3.13 -m pip install --user requests PySide6-Essentials textual cryptography
+py -3.13 -m pip install --user requests Pillow PySide6-Essentials textual cryptography
 ```
 
 `PySide6-Essentials` — окно Qt, `textual` — интерфейс в терминале, `cryptography` —

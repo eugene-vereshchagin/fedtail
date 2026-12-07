@@ -249,11 +249,11 @@ class WebTest(TmpDir):
         import base64
         import io
 
-        from PIL import Image
-
         from fedtail.frontends.common import imageedit
         if not imageedit.available():
             self.skipTest("no Pillow")
+        from PIL import Image
+
         buf = io.BytesIO()
         Image.new("RGB", (200, 100), "#3060a0").save(buf, "JPEG")
         _code, got = self.upload(buf.getvalue(), "фото.jpg")

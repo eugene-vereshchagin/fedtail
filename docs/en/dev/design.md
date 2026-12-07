@@ -90,12 +90,13 @@ find. Next, roughly in order:
    package that wants it. Built in CI (a Debian 13 container), each way of installing them
    tried in a clean one (`deb-install`), attached to the release and put into the apt
    repository. `fedtail-common` — the program (all the code, the web page, the menu
-   entry): `python3 (>= 3.11)`, `python3-requests`; Recommends `python3-cryptography`
+   entry): `python3 (>= 3.11)`, `python3-requests`, `python3-pil` (Pillow: the picture editor, fitting a photo to
+   the server, webp/avif in GTK, pictures in the terminal); Recommends `python3-cryptography`
    (sync, docs/en/sync.md), `python3-langdetect` (`lanes.detect_language`); the other
    extras Suggested. `fedtail-qt` — `python3-pyside6.qtwidgets`; Recommends QtSvg,
    QtMultimedia, QtDBus (the number on the taskbar button), `qt6-image-formats-plugins`
    (webp/avif/tiff in the viewer). `fedtail-gtk` — `python3-gi`, `gir1.2-gtk-4.0`;
-   Recommends `gir1.2-adw-1`. `fedtail-tui` — `python3-textual`; Recommends Pillow, mpv,
+   Recommends `gir1.2-adw-1`. `fedtail-tui` — `python3-textual`; Recommends mpv,
    chafa. `fedtail` — common and a window: `fedtail-qt | fedtail-gtk`. The lists come from
    `fedtail/deps.py` (the same table `fedtail --check` reads); `fedtail` opens the window
    installed (`ui.frontend = "auto"`).

@@ -345,7 +345,8 @@ _STRINGS = {
         "deps_gtk": "окно GTK (GTK 4)",
         "deps_adw": "вид GNOME в окне GTK",
         "deps_textual": "терминальный интерфейс",
-        "deps_pil": "картинки в терминале",
+        "deps_pil": ("картинки: правка перед отправкой, подгонка под сервер, "
+                     "WebP и AVIF в GTK, картинки в терминале"),
         "deps_mpv": "видео из терминала",
         "deps_chafa": "картинки в терминале в настоящем размере (sixel, kitty)",
         "tui_play_mark": "видео — v",
@@ -2346,7 +2347,8 @@ _STRINGS = {
         "deps_gtk": "the GTK window (GTK 4)",
         "deps_adw": "the GNOME look of the GTK window",
         "deps_textual": "the terminal interface",
-        "deps_pil": "pictures in the terminal",
+        "deps_pil": ("pictures: editing before sending, fitting to the server, "
+                     "WebP and AVIF in GTK, pictures in the terminal"),
         "deps_mpv": "video from the terminal",
         "deps_chafa": "pictures in the terminal at their real size (sixel, kitty)",
         "tui_play_mark": "video — v",

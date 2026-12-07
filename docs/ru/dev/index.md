@@ -42,9 +42,9 @@ python3 tools/docs_build.py              # после любой правки do
 python3 tools/selfcheck.py --quick       # обходы всех интерфейсов, 5 минут
 ```
 
-Пакеты Debian 13: `python3-pyside6.qtwidgets python3-pyside6.qtdbus python3-requests`;
+Пакеты Debian 13: `python3-pyside6.qtwidgets python3-pyside6.qtdbus python3-requests python3-pil`;
 для работы ещё `qt6-image-formats-plugins` (картинки webp/avif) и `libnotify-bin`
-(уведомления). В других местах с Python ≥ 3.11: `pip install requests PySide6-Essentials`.
+(уведомления). В других местах с Python ≥ 3.11: `pip install requests Pillow PySide6-Essentials`.
 
 ## Правила, коротко
 

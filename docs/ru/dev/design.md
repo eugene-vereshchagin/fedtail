@@ -88,13 +88,14 @@
    тем пакетом, которому он нужен. Собираются в CI (контейнер Debian 13), каждый способ
    установки проверяется в чистом (`deb-install`), прикладываются к релизу и кладутся в
    apt-репозиторий. `fedtail-common` — сама программа (весь код, веб-страница, пункт меню):
-   `python3 (>= 3.11)`, `python3-requests`; Recommends `python3-cryptography`
+   `python3 (>= 3.11)`, `python3-requests`, `python3-pil` (Pillow: правка картинки, подгонка фото под сервер,
+   webp/avif в GTK, картинки в терминале); Recommends `python3-cryptography`
    (синхронизация, docs/ru/sync.md), `python3-langdetect` (`lanes.detect_language`);
    остальное необязательное — Suggests. `fedtail-qt` — `python3-pyside6.qtwidgets`;
    Recommends QtSvg, QtMultimedia, QtDBus (число на кнопке в панели задач),
    `qt6-image-formats-plugins` (webp/avif/tiff в просмотрщике). `fedtail-gtk` —
    `python3-gi`, `gir1.2-gtk-4.0`; Recommends `gir1.2-adw-1`. `fedtail-tui` —
-   `python3-textual`; Recommends Pillow, mpv, chafa. `fedtail` — программа и окно:
+   `python3-textual`; Recommends mpv, chafa. `fedtail` — программа и окно:
    `fedtail-qt | fedtail-gtk`. Списки берутся из `fedtail/deps.py` (та же таблица, что у
    `fedtail --check`); `fedtail` открывает то окно, что установлено (`ui.frontend = "auto"`).
 
