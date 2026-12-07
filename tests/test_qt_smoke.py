@@ -417,6 +417,14 @@ class QtSmokeTest(unittest.TestCase):
         self.assertEqual(seen["pictures"], "jpeg 70 480")
         self.assertEqual(self.core.cfg["post"]["photo_format"], "webp")  # untouched
         dlg.reject()
+        # post.picture_choice off: no chooser
+        self.core.cfg["post"]["picture_choice"] = False
+        self.addCleanup(self.core.cfg["post"].__setitem__, "picture_choice", True)
+        off = Compose(self.win)
+        off.show()
+        self.pump(0.1)
+        self.assertFalse(off.pics_btn.isVisible())
+        off.reject()
 
     def test_a_picture_edited_before_it_goes(self):
         """"Edit the picture…" (a tester, 102): crop, turn, marks — the attachment becomes
@@ -468,6 +476,10 @@ class QtSmokeTest(unittest.TestCase):
         with Image.open(pic) as im:
             self.assertEqual(im.size, (400, 200))  # mine untouched
         self.assertEqual(dlg._media_list()[0][0], got)  # the copy is what goes
+        # post.picture_editor off: no "Edit the picture…"
+        self.core.cfg["post"]["picture_editor"] = False
+        self.addCleanup(self.core.cfg["post"].__setitem__, "picture_editor", True)
+        self.assertFalse(hasattr(dlg.edit_description(it), "edit_btn"))
         dlg.reject()
 
     def test_later_stands_in_its_row(self):

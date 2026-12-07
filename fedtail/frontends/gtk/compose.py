@@ -193,7 +193,8 @@ class ComposeWindow(Gtk.Box):
         tip(self.pics_btn, _("pics_tip"))
         self.pics_btn.set_create_popup_func(lambda _b: self._pics_menu())
         bar.append(self.pics_btn)
-        self.pics_btn.set_visible(self.edit is None)  # an edit keeps its pictures
+        # an edit keeps its pictures; post.picture_choice off: no chooser
+        self.pics_btn.set_visible(self.edit is None and rules.picture_choice_on(self.cfg))
         self.attach_btn = Gtk.Button(label="📎 " + _("attach"))
         self.attach_btn.connect("clicked", lambda _b: self.attach())
         bar.append(self.attach_btn)
@@ -958,13 +959,14 @@ class ComposeWindow(Gtk.Box):
         """Can "Edit the picture…" be offered for path (a still picture, Pillow)?"""
         from ..common import imageedit
         from ..common.compose import picture_kind
-        return bool(picture_kind(path)) and imageedit.available()
+        return bool(picture_kind(path)) and imageedit.enabled(self.cfg)  # post.picture_editor
 
     def _focus_dialog(self, item):
         """The picture's description and focus point — and "Edit the picture…": done,
         the attachment is its edited copy (the file picked stays as it was)."""
         from pathlib import Path
 
+        from ..common import imageedit
         from .focus import FocusDialog
 
         def done(desc, focus):
@@ -977,7 +979,8 @@ class ComposeWindow(Gtk.Box):
             item[2] = focus
             self._changed()
         dlg = FocusDialog(self.get_root(), item[0], item[1].get_text(), item[2], done,
-                          edit_folder=self.view.paths.cache_dir / "edited",
+                          edit_folder=self.view.paths.cache_dir / "edited"
+                          if imageedit.enabled(self.cfg) else None,
                           with_focus=self.cfg["post"].get("focus_point", True))
         return dlg
 

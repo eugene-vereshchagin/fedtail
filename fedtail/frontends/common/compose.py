@@ -535,6 +535,11 @@ def picture_spec(text):
     return ("" if fmt == "original" else fmt), quality, side
 
 
+def picture_choice_on(cfg):
+    """post.picture_choice: the editor offers "Pictures:" (off: none, as set always)."""
+    return bool(((cfg or {}).get("post") or {}).get("picture_choice", True))
+
+
 def picture_presets(cfg):
     """post.picture_presets as [(name, label, spec)]: the label in the interface's
     language for fedtail's own names (full, light, small, original), else as written;
@@ -577,13 +582,15 @@ def picture_menu(cfg):
     """The chooser's items for every interface: [(choice, label)] — "as set" first,
     then the presets; "One's own…" (pics_own) is each interface's own question."""
     from ...i18n import _
+    if not picture_choice_on(cfg):
+        return []  # post.picture_choice off: no chooser at all
     return [("", _("pics_as_set"))] + [(n, lb) for n, lb, _s in picture_presets(cfg)]
 
 
 def with_pictures(cfg, choice):
     """cfg for one post's pictures: post.photo_* and post.png_* as `choice` says (both
     kinds alike); the config as it is when nothing was chosen."""
-    spec = picture_choice(cfg, choice)
+    spec = picture_choice(cfg, choice) if picture_choice_on(cfg) else None
     if spec is None:
         return cfg
     post = dict((cfg or {}).get("post") or {})

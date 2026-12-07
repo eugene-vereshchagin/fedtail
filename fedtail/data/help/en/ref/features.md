@@ -563,8 +563,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Pictures: drag, paste, description, focus | has | 0.2.0 | `post.alt_reminder`, `post.focus_point` | `/api/v2/media`, `focus` | everyone (focus — Mastodon web, Ivory) |
 | Shrinking pictures to the server's limit | has | 0.14.0 | `post.resize_images` | `instance.configuration.media_attachments` | Fedilab |
 | Lighter pictures before the upload: WebP, size, no EXIF | has | 0.24.1 | `post.photo_format`, `post.photo_quality`, `post.photo_max_side`, `post.png_format`, `post.png_quality`, `post.png_max_side` | `instance.configuration.media_attachments.supported_mime_types` | Fedilab (compression, on or off), Tusky (to the server's limit) |
-| One post's pictures otherwise: presets and one's own | has | next | `post.picture_presets` | own | — |
-| A simple picture editor before sending | has | next | — | own | Fedilab (crop), Moshidon |
+| One post's pictures otherwise: presets and one's own | has | next | `post.picture_choice`, `post.picture_presets` | own | — |
+| A simple picture editor before sending | has | next | `post.picture_editor` | own | Fedilab (crop), Moshidon |
 | A file the server won't take — said at once | has | 0.22.6 | `post.check_media_types` | `instance.configuration.media_attachments.supported_mime_types` | none |
 | Completing #tags, @nicks, :emoji: | has | 0.7.0 | `post.complete_tags`, `post.complete_mentions`, `post.complete_emoji`, `post.emoji_standard` | `accounts/search`, `custom_emojis` | everyone |
 | An emoji picker in the editor: the standard ones and the server's | has | 0.23.3 | `post.emoji_standard`, `post.complete_emoji` | `custom_emojis` | many have it |

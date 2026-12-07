@@ -199,6 +199,9 @@ class WebTest(TmpDir):
         self.assertIn("pictures: picsChoice()", js)
         self.assertIn('"/api/pictures_choice"', js)
         self.assertIn('id="pics"', web.static_text("index.html"))
+        self.core.cfg["post"]["picture_choice"] = False  # off: nothing to choose from
+        self.addCleanup(self.core.cfg["post"].__setitem__, "picture_choice", True)
+        self.assertEqual(json.loads(self.req("/api/me")[2])["editor"]["pictures"], [])
 
     def test_picture_editor(self):
         """"Edit the picture…" on the page (a tester, 102): the core's preview of an edit

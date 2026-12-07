@@ -4371,7 +4371,9 @@ async function start() {
     $("#lang").append(o);
   }
   $("#pics").title = w("pics_tip");
-  for (const [choice, label] of (me.editor || {}).pictures || [["", ""]]) {
+  const pics = (me.editor || {}).pictures || [];
+  $("#pics").hidden = !pics.length;  // post.picture_choice off: no chooser
+  for (const [choice, label] of pics) {
     // "Pictures: as set" on the closed list, each choice by its own words when open
     const o = el("option", "", choice === "" ? w("pics_choice").replace("{name}", label) : label);
     o.value = choice;

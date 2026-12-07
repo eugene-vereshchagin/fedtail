@@ -31,6 +31,10 @@ class NormalTest(unittest.TestCase):
         self.assertEqual(e["marks"][0]["width"], 0.05)
         self.assertEqual(e["crop"], [0.1, 0.1, 0.9, 0.9])  # turned the right way
 
+    def test_the_switch(self):
+        self.assertFalse(imageedit.enabled({"post": {"picture_editor": False}}))
+        self.assertEqual(imageedit.enabled({}), imageedit.available())
+
     def test_empty(self):
         self.assertTrue(imageedit.is_empty({}))
         self.assertTrue(imageedit.is_empty({"crop": [0, 0, 1, 1], "brightness": 1}))

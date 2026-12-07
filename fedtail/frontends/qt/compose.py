@@ -362,7 +362,8 @@ class Compose(QDialog):
         self.pics_btn.setToolTip(_("pics_tip"))
         self.pics_btn.clicked.connect(self._pics_menu)
         row.addWidget(self.pics_btn)
-        self.pics_btn.setVisible(not self.edit)  # an edit keeps its pictures
+        # an edit keeps its pictures; post.picture_choice off: no chooser
+        self.pics_btn.setVisible(not self.edit and rules.picture_choice_on(self.core.cfg))
         add = QPushButton(QIcon.fromTheme("mail-attachment"), _("attach"))
         self.attach_btn = add
         add.setObjectName("tool")
@@ -1031,13 +1032,15 @@ class Compose(QDialog):
     def edit_description(self, it):
         """The picture's description and (post.focus_point) its focus point: a click on
         the picture puts the cross where the main thing is."""
+        from ..common import imageedit
         from .focus import FocusDialog
         dlg = FocusDialog(self, it.data(Qt.ItemDataRole.UserRole),
                           it.data(Qt.ItemDataRole.UserRole + 1) or "",
                           it.data(Qt.ItemDataRole.UserRole + 2),
                           with_focus=self.core.cfg["post"].get("focus_point", True),
-                          edit_folder=None if it.data(ROLE_REMOTE) else
-                          self.core.paths.cache_dir / "edited")
+                          edit_folder=None if it.data(ROLE_REMOTE)
+                          or not imageedit.enabled(self.core.cfg)  # post.picture_editor
+                          else self.core.paths.cache_dir / "edited")
 
         def done():
             if dlg.path != it.data(Qt.ItemDataRole.UserRole):  # edited: its copy goes

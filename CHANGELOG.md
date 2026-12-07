@@ -10,7 +10,7 @@
 - **A simple picture editor before sending.** "Edit the picture…" next to a picture's
   description: crop, turn, brightness, contrast, a rectangle, an oval, a line, an arrow,
   a pencil, words — in the windows, on the page and on the phone. A copy goes; your file
-  isn't touched.
+  isn't touched. `post.picture_editor = false` — no editor.
 - **Markdown in others' posts drawn as meant.** Mastodon knows none, so **bold**,
   *italic*, `code`, lists, quotes ("> ") and ```code``` came as typed; only ~~struck~~
   was drawn. Now all of them are (`appearance.text_markup`), in the windows, on the page
@@ -18,7 +18,8 @@
 - **One post's pictures otherwise, the settings untouched.** "Pictures:" in the editor
   (every interface): whole without loss (a long screenshot readable), crushed, 480 px, the
   original with its EXIF, or one's own — "jpeg 70 480". The presets are
-  `post.picture_presets`; the choice is kept in the draft.
+  `post.picture_presets`; the choice is kept in the draft. `post.picture_choice = false` —
+  no chooser.
 - **The phone: the relief frames the editor's field, not its count.** With
   `appearance.relief` the frame of light and shade went round the field and the
   "0 / 5000" under it as one box; now along the field alone.

@@ -2257,6 +2257,10 @@ png_format = "webp"
 png_quality = 80
 png_max_side = 2560
 
+# The editor's "Pictures:" — one post's pictures otherwise than the above (the presets
+# below, or one's own). false — no chooser: every post's pictures as the settings say.
+picture_choice = true
+
 # The editor's "Pictures:" — one post's pictures otherwise than the above, the settings
 # untouched: a preset, or one's own typed there ("jpeg 70 480"). A line: "name = format
 # quality side" — format "webp", "jpeg", "png" or "original" (the file as it is, its EXIF
@@ -2266,6 +2270,12 @@ png_max_side = 2560
 # original (as it is: the EXIF as proof); any other name is shown as written. [] — no
 # presets, one's own only.
 picture_presets = ["full = png 100 0", "light = jpeg 40 1024", "small = jpeg 70 480", "original = original"]
+
+# "Edit the picture…" next to an attached picture's description: crop, turn, lighter or
+# more contrast, a rectangle, an oval, a line, an arrow, a pencil, words over it — a copy
+# goes, your file isn't touched (the windows, the page, the phone; needs Pillow). false —
+# no editor.
+picture_editor = true
 
 # A file the server won't take (it says itself which types it takes: usually pictures,
 # video, sound) — said at once, before the upload: "the server doesn't take book.pdf (it

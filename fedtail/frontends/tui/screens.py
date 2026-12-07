@@ -949,7 +949,7 @@ class ComposeScreen(Screen):
             yield b
             # this post's pictures (post.picture_presets): a preset or one's own, the
             # settings untouched (a tester, 100) — Ctrl+O has it too; an edit keeps its own
-            if self.edit is None:
+            if self.edit is None and cc.picture_choice_on(core.cfg):  # post.picture_choice
                 yield Button(_("pics_choice", name=_("pics_as_set")), id="c-pics",
                              tooltip=_("pics_tip"))
         from ..common import markup
@@ -1306,7 +1306,9 @@ class ComposeScreen(Screen):
         if self.app.core.cfg["post"].get("schedule", True) or self.when:  # post.schedule
             items.append(((_("detach") + " " if self.when else "") + _("schedule"), "when"))
         if self.edit is None:
-            items.append(("🖼 " + _("pics_choice", name=self._pictures_label()), "pics"))
+            from ..common import compose as cc
+            if cc.picture_choice_on(self.app.core.cfg):  # post.picture_choice
+                items.append(("🖼 " + _("pics_choice", name=self._pictures_label()), "pics"))
             items.append((_("lang_other"), "lang"))
         if self.app.core.cfg["post"].get("spellcheck", True):
             items.append(("abc " + _("spell_check") + " (F7)", "spell"))

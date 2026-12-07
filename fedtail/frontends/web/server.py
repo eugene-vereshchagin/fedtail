@@ -1281,8 +1281,10 @@ class Web:
                 "languages": langs, "language": self.core.cfg["post"].get("language", ""),
                 # this post's pictures (post.picture_presets): "as set", the presets, then
                 # "One's own…" (the page asks; pictures_choice says whether it's one)
+                # (post.picture_choice off: none — the page and the phone show no chooser)
                 "pictures": [list(x) for x in cc.picture_menu(self.core.cfg)]
-                + [[cc.OTHER_LANG, _("pics_own")]],
+                + ([[cc.OTHER_LANG, _("pics_own")]] if cc.picture_choice_on(self.core.cfg)
+                   else []),
                 "pictures_title": _("pics_choice", name="{name}"),  # (the phone's chip)
                 "pictures_own_q": _("pics_own_q"),
                 # all accounts in one window: whom a post may go from, whole @name@server
@@ -1371,7 +1373,7 @@ class Web:
         picture may have, its words — None when pictures can't be edited here."""
         from ..common import imageedit
         from ..common.compose import PICTURE_KINDS
-        if not imageedit.available():
+        if not imageedit.enabled(self.core.cfg):  # post.picture_editor, Pillow
             return None
         keys = ("img_edit", "img_edit_title", "img_edit_tip", "img_crop", "img_rect",
                 "img_ellipse", "img_line", "img_arrow", "img_pen", "img_text", "img_text_q",
@@ -1385,8 +1387,8 @@ class Web:
         from ..common import imageedit
         from ..common.compose import picture_kind
         path = self.upload_path(token)
-        if not imageedit.available():
-            raise ValueError("pictures can't be edited here (no Pillow)")
+        if not imageedit.enabled(self.core.cfg):
+            raise ValueError("pictures aren't edited here (post.picture_editor, Pillow)")
         if not picture_kind(path):
             raise ValueError("not a still picture")
         return path

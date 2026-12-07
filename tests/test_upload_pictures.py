@@ -146,6 +146,13 @@ class PicturePresetsTest(unittest.TestCase):
         self.assertEqual(PRESETS["post"]["photo_format"], "webp")  # untouched
         self.assertIs(compose.with_pictures(PRESETS, ""), PRESETS)
 
+    def test_switched_off(self):
+        off = {"post": {**PRESETS["post"], "picture_choice": False}}
+        self.assertEqual(compose.picture_menu(off), [])
+        self.assertIs(compose.with_pictures(off, "small"), off)  # a draft's old choice
+        self.assertFalse(compose.picture_choice_on(off))
+        self.assertTrue(compose.picture_choice_on({}))
+
     def test_the_snapshot_keeps_the_choice(self):
         snap = compose.snapshot("t", "", "public", [], None, False, None, "light")
         self.assertEqual(snap["pictures"], "light")

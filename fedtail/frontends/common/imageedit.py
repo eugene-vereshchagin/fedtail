@@ -43,6 +43,11 @@ def available():
     return True
 
 
+def enabled(cfg):
+    """post.picture_editor on, and Pillow here: "Edit the picture…" is offered."""
+    return bool(((cfg or {}).get("post") or {}).get("picture_editor", True)) and available()
+
+
 def _num(v, lo, hi, default):
     try:
         v = float(v)
