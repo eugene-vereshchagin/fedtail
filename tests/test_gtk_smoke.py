@@ -3482,6 +3482,55 @@ class GtkWindowSwitchesTest(_GtkBase):
 
 
 @unittest.skipUnless(HAVE_GTK, "no GTK 4 or no display")
+class GtkBarsOffTest(_GtkBase):
+    """ui.status_bar = "off", ui.tab_bar = "off", ui.tab_close = false."""
+    UI = {"status_bar": "off", "tab_bar": "off", "tab_close": False}
+
+    def test_the_status_bar_shows_an_error_only(self):
+        win = self.win
+        self.assertFalse(win.statusbar.get_visible())
+        win.status(i18n._("sent"))
+        self.assertFalse(win.statusbar.get_visible())
+        win.status(i18n._("error", err="boom"), seconds=1)
+        self.assertTrue(win.statusbar.get_visible())
+        self.assertIn("boom", win.status_line.get_text())
+        win.status("")
+        self.assertFalse(win.statusbar.get_visible())
+
+    def test_no_tab_bar_and_no_cross(self):
+        win = self.win
+        win.open_thread("010")
+        pump(lambda: win.threads, 3)
+        self.assertGreater(win.tabs.get_n_pages(), 1)
+        win._tab_switched()
+        self.assertFalse(win.tabs.get_show_tabs())
+        page = win.tabs.get_nth_page(1)
+        tab = win.tabs.get_tab_label(page)
+        buttons = []
+        child = tab.get_first_child()
+        while child is not None:
+            if isinstance(child, Gtk.Button):
+                buttons.append(child)
+            child = child.get_next_sibling()
+        self.assertEqual(len(buttons), 1)
+        self.assertFalse(buttons[0].get_visible())
+
+
+@unittest.skipUnless(HAVE_GTK, "no GTK 4 or no display")
+class GtkStatusMessagesTest(_GtkBase):
+    UI = {"status_bar": "messages"}
+
+    def test_the_bar_comes_with_a_message_and_goes(self):
+        win = self.win
+        win.status("")  # (the start's own messages)
+        self.assertFalse(win.statusbar.get_visible())
+        win.status(i18n._("sent"), seconds=1)
+        self.assertTrue(win.statusbar.get_visible())
+        self.assertTrue(pump(lambda: not win.statusbar.get_visible(), 3))
+        self.assertEqual(win.status_line.get_text(), "")
+
+
+@unittest.skipUnless(HAVE_GTK, "no GTK 4 or no display")
 class GtkNoToolsTest(_GtkBase):
     """ui.lane_tools = [] and ui.sidebar_parts = []: a lane's header keeps its title and
     no tool (the strip of tools not there at all, no pill, no note, no "Earlier"), the

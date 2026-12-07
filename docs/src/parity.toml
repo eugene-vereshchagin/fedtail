@@ -169,6 +169,19 @@ note.en = "ui.menu_groups: in the Qt and GTK windows, on the web page and on the
 keys = ["menu_author", "menu_thread", "menu_more"]
 
 [[capability]]
+id = "window-bars"
+area = "window"
+tui = "na"
+web = "na"
+android = "na"
+name.ru = "Строка состояния и полоса вкладок окон (`status_bar`, `tab_bar`, `tab_close`)"
+name.en = "The windows' status bar and tab bar (`status_bar`, `tab_bar`, `tab_close`)"
+note.ru = "Строка внизу окна и полоса вкладок есть только у окон Qt и GTK. Терминал показывает сообщения всплывающей строкой, страница — своими подсказками, тред и профиль открываются там поверх ленты и уходят «назад»: убирать нечего."
+note.en = "The bar at the window's foot and the tab bar belong to the Qt and GTK windows only. The terminal shows messages in a pop-up line, the page in its own notices, a thread and a profile open over the lane and go with \"back\": nothing to take away."
+android_note.ru = "Ни строки состояния, ни вкладок: сообщения — всплывающие, экраны идут стопкой."
+android_note.en = "No status bar and no tabs: messages pop up, screens stack."
+
+[[capability]]
 id = "pin-tabs"
 area = "window"
 tui = "na"

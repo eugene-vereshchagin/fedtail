@@ -1416,6 +1416,27 @@ number_keys = "alt"
 # ×, and Ctrl+W / Esc pass it by (the windows).
 pin_tabs = false
 
+# The windows' tab bar (the Qt and GTK windows; the terminal, the page and the phone have no
+# tabs of this kind):
+#   "auto" — as always: shown with a second tab (in the messenger layouts the
+#     conversations' tabs are always there);
+#   "off" — never. A tab still closes by Ctrl+W and Esc, a lane opens by its number
+#     (`number_keys`), a thread by its link; with no bar there is nothing to click.
+tab_bar = "auto"
+
+# The × on a tab (the windows). false — no ×: the middle button and Ctrl+W still close.
+# `pin_tabs` still works as it did.
+tab_close = true
+
+# The status bar at the foot of the windows (Qt and GTK): the profile's name, the news
+# ("Sent", "Link copied"), slow mode, sync, the debugging corner.
+#   "on" — always there;
+#   "messages" — hidden, comes only while a message is shown, then goes away again;
+#   "off" — never. The messages are not shown anywhere then — except an error ("Error: …"):
+#     there is no other place for it, so it is shown for its time all the same. The sync
+#     mark, slow mode and the debugging corner go with the bar.
+status_bar = "on"
+
 # A command line as on Point at the bottom of the window, always there. Off, Ctrl+L brings it
 # when it's needed (":" in the terminal and tv), and it goes away after Enter or Esc.
 command_line = false

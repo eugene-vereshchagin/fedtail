@@ -277,6 +277,35 @@ class CommonTest(TmpDir):
         self.assertEqual(o.kind, "choice")
         self.assertEqual({v for v, _w in o.choices}, {"always", "private", "off"})
 
+    def test_window_bars_are_one_decision(self):
+        """ui.status_bar / tab_bar / tab_close: chrome decides; an unknown value is an
+        error; "off" lets an error through only; the settings offer the choices."""
+        from fedtail.core import config
+        from fedtail.frontends.common import chrome, settings
+        cfg = config.validate({})[0]
+        self.assertTrue(chrome.status_resident(cfg))
+        self.assertTrue(chrome.tab_close_on(cfg))
+        self.assertFalse(chrome.tab_bar_off(cfg))
+        for mode, plain, error in (("on", True, True), ("messages", True, True),
+                                   ("off", False, True)):
+            cfg["ui"]["status_bar"] = mode
+            self.assertEqual(chrome.status_shows(cfg, "Sent."), plain, mode)
+            self.assertEqual(chrome.status_shows(cfg, "Error: x"), error, mode)
+            self.assertEqual(chrome.status_shows(cfg, "Ошибка: x"), error, mode)
+            self.assertFalse(chrome.status_shows(cfg, ""))
+            self.assertEqual(chrome.status_resident(cfg), mode == "on")
+        cfg["ui"]["status_bar"] = "fly"
+        self.assertEqual(chrome.status_mode(cfg), "on")
+        for bad in ({"status_bar": "fly"}, {"tab_bar": "fly"}):
+            with self.assertRaises(config.ConfigError):
+                config.validate({"window": bad})
+        opts = {(o.section, o.key): o for c in settings.model(self.view) for o in c.options}
+        self.assertEqual({v for v, _w in opts[("window", "status_bar")].choices},
+                         {"on", "messages", "off"})
+        self.assertEqual({v for v, _w in opts[("window", "tab_bar")].choices},
+                         {"auto", "off"})
+        self.assertEqual(opts[("window", "tab_close")].kind, "bool")
+
     def test_lane_tools_and_sidebar_parts_are_one_decision(self):
         """ui.lane_tools / ui.sidebar_parts: lanetools decides; an unknown word is an
         error; the settings offer a tick per word; the page's lane payload leaves out

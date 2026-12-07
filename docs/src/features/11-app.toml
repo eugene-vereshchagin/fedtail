@@ -135,6 +135,21 @@ details.en = "The cross hides to the tray; the tray icon can go altogether (`win
 
 
 [[feature]]
+id = "window-bars"
+status = "has"
+android = "na"
+android_note.ru = "у телефона нет ни строки состояния, ни полосы вкладок: экраны идут стопкой"
+android_note.en = "a phone has neither a status bar nor a tab bar: screens stack"
+since = "next"
+name.ru = "Строка состояния и вкладки окон — убираются"
+name.en = "The windows' status bar and tabs can go"
+config = "`window.status_bar`, `window.tab_bar`, `window.tab_close`"
+others.ru = "нет"
+others.en = "none"
+details.ru = "`status_bar`: \"on\" (по умолчанию) — строка внизу окна всегда; \"messages\" — скрыта, появляется, пока показано сообщение («Отправлено», «Ссылка скопирована»), потом уходит; \"off\" — никогда, сообщения не видны, кроме ошибки («Ошибка: …»): ей больше негде показаться, она видна свой срок. Значок синхронизации, медленный режим и отладочный угол уходят вместе со строкой. `tab_bar`: \"auto\" (по умолчанию) — полоса вкладок видна со второй вкладкой (в раскладках-мессенджерах вкладки бесед всегда); \"off\" — никогда; вкладка закрывается Ctrl+W и Esc. `tab_close = false` — без × на вкладке (средняя кнопка и Ctrl+W закрывают; `pin_tabs` работает как раньше). Окна Qt и GTK; в терминале, на странице и на телефоне таких строки и вкладок нет."
+details.en = "`status_bar`: \"on\" (the default) — the bar at the window's foot is always there; \"messages\" — hidden, it comes while a message is shown (\"Sent\", \"Link copied\") and goes again; \"off\" — never, messages are not seen except an error (\"Error: …\"): it has no other place, so it shows for its time. The sync mark, slow mode and the debugging corner go with the bar. `tab_bar`: \"auto\" (the default) — the tab bar shows with a second tab (in the messenger layouts the conversations' tabs are always there); \"off\" — never; a tab closes by Ctrl+W and Esc. `tab_close = false` — no × on a tab (the middle button and Ctrl+W close; `pin_tabs` works as before). The Qt and GTK windows; the terminal, the web page and the phone have no such bar or tabs."
+
+[[feature]]
 id = "keys-own"
 status = "has"
 android = "na"

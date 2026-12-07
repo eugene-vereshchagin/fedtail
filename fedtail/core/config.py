@@ -126,6 +126,9 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "post_keys": True,
         "number_keys": "alt",      # a lane by its number: Alt+1…9, Ctrl+1…9 or both
         "pin_tabs": False,         # a tab's right click: pinned (no ×, Ctrl+W passes it)
+        "tab_bar": "auto",         # the windows' tab bar: auto (as before) or off (common/chrome)
+        "tab_close": True,         # the × on a tab (the windows); false: middle click, Ctrl+W
+        "status_bar": "on",        # the windows' status bar: on, messages (only with one), off
         "announcements": 'banner',
         "media_grid": 'natural',
         "alt_text": 'tooltip',
@@ -502,6 +505,8 @@ CHOICES = {
     ("feed", "tag_click"): {"menu", "author", "everywhere"},
     ("ui", "code_click"): {"auto", "thread", "line"},
     ("ui", "number_keys"): {"alt", "ctrl", "both"},
+    ("ui", "tab_bar"): {"auto", "off"},
+    ("ui", "status_bar"): {"on", "messages", "off"},
     ("ui", "direct_highlight"): {"theme", "frame", "fill", "badge", "none"},
     ("ui", "visibility_mark"): {"always", "private", "off"},
     ("feed", "translate_backend"): {"server", "libretranslate", "device"},
@@ -720,7 +725,7 @@ FILE_LAYOUT = (
                            "dock_commands sidebar_groups sidebar_width sidebar_footer "
                            "sidebar_parts lane_tools "
                            "start_lane tiles tray close_to_tray esc post_keys number_keys pin_tabs "
-                           "command_line "
+                           "tab_bar tab_close status_bar command_line "
                            "whats_this settings_edit icon_count icon_count_except "
                            "desktop_entry")),
     ("keys", _keys("keys", "new_post send search find find_next find_previous command_line "

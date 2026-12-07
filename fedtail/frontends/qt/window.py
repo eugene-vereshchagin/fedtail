@@ -60,7 +60,7 @@ from ...model import Account, Post, Relationship, Share
 from ...model import real as real_entry
 from ...model.text import snippet
 from .. import iconpack, themefile
-from ..common import lanetools, results, sidebar
+from ..common import chrome, lanetools, results, sidebar
 
 # at the start, not at the first click on a lane: a cold disk read it in 460 ms (30.10)
 from ..common.commands import line_always
@@ -436,13 +436,16 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
-        self.tabs.setTabsClosable(True)
+        self.tabs.setTabsClosable(chrome.tab_close_on(self.cfg))  # ui.tab_close
         self.tabs.setMovable(True)
         split_layout = self.cfg["ui"].get("layout") in ("split", "qip")
         feed_module.COMPACT_HEADERS = split_layout  # slim lane headers under the author's bar
         # one tab: no tab bar at all — but in the split layout the tabs are the
         # messages window's conversations, each with its ×, the lanes' one too
         self.tabs.setTabBarAutoHide(not split_layout)
+        if chrome.tab_bar_off(self.cfg):  # ui.tab_bar = "off": never shown, keys still switch
+            self.tabs.setTabBarAutoHide(False)
+            self.tabs.tabBar().hide()
         self.tabs.addTab(self.stack, "")
         if not split_layout:
             self.tabs.tabBar().setTabButton(0, QTabBar.ButtonPosition.RightSide, None)
@@ -518,6 +521,8 @@ class MainWindow(QMainWindow):
             inner.setMaximumSize(0, 0)
             inner.hide()
             self.tabs.currentChanged.connect(lambda _i: self.msg_tabs.sync())
+            if chrome.tab_bar_off(self.cfg):
+                self.msg_tabs.hide()  # (ui.tab_bar: the conversations' bar goes too)
             if self.cfg["ui"].get("dock_commands", True):
                 self.cmdline.hide()  # the input line takes the commands (Ctrl+L: still here)
             at = rv.indexOf(self.tabs)
@@ -565,13 +570,23 @@ class MainWindow(QMainWindow):
         # some forty showMessage calls with times of their own, one setting for them all
         from ..common.lane import message_seconds
         bar, show = self.statusBar(), self.statusBar().showMessage
-        bar.showMessage = lambda text, ms=0: show(
-            text, int(message_seconds(self.cfg, ms / 1000) * 1000) if ms else 0)
+
+        def message(text, ms=0):
+            # ui.status_bar (common/chrome): "messages" draws the bar only while one is
+            # shown, "off" only for an error (nothing else would show it)
+            if text and not chrome.status_shows(self.cfg, text):
+                return
+            if text and not chrome.status_resident(self.cfg):
+                bar.setVisible(True)
+            show(text, int(message_seconds(self.cfg, ms / 1000) * 1000) if ms else 0)
+        bar.showMessage = message
         # a message comes over the left of the bar: the profile's name steps aside for it
         # and back (QStatusBar is meant to do that itself, but a label shown again — a
         # theme tried, the window restyled — stayed under the message, both unreadable)
-        self.statusBar().messageChanged.connect(
-            lambda msg: self.profile_label.setVisible(not msg))
+        bar.messageChanged.connect(lambda msg: self.profile_label.setVisible(not msg))
+        if not chrome.status_resident(self.cfg):
+            bar.hide()
+            bar.messageChanged.connect(lambda msg: None if msg else bar.hide())
         self._profile_text()
         # right in the status bar, always seen: sync with my other devices (or that
         # there is none — it is a service of its own, off without sync.url)

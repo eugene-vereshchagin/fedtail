@@ -7,6 +7,13 @@
 
 ## What's next
 
+- **The windows' status bar and tab bar can be hidden** (the Qt and GTK windows; the other
+  interfaces have neither). `ui.status_bar`: `on` (as always), `messages` (the bar comes
+  while a message is shown, then goes) or `off` (never — an error still shows for its
+  time, it has no other place; the sync mark and slow mode go with the bar).
+  `ui.tab_bar = "off"` — the tab bar is never shown (`auto` is as before); `ui.tab_close =
+  false` — no × on a tab (the middle button and Ctrl+W still close; `pin_tabs` as before).
+  The settings window offers all three.
 - **The tools over a lane and the window's own tools beside the lanes can be hidden, each
   apart** (every interface). `ui.lane_tools` lists what stands over a lane and at its end
   (`info` — the note and "N new" by the title, `filters`, `conversations`, `media`,

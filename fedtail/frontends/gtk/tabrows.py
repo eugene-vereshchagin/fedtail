@@ -41,6 +41,7 @@ class Chip(Gtk.Box):
         self.x.add_css_class("flat")
         self.x.add_css_class("ft-tabchip-x")
         self.x.connect("clicked", lambda _b: bar.close(page))
+        self.x.set_visible(bar.closable)
         self.append(self.x)
         click = Gtk.GestureClick(button=0)
         click.connect("released", self._clicked)
@@ -65,9 +66,10 @@ class Chip(Gtk.Box):
 
 
 class TabRows(Gtk.FlowBox):
-    def __init__(self, notebook, hidden=(), wrap=True):
+    def __init__(self, notebook, hidden=(), wrap=True, bar=True, closable=True):
         super().__init__()
         self.notebook, self.hidden, self.wrap = notebook, set(hidden), wrap
+        self.bar, self.closable = bar, closable  # ui.tab_bar = "off" / ui.tab_close = false
         self.add_css_class("ft-tabrows")
         self.set_selection_mode(Gtk.SelectionMode.NONE)
         self.set_homogeneous(False)
@@ -133,7 +135,7 @@ class TabRows(Gtk.FlowBox):
             self.chips[p].get_child().set_title(label.get_text() if label else "")
         nb = self.notebook
         self._mark(nb.get_nth_page(nb.get_current_page()))
-        self.set_visible(bool(pages))
+        self.set_visible(self.bar and bool(pages))
 
     def _shown(self):
         out, c = [], self.get_first_child()

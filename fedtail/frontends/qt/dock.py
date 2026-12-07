@@ -25,8 +25,8 @@ from PySide6.QtWidgets import (
 from ...core import keys
 from ...i18n import _
 from ...model import VISIBILITIES, Scheduled
+from ..common import chrome, split
 from ..common import compose as rules
-from ..common import split
 from ..common.actions import vis_picture
 from ..richtext import plain_tip
 from .card import VIS_KEY
@@ -984,12 +984,16 @@ class _TabChip(QFrame):
         self.label.setTextFormat(Qt.TextFormat.PlainText)
         self.label.setMaximumWidth(220)
         h.addWidget(self.label)
-        self.close_btn = QToolButton()
+        self.close_btn = QToolButton(self)
         self.close_btn.setObjectName("msgTabClose")
         self.close_btn.setText("×")
         self.close_btn.setToolTip(_("close_tab"))
         self.close_btn.clicked.connect(lambda: bar._close_chip(self))
-        h.addWidget(self.close_btn)
+        # ui.tab_close = false: no × (a hidden child, in no layout)
+        if chrome.tab_close_on(getattr(bar.win, "cfg", {})):
+            h.addWidget(self.close_btn)
+        else:
+            self.close_btn.hide()
 
     def set_text(self, text):
         if text == getattr(self, "full", None):

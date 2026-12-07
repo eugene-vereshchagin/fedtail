@@ -50,6 +50,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | Square corners and a relief for buttons and fields | ◐ | the corners everywhere; the relief as a frame of light and shade on buttons and fields, but a pressed button doesn't sink (Material's own feedback) |
 | Line spacing in posts | — | not yet: the phone takes the theme font's own spacing |
 | Window, tray, keys | · | a phone has no window, tray or keys |
+| The windows' status bar and tabs can go | · | a phone has neither a status bar nor a tab bar: screens stack |
 | Keys of your own | · | a phone has no keyboard |
 | A bug report straight into your private repository | — | the phone hands the report's archive on through Share: git is beyond it |
 | Leak hunting: trends, an object census, memory snapshots | ◐ | the stats, trends and memory breakdown in the phone's logs; snapshots and the census on the desktop |

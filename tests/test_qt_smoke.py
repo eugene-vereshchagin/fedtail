@@ -105,6 +105,83 @@ class QtSmokeTest(unittest.TestCase):
         self.pump(0.1)
         self._tmp.cleanup()
 
+    def _window_with(self, **ui):
+        """A second window made with more of [ui] (the bars are decided at its making)."""
+        from fedtail.frontends.qt.bridge import Bridge
+        from fedtail.frontends.qt.window import MainWindow
+        self.win.hide()
+        was = {k: self.core.cfg["ui"].get(k) for k in ui}
+        self.core.cfg["ui"].update(ui)
+        self.addCleanup(self.core.cfg["ui"].update, was)
+        win = MainWindow(self.core, Bridge(self.core), self.theme)
+        win.images.get = lambda url, cb, *a, **k: None
+        win.tray = None
+        win.show()
+
+        def done():
+            win.quitting = True
+            win.hide()
+            win.deleteLater()
+        self.addCleanup(done)
+        return win
+
+    def test_status_bar_modes(self):
+        """ui.status_bar: "off" — the bar never, a message neither, an error all the
+        same (it has no other place) for its time; "messages" — hidden, a message brings
+        it and its end takes it away; "on" — always there."""
+        win = self._window_with(status_bar="off")
+        bar = win.statusBar()
+        self.assertTrue(bar.isHidden())
+        bar.showMessage(i18n._("sent"), 4000)
+        self.assertTrue(bar.isHidden())
+        bar.showMessage(i18n._("error", err="boom"), 4000)
+        self.assertFalse(bar.isHidden())
+        self.assertIn("boom", bar.currentMessage())
+        bar.clearMessage()
+        self.assertTrue(bar.isHidden())
+        win = self._window_with(status_bar="messages")
+        bar = win.statusBar()
+        self.assertTrue(bar.isHidden())
+        bar.showMessage(i18n._("sent"), 4000)
+        self.assertFalse(bar.isHidden())
+        bar.clearMessage()  # (what the timeout does)
+        self.assertTrue(bar.isHidden())
+        bar.showMessage(i18n._("sent"), 50)
+        self.pump(0.3)
+        self.assertTrue(bar.isHidden())
+        win = self._window_with(status_bar="on")
+        self.assertFalse(win.statusBar().isHidden())
+        win.statusBar().showMessage(i18n._("sent"), 50)
+        self.pump(0.3)
+        self.assertFalse(win.statusBar().isHidden())
+
+    def test_tab_bar_off_and_tab_close_off(self):
+        """ui.tab_bar = "off": two tabs and the bar stays hidden (auto shows it);
+        ui.tab_close = false: no × on a tab."""
+        from PySide6.QtWidgets import QWidget
+        win = self._window_with(tab_bar="auto", tab_close=False)
+        win.tabs.addTab(QWidget(), "a")
+        self.assertFalse(win.tabs.tabBar().isHidden())
+        self.assertFalse(win.tabs.tabsClosable())
+        win = self._window_with(tab_bar="off", tab_close=True)
+        win.tabs.addTab(QWidget(), "a")
+        win.tabs.addTab(QWidget(), "b")
+        self.assertTrue(win.tabs.tabBar().isHidden())
+        self.assertTrue(win.tabs.tabsClosable())
+
+    def test_tab_bar_off_in_the_split_layout(self):
+        """ui.tab_bar = "off" in the messenger layout: the conversations' bar goes too;
+        ui.tab_close = false leaves their chips without a ×."""
+        win = self._window_with(layout="split", tab_bar="off", tab_close=False)
+        self.assertTrue(win.msg_tabs.isHidden())
+        roster = win.roster
+        i = win.msg_tabs.addTab("x")
+        win.msg_tabs.setTabData(i, ("lane", "home"))
+        self.assertTrue(win.msg_tabs.chips[i].close_btn.isHidden())
+        win.msg_tabs.removeTab(i)
+        roster.close()
+        roster.deleteLater()
+
     def test_a_places_button_keeps_the_page_where_it_was(self):
         """≡ → Lanes, ↓ on a lane mid-page: the page drawn again stays where it was, the
         focus on that lane's ↓ — the focus handed on to the last button scrolled it to

@@ -14,7 +14,7 @@ from ...i18n import _
 from ...model import only_private, real
 from ...version import NAME
 from .. import richtext
-from ..common import lanetools, results, sidebar
+from ..common import chrome, lanetools, results, sidebar
 from ..common.commands import line_always
 from ..common.links import Links
 from . import login
@@ -396,6 +396,8 @@ class MainWindow(Gtk.ApplicationWindow):
                 (self.split_mode and self.cfg["ui"].get("dock_commands", True)):
             self.cmdline.set_visible(False)  # off, or the input line takes the commands
         outer.append(bar)
+        self.statusbar = bar  # ui.status_bar (common/chrome): see status()
+        bar.set_visible(chrome.status_resident(self.cfg))
         self.set_child(outer)
 
         # the curtain is what the window opens on, its opossum swinging from the first
@@ -452,7 +454,9 @@ class MainWindow(Gtk.ApplicationWindow):
         from .tabrows import TabRows
         self.tabs.set_show_tabs(False)
         self.tab_rows = TabRows(self.tabs, hidden=(self.stack,),
-                                wrap=self.theme.shape.get("tab_rows", "wrap") == "wrap")
+                                wrap=self.theme.shape.get("tab_rows", "wrap") == "wrap",
+                                bar=not chrome.tab_bar_off(self.cfg),
+                                closable=chrome.tab_close_on(self.cfg))
         # the last tab closed: the messages window goes, the roster stays (as Qt's)
         self.tabs.connect("page-removed", lambda *_a: GLib.idle_add(self._maybe_go))
         area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -488,6 +492,7 @@ class MainWindow(Gtk.ApplicationWindow):
             label.text = text
             close = Gtk.Button(icon_name="window-close-symbolic")
             close.add_css_class("flat")
+            close.set_visible(chrome.tab_close_on(self.cfg))  # ui.tab_close
             tip(close, _("close_tab"))
             close.connect("clicked", lambda _b, n=name: self.close_lane_tab(n))
             label.append(close)
@@ -526,6 +531,7 @@ class MainWindow(Gtk.ApplicationWindow):
             tab.append(Gtk.Label(label=page.title))
             close = Gtk.Button(icon_name="window-close-symbolic")
             close.add_css_class("flat")
+            close.set_visible(chrome.tab_close_on(self.cfg))  # ui.tab_close
             tip(close, _("close_tab"))
             close.connect("clicked", lambda _b: self.close_extra(key))
             tab.append(close)
@@ -1494,7 +1500,7 @@ class MainWindow(Gtk.ApplicationWindow):
         page._ft_pinned = not getattr(page, "_ft_pinned", False)
         text = title.get_label().removeprefix("📌 ")
         title.set_label(("📌 " + text) if page._ft_pinned else text)
-        close.set_visible(not page._ft_pinned)
+        close.set_visible(not page._ft_pinned and chrome.tab_close_on(self.cfg))
         title.set_tooltip_text(_("tab_unpin" if page._ft_pinned else "tab_pin") + " — " +
                                _("right_click"))
         self.status(_("tab_pinned") if page._ft_pinned else _("tab_unpinned"))
@@ -1764,7 +1770,8 @@ class MainWindow(Gtk.ApplicationWindow):
             if name is not None:
                 self.view.set_active_lane(name)
             return GLib.SOURCE_REMOVE
-        self.tabs.set_show_tabs(self.tabs.get_n_pages() > 1)
+        # one tab: no bar; ui.tab_bar = "off": never (the keys still switch)
+        self.tabs.set_show_tabs(self.tabs.get_n_pages() > 1 and not chrome.tab_bar_off(self.cfg))
         return GLib.SOURCE_REMOVE
 
     # ---- core events ------------------------------------------------------------------
@@ -2068,6 +2075,7 @@ class MainWindow(Gtk.ApplicationWindow):
         tab.append(title)
         close = Gtk.Button(icon_name="window-close-symbolic")
         close.add_css_class("flat")
+        close.set_visible(chrome.tab_close_on(self.cfg))  # ui.tab_close
         tip(close, _("close_tab"))
         close.connect("clicked", lambda _b: close_fn())
         tab.append(close)
@@ -2551,7 +2559,11 @@ class MainWindow(Gtk.ApplicationWindow):
         """A line at the bottom for a while (as Qt's status bar), then gone."""
         from ..common.lane import message_seconds
         seconds = message_seconds(self.cfg, seconds)
+        if text and not chrome.status_shows(self.cfg, text):
+            return  # ui.status_bar = "off": only an error is shown
         self.status_line.set_text(text or "")
+        resident = chrome.status_resident(self.cfg)
+        self.statusbar.set_visible(resident or bool(text))
         if getattr(self, "_status_timer", 0):
             GLib.source_remove(self._status_timer)
             self._status_timer = 0
@@ -2559,6 +2571,7 @@ class MainWindow(Gtk.ApplicationWindow):
             def clear():
                 self._status_timer = 0
                 self.status_line.set_text("")
+                self.statusbar.set_visible(resident)
                 return GLib.SOURCE_REMOVE
             self._status_timer = GLib.timeout_add_seconds(seconds, clear)
 
