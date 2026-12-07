@@ -1729,6 +1729,40 @@ class QtSmokeTest(unittest.TestCase):
         self.assertNotIn(i18n._("fav"), labels)
         self.assertEqual(row(buttons=())[1], [])
 
+    def test_no_post_buttons_no_more_but_the_menu_stays(self):
+        """ui.post_buttons = []: no row under the post (no strip), no ⋯ — a right click on
+        the card still opens the post's menu; ui.post_counts off: no numbers."""
+        from PySide6.QtWidgets import QToolButton
+
+        from fedtail.frontends.qt.card import CardSpec, PostRow
+        st = status("096", BOB, minute=1, vis="public")
+        st["favourites_count"] = 4
+        ui = self.win.cfg["ui"]
+        was = ui["post_buttons"], ui["post_counts"], ui["bookmark_button"]
+
+        def restore():
+            ui["post_buttons"], ui["post_counts"], ui["bookmark_button"] = was
+        self.addCleanup(restore)
+
+        def row():
+            return PostRow(CardSpec(key="096", entry=E(st)), self.win.ctx)
+        self.assertTrue(any(b.text().endswith("4") for b in row().findChildren(QToolButton)))
+        ui["post_counts"] = False
+        self.assertFalse(any(b.text().endswith("4")
+                             for b in row().findChildren(QToolButton)))
+        ui["post_counts"] = True
+        ui["post_buttons"], ui["bookmark_button"] = ["reply"], False  # no ⋯, one button
+        r = row()
+        self.assertEqual([b.toolTip() for b in r.findChildren(QToolButton)],
+                         [i18n._("reply")])
+        ui["post_buttons"] = []
+        r = row()
+        self.assertEqual(r.findChildren(QToolButton), [])
+        self.assertTrue(r.actions_box.isHidden())  # nothing left: no strip
+        menu = r.ensure_menu()
+        self.assertIsNotNone(menu)  # the right click's menu
+        self.assertTrue(menu.actions())
+
     def test_a_text_file_attached(self):
         """12.11: a file attached — "📄 notes.txt" in the card; its link reads it in a
         window of its own (the words from the core, without the token)."""

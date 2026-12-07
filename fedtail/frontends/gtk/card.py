@@ -544,15 +544,18 @@ class Card(Gtk.Box):
         self.actions = Gtk.Box(spacing=4)
         self.actions.set_hexpand(True)
         bar.append(self.actions)
-        self.more = Gtk.MenuButton()
-        from . import icons
-        # (a child of its own, a picture or a label: no ▾ beside it)
-        self.more.set_child(icons.image("more", ctx.theme) or Gtk.Label(label="⋯"))
-        self.more.add_css_class("flat")
-        self.more.add_css_class("ft-action")
-        tip(self.more, _("more"))
-        self.more.set_create_popup_func(self._fill_menu)
-        bar.append(self.more)
+        self.bar = bar
+        self.more = None  # the ⋯ (ui.post_buttons); off, a right click opens the menu
+        if actions.more_button(ctx.cfg):
+            self.more = Gtk.MenuButton()
+            from . import icons
+            # (a child of its own, a picture or a label: no ▾ beside it)
+            self.more.set_child(icons.image("more", ctx.theme) or Gtk.Label(label="⋯"))
+            self.more.add_css_class("flat")
+            self.more.add_css_class("ft-action")
+            tip(self.more, _("more"))
+            self.more.set_create_popup_func(self._fill_menu)
+            bar.append(self.more)
         col.append(bar)
 
     def set_my_replies(self, replies):
@@ -1065,6 +1068,9 @@ class Card(Gtk.Box):
                 right.connect("pressed", lambda *_a, u=bt.who: self.ctx.on_link(u))
                 b.add_controller(right)
             self.actions.append(b)
+        # nothing in the row (ui.post_buttons: []): no strip, no padding under the post
+        self.bar.set_visible(self.more is not None
+                             or self.actions.get_first_child() is not None)
 
     def _fill_menu(self, button):
         """The ⋯ menu, made when it opens: what's in it is common/actions.py's."""
@@ -1076,7 +1082,9 @@ class Card(Gtk.Box):
                              unread=bool(self.unread),
                              without_tools=self.own_tools is not None, nested=True)
         pop.set_child(self._menu_box(items, [pop]))
-        button.set_popover(pop)
+        if button is not None:
+            button.set_popover(pop)
+        return pop
 
     def _menu_box(self, items, pops):
         """A column of the menu's lines; pops: the popovers open (all close on a pick)."""
@@ -1122,6 +1130,15 @@ class Card(Gtk.Box):
         return box
 
     def _menu_at(self, x, y):
+        if self.more is None:  # no ⋯ button: the menu opens at the click itself
+            pop = self._fill_menu(None)
+            pop.set_parent(self)
+            rect = Gdk.Rectangle()
+            rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+            pop.set_pointing_to(rect)
+            pop.connect("closed", lambda p: GLib.idle_add(p.unparent))
+            pop.popup()
+            return
         self._fill_menu(self.more)
         pop = self.more.get_popover()
         if pop is not None:
@@ -1129,7 +1146,7 @@ class Card(Gtk.Box):
 
     def _do(self, it):
         if it.kind == "lists":
-            self.ctx.win.lists_popover(it.data, self.more)
+            self.ctx.win.lists_popover(it.data, self.more or self)
         elif it.kind == "translate":
             self.translate()
         elif it.kind == "quote_reply":  # ↩ quoting what's selected, or all of it

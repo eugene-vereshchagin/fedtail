@@ -464,8 +464,8 @@ def open():  # noqa: A001 — what Kotlin calls it
         out = {k: me.get(k) for k in ("me", "handle", "server", "version", "order",
                                       "start_at", "mark_read", "visibility", "sensitive_media",
                                       "expand_cw", "dwell_ms", "bookmark_button",
-                                      "read_button", "direct_mark", "media_grid",
-                                      "alt_text", "gifv")}
+                                      "post_more", "post_counts", "read_button",
+                                      "direct_mark", "media_grid", "alt_text", "gifv")}
         out["command_line"] = bool(core.cfg["ui"]["command_line"])
         out["prefetch"] = core.cfg["feed"].get("prefetch", "previews")  # pictures ahead
         out["overview"] = core.cfg["phone"]["overview"]
@@ -1513,7 +1513,8 @@ ONLY_ON_PHONE = {
     "ui": {"language", "start_lane", "command_line", "expand_cw", "arts_mode", "links_in_app",
            "theme", "announcements",
            # the card's and the shade's: heeded here too, so offered (only Config had them)
-           "bookmark_button", "char_count", "act_as", "account_colors", "links_in_player",
+           "bookmark_button", "post_buttons", "post_counts", "char_count", "act_as",
+           "account_colors", "links_in_player",
            "icon_count",
            "icon_count_except"},
     # the shade heeds these; how the desktop shows a note (backend) is the desktop's

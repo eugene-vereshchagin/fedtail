@@ -911,6 +911,7 @@ class WebTest(TmpDir):
         # the tools over a post (ui.hover_tools, 08.11): the page shows them under the
         # mouse and asks for its menu without them; the phone (no hover) keeps it whole
         self.assertTrue(me["hover_tools"])
+        self.assertTrue(me["post_more"] and me["post_counts"])  # ui.post_buttons/_counts
         tools = [t["tool"] for t in got["tools"]]
         self.assertEqual(tools[:2], ["open", "copy_link"])
         self.assertTrue(all(t["glyph"] for t in got["tools"]))
@@ -1255,6 +1256,19 @@ class ActionsRowTest(unittest.TestCase):
         row = js[js.index("function renderActions"):js.index("function redraw")]
         self.assertNotIn('link("↗"', row)
         self.assertIn("for (const word of p.buttons || [])", row)
+
+    def test_the_more_button_and_the_numbers_are_the_cores_word(self):
+        """ui.post_buttons / ui.post_counts reach the page through me(); the ⋯ is drawn
+        only when told, an empty row isn't drawn at all, and a right click on a post card
+        opens its menu as ⋯ does."""
+        js = web.static_text("app.js")
+        row = js[js.index("function renderActions"):js.index("function redraw")]
+        self.assertIn("state.me.post_more", row)
+        self.assertIn("state.me.post_counts", row)
+        self.assertIn("row.childElementCount ? row : null", row)
+        self.assertIn("if (acts) card.append(acts)", js)
+        menu = js[js.index('document.addEventListener("contextmenu"'):]
+        self.assertIn("postMenu(card._post, at)", menu[:900])
 
 
 class CssTest(unittest.TestCase):

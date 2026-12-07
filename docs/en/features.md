@@ -385,6 +385,8 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 | Honest counters | has | 0.2.0 | `card.honest_counters` (off), `card.counters_via_accounts` | the author's server's API without a token | only in fedtail |
 | The post under the mouse lit | has | 0.22.0 | `card.additional_highlight` (true) | own | point.im |
 | Private messages stand out in a lane | has | 0.22.8 | `card.direct_highlight` ("theme"), `[shape] direct`, `[colors] direct` | own | Fedilab |
+| Which buttons stand under a post, the ⋯ among them | has | next | `card.post_buttons` | own | none |
+| The numbers by the buttons can go | has | next | `card.post_counts` | own | Tusky, Ivory, Phanpy: counters can be turned off |
 | Tools over the post instead of a long menu | has | 0.22.4 | `card.hover_tools` | own | Mastodon web |
 | A post's menu in submenus | has | 0.22.4 | `card.menu_groups` | own | — |
 | The numbers under the posts on screen kept fresh | has | 0.22.0 | `card.counts_minutes` (5) | `GET /api/v1/statuses?id[]=` (Mastodon 4.3+), else one by one | only in fedtail |
@@ -436,6 +438,10 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 **The post under the mouse lit.** As on point.im: the post under the mouse has its buttons brighter. In every theme; Qt, GTK and the web page, the terminal tints the post under the mouse. A phone has no mouse.
 
 **Private messages stand out in a lane.** A private message among the usual posts is seen at once, as in Fedilab: "frame" — a rounded frame with a light glow inwards, "fill" — the whole card lightly tinted, "badge" — a plate "DM" by the name, "none" — like any post. By default ("theme") the theme decides: a frame in most, a red plate in terminal, bnw and contrast, a plate in the terminal interface. The colour is the theme's `[colors] direct` (without it — a violet for a light or a dark background). In a lane of private messages only (its rule takes nothing else, as "Private") they don't stand out; nor in a thread whose every message is private. In every interface and on the phone.
+
+**Which buttons stand under a post, the ⋯ among them.** `post_buttons` is a list: reply, boost, like, thread and more (the ⋯ button, ⋮ on the phone, the post's menu). A word the list leaves out is gone everywhere, from a lane's `buttons` rule too; what the post can still do goes into the menu. The bookmark and read buttons have their own keys (`bookmark_button`, `read_button`). Without "more" the post's menu opens on a right click on the card (Qt, GTK, the page) or a long press (the phone); the terminal's counters under a post follow the same list. `[]` — no strip and no padding under the post. In the settings, a tick for each word.
+
+**The numbers by the buttons can go.** `post_counts = false` — the reply, like, boost and thread buttons carry no numbers, in every interface; the terminal's line of counters under a post loses its numbers and keeps only my own marks (★ liked, ♻ boosted), and goes if there is nothing to mark. Who liked and who boosted — a right click on the button and the post's menu.
 
 **Tools over the post instead of a long menu.** The post under the mouse has the theme's icons at its top right: open in the browser, copy the link, translate (a post in another language), quote (where the author allows), reply quoting it, follow the thread and mute it (lit when on), read up to here (an unread post), and on my own one edit and delete. Each is an item of the ⋯ menu and leaves it: the menu a third shorter. Which and in what order — `hover_tools`; `[]` — none, the whole menu. Qt, GTK and the web page; the terminal and the phone have no mouse — all of it in the menu.
 

@@ -7,6 +7,15 @@
 
 ## What's next
 
+- **Every button under a post can be hidden, the ⋯ too, and the numbers by them**
+  (every interface). `ui.post_buttons` lists the buttons (`reply`, `boost`, `like`,
+  `thread`, `more` — the ⋯, ⋮ on the phone); a word left out is gone everywhere, from a
+  lane's own `buttons` rule too, and what it did goes into the post's menu; `[]` — no
+  row under the post at all (no strip, no padding). Without `more` the menu opens on a
+  right click on the card (Qt, GTK, and now the page), on the phone a long press.
+  `ui.post_counts = false` — no numbers by the buttons; in the terminal the line of
+  counters keeps only my own marks (★ liked, ♻ boosted) and goes if there are none. The
+  settings window has a tick for each button.
 - **The terminal and tv honour `ui.command_line`** as the windows do. Off (the default)
   the command line isn't drawn: `:` shows it, Enter runs the command and hides it, Esc
   hides it — so the line at the bottom of the terminal and tv is gone unless asked for;

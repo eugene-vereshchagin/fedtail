@@ -298,6 +298,37 @@ details.ru = "Личное сообщение среди обычных пост
 details.en = "A private message among the usual posts is seen at once, as in Fedilab: \"frame\" — a rounded frame with a light glow inwards, \"fill\" — the whole card lightly tinted, \"badge\" — a plate \"DM\" by the name, \"none\" — like any post. By default (\"theme\") the theme decides: a frame in most, a red plate in terminal, bnw and contrast, a plate in the terminal interface. The colour is the theme's `[colors] direct` (without it — a violet for a light or a dark background). In a lane of private messages only (its rule takes nothing else, as \"Private\") they don't stand out; nor in a thread whose every message is private. In every interface and on the phone."
 
 [[feature]]
+id = "post-buttons"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Какие кнопки стоят под постом, и ⋯ среди них"
+name.en = "Which buttons stand under a post, the ⋯ among them"
+config = "`card.post_buttons`"
+api.ru = "своё"
+api.en = "own"
+others.ru = "нет"
+others.en = "none"
+details.ru = "`post_buttons` — список: reply, boost, like, thread и more (кнопка ⋯, на телефоне ⋮, меню поста). Слово, которого в списке нет, пропадает везде, и из правила `buttons` ленты тоже; что пост всё ещё умеет, уходит в меню. Закладка и «прочитано» — по своим ключам (`bookmark_button`, `read_button`). Без \"more\" меню поста открывается правым щелчком по карточке (Qt, GTK, веб) или долгим нажатием (телефон); в терминале счётчики под постом идут по тому же списку. `[]` — под постом нет ни полосы, ни отступа. В настройках — по галочке на слово."
+details.en = "`post_buttons` is a list: reply, boost, like, thread and more (the ⋯ button, ⋮ on the phone, the post's menu). A word the list leaves out is gone everywhere, from a lane's `buttons` rule too; what the post can still do goes into the menu. The bookmark and read buttons have their own keys (`bookmark_button`, `read_button`). Without \"more\" the post's menu opens on a right click on the card (Qt, GTK, the page) or a long press (the phone); the terminal's counters under a post follow the same list. `[]` — no strip and no padding under the post. In the settings, a tick for each word."
+
+[[feature]]
+id = "post-counts"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Числа у кнопок можно убрать"
+name.en = "The numbers by the buttons can go"
+config = "`card.post_counts`"
+api.ru = "своё"
+api.en = "own"
+others.ru = "Tusky, Ivory, Phanpy: счётчики отключаются"
+others.en = "Tusky, Ivory, Phanpy: counters can be turned off"
+clients = ["Tusky", "Ivory", "Phanpy"]
+details.ru = "`post_counts = false` — у кнопок ответа, лайка, буста и треда нет чисел, во всех интерфейсах; в терминале строка счётчиков под постом теряет числа и оставляет только свои отметки (★ нравится, ♻ продвинут), а если отмечать нечего — исчезает. Кто лайкнул и кто продвинул — правым щелчком по кнопке и из меню поста."
+details.en = "`post_counts = false` — the reply, like, boost and thread buttons carry no numbers, in every interface; the terminal's line of counters under a post loses its numbers and keeps only my own marks (★ liked, ♻ boosted), and goes if there is nothing to mark. Who liked and who boosted — a right click on the button and the post's menu."
+
+[[feature]]
 id = "hover-tools"
 status = "has"
 android = "na"

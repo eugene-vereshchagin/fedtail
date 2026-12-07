@@ -150,11 +150,21 @@ def show_post(core, entry, alias=None, unread=False, number=None, width=80, pare
             foot.append(", ".join(files) + " — v")
     if p.poll:
         foot.append("📊 " + _("tui_poll") + ": " + poll_line(p.poll))
-    from ..common.actions import thread_count
-    for n, mark in ((thread_count(p), "⤷"), (p.counts.shares, "♻"),
-                    (p.counts.likes, "★" if p.mine.liked else "☆")):
-        if n:
-            foot.append(f"{mark} {n}")
+    from ..common.actions import post_counts, post_words, thread_count
+    # the counters of the buttons ui.post_buttons lists; ui.post_counts off, without the
+    # numbers — what's left is my own marks (★ liked, ♻ boosted), and none: no counters
+    shown, counts = post_words(core.cfg), post_counts(core.cfg)
+    for word, n, mark, mine in (("thread", thread_count(p), "⤷", False),
+                                ("boost", p.counts.shares, "♻", p.mine.shared),
+                                ("like", p.counts.likes, "★" if p.mine.liked else "☆",
+                                 p.mine.liked)):
+        if word not in shown:
+            continue
+        if counts:
+            if n:
+                foot.append(f"{mark} {n}")
+        elif mine:
+            foot.append(mark)
     if p.mine.bookmarked:
         foot.append("🔖")
     via = _via(core, entry)

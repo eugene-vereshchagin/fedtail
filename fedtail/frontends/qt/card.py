@@ -1148,7 +1148,14 @@ class PostRow(QWidget):
             h.addWidget(b)
         if self.theme.shape.get("actions_align") != "right":
             h.addStretch(1)
-        h.addWidget(self._more_button())
+        # the post's menu stays on a right click, with ⋯ or without it (ui.post_buttons)
+        self._has_menu = True
+        if self._menu is not None:
+            self._menu.clear()  # the card was rebuilt: what was in it may be stale
+        if actions.more_button(self.ctx.cfg):
+            h.addWidget(self._more_button())
+        if not any(h.itemAt(i).widget() for i in range(h.count())):
+            box.hide()  # nothing in the row: no strip, no padding under the post
         return box
 
     def _booster_menu(self, lab, acc, pos):

@@ -225,6 +225,21 @@ class CommonTest(TmpDir):
         self.assertEqual(len(actions.menu(self.view.by_id("001"), none, without_tools=True)),
                          len(actions.menu(self.view.by_id("001"), none)))
 
+    def test_post_buttons_are_checked_and_ticked_in_the_settings(self):
+        """ui.post_buttons: an unknown word is an error (as hover_tools'); the settings
+        window offers a tick for each word."""
+        from fedtail.core import config
+        self.assertEqual(config.validate({})[0]["ui"]["post_buttons"], list(config.POST_WORDS))
+        with self.assertRaises(config.ConfigError):
+            config.validate({"card": {"post_buttons": ["reply", "fly"]}})
+        from fedtail.frontends.common import settings
+        opts = {(o.section, o.key): o for c in settings.model(self.view)
+                for o in c.options}
+        o = opts[("card", "post_buttons")]
+        self.assertEqual(o.kind, "checks")
+        self.assertEqual({v for v, _w in o.choices}, set(config.POST_WORDS))
+        self.assertEqual(opts[("card", "post_counts")].kind, "bool")
+
     def test_a_click_on_the_code(self):
         """ui.code_click (08.11): "auto" — with point.im's command line on (ui.command_line)
         #abc goes into it, without it the post's thread opens; "thread", "line" — always

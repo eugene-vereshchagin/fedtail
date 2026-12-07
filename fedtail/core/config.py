@@ -58,6 +58,9 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "whats_this": False,
         "expand_cw": True,
         "bookmark_button": True,
+        # the buttons under a post (common/actions.button_words): [] — none; "more" — the ⋯
+        "post_buttons": ["reply", "boost", "like", "thread", "more"],
+        "post_counts": True,  # the numbers by those buttons (and the terminal's foot line)
         "char_count": False,
         "additional_highlight": True,
         # a private message among posts, as in Fedilab: "theme" (the theme's [shape]
@@ -720,8 +723,9 @@ FILE_LAYOUT = (
                            "repeat_across_lanes quotes link_cards "
                            "old_days collapse_tags fold_chars long_form sensitive_media "
                            "around_post why_home")
-     + _keys("ui", "arts_mode expand_cw actions bookmark_button char_count additional_highlight "
-             "direct_highlight hover_tools menu_groups code_click links_in_app")
+     + _keys("ui", "arts_mode expand_cw actions post_buttons post_counts bookmark_button "
+             "char_count additional_highlight direct_highlight hover_tools menu_groups code_click "
+             "links_in_app")
      + _keys("feed", "show_moved honest_counters counts_minutes thread_size_minutes tag_click "
              "counters_via_accounts "
              "translate "
@@ -994,6 +998,9 @@ def _type_name(v):
 HOVER_TOOLS = ("open", "copy_link", "translate", "quote", "reply_quote", "sub_thread",
                "mute_thread", "read_upto", "edit", "delete")
 
+# the buttons under a post ui.post_buttons may list (common/actions.button_words); "more" is ⋯
+POST_WORDS = ("reply", "boost", "like", "thread", "more")
+
 
 def validate(user):
     """Merge user config over defaults. Returns (config, warnings) or raises ConfigError."""
@@ -1139,6 +1146,10 @@ def validate(user):
     if bad_tools:
         errors.append(f"card.hover_tools: unknown {bad_tools}; "
                       f"known: {', '.join(HOVER_TOOLS)}")
+    bad_words = [x for x in cfg["ui"]["post_buttons"] if x not in POST_WORDS]
+    if bad_words:
+        errors.append(f"card.post_buttons: unknown {bad_words}; "
+                      f"known: {', '.join(POST_WORDS)}")
     for section, key in (("ui", "image_search"), ("feed", "fact_check")):
         bad = [x for x in cfg[section][key]
                if not (isinstance(x, str) and "http" in x and "://" in x)]

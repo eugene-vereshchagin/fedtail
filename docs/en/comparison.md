@@ -113,6 +113,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Honest counters | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | The post under the mouse lit | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Private messages stand out in a lane | ✓ |   |   |   |   |   |   |   | ✓ |   |   |   |   |   |
+| The numbers by the buttons can go | ✓ |   | ✓ | ✓ | ✓ |   |   |   |   |   |   |   |   |   |
 | Tools over the post instead of a long menu | ✓ | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |
 | The numbers under the posts on screen kept fresh | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | The Thread button counts the whole thread's comments | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
@@ -282,4 +283,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **80** features of the 218 compared.
+Only in fedtail — **80** features of the 219 compared.

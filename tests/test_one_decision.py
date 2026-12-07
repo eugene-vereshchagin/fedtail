@@ -330,6 +330,55 @@ class CardButtonsTest(Base):
         self.assertNotIn("Reply", flat(web.post_menu("070")))
         self.assertNotIn("Reply", flat(web.post_menu("070", row="reply,nonsense")))
 
+    def test_post_buttons_and_counts_are_one_decision(self):
+        """ui.post_buttons: a word it leaves out is gone for the lane's own rule too, and
+        goes into the menu; "more" is the ⋯ (actions.more_button); ui.post_counts off — no
+        numbers by the buttons, the right click on the button (who) stays. The page is
+        told through me() and the posts' buttons."""
+        from fedtail.frontends.web.server import Web
+        core, w = self.make()
+        st = status("070", BOB, minute=1, vis="public")
+        st.update(favourites_count=3, reblogs_count=2)
+        w.add(st, home=True)
+        core.poll_once()
+        view = View(core)
+        p = view.by_id("070")
+        ctx = actions.Ctx(core.cfg, "ME", supports=core.supports)
+        act = lambda c: [b.action for b in actions.buttons(p, c)]  # noqa: E731
+        self.assertTrue(actions.more_button(core.cfg))
+        self.assertTrue(actions.post_counts(core.cfg))
+        core.cfg["ui"]["post_buttons"] = ["like", "more"]
+        self.assertEqual(act(ctx), ["fav", "bookmark"])  # bookmark: its own key
+        own = actions.Ctx(core.cfg, "ME", supports=core.supports,
+                          buttons=("thread", "like", "reply", "open"))
+        self.assertEqual(act(own), ["fav", "open"])
+        labels = [i.label for i in actions.menu(p, ctx)]
+        for word in ("Reply", "Boost", "Thread"):
+            self.assertIn(word, labels)  # off the row: in the menu, not lost
+        self.assertTrue(actions.more_button(core.cfg))
+        core.cfg["ui"]["post_buttons"] = []
+        self.assertFalse(actions.more_button(core.cfg))
+        self.assertEqual(act(ctx), ["bookmark"])
+        core.cfg["ui"]["bookmark_button"] = False
+        self.assertEqual(act(ctx), [])
+        self.assertTrue(actions.menu(p, ctx))  # the menu itself is whole
+        web = Web(core, "k")
+        me = web.me()
+        self.assertFalse(me["post_more"])
+        self.assertEqual(web.lane("home")["posts"][0]["buttons"], [])
+        # the numbers
+        core.cfg["ui"]["post_buttons"] = ["reply", "boost", "like", "thread", "more"]
+        core.cfg["ui"]["bookmark_button"] = True
+        got = {b.action: b for b in actions.buttons(p, ctx)}
+        self.assertEqual((got["fav"].count, got["boost"].count), (" · 3", " · 2"))
+        self.assertTrue(got["fav"].who)
+        core.cfg["ui"]["post_counts"] = False
+        got = {b.action: b for b in actions.buttons(p, ctx)}
+        self.assertEqual({b.count for b in got.values()}, {""})
+        self.assertTrue(got["fav"].who and got["boost"].who)  # who liked: still there
+        self.assertFalse(web.me()["post_counts"])
+        self.assertTrue(web.me()["post_more"])  # the list is whole again
+
     def test_the_rule_and_the_editor(self):
         from fedtail.core import atoms
         from fedtail.frontends.common import lanesplace

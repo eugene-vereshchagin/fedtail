@@ -1966,6 +1966,41 @@ class GtkSmokeTest(_GtkBase):
                          [i18n._("thread"), i18n._("fav")])
         self.assertEqual([t for t in row(buttons=()) if t in words], [])
 
+    def test_no_post_buttons_no_more_but_the_menu_stays(self):
+        """ui.post_buttons = []: no row under the post, no ⋯; the right click still opens
+        the post's menu (a popover at the click); ui.post_counts off: no numbers."""
+        from fedtail.frontends.gtk.card import Card
+        from fedtail.protocols.mastodon import adapter
+        st = status("093", BOB, minute=2, vis="public")
+        st["favourites_count"] = 4
+        ui = self.win.cfg["ui"]
+        was = ui["post_buttons"], ui["post_counts"], ui["bookmark_button"]
+
+        def restore():
+            ui["post_buttons"], ui["post_counts"], ui["bookmark_button"] = was
+        self.addCleanup(restore)
+
+        def labels(card):
+            return [w.get_label() for w in _walk(card.actions) if isinstance(w, Gtk.Label)]
+        card = Card(self.win.ctx, "b", adapter.post(st))
+        self.assertIsNotNone(card.more)
+        self.assertTrue(any("4" in t for t in labels(card)))
+        ui["post_counts"] = False
+        self.assertFalse(any("4" in t for t in labels(Card(self.win.ctx, "b",
+                                                           adapter.post(st)))))
+        ui["post_buttons"], ui["bookmark_button"] = [], False
+        card = Card(self.win.ctx, "b", adapter.post(st))
+        self.assertIsNone(card.more)
+        self.assertIsNone(card.actions.get_first_child())
+        self.assertFalse(card.bar.get_visible())  # no strip under the post
+        holder = Gtk.Window()
+        self.addCleanup(holder.destroy)
+        holder.set_child(card)
+        holder.present()
+        card._menu_at(5, 5)  # the right click: a popover on the card itself
+        self.assertTrue(pump(lambda: any(isinstance(w, Gtk.Popover) and w.get_mapped()
+                                         for w in _walk(card)), 3))
+
     def test_the_command_line_hidden_comes_on_ctrl_l(self):
         """ui.command_line = false (the default, 12.11): the line is there, hidden; Ctrl+L
         shows it — as Qt (GTK had none at all, so Ctrl+L did nothing)."""

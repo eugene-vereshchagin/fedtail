@@ -582,6 +582,9 @@ class BridgeTest(_Base):
         # could be copied); "menu" — as before
         self.assertEqual(got["me"]["hold_text"], "select")
         self.assertIn("expand_cw", got["me"])  # ui.expand_cw / ui.arts_mode: CWs open
+        # the ⋮ by a card and the numbers by its buttons (ui.post_buttons, ui.post_counts)
+        self.assertIs(got["me"]["post_more"], True)
+        self.assertIs(got["me"]["post_counts"], True)
         m = self.call("menu", "103")
         self.assertIn("subscribed", m)
         self.assertIn("url", m)
@@ -650,7 +653,8 @@ class BridgeTest(_Base):
         self.assertEqual(opts[("window", "command_line")]["value"], False)  # the phone's
         self.assertEqual(opts[("phone", "overview")]["kind"], "choice")
         # what the phone heeds is offered, not left to Config (02.11)
-        for place in (("card", "bookmark_button"), ("card", "char_count"), ("accounts", "act_as"),
+        for place in (("card", "bookmark_button"), ("card", "post_buttons"),
+                      ("card", "post_counts"), ("card", "char_count"), ("accounts", "act_as"),
                       ("window", "icon_count"), ("media", "links_in_player")):
             self.assertIn(place, opts)
         self.assertNotIn(("media", "image_viewer"), opts)  # the windows' viewer only

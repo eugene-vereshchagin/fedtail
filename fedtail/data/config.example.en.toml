@@ -1698,6 +1698,25 @@ expand_cw = true
 # (the labels pop up on hover), "text" — labels only.
 actions = "both"
 
+# Which buttons stand under a post, besides the bookmark and read ones (those have
+# `bookmark_button` and `read_button`) — and in a lane with `buttons` of its own, only
+# what both name. "reply", "boost", "like", "thread", and "more" — the ⋯ button that opens
+# the post's menu. A button left out is not lost: what the post can still do goes into
+# that menu; without "more" the menu opens on a right click (a long press on the phone,
+# on the web page too) — the terminal has no buttons: its line of counters follows the
+# same list. [] — no row under the post at all.
+#   "reply" — Reply
+#   "boost" — Boost
+#   "like" — Favourite
+#   "thread" — Thread
+#   "more" — the ⋯ button, the post's menu
+post_buttons = ["reply", "boost", "like", "thread", "more"]
+
+# The numbers by the buttons (likes, boosts, the thread's comments), in every interface;
+# the terminal's line of counters under a post too — there stay only your own marks
+# (★ liked, ♻ boosted). Who liked and who boosted — from the post's menu, as before.
+post_counts = true
+
 # The "Bookmark" button in the row under a post (otherwise — only in the ⋯ menu and with the m key).
 bookmark_button = true
 

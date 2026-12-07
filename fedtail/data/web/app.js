@@ -253,7 +253,8 @@ function renderPost(p, inThread) {
     if (wd.conversation) card.append(bitEl(wd.conversation, "ctx conv"));
     if (wd.thread_news) card.append(bitEl(wd.thread_news, "thread-news"));
   }
-  card.append(renderActions(p, inThread));
+  const acts = renderActions(p, inThread);
+  if (acts) card.append(acts);  // nothing in the row (ui.post_buttons: []): no strip
   card._post = p;
   card._inThread = !!inThread;
   card.addEventListener("click", (e) => {
@@ -563,7 +564,8 @@ function renderActions(p, inThread) {
   // card.actions: "icons" — the glyph, "text" — the word, "both" — the two (the windows'
   // switch; the page drew glyphs whatever it said, 21.11). The word is the tip always.
   const style = (state.me && state.me.actions) || "both";
-  const n = (x) => (x ? " " + x : "");
+  const counts = !state.me || state.me.post_counts !== false;  // ui.post_counts
+  const n = (x) => (x && counts ? " " + x : "");
   const btn = (glyph, title, on, fn, count) => {
     const label = style === "icons" ? glyph : style === "text" ? title : glyph + " " + title;
     const b = el("button", on ? "on" : "", label + n(count));
@@ -598,9 +600,12 @@ function renderActions(p, inThread) {
                                  () => window.open(p.url, "_blank", "noopener")); },
   };
   for (const word of p.buttons || []) if (draw[word]) draw[word]();
-  const more = btn("⋯", w("web_more"), false, null);
-  more.onclick = (e) => { e.stopPropagation(); postMenu(p, more); };
-  return row;
+  // ui.post_buttons lists "more": the ⋯; off, a right click on the card opens the menu
+  if (!state.me || state.me.post_more !== false) {
+    const more = btn("⋯", w("web_more"), false, null);
+    more.onclick = (e) => { e.stopPropagation(); postMenu(p, more); };
+  }
+  return row.childElementCount ? row : null;
 }
 
 function redraw(p) {  // a post came back changed: every card of it, here and in the side
@@ -3894,6 +3899,19 @@ async function runCommand(e) {
 // ---- links inside posts: fedtail:account/ID, :thread/ID, :tag/x, :resolve/URL -----------
 // a right click (a long press on a phone) on a #tag: the windows' menu of it
 // (common/links.tag_menu) — as its author writes it, everywhere, muted
+// a right click on a post card: its menu, as ⋯ opens it — with ⋯ or without (ui.post_buttons);
+// links, pictures and the controls have their own, and a selection keeps the browser's (Copy)
+document.addEventListener("contextmenu", (e) => {
+  const card = e.target.closest(".post");
+  if (!card || !card._post || e.defaultPrevented) return;
+  if (e.target.closest("a, img, video, audio, input, textarea, select, button, summary")) return;
+  if (String(window.getSelection())) return;
+  e.preventDefault();
+  const at = { getBoundingClientRect: () => ({ left: e.clientX, right: e.clientX,
+                                              top: e.clientY, bottom: e.clientY }) };
+  postMenu(card._post, at);
+});
+
 document.addEventListener("contextmenu", async (e) => {
   const a = e.target.closest('a[href^="fedtail:tag/"]');
   if (!a) return;

@@ -184,7 +184,31 @@ def button_words(entry, ctx, unread=False):
             words = tuple(w for w in words if w != "bookmark")
         if not ctx.cfg["read"].get("read_button", False):
             words = tuple(w for w in words if w != "read")
-    return [w for w in words if w in BUTTON_ACTION and _can(w, p, ctx, unread)]
+    shown = post_words(ctx.cfg)  # ui.post_buttons: a word it leaves out is gone everywhere
+    return [w for w in words if w in BUTTON_ACTION and _can(w, p, ctx, unread)
+            and (w in shown or w not in LISTED)]
+
+
+# the words ui.post_buttons governs; bookmark, read and open have keys of their own
+LISTED = ("reply", "boost", "like", "thread")
+
+
+def post_words(cfg):
+    """The words ui.post_buttons lists (the buttons, and "more": the ⋯), in its order."""
+    from ...core.config import POST_WORDS
+    return [w for w in (cfg.get("ui") or {}).get("post_buttons", POST_WORDS)
+            if w in POST_WORDS]
+
+
+def more_button(cfg):
+    """Is the ⋯ button under a post on (ui.post_buttons lists "more")? Off, the post's
+    menu stays where a gesture opens it: a right click, a long press."""
+    return "more" in post_words(cfg)
+
+
+def post_counts(cfg):
+    """Do the buttons carry their numbers (ui.post_counts)?"""
+    return bool((cfg.get("ui") or {}).get("post_counts", True))
 
 
 def buttons(entry, ctx, unread=False, open_at="post"):
@@ -192,7 +216,8 @@ def buttons(entry, ctx, unread=False, open_at="post"):
     its thread opens (the card's CardSpec.open_at)."""
     p = real(entry)
     sid = entry.id  # a boost: its own id (the window finds the post in it)
-    n = lambda x: f" · {x}" if x else ""  # noqa: E731
+    counts = post_counts(ctx.cfg)
+    n = lambda x: f" · {x}" if x and counts else ""  # noqa: E731
     fav, boosted, marked = p.mine.liked, p.mine.shared, p.mine.bookmarked
     made = {
         "reply": lambda: Button("reply", ("mail-reply-sender",), "↩", _("reply")),

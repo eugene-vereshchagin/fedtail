@@ -996,6 +996,10 @@ class Web:
                 "dwell_ms": int(c["read"].get("dwell_ms", 350)),
                 # the card's 🔖 beside ↩ ★ ♻ (ui.bookmark_button), as the windows'
                 "bookmark_button": bool(c["ui"].get("bookmark_button", True)),
+                # the ⋯ under a post and the numbers by its buttons (ui.post_buttons,
+                # ui.post_counts; common/actions): the page draws what it is told
+                "post_more": actions.more_button(c),
+                "post_counts": actions.post_counts(c),
                 # the buttons under a post: glyphs, words or both (card.actions); the ✓
                 # under an unread one (read.read_button) — the page drew neither (21.11)
                 "actions": c["ui"].get("actions", "both"),

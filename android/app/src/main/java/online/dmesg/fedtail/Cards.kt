@@ -166,6 +166,8 @@ class CardActions(
     val pollRefresh: (PostItem) -> Unit = {},
     val mediaLook: MediaLook = MediaLook(),
     val readOne: (PostItem) -> Unit = {},
+    val showMore: Boolean = true,                    // ui.post_buttons lists "more": the ⋮ by a card
+    val showCounts: Boolean = true,                  // ui.post_counts: the numbers by the buttons
     val aliasTaps: Boolean = false,                  // ui.command_line: #alias into the line
     val holdSelects: Boolean = true,                 // phone.hold_text: a long press selects words
     // a private message among posts (the core's: ui.direct_highlight, the theme's
@@ -199,6 +201,7 @@ fun AppModel.cardActions(openBrowser: (String) -> Unit, cwOpen: Boolean = false)
     quoteReply = { quoteReply(it) }, vote = { p, choices -> vote(p, choices) },
     actAs = { p, tag, action -> actAs(p, tag, action) }, pollRefresh = { pollRefresh(it) },
     aliasTaps = commandLine, holdSelects = holdSelects,
+    showMore = postMore, showCounts = postCounts,
     mediaLook = mediaLook, readOne = { markRead(listOf(it.key), inThread = it in threadPosts) },
     directMark = directMark, directColor = hexColor(themeColors["direct"]),
     onDirect = hexColor(themeColors["on-direct"]))
@@ -1318,7 +1321,7 @@ private fun Actions(p: PostItem, act: CardActions, menu: Boolean, setMenu: (Bool
                 contentPadding = PaddingValues(horizontal = 8.dp)) {
                 ThemedIcon("reply", Glyphs.Reply, stringResource(R.string.reply),
                     Modifier.size(18.dp), tint = grey)
-                if (p.replies > 0) Text(" ${p.replies}", fontSize = 13.sp, color = grey)
+                if (act.showCounts && p.replies > 0) Text(" ${p.replies}", fontSize = 13.sp, color = grey)
             }
             // a button, as ↩ and ★ beside it: a bare count let the tap through to the
             // card, which opened the thread instead (31.10); boosted — lit, a tap takes
@@ -1329,7 +1332,7 @@ private fun Actions(p: PostItem, act: CardActions, menu: Boolean, setMenu: (Bool
                 ThemedIcon("boost", Glyphs.Boost,
                     stringResource(if (p.shared) R.string.unboost else R.string.boost),
                     Modifier.size(18.dp), tint = lit)
-                if (p.shares > 0) Text(" ${p.shares}", fontSize = 13.sp, color = lit)
+                if (act.showCounts && p.shares > 0) Text(" ${p.shares}", fontSize = 13.sp, color = lit)
             }
             "like" -> TextButton(onClick = { act.like(p) },
                 contentPadding = PaddingValues(horizontal = 8.dp)) {
@@ -1338,7 +1341,7 @@ private fun Actions(p: PostItem, act: CardActions, menu: Boolean, setMenu: (Bool
                     stringResource(if (p.liked) R.string.unlike else R.string.like),
                     Modifier.size(18.dp),
                     tint = if (p.liked) MaterialTheme.colorScheme.secondary else grey)
-                if (p.likes > 0) Text(" ${p.likes}", fontSize = 13.sp, color = grey)
+                if (act.showCounts && p.likes > 0) Text(" ${p.likes}", fontSize = 13.sp, color = grey)
             }
             "bookmark" -> TextButton(onClick = { act.bookmark(p) },
                 contentPadding = PaddingValues(horizontal = 8.dp)) {
@@ -1388,7 +1391,8 @@ private fun CardMenu(p: PostItem, act: CardActions, open: Boolean, setOpen: (Boo
             withContext(Dispatchers.Main) { info = got }
         }
     }
-    IconButton(onClick = { setOpen(true) }, modifier = Modifier.size(48.dp)) {
+    // the ⋮ only with ui.post_buttons' "more"; without it the sheet still opens on a long press
+    if (act.showMore) IconButton(onClick = { setOpen(true) }, modifier = Modifier.size(48.dp)) {
         ThemedIcon("more", Icons.Filled.MoreVert, stringResource(R.string.more),
             tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

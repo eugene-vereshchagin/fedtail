@@ -20,6 +20,28 @@ class TuiModelTest(TmpDir):
         super().setUp()
         i18n.setup("en")
 
+    def test_counters_follow_post_buttons_and_post_counts(self):
+        """ui.post_counts off: no numbers in the terminal's foot, only my marks (★ liked,
+        ♻ boosted), and no line when there is none; ui.post_buttons leaves a word's
+        counter out."""
+        core, w = self.make()
+        st = status("002", BOB, minute=2, text="hi")
+        st["favourites_count"], st["reblogs_count"] = 3, 2
+        view = View(core)
+        post = to_post(st)
+        foot = lambda p: model.show_post(view, p).foot  # noqa: E731
+        self.assertIn("☆ 3", foot(post))
+        self.assertIn("♻ 2", foot(post))
+        core.cfg["ui"]["post_counts"] = False
+        self.assertEqual(foot(post), "")
+        st["favourited"], st["reblogged"] = True, True
+        self.assertEqual(foot(to_post(st)).split(), ["♻", "★"])
+        core.cfg["ui"]["post_counts"] = True
+        core.cfg["ui"]["post_buttons"] = ["like", "more"]
+        self.assertEqual(foot(post), "☆ 3")
+        core.cfg["ui"]["post_buttons"] = []
+        self.assertEqual(foot(post), "")
+
     def test_post_lines(self):
         core, w = self.make()
         parent = status("001", ME, minute=1, text="what do you think?")
