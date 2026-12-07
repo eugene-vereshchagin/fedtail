@@ -126,8 +126,11 @@ class PostsTest(CoreCase):
         st = c.redraft(mine).result(timeout=T)
         self.assertEqual(st["text"], "мой")
         c.follow_requests = [BOB]
+        c._known_requests = {"B", "C"}
         c.answer_follow("B", False).result(timeout=T)
         self.assertEqual(c.follow_requests, [])
+        # the next round finds the list as it is: it doesn't say "changed" once more
+        self.assertEqual(c._known_requests, {"C"})
 
     def test_pins_from_their_server(self):
         c = self.connect()

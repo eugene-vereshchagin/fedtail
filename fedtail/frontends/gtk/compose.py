@@ -17,6 +17,7 @@ from ...i18n import _
 from ...model import VISIBILITIES, Scheduled, real
 from ...model.text import snippet
 from ..common import compose as rules
+from ..common import markup as rules_markup
 from ..common.actions import vis_word
 from .gi_setup import Gdk, GLib, GObject, Gtk, Pango, close_on_esc, focus_back, tip
 
@@ -121,11 +122,27 @@ class ComposeWindow(Gtk.Box):
         self.placeholder.set_margin_top(8)
         over.add_overlay(self.placeholder)
         over.set_vexpand(True)
+        from . import markup
         from .markup import around
         from .markup import bar as format_bar
-        # B I S code link quote list (post.format_bar): at the side, above or below
-        self.format_bar = format_bar(self.text, self.cfg, self._markdown())
-        box.append(around(over, self.format_bar))
+        # the bar by the text — what goes INTO the post: its marks, B I S code link quote
+        # list (post.format_bar: at the side, above or below), and after a line what is
+        # put in: a file, an emoji, a poll, a warning
+        self.format_bar = format_bar(self.text, self.cfg, self._markdown(), held=True)
+        self._build_inserts()
+        self.tool_bar = markup.tools(self.format_bar, self.cfg, [
+            self.attach_btn, self.emoji_btn, self.poll_btn, self.cw_btn])
+        # a column that doesn't fit the text's height gives its insert group to a second
+        # column on the other side of the text (_balance)
+        self.side_bar = None
+        self._split = False
+        if self.format_bar is not None and self.tool_bar.place in rules_markup.VERTICAL:
+            self.side_bar = markup.column()
+            self.side_bar.holder.set_visible(False)
+        self.sides = around(over, self.tool_bar, self.side_bar)
+        box.append(self.sides)
+        self._tick_key = None
+        self.add_tick_callback(self._tick)
         self.suggest = Gtk.Label(xalign=0, wrap=True)  # what #tag or @name fits
         self.suggest.add_css_class("ft-muted")
         self.suggest.set_visible(False)
@@ -140,8 +157,30 @@ class ComposeWindow(Gtk.Box):
         self.newcomer.add_css_class("ft-newcomer")
         self.newcomer.set_visible(False)
         box.append(self.newcomer)
-        self.media_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        box.append(self.media_box)  # a row per picture: name, description, ✕
+        # the attachments, and what is theirs alone: shown once there are any
+        self.media_box = Gtk.Box(spacing=8)
+        self.media_rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4,
+                                  hexpand=True)  # a row per picture: name, description, ✕
+        self.media_box.append(self.media_rows)
+        theirs = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4,
+                         valign=Gtk.Align.START)
+        # this post's pictures (post.picture_presets): a preset or one's own, the
+        # settings untouched (100); the menu made anew each time it opens (as Qt's)
+        self.pictures = ""
+        self.pics_btn = Gtk.MenuButton(label=_("pics_choice", name=_("pics_as_set")))
+        tip(self.pics_btn, _("pics_tip"))
+        self.pics_btn.set_create_popup_func(lambda _b: self._pics_menu())
+        # an edit keeps its pictures; post.picture_choice off: no chooser
+        self.pics_btn.set_visible(self.edit is None and rules.picture_choice_on(self.cfg))
+        theirs.append(self.pics_btn)
+        self.sensitive_btn = Gtk.ToggleButton(label="🔞 " + _("sensitive_mark"))
+        tip(self.sensitive_btn, _("sensitive_mark_tip"))
+        self.sensitive_btn.set_visible(False)
+        self.sensitive_btn.connect("toggled", lambda _b: self._changed())
+        theirs.append(self.sensitive_btn)
+        self.media_box.append(theirs)
+        self.media_box.set_visible(False)
+        box.append(self.media_box)
         self.media = []             # [[path, description entry, focus [x, y] or None]]
         self.covers = {}            # path of a video or a sound -> its cover picture's path
         self._cover_labels = {}     # path -> the label saying which cover
@@ -151,15 +190,13 @@ class ComposeWindow(Gtk.Box):
         self.poll_box = self._build_poll()
         box.append(self.poll_box)
 
-        # what the post is: who sees it, its language, pictures, warning, poll, the count
-        # wrapping onto a second line in a narrow window: with ☺ Emoji it grew wider than
-        # a 1000 px window (17.11)
+        # the bottom row — how the post GOES: from whom, who sees it, its language, when
+        # (left); the rare things under ⋯, a look at it, Send (right). Wrapping onto a
+        # second line in a narrow window (with ☺ Emoji it grew wider than a 1000 px
+        # window, 17.11): the halves keep to their sides
         bar = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=False,
                           min_children_per_line=1, max_children_per_line=12,
                           column_spacing=6, row_spacing=6)
-        self.vis = Gtk.DropDown.new_from_strings(
-            [vis_word(v) for v in VISIBILITIES])
-        tip(self.vis, _("web_visibility"))
         # all accounts in one window: which one it goes from, its whole @name@server (as Qt)
         self.from_keys = []
         accounts, first = self.view.post_accounts(self.reply_to)
@@ -180,45 +217,23 @@ class ComposeWindow(Gtk.Box):
                         self.from_drop.get_selected()][1]))
             self.from_drop.connect("notify::selected", said)
             bar.append(self.from_drop)
+        self.vis = Gtk.DropDown.new_from_strings(
+            [vis_word(v) for v in VISIBILITIES])
+        tip(self.vis, _("web_visibility"))
         bar.append(self.vis)
         self._langs = [""]
         self.lang = Gtk.DropDown.new_from_strings([_("lang_default")])
         tip(self.lang, _("lang_tip"))
         self._fill_languages()
         bar.append(self.lang)
-        # this post's pictures (post.picture_presets): a preset or one's own, the
-        # settings untouched (100); the menu made anew each time it opens (as Qt's)
-        self.pictures = ""
-        self.pics_btn = Gtk.MenuButton(label=_("pics_choice", name=_("pics_as_set")))
-        tip(self.pics_btn, _("pics_tip"))
-        self.pics_btn.set_create_popup_func(lambda _b: self._pics_menu())
-        bar.append(self.pics_btn)
-        # an edit keeps its pictures; post.picture_choice off: no chooser
-        self.pics_btn.set_visible(self.edit is None and rules.picture_choice_on(self.cfg))
-        self.attach_btn = Gtk.Button(label="📎 " + _("attach"))
-        self.attach_btn.connect("clicked", lambda _b: self.attach())
-        bar.append(self.attach_btn)
-        self.cw_btn = Gtk.ToggleButton(label="⚠ " + _("cw_add"))
-        tip(self.cw_btn, _("cw_add_tip"))
-        self.cw_btn.connect("toggled", lambda b: self._toggle_cw(b.get_active()))
-        bar.append(self.cw_btn)
-        self.poll_btn = Gtk.ToggleButton(label="📊 " + _("poll_add"))
-        tip(self.poll_btn, _("poll_add_tip"))
-        self.poll_btn.connect("toggled", lambda b: self._toggle_poll(b.get_active()))
-        self.poll_btn.set_visible(not self.edit)
-        bar.append(self.poll_btn)
-        # ☺ the standard emoji and the server's, in a popover (gtk/emoji.py)
-        from .emoji import EmojiPicker
-        self.emoji_btn = Gtk.MenuButton(label=_("emoji_pick"))  # its ☺ is in the words
-        tip(self.emoji_btn, _("emoji_pick_tip"))
-        self.emoji_pop = EmojiPicker(win, self._emoji_picked)
-        self.emoji_btn.set_popover(self.emoji_pop)
-        bar.append(self.emoji_btn)
-        self.sensitive_btn = Gtk.ToggleButton(label="🔞 " + _("sensitive_mark"))
-        tip(self.sensitive_btn, _("sensitive_mark_tip"))
-        self.sensitive_btn.set_visible(False)
-        self.sensitive_btn.connect("toggled", lambda _b: self._changed())
-        bar.append(self.sensitive_btn)
+        self.later_btn = Gtk.Button(label=_("schedule"))
+        # the theme's clock, not the glyph ⏰ (an emoji font's, taller than the row: 01.12)
+        from . import icons
+        icons.dress(self.later_btn, "clock", self.win.theme, words=_("schedule"))
+        tip(self.later_btn, _("schedule_tip"))
+        self.later_btn.connect("clicked", lambda _b: self.ask_schedule())
+        self.later_btn.set_visible(not self.edit and self.cfg["post"].get("schedule", True))
+        bar.append(self.later_btn)
         # the count in the text field's own corner, bottom right (as Qt's)
         self.counter = Gtk.Label(halign=Gtk.Align.END, valign=Gtk.Align.END)
         self.counter.add_css_class("ft-muted")
@@ -232,41 +247,43 @@ class ComposeWindow(Gtk.Box):
         self.hint.set_visible(False)
         self.hint.connect("notify::label", lambda lab, *_a: lab.set_visible(bool(lab.get_label())))
         box.append(self.hint)
-        # what to do with it: on the right of the same row when there's room, a row of
-        # its own in a narrow window — each half keeping to its side (as Qt's)
         row = Gtk.Box(spacing=6)
-        close = Gtk.Button(label=_("close"))
-        tip(close, _("close_tip"))
-        close.connect("clicked", lambda _b: self.close())
-        row.append(close)
+        # ⋯ — the rare things: this draft set aside, the ones waiting, thrown away, closed
+        self.more_btn = Gtk.MenuButton()
+        self.more_label = Gtk.Label(label="⋯")  # (a label of the button's own brings an arrow)
+        self.more_btn.set_child(self.more_label)
+        tip(self.more_btn, _("compose_more_tip"))
+        self.more_menu = Gtk.Popover()
+        menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.more_menu.set_child(menu)
+        self.more_btn.set_popover(self.more_menu)
+
+        def item(label, words, call):
+            b = Gtk.Button(label=label)
+            b.add_css_class("flat")
+            b.get_child().set_xalign(0)
+            if words:
+                tip(b, words)
+            b.connect("clicked", lambda _b: (self.more_menu.popdown(), call()))
+            menu.append(b)
+            return b
         # "New draft": this text set aside in Drafts, a clean editor in its place
-        self.shelve_btn = Gtk.Button(label=_("draft_shelve"))
-        tip(self.shelve_btn, _("draft_shelve_tip"))
-        self.shelve_btn.connect("clicked", lambda _b: self.shelve())
+        self.shelve_btn = item(_("draft_shelve"), _("draft_shelve_tip"), self.shelve)
         self.shelve_btn.set_visible(bool(self.view.shelvable(self.key))
                                     and bool(self.cfg["post"].get("drafts_place")))
-        row.append(self.shelve_btn)
         # "Drafts (N)": the ones set aside, right here (they were in the ≡ menu only)
-        self.drafts_btn = Gtk.Button()
-        tip(self.drafts_btn, _("drafts_waiting_tip"))
-        self.drafts_btn.connect("clicked", lambda _b: self.win.open_place("drafts"))
-        row.append(self.drafts_btn)
+        self.drafts_btn = item("", _("drafts_waiting_tip"),
+                               lambda: self.win.open_place("drafts"))
+        menu.append(Gtk.Separator())
+        self.discard_btn = item(_("discard"), "", self.discard)
+        self.close_btn = item(_("close") + " (Esc)", _("close_tip"), self.close)
+        row.append(self.more_btn)
         self._drafts_count()
-        self.discard_btn = Gtk.Button(label=_("discard"))
-        self.discard_btn.connect("clicked", lambda _b: self.discard())
-        row.append(self.discard_btn)
-        self.later_btn = Gtk.Button(label=_("schedule"))
-        # the theme's clock, not the glyph ⏰ (an emoji font's, taller than the row: 01.12)
-        from . import icons
-        icons.dress(self.later_btn, "clock", self.win.theme, words=_("schedule"))
-        tip(self.later_btn, _("schedule_tip"))
-        self.later_btn.connect("clicked", lambda _b: self.ask_schedule())
-        self.later_btn.set_visible(not self.edit and self.cfg["post"].get("schedule", True))
-        row.append(self.later_btn)
         if self.cfg["post"].get("preview", True):
-            pv = Gtk.Button(label="👁 " + _("preview"))
-            tip(pv, _("preview_tip"))
+            pv = Gtk.Button(label="👁")  # a look at it: its words in the tooltip
+            tip(pv, _("preview") + ": " + _("preview_tip"))
             pv.connect("clicked", lambda _b: self.preview())
+            self.preview_btn = pv
             row.append(pv)
         self.send_btn = Gtk.Button(label=_("send"))
         self.send_btn.add_css_class("suggested-action")
@@ -590,12 +607,13 @@ class ComposeWindow(Gtk.Box):
         """Back to a bare editor: no text, warning, pictures, poll."""
         self.buffer.set_text("")
         self._set_cw("")
-        child = self.media_box.get_first_child()
+        child = self.media_rows.get_first_child()
         while child is not None:
             nxt = child.get_next_sibling()
-            self.media_box.remove(child)
+            self.media_rows.remove(child)
             child = nxt
         self.media.clear()
+        self.remote.clear()
         self.covers.clear()
         self._cover_labels.clear()
         self._kept = {}
@@ -636,8 +654,80 @@ class ComposeWindow(Gtk.Box):
     def _drafts_count(self):
         """How many drafts wait besides this one (the core's count): none — no button."""
         n = self.view.drafts_waiting(self.key)
-        self.drafts_btn.set_label("🗂 " + _("drafts_waiting", n=n))
+        self.drafts_btn.set_label(_("drafts_waiting", n=n))
+        self.drafts_btn.get_child().set_xalign(0)
         self.drafts_btn.set_visible(n > 0)
+        self.more_label.set_label(f"⋯ {n}" if n else "⋯")  # (they wait: said on the button)
+
+    def _insert(self, name, glyph, words, button, checkable=False):
+        """A button of the bar by the text: the theme's picture (or its glyph), its
+        words in the tooltip."""
+        from . import icons
+        b = button
+        b.add_css_class("flat")
+        if isinstance(b, Gtk.MenuButton):
+            b.set_always_show_arrow(False)  # the picture alone
+        tip(b, words)
+        if not icons.dress(b, name, self.win.theme, glyph=glyph) \
+                and isinstance(b, Gtk.MenuButton):
+            b.set_child(Gtk.Label(label=glyph))  # (its label would bring an arrow along)
+        return b
+
+    def _build_inserts(self):
+        """What is put into the post, for the bar by the text: a file, an emoji, a poll,
+        a warning — pictures of one size, the words in their tooltips."""
+        self.attach_btn = self._insert("attach", "📎\ufe0e", _("attach"), Gtk.Button())
+        self.attach_btn.connect("clicked", lambda _b: self.attach())
+        # ☺ the standard emoji and the server's, in a popover (gtk/emoji.py)
+        from .emoji import EmojiPicker
+        self.emoji_btn = self._insert("emoji", "☺", _("emoji_pick_tip"), Gtk.MenuButton())
+        self.emoji_pop = EmojiPicker(self.win, self._emoji_picked)
+        self.emoji_btn.set_popover(self.emoji_pop)
+        self.poll_btn = self._insert("poll", "📊\ufe0e", _("poll_add") + ": "
+                                     + _("poll_add_tip"), Gtk.ToggleButton())
+        self.poll_btn.connect("toggled", lambda b: self._toggle_poll(b.get_active()))
+        self.poll_btn.set_visible(not self.edit)
+        self.cw_btn = self._insert("warning", "⚠", _("cw_add") + ": " + _("cw_add_tip"),
+                                   Gtk.ToggleButton())
+        self.cw_btn.connect("toggled", lambda b: self._toggle_cw(b.get_active()))
+
+    def _tick(self, _w, _clock):
+        """Once a frame: did what decides the columns change (the height of the text's
+        row, the strip, the poll, the warning field showing or hiding)?"""
+        key = (self.sides.get_height(), self.media_box.get_visible(),
+               self.poll_box.get_visible(), self.cw.get_visible(),
+               self.poll_btn.get_visible())
+        if key != self._tick_key:
+            self._tick_key = key
+            self._balance()
+        return GLib.SOURCE_CONTINUE
+
+    def _balance(self):
+        """One column while it fits the height the text has; when it doesn't (a low
+        window, an attachment's strip, a poll), what is put in goes to a column on the
+        other side of the text, and back when there is room again."""
+        if self.side_bar is None:
+            return
+        from . import markup
+        room = self.sides.get_height()
+        if room <= 0:
+            return
+        split = markup.needs(self.tool_bar) > room
+        if split == self._split:
+            return
+        self._split = split
+        bar, side = self.tool_bar, self.side_bar
+        for b in [bar.line] + bar.inserts:
+            if b.get_parent() is not None:
+                b.get_parent().remove(b)
+        if split:
+            for b in bar.inserts:
+                side.append(b)
+        else:
+            for b in [bar.line] + bar.inserts:
+                bar.append(b)
+        bar.line.set_visible(not split and bool(bar.buttons))
+        side.holder.set_visible(split)
 
     def _emoji_picked(self, text):
         """A click in the picker: the character, or ":code: ", at the cursor."""
@@ -789,7 +879,7 @@ class ComposeWindow(Gtk.Box):
             aim.connect("clicked", lambda _b: self._focus_remote(item, local))
             row.append(aim)
         self.remote.append(item)
-        self.media_box.append(row)
+        self.media_rows.append(row)
 
     def _focus_remote(self, item, local):
         from .focus import FocusDialog
@@ -936,7 +1026,7 @@ class ComposeWindow(Gtk.Box):
         rm.connect("clicked", lambda _b: self._remove_media(item, row))
         row.append(rm)
         self.media.append(item)
-        self.media_box.append(row)
+        self.media_rows.append(row)
         self._media_or_poll()
         self._changed()
 
@@ -988,7 +1078,7 @@ class ComposeWindow(Gtk.Box):
         self.media.remove(item)
         self._media_names.pop(id(item), None)
         self.covers.pop(item[0], None)
-        self.media_box.remove(row)
+        self.media_rows.remove(row)
         self._media_or_poll()
         self._changed()
 
@@ -1022,6 +1112,7 @@ class ComposeWindow(Gtk.Box):
         self.poll_btn.set_sensitive(not has_media and not self.edit)
         self.attach_btn.set_sensitive(not self.poll_btn.get_active() and not self.edit)
         self.sensitive_btn.set_visible(has_media)
+        self.media_box.set_visible(bool(self.media or self.remote))  # the strip
 
     def _changed(self):
         self._placeholder()

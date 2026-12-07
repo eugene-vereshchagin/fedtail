@@ -55,33 +55,41 @@
     <div id="reply-line" hidden></div>
     <button id="quote-sel" type="button" class="tool" hidden></button>
     <input id="cw" type="text" hidden>
-    <div id="text-wrap" class="fmt-top">
-      <div id="format-bar" hidden></div>
+    <div id="text-wrap" class="fmt-left">
+      <div id="format-bar"><i id="bar-line"></i>
+        <button id="attach" type="button" class="tool ins">📎</button>
+        <button id="emoji-pick" type="button" class="tool ins"></button>
+        <button id="poll-toggle" type="button" class="tool ins">📊</button>
+        <button id="cw-toggle" type="button" class="tool ins"></button>
+      </div>
       <textarea id="text" rows="6"></textarea>
+      <div id="bar2" hidden></div>
     </div>
+    <input id="files" type="file" multiple hidden>
     <div id="compose-hint" class="muted" hidden></div>
-    <div id="attached" hidden></div>
+    <div id="strip" hidden>
+      <div id="attached" hidden></div>
+      <div id="strip-side">
+        <select id="pics"></select>
+        <button id="sensitive" type="button" class="tool" hidden>⚠🖼</button>
+      </div>
+    </div>
     <div id="pollbox" hidden></div>
     <div id="schedbox" hidden><label><span id="sched-label"></span>
       <input id="sched-at" type="datetime-local"></label></div>
     <div class="dlg-foot">
-      <button id="cw-toggle" type="button" class="tool"></button>
-      <button id="emoji-pick" type="button" class="tool"></button>
-      <button id="draft-shelve" type="button" class="tool" hidden></button>
-      <button id="drafts-open" type="button" class="tool" hidden></button>
-      <button id="attach" type="button" class="tool">📎</button>
-      <input id="files" type="file" multiple hidden>
-      <button id="poll-toggle" type="button" class="tool">📊</button>
-      <button id="sensitive" type="button" class="tool" hidden>⚠🖼</button>
-      <button id="sched-toggle" type="button" class="tool">🕒</button>
-      <select id="from" hidden></select>
-      <select id="vis"></select>
-      <select id="lang"></select>
-      <select id="pics"></select>
+      <div class="foot-l">
+        <select id="from" hidden></select>
+        <select id="vis"></select>
+        <select id="lang"></select>
+        <button id="sched-toggle" type="button" class="tool">🕒</button>
+      </div>
       <span id="chars"></span>
-      <button id="discard" type="button" class="tool"></button>
-      <button id="preview" type="button" class="tool"></button>
-      <button id="send" type="submit" class="primary"></button>
+      <div class="foot-r">
+        <button id="compose-more" type="button" class="tool" aria-haspopup="menu">⋯</button>
+        <button id="preview" type="button" class="tool"></button>
+        <button id="send" type="submit" class="primary"></button>
+      </div>
     </div>
   </form>
 </dialog>

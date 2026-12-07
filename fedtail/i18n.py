@@ -1525,6 +1525,7 @@ _STRINGS = {
         "pics_full": "целиком, без потерь", "pics_light": "зашакалить",
         "pics_small": "маленькие (480)", "pics_original": "оригинал, с EXIF",
         "pics_own": "Своё…",
+        "compose_more_tip": "Ещё: новый черновик, черновики, выкинуть, закрыть",
         "img_edit": "Править картинку…", "img_edit_title": "Картинка",
         "img_edit_tip": "Обрезать, повернуть, светлее или контрастнее, пометить "
                         "прямоугольником, овалом, линией, стрелкой, карандашом, словами",
@@ -3513,6 +3514,7 @@ _STRINGS = {
         "pics_full": "whole, without loss", "pics_light": "crushed",
         "pics_small": "small (480)", "pics_original": "original, with EXIF",
         "pics_own": "One's own…",
+        "compose_more_tip": "More: a new draft, the drafts, discard, close",
         "img_edit": "Edit the picture…", "img_edit_title": "The picture",
         "img_edit_tip": "Crop, turn, lighter or more contrast, mark it with a rectangle, "
                         "an oval, a line, an arrow, a pencil, words",

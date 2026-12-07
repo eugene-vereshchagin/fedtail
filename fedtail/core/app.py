@@ -2576,6 +2576,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             else:
                 self.api.reject_follow(acc_id)
             self.follow_requests = [a for a in self.follow_requests if a["id"] != acc_id]
+            if self._known_requests is not None:  # the next round finds nothing changed:
+                self._known_requests.discard(acc_id)  # no second round of the same events
             self.emit("requests_updated", self.follow_requests)
         return self.submit(job)
 

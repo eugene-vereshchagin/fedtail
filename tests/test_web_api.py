@@ -143,6 +143,35 @@ class WebApiTest(TmpDir):
         code, _h, _r = self.req("/api/format", {"name": "blink", "text": "x"})
         self.assertNotEqual(code, 200)
 
+    def test_the_editor_layout(self):
+        """The bar by the text holds what goes INTO the post (the marks, a line, the inserts),
+        the strip under it what belongs to attachments, the ⋯ by Send what isn't the post's
+        way out; the words they need reach the page."""
+        from fedtail.frontends.web import server as web
+        html = web.static_text("index.html")
+        bar = html[html.index('id="format-bar"'):html.index('id="text"')]
+        for ins in ("attach", "emoji-pick", "poll-toggle", "cw-toggle"):
+            self.assertIn(f'id="{ins}"', bar)
+        for out in ("sched-toggle", "discard", "draft-shelve", "drafts-open", "pics", "sensitive"):
+            self.assertNotIn(f'id="{out}"', bar)
+        strip = html[html.index('id="strip"'):html.index('id="pollbox"')]
+        for mine in ("attached", "pics", "sensitive"):
+            self.assertIn(f'id="{mine}"', strip)
+        foot = html[html.index('class="dlg-foot"'):html.index('id="emoji-dlg"')]
+        for mine in ("vis", "lang", "sched-toggle", "compose-more", "preview", "send"):
+            self.assertIn(f'id="{mine}"', foot)
+        # no buttons of their own for what the ⋯ menu holds now: the items carry the ids
+        for gone in ("discard", "draft-shelve", "drafts-open"):
+            self.assertNotIn(f'id="{gone}"', html)
+        js = web.static_text("app.js")
+        for item in ("draft-shelve", "drafts-open", "discard", "compose-close-item"):
+            self.assertIn(f'"{item}"', js)
+        self.assertIn("function balanceBar", js)
+        self.assertIn("ResizeObserver", js)
+        me = json.loads(self.req("/api/me")[2])
+        for key in ("compose_more_tip", "close", "draft_shelve", "drafts_waiting_tip"):
+            self.assertIn(key, me["words"])
+
     def test_link_posts_place(self):
         st = self.w.add(status("401", BOB, text="look", vis="public"), home=True)
         st["card"] = {"url": "https://news.example/a", "title": "A"}

@@ -46,6 +46,10 @@ def every_action(menu):
         if a.menu() is not None:
             yield from every_action(a.menu())
 
+# tests whose Activity lane takes the follow requests itself: no lane of theirs
+NO_REQUESTS_LANE = {"test_an_answered_follow_request_redraws_the_lane_once"}
+
+
 class QtSmokeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -79,7 +83,9 @@ class QtSmokeTest(unittest.TestCase):
         cfg, _ = config.validate({"feed": {"first_run_mark_read": False},
                                   "ui": {"start_lane": "last", "arts_mode": False},
                                   # the lanes these tests were written against (0.20)
-                                  "lanes": {"enabled": list(fakes.CLASSIC_LANES)}})
+                                  "lanes": {"enabled": [n for n in fakes.CLASSIC_LANES
+                                                if n != "requests" or
+                                                self._testMethodName not in NO_REQUESTS_LANE]}})
         p = paths.resolve("t", config=str(tmp / "c.toml"), data=str(tmp / "d"))
         auth.save(p.auth_file, {"server": "https://example.test", "token": "tok"})
         self.core = Core(cfg, p, api_class=FakeApi)
@@ -367,14 +373,15 @@ class QtSmokeTest(unittest.TestCase):
         dlg.resize(460, 640)
         dlg.show()
         self.pump(0.2)
-        row = dlg.vis.parentWidget()
-        shown = [w for w in row.findChildren(QAbstractButton) + row.findChildren(QComboBox)
-                 if w.isVisibleTo(dlg) and w.parentWidget() is row]
+        # the bar: how it goes (left half) and send (right half), wrapped as one
+        bar = dlg.vis.parentWidget().parentWidget()
+        shown = [w for w in bar.findChildren(QAbstractButton) + bar.findChildren(QComboBox)
+                 if w.isVisibleTo(dlg)]
         self.assertGreater(len(shown), 3)
         for w in shown:
             self.assertGreaterEqual(w.width(), w.sizeHint().width(), w.text()
                                     if hasattr(w, "text") else w.currentText())
-        tops = {w.geometry().top() for w in shown}
+        tops = {w.mapTo(dlg, w.rect().topLeft()).y() for w in shown}
         self.assertGreater(len(tops), 1)  # more than one row
         dlg.reject()
 
@@ -491,7 +498,7 @@ class QtSmokeTest(unittest.TestCase):
         self.pump(0.1)
         self.assertNotIn("⏰", dlg.later_btn.text())
         self.assertEqual(dlg.later_btn.sizeHint().height(),
-                         dlg.discard_btn.sizeHint().height())
+                         dlg.more_btn.sizeHint().height())
         # with the theme's own pictures (CI draws fedtail's, here may have none): the same
         dlg.reject()
         # a small font (CI's line is 14 px) and a 16 px clock: still the row's height
@@ -508,10 +515,111 @@ class QtSmokeTest(unittest.TestCase):
             dlg.later_btn.setIcon(QIcon(pm))
             self.assertLess(dlg.later_btn.fontMetrics().height(), 16)
             self.assertEqual(dlg.later_btn.sizeHint().height(),
-                             dlg.discard_btn.sizeHint().height())
+                             dlg.more_btn.sizeHint().height())
         finally:
             QApplication.setFont(was)
         dlg.reject()
+
+    def test_the_editor_is_laid_out_by_one_idea(self):
+        """The bar by the text is what goes INTO the post (marks, then a line, then a
+        file, an emoji, a poll, a warning); the strip under it is the attachments' and
+        theirs alone; the bottom row is how the post GOES, the rare things in "⋯". A
+        column that doesn't fit the text's height gives the insert group a column of its
+        own on the other side."""
+        from PIL import Image
+        from PySide6.QtCore import QPoint, QRect
+        from PySide6.QtWidgets import QFrame, QToolButton
+
+        from fedtail.frontends.qt.compose import Compose
+        self.core.cfg["account"]["markdown"] = "on"
+        self.core.cfg["post"]["format_bar"] = "top"
+        pic = Path(self._tmp.name) / "p.png"
+        Image.new("RGB", (64, 48), "red").save(pic)
+        dlg = Compose(self.win)
+        dlg.show()
+        self.pump(0.1)
+        bar = dlg.tool_bar
+        inserts = (dlg.attach_btn, dlg.emoji_btn, dlg.poll_btn, dlg.cw_btn)
+        for b in inserts:
+            self.assertIs(b.parentWidget(), bar)
+            self.assertGreater(b.x(), dlg.format_bar.buttons["list"].x())
+            self.assertEqual(b.y(), dlg.format_bar.buttons["list"].y())  # one row
+        self.assertIs(bar, dlg.format_bar)
+        self.assertTrue(dlg.poll_btn.isCheckable() and dlg.cw_btn.isCheckable())
+        self.assertTrue(bar.findChild(QFrame, "barLine"))
+        # the attachments' strip: only with something attached
+        self.assertTrue(dlg.media_box.isHidden())
+        dlg.add_paths([str(pic)])
+        self.pump(0.1)
+        self.assertFalse(dlg.media_box.isHidden())
+        for b in (dlg.pics_btn, dlg.sensitive_btn, dlg.detach_btn):
+            self.assertTrue(dlg.media_box.isAncestorOf(b))
+        # how it goes: the left half, the right half, the rare things behind "⋯"
+        self.assertIs(dlg.vis.parentWidget(), dlg.lang.parentWidget())
+        self.assertIs(dlg.vis.parentWidget(), dlg.later_btn.parentWidget())
+        self.assertIs(dlg.more_btn.parentWidget(), dlg.send_btn.parentWidget())
+        self.assertIsNot(dlg.vis.parentWidget(), dlg.send_btn.parentWidget())
+        acts = [a for a in dlg.more_menu.actions() if not a.isSeparator()]
+        self.assertEqual(acts, [dlg.shelve_btn, dlg.drafts_btn, dlg.discard_btn,
+                                dlg.close_act])
+        dlg.sent = True
+        dlg.reject()
+        # no marks: the insert buttons still stand in a row of their own
+        self.core.cfg["post"]["format_bar"] = "off"
+        dlg = Compose(self.win)
+        dlg.show()
+        self.pump(0.1)
+        self.assertIsNone(dlg.format_bar)
+        inserts = (dlg.attach_btn, dlg.emoji_btn, dlg.poll_btn, dlg.cw_btn)
+        self.assertEqual(len({b.y() for b in inserts}), 1)
+        self.assertIs(dlg.attach_btn.parentWidget(), dlg.tool_bar)
+        dlg.reject()
+
+        # a column at the side, in the inline panel (720 x 500): one column while it fits
+        self.core.cfg["post"]["format_bar"] = "left"
+        self.win.cfg["ui"]["compose"] = "inline"
+        self.addCleanup(self.win.cfg["ui"].__setitem__, "compose", "window")
+        self.win.resize(1100, 700)
+        dlg = Compose(self.win)
+        dlg.show()
+        dlg.resize(720, 640)  # (the font's height decides at 540: room to spare here)
+        self.pump(0.3)
+        inserts = (dlg.attach_btn, dlg.emoji_btn, dlg.poll_btn, dlg.cw_btn)
+
+        def clear():
+            boxes = [w for w in dlg.findChildren(QToolButton)
+                     if w.isVisibleTo(dlg) and w.objectName() == "tool"
+                     and dlg.tool_bar.isAncestorOf(w) or w in inserts]
+            for i, a in enumerate(boxes):
+                for b in boxes[i + 1:]:
+                    ga = QRect(a.mapTo(dlg, QPoint(0, 0)), a.size())
+                    gb = QRect(b.mapTo(dlg, QPoint(0, 0)), b.size())
+                    self.assertFalse(ga.intersects(gb), (a.toolTip(), b.toolTip()))
+            return len(boxes)
+        for b in inserts:
+            self.assertIs(b.parentWidget(), dlg.tool_bar)
+        self.assertLess(dlg.tool_bar.geometry().right(), dlg.text.geometry().left())
+        self.assertTrue(dlg.side_bar.isHidden())
+        self.assertGreaterEqual(clear(), 11)
+        # an attachment's strip takes the height: the insert group moves to the other side
+        dlg.add_paths([str(pic)])
+        self.pump(0.3)
+        for b in inserts:
+            self.assertIs(b.parentWidget(), dlg.side_bar)
+            self.assertGreater(b.mapTo(dlg, QPoint(0, 0)).x(), dlg.text.geometry().right())
+        self.assertLess(dlg.format_bar.geometry().right(), dlg.text.geometry().left())
+        self.assertGreaterEqual(clear(), 11)
+        # taken off: they are back
+        dlg.media.item(0).setSelected(True)
+        dlg.detach()
+        dlg.resize(720, 640)
+        self.pump(0.3)
+        for b in inserts:
+            self.assertIs(b.parentWidget(), dlg.tool_bar)
+        self.assertTrue(dlg.side_bar.isHidden())
+        self.assertGreaterEqual(clear(), 11)
+        dlg.sent = True
+        dlg._leave()
 
     def test_send_pressed_twice_sends_once(self):
         """Ctrl+Enter again while the first is still on its way: the button was dead
@@ -641,7 +749,7 @@ class QtSmokeTest(unittest.TestCase):
         dlg.show()
         self.assertIsNotNone(dlg.format_bar)
         self.pump(0.1)
-        # a column at the left of the text (the default)
+        # a column at the left of the text
         self.assertLess(dlg.format_bar.geometry().right(), dlg.text.geometry().left())
         self.assertGreater(dlg.format_bar.buttons["list"].y(),
                            dlg.format_bar.buttons["bold"].y())
@@ -3401,6 +3509,64 @@ class QtSmokeTest(unittest.TestCase):
         yes = next(b for b in row.findChildren(QPushButton) if b.text() == _("ok_interaction"))
         yes.click()
         self.pump(until=lambda: not self.core.follow_requests)
+
+    def test_an_answered_follow_request_redraws_the_lane_once(self):
+        """The author's 07.12 log: one accepted request made Activity draw itself seven
+        times in 1.7 s (requests_updated, activity_updated, lanes_updated, the stream's
+        notification, the next round's repeat) and the rows jumped. A burst draws it at
+        most twice (the first at once, one for the rest), the card the reader looks at
+        stays where it was."""
+        from fedtail.frontends.qt.feed import LaneWidget
+        from fedtail.i18n import _
+        self.win.start()
+        self.pump(until=lambda: self.core.me is not None)
+        for i in range(30):
+            n = self.world.act(f"f{i:02d}", "favourite", NEWS,
+                               status(f"3{i:02d}", ME, minute=i % 50, vis="public"))
+            n["created_at"] = f"2026-12-01T10:{i:02d}:00.000Z"
+        self.world.requests.append(BOB)
+        self.core.poll_once()
+        for i in range(25):  # newer ones below it, so the request is in the middle
+            self.world.act(f"g{i:02d}", "favourite", NEWS,
+                           status(f"4{i:02d}", ME, minute=i, vis="public"), minute=i)
+        self.core.poll_once()
+        self.pump(0.2)
+        self.win.select_lane("activity")
+        w = self.win.lane_widgets["activity"]
+        self.pump(until=lambda: len(w.view.keys()) > 3)
+        self.pump(0.5)
+
+        keys = list(w.view.order)
+        req = "event:follow_request:B"
+        self.assertIn(req, keys)
+        # the reader looks at the request, not at the lane's start
+        w.view.scroll_to(req, "top")
+        w.view.verticalScrollBar().setValue(w.view.verticalScrollBar().value() - 40)
+        self.pump(0.5)
+        draws = []
+        orig = LaneWidget._refresh
+        LaneWidget._refresh = lambda s: (draws.append(s.name), orig(s))[1]
+        try:
+            below = "event:g00"  # the row after the request: where the screen shows it
+            held = w.view._ys[below] - w.view.verticalScrollBar().value()
+            row = w.view.rows[req]
+            from PySide6.QtWidgets import QPushButton
+            yes = next(b for b in row.findChildren(QPushButton)
+                       if b.text() == _("ok_interaction"))
+            yes.click()
+            self.world.act("g99", "follow", BOB, minute=58)  # BOB follows now
+            self.core.poll_once()
+            self.pump(until=lambda: not self.core.follow_requests)
+            self.pump(1.0)
+            self.core.poll_once()
+            self.pump(1.0)
+            held_after = w.view._ys[below] - w.view.verticalScrollBar().value()
+        finally:
+            LaneWidget._refresh = orig
+        self.assertLessEqual(len([d for d in draws if d == "activity"]), 2, draws)
+        self.assertNotIn(req, w.view.keys())
+        # the request's row goes: the row after it stays where the reader sees it
+        self.assertLessEqual(abs(held_after - held), 4, (held, held_after))
 
     def test_settings_open_again_after_closing(self):
         """27.10: the settings window closed (and deleted with it), opened again — a

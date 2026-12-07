@@ -295,6 +295,7 @@ QRadioButton::indicator:checked {{ background: qradialgradient(cx: 0.5, cy: 0.5,
 QMainWindow, QWidget#central {{ background: {self._bg('window')}; }}
 QWidget {{ color: {k('text')}; }}
 QToolTip {{ color: {k('text')}; background: {k('card')}; border: 1px solid {k('card_border')}; }}
+QFrame#barLine {{ background: {k('card_border')}; border: 0; }}
 QFrame#hintPopup {{ background: {k('card')}; border: 1px solid {k('accent')}; border-radius: 4px; }}
 QLabel#hintText {{ color: {k('text')}; background: transparent; }}
 

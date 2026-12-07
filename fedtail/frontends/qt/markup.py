@@ -94,9 +94,57 @@ def bar(edit, cfg, markdown, shortcuts=True):
     return w
 
 
-def put(lay, edit, bar_widget, stretch=1):
+def tools(bar_widget, cfg, buttons):
+    """The editor's bar by its text — what goes INTO the post: the marks (bar(), when
+    there are any here) and, after a line, `buttons` — what is put in (a file, an emoji,
+    a poll, a warning). With no marks the bar is made for the buttons alone, where
+    post.format_bar says (a row above the text when it says "off")."""
+    from PySide6.QtWidgets import QFrame
+    w = bar_widget
+    if w is None:
+        mode = ((cfg or {}).get("post") or {}).get("format_bar", "left")
+        w = QWidget()
+        w.setObjectName("formatBar")
+        w.place = mode if mode in markup.PLACES else "top"
+        row = (QVBoxLayout if w.place in markup.VERTICAL else QHBoxLayout)(w)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(2)
+        row.addStretch(1)
+        w.buttons = {}
+    lay = w.layout()
+    at = lay.count() - 1  # before the stretch
+    if w.buttons:
+        line = QFrame()
+        line.setObjectName("barLine")
+        # a hairline of the theme's border colour (theme.py), a little apart
+        line.setFrameShape(QFrame.Shape.NoFrame)
+        if w.place in markup.VERTICAL:
+            line.setFixedHeight(1)
+        else:
+            line.setFixedWidth(1)
+        lay.insertWidget(at, line)
+        at += 1
+    for b in buttons:
+        b.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # the cursor stays in the text
+        lay.insertWidget(at, b)
+        at += 1
+    # all of one size, squares: B was narrow and </> wide, the column ragged; and none
+    # squeezed flat when the window is low (the text gives way)
+    mine = [x for x in (lay.itemAt(i).widget() for i in range(lay.count()))
+            if isinstance(x, QToolButton)]
+    for x in mine:
+        x.ensurePolished()
+    side = max((x.sizeHint().height() for x in mine), default=0)  # (as tall as they are)
+    for x in mine:
+        x.setStyleSheet("padding: 0;")  # the widest face, </>, fits the square without it
+        x.setFixedSize(side, side)
+    return w
+
+
+def put(lay, edit, bar_widget, stretch=1, other=None):
     """The text and its buttons into `lay` (a vertical layout), where the buttons
-    stand: beside it (left / right) or above / below it."""
+    stand: beside it (left / right) or above / below it. `other`: a second column for
+    the opposite side of a column bar (hidden until it is needed)."""
     if bar_widget is None:
         lay.addWidget(edit, stretch)
         return
@@ -104,8 +152,9 @@ def put(lay, edit, bar_widget, stretch=1):
     if where in markup.VERTICAL:
         side = QHBoxLayout()
         side.setSpacing(4)
-        for x in ((bar_widget, edit) if where == "left" else (edit, bar_widget)):
-            side.addWidget(x, 1 if x is edit else 0)
+        for x in ((bar_widget, edit, other) if where == "left" else (other, edit, bar_widget)):
+            if x is not None:
+                side.addWidget(x, 1 if x is edit else 0)
         lay.addLayout(side, stretch)
     elif where == "bottom":
         lay.addWidget(edit, stretch)

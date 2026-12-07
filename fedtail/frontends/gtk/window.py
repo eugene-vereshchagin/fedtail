@@ -1780,7 +1780,7 @@ class MainWindow(Gtk.ApplicationWindow):
                 if changed is None or lname in changed:
                     # only the lane on screen catches up now; the others when shown
                     if lv.get_mapped():
-                        lv.refresh()
+                        lv.refresh_soon()
                     else:
                         lv.dirty = True
             for page in self.extra_tabs.values():  # split: the talks take theirs in
@@ -1821,7 +1821,7 @@ class MainWindow(Gtk.ApplicationWindow):
                 if name == "activity_seen":
                     lv.apply_seen(payload or self.view.activity_seen_mark())
                 elif lv.get_mapped():
-                    lv.refresh()
+                    lv.refresh_soon()
                 else:
                     lv.dirty = True
             self.update_badges()

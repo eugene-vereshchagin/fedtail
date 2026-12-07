@@ -2299,8 +2299,11 @@ preview = true
 
 # The formatting buttons by the text (B, I, S, code, link, quote, list): they put the
 # Markdown marks around the selection, pressed again — take them off; Ctrl+B, Ctrl+I,
-# Ctrl+K. Where they stand: "left", "right" (a column beside the text), "top", "bottom"
-# (a row), or "off" — none. Shown only when the server understands Markdown
+# Ctrl+K. Where they stand: "left", "right" (a column beside the text; when the column
+# doesn't fit the text's height, what is put into the post — a file, an emoji, a poll, a
+# warning — moves to a column on the other side of the text), "top", "bottom" (a row over
+# or under the text), or "off" — no formatting buttons (the ones that put things in stay,
+# as a row over the text). Shown only when the server understands Markdown
 # (post.markdown): elsewhere the marks would come out as they are.
 format_bar = "left"
 

@@ -549,23 +549,36 @@ body.tiles-up #lanes { display: none; }
 .empty img.possum { display: block; width: 96px; height: 96px; margin: 24px auto 8px; }
 
 /* the formatting buttons over the text (post.format_bar) */
-#text-wrap { display: flex; gap: 4px; flex-direction: column; }
+#text-wrap { display: flex; gap: 6px; flex-direction: column; }
 #text-wrap > textarea { flex: 1; min-width: 0; }
 #text-wrap.fmt-bottom { flex-direction: column-reverse; }
-#text-wrap.fmt-left { flex-direction: row; }
-#text-wrap.fmt-right { flex-direction: row-reverse; }
-#format-bar { display: flex; gap: 2px; flex-wrap: wrap; margin: 4px 0 2px; }
-#text-wrap.fmt-left > #format-bar, #text-wrap.fmt-right > #format-bar {
-  flex-direction: column; flex-wrap: nowrap; margin: 0; }
-#format-bar[hidden] { display: none; }
+#text-wrap.fmt-left { flex-direction: row; align-items: flex-start; }
+#text-wrap.fmt-right { flex-direction: row-reverse; align-items: flex-start; }
+/* a column beside the text: the text is as tall as the column wants, as far as the window lets */
+#text-wrap.fmt-left > textarea, #text-wrap.fmt-right > textarea {
+  height: clamp(140px, 48vh, 380px); flex: 1; }
+/* the bar by the text: what goes INTO the post — marks, a line, then what is put in */
+#format-bar, #bar2 { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin: 0; }
+#text-wrap.fmt-left > #format-bar, #text-wrap.fmt-right > #format-bar, #bar2 {
+  flex-direction: column; flex-wrap: nowrap; }
+#format-bar[hidden], #bar2[hidden], #bar-line[hidden] { display: none; }
+#bar-line { display: block; align-self: stretch; background: var(--line); width: 1px;
+            margin: 0 4px; min-height: 1px; }
+#text-wrap.fmt-left > #format-bar #bar-line, #text-wrap.fmt-right > #format-bar #bar-line {
+  width: auto; height: 1px; margin: 3px 0; }
+#format-bar button.tool, #bar2 button.tool { width: 30px; height: 30px; padding: 0; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line);
+  border-radius: 6px; font-size: 14px; line-height: 1; }
 /* a phone's width: a column of buttons beside the text took a third of it — a row above
-   it then (markup.place does the same for the phone app) */
+   it then (markup.place does the same for the phone app), the inserts in that row */
 @media (max-width: 600px) {
-  #text-wrap.fmt-left, #text-wrap.fmt-right { flex-direction: column; }
+  #text-wrap.fmt-left, #text-wrap.fmt-right { flex-direction: column; align-items: stretch; }
+  #text-wrap.fmt-left > textarea, #text-wrap.fmt-right > textarea { height: auto; }
   #text-wrap.fmt-left > #format-bar, #text-wrap.fmt-right > #format-bar {
-    flex-direction: row; flex-wrap: wrap; margin: 4px 0 2px; }
+    flex-direction: row; flex-wrap: wrap; }
+  #text-wrap.fmt-left > #format-bar #bar-line, #text-wrap.fmt-right > #format-bar #bar-line {
+    width: 1px; height: auto; margin: 0 4px; }
 }
-#format-bar .fmt { min-width: 2em; padding: 2px 6px; }
 #format-bar .fmt-bold { font-weight: bold; }
 #format-bar .fmt-italic { font-style: italic; }
 #format-bar .fmt-strike { text-decoration: line-through; }
@@ -621,3 +634,25 @@ dialog#imgedit-dlg::backdrop { background: rgba(0, 0, 0, .4); }
 .imgedit-stage { position: relative; display: inline-block; line-height: 0; max-width: 100%; }
 .imgedit-stage img { max-width: min(780px, 88vw); max-height: 58vh; display: block; }
 .imgedit-stage canvas { position: absolute; left: 0; top: 0; cursor: crosshair; touch-action: none; }
+
+/* under the text: the pictures with what belongs to pictures only; then how the post goes */
+#strip { display: flex; gap: 8px; align-items: flex-start; }
+#strip[hidden] { display: none; }
+#strip > #attached { flex: 1; min-width: 0; margin-top: 0; }
+#strip-side { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
+#strip-side select[hidden], #strip-side button[hidden] { display: none; }
+.dlg-foot .foot-l, .dlg-foot .foot-r { display: flex; gap: 8px; align-items: center;
+                                        flex-wrap: wrap; }
+.dlg-foot .foot-r { margin-left: auto; }
+#compose-more { border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
+@media (max-width: 600px) { #strip { flex-wrap: wrap; } }
+#strip #attached .att { flex-wrap: wrap; }
+#strip #attached .att input { flex: 1 1 8em; min-width: 0; }
+#strip-side { max-width: 14em; }
+#strip-side select { min-width: 0; width: 100%; }
+@media (min-width: 601px) {
+  .dlg-foot { flex-wrap: nowrap; }
+  .dlg-foot .foot-l { flex-wrap: nowrap; min-width: 0; }
+  .dlg-foot .foot-r { flex-wrap: nowrap; flex: none; }
+  .dlg-foot #vis { min-width: 0; max-width: 10.5em; }
+}

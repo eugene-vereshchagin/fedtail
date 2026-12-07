@@ -31,7 +31,7 @@ from ...model import real as real_entry
 from ...model.text import snippet, snippet_html
 from ..common import activity, timed
 from ..common import profile as profile_rules
-from ..common.lane import MEDIA_KINDS, LaneModel, jumps_to_new
+from ..common.lane import MEDIA_KINDS, LaneModel, jumps_to_new, redraw_wait
 from ..common.lane import MediaFilter as MediaChoice
 from ..richtext import plain_tip
 from .card import CardSpec, make_spec
@@ -459,8 +459,26 @@ class LaneWidget(QWidget):
         if not self.isVisible() and not force and (self.positioned or self.unloaded):
             self.dirty = True
             return
+        if not force:
+            # a burst of events draws once now and once after (common/lane.redraw_wait)
+            timer = self._redraw_timer()
+            wait = redraw_wait(getattr(self, "_drawn_at", 0.0), time.monotonic())
+            if timer.isActive():
+                return  # the one after is coming, it covers this too
+            if wait > 0:
+                timer.start(max(int(wait * 1000) + 5, 10))
+                return
+        self._redraw_timer().stop()
         with diag.busy(f"lane {self.name}: draw"):
             self._refresh()
+
+    def _redraw_timer(self):
+        t = getattr(self, "_redraw", None)
+        if t is None:
+            t = self._redraw = QTimer(self)
+            t.setSingleShot(True)
+            t.timeout.connect(self.refresh)
+        return t
 
     def _refresh(self):
         self.dirty = False
@@ -505,6 +523,7 @@ class LaneWidget(QWidget):
         if waiting or getattr(self, "_waiting", False):
             self._waiting = waiting
             self.show_plate(waiting)
+        self._drawn_at = time.monotonic()
         log.debug("lane %s drawn: %d rows, %d unread, %.0f ms", self.name, len(specs),
                   built.unread, (time.monotonic() - t0) * 1000)
 

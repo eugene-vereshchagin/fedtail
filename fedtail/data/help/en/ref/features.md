@@ -558,6 +558,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Visibility: private by default, a reply never wider than the post | has | 0.1.0 | `post.default_visibility`, `post.reply_never_wider` | `visibility`, `/api/v1/preferences` | only in fedtail (never wider) |
 | Markdown | has | 0.1.0 | `post.markdown`, `post.plain_posts` | `content_type` | GoToSocial and Akkoma clients |
 | Preview before sending | has | 0.14.0 | `post.preview` | own | Fedilab |
+| The editor by one idea: what is in the post by the text, how it goes at the bottom | has | next | `post.format_bar` | own | — |
 | Formatting buttons | has | 0.22.0 | `post.format_bar` | own (Markdown) | Fedilab, Phanpy |
 | Content warning (CW) | has | 0.2.0 | `post.cw_field`, `post.reply_warning` | `spoiler_text` | everyone |
 | Pictures: drag, paste, description, focus | has | 0.2.0 | `post.alt_reminder`, `post.focus_point` | `/api/v2/media`, `focus` | everyone (focus — Mastodon web, Ivory) |
@@ -600,7 +601,9 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 
 **Preview before sending.** The “👁 Preview” button in the panel: the Markdown already rendered (if the server understands it), the CW, visibility, language, each part of a chain, how many pictures; “Send” or “Edit” from there.
 
-**Formatting buttons.** Buttons by the text (in the editor and in the split layout’s input line): bold, italic, strikethrough, code (several lines — a block), a link, a quote, a list. They put the Markdown marks around the selection, pressed again — take them off; Ctrl+B, Ctrl+I, Ctrl+K. Where they stand: left (the default) or right — a column, top or bottom — a row, or none; only when the server understands Markdown.
+**The editor by one idea: what is in the post by the text, how it goes at the bottom.** The editor of the Qt and GTK windows and of the page is laid out alike. The bar by the text is what goes into the post: the formatting marks and, after a line, what is put in (a file, an emoji, a poll, a warning) — equal squares with tooltips. The attachments strip comes when something is attached and holds what is theirs alone: "Pictures: …", "Sensitive", the description, the focus, the editing, "Remove". The bottom row is how the post goes: from whom, who sees it, its language, "Later"; at the right "⋯" (a new draft, the drafts, discard, close), the preview and "Send". The split layout and the terminal are as they were.
+
+**Formatting buttons.** Buttons by the text (in the editor and in the split layout’s input line): bold, italic, strikethrough, code (several lines — a block), a link, a quote, a list. They put the Markdown marks around the selection, pressed again — take them off; Ctrl+B, Ctrl+I, Ctrl+K. Where they stand: left (the default) or right — a column, top or bottom — a row, or none; only when the server understands Markdown. In the windows' and the page's editor the same bar holds, after a line, what is put into the post: a file, an emoji, a poll, a warning; when the column doesn't fit the text's height, they move to a column on the other side.
 
 **Content warning (CW).** The CW field is open at once or hidden behind the “⚠ Warning” button. In a reply, the original post's CW is filled in by itself, as Mastodon does — or not (`post.reply_warning = "none"`, since 0.22.0).
 
@@ -1096,6 +1099,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 
 | What | Android | Why |
 |---|---|---|
+| The editor by one idea: what is in the post by the text, how it goes at the bottom | · | the phone has an editor screen of its own |
 | Spell checking in the compose panel | ◐ | the phone's keyboard checks; no checking of fedtail's own |
 
 ### The application

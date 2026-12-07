@@ -281,10 +281,14 @@ class PageTest(unittest.TestCase):
 
     def test_page_has_the_controls(self):
         html = (ROOT / "fedtail/data/web/index.html").read_text(encoding="utf-8")
-        for el in ("preview", "discard", "compose-hint", "preview-dlg", "viewer-save",
-                   "emoji-pick", "emoji-dlg", "draft-shelve", "emoji-settings"):
+        for el in ("preview", "compose-more", "compose-hint", "preview-dlg", "viewer-save",
+                   "emoji-pick", "emoji-dlg", "emoji-settings"):
             self.assertIn(f'id="{el}"', html)
         js = (ROOT / "fedtail/data/web/app.js").read_text(encoding="utf-8")
+        # the rare things are items of the editor's ⋯ menu, built by the page (07.12)
+        more = js.split("function composeMore", 1)[1].split("\nfunction ", 1)[0]
+        for item in ('"draft-shelve"', '"drafts-open"', '"discard"'):
+            self.assertIn(item, more)
         for call in ("/api/preview", "/api/add_language", "/api/compose_check", "/api/fold",
                      "/api/find_deeper", "/api/find_everywhere", "/api/poll_refresh",
                      "/api/save", "ask_alt", "alt_ok", "/api/emoji", "/api/draft_shelve",

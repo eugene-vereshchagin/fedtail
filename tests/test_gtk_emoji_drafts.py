@@ -99,6 +99,7 @@ class GtkEmojiDraftsTest(_GtkBase):
         # 18.11: "Drafts (1)" right here, where they were nowhere to be found
         self.assertTrue(dlg.drafts_btn.get_visible())
         self.assertIn(i18n._("drafts_waiting", n=1), dlg.drafts_btn.get_label())
+        self.assertEqual(dlg.more_label.get_label(), "⋯ 1")  # said on the ⋯ button
         pump(timeout=0.2)
         self.assertFalse(self.view.get_draft("new"))  # nothing empty saved
 

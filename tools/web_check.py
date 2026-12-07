@@ -288,6 +288,7 @@ def with_playwright(base, key, out, core):
             page.screenshot(path=str(out / "desktop-05c-preview.png"))
             page.click("#preview-back")
             page.once("dialog", lambda d: d.accept())  # "Throw this text away?"
+            page.click("#compose-more")  # Discard is in the ⋯ menu now
             page.click("#discard")
             page.wait_for_timeout(300)
             if page.is_visible("#compose"):
@@ -313,11 +314,102 @@ def with_playwright(base, key, out, core):
                 page.screenshot(path=str(out / "desktop-06b-viewer-full.png"))
                 page.keyboard.press("Escape")
                 page.mouse.click(5, 5)
+            if label == "desktop":
+                editor_layout(page, out)
             columns(page, out)
             hold_card(page)
             column_dwell(page)
             page.close()
         browser.close()
+
+
+def editor_layout(page, out):
+    """The editor's layout (as the Qt one): the bar by the text holds what goes INTO the
+    post — with "left" the insert buttons in it; in a low window with an attachment they
+    stand in a second column on the other side, no two buttons over each other; "top" and
+    "off" make one row; the ⋯ by Send has the draft, the drafts, Discard and Close."""
+    ids = ["attach", "emoji-pick", "poll-toggle", "cw-toggle"]
+    where = "ids => ids.map((i) => document.getElementById(i).parentNode.id)"
+    page.set_viewport_size({"width": 1280, "height": 860})
+    page.evaluate("compose(null)")
+    page.wait_for_timeout(500)
+    ed = page.evaluate("state.me.editor")
+    if not ed.get("format_bar"):
+        NOTES.append("editor layout: no formatting buttons here (no Markdown?)")
+    shot = page.locator("#compose")
+    # (a) the default: one column, the inserts in the bar
+    if ed.get("format_bar") and ed.get("format_place") == "left":
+        if page.evaluate(where, ids) != ["format-bar"] * 4:
+            ERRORS.append("editor layout: with 'left' the insert buttons aren't in the bar: "
+                          + str(page.evaluate(where, ids)))
+        shot.screenshot(path=str(out / "editor-1-column.png"))
+        # (b) a low window and an attachment: the inserts go to the other side
+        page.set_viewport_size({"width": 1280, "height": 540})
+        page.evaluate("""() => new Promise((done) => {
+            const c = document.createElement('canvas');
+            c.width = 90; c.height = 60;
+            c.getContext('2d').fillRect(0, 0, 90, 60);
+            c.toBlob((b) => attachFiles([new File([b], 'low.png', { type: 'image/png' })])
+                     .then(done), 'image/png');
+        })""")
+        page.wait_for_timeout(700)
+        if page.evaluate(where, ids) != ["bar2"] * 4:
+            ERRORS.append("editor layout: in a low window the inserts didn't move to the "
+                          "second column: " + str(page.evaluate(where, ids)))
+        else:
+            xs = page.evaluate("""() => ['format-bar', 'text', 'bar2'].map(
+                (i) => document.getElementById(i).getBoundingClientRect().x)""")
+            if not xs[0] < xs[1] < xs[2]:
+                ERRORS.append(f"editor layout: the second column isn't opposite ({xs})")
+        boxes = page.evaluate("""() => [...document.querySelectorAll(
+            '#format-bar button, #bar2 button')].filter((b) => b.offsetParent)
+            .map((b) => { const r = b.getBoundingClientRect();
+                          return [b.id || b.className, r.x, r.y, r.right, r.bottom]; })""")
+        for i, a in enumerate(boxes):
+            for b in boxes[i + 1:]:
+                if a[1] < b[3] - 0.5 and b[1] < a[3] - 0.5 and \
+                        a[2] < b[4] - 0.5 and b[2] < a[4] - 0.5:
+                    ERRORS.append(f"editor layout: bar buttons overlap: {a[0]} / {b[0]}")
+        if not page.is_visible("#strip"):
+            ERRORS.append("editor layout: no strip under the text with an attachment")
+        shot.screenshot(path=str(out / "editor-2-two-columns.png"))
+        page.evaluate("state.media = []; drawAttached()")
+        page.set_viewport_size({"width": 1280, "height": 860})
+        page.wait_for_timeout(400)
+        if page.is_visible("#strip") or page.evaluate(where, ids) != ["format-bar"] * 4:
+            ERRORS.append("editor layout: strip or column didn't go back with the room")
+    # a row: "top" (and "off": no marks, the inserts alone)
+    for place, marks in (("top", ed.get("format_bar") or []), ("top", [])):
+        page.evaluate("([m, p]) => formatBar(m, p)", [marks, place])
+        page.wait_for_timeout(300)
+        if page.evaluate(where, ids) != ["format-bar"] * 4:
+            ERRORS.append(f"editor layout: '{place}' ({len(marks)} marks): "
+                          "inserts not in the bar")
+        ys = page.evaluate("""() => [
+            document.getElementById('format-bar').getBoundingClientRect().bottom,
+            document.getElementById('text').getBoundingClientRect().top]""")
+        if ys[0] > ys[1] + 1:
+            ERRORS.append(f"editor layout: '{place}': the row isn't over the text ({ys})")
+        shot.screenshot(path=str(out / f"editor-3-row{'' if marks else '-off'}.png"))
+    page.evaluate("([m, p]) => formatBar(m, p)",
+                  [ed.get("format_bar") or [], ed.get("format_place")])
+    # (c) the ⋯ menu
+    page.evaluate("state.shelvable = true;"
+                  " showDrafts({drafts_waiting: 2, drafts_label: 'Drafts (2)'})")
+    if page.inner_text("#compose-more").strip() != "⋯ 2":
+        ERRORS.append("editor layout: ⋯ doesn't say how many drafts wait")
+    page.click("#compose-more")
+    page.wait_for_timeout(200)
+    for i in ("draft-shelve", "drafts-open", "discard", "compose-close-item"):
+        if not page.is_visible(f"#pop #{i}"):
+            ERRORS.append(f"editor layout: no #{i} in the ⋯ menu")
+    page.screenshot(path=str(out / "editor-4-more-menu.png"))
+    page.keyboard.press("Escape")
+    page.evaluate("state.shelvable = false; showDrafts({})")
+    if page.is_visible("#pop") or not page.is_visible("#compose"):
+        ERRORS.append("editor layout: Esc on the ⋯ menu closed more than the menu")
+    page.click("#compose-close")
+    page.wait_for_timeout(300)
 
 
 def by_hand(page, out):

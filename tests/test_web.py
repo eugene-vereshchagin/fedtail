@@ -160,6 +160,26 @@ class WebTest(TmpDir):
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read() or b"{}")
 
+    def test_a_burst_of_events_is_one_change_for_the_page(self):
+        """07.12: an answered follow request made the lane draw for each event of the
+        burst. The long poll waits for the lanes to stand still a moment: one answer."""
+        import threading
+        import time
+        webs = self.srv.web
+        since = webs.version
+        got = []
+        t = threading.Thread(target=lambda: got.append(webs.wait(since, timeout=5)))
+        t.start()
+        time.sleep(0.05)
+        for _i in range(5):  # five events 60 ms apart
+            webs.bump()
+            time.sleep(0.06)
+        t.join(3)
+        self.assertEqual(got, [since + 5])  # all five in the one answer
+        t0 = time.monotonic()  # nothing new: answered at its timeout, no extra wait
+        self.assertEqual(webs.wait(webs.version, timeout=0.2), since + 5)
+        self.assertLess(time.monotonic() - t0, 0.6)
+
     def test_one_posts_pictures(self):
         """The editor's "Pictures:" (post.picture_presets): the presets and "One's own…"
         listed, one's own checked by the core, kept in the draft, sent with the post —

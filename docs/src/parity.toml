@@ -211,6 +211,12 @@ keys = ["issue_not_opened"]
 
 [[wording]]
 in = ["tui"]
+why.ru = "«⋯» редактора окон и страницы (новый черновик, черновики, выкинуть, закрыть) в терминале — его меню Ctrl+O, со своими словами; подсказки к кнопке «⋯» там нет."
+why.en = "The \"⋯\" of the windows' and the page's editor (a new draft, the drafts, discard, close) is the terminal's Ctrl+O menu, with its own words; there is no tooltip of a \"⋯\" button there."
+keys = ["compose_more_tip"]
+
+[[wording]]
+in = ["tui"]
 why.ru = "Терминал не играет гифки в ленте: он пишет строку «гифка», а `v` показывает её кадр. Подсказки «клик — проиграть» ему не к чему."
 why.en = "The terminal plays no gifs in a lane: it writes a \"gif\" line, and `v` shows its still. A \"click to play\" tip has nothing to go on there."
 keys = ["gif_click_play"]

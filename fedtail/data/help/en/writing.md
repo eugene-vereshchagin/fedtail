@@ -10,8 +10,13 @@ it stays there (a double click on the title: the middle again); a window of its 
 `post.compose = "window"`. The draft is saved as you type: close the panel and nothing
 is lost. `Ctrl+Enter` — send.
 
-Several new posts at once: "New draft" in the panel sets the text in it aside and gives a clean
-one. Everything set aside, and the drafts of replies and quotes, is in ≡ → Drafts; "Open" there
+The panel is laid out so: by the text — what goes into the post (the formatting and, after a
+line, what is put in: a file, an emoji, a poll, a warning); under it, once something is attached,
+the attachments strip with what is theirs; at the bottom — how the post goes (who sees it, its
+language, "Later") and at the right "⋯", the preview, "Send".
+
+Several new posts at once: "New draft" under "⋯" sets the text in the panel aside and gives a
+clean one. Everything set aside, and the drafts of replies and quotes, is in ≡ → Drafts; "Open" there
 brings a draft back into the panel (what the panel held is set aside in its place).
 
 ## Visibility

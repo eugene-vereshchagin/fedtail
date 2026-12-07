@@ -20,6 +20,17 @@ log = logging.getLogger(__name__)
 
 SEPARATOR = "__sep__"
 
+# A lane drawn less than this many seconds ago does not draw again for each event of a
+# burst (an answered request: the answer, the stream's notification, the round's repeats):
+# one draw after, which covers them all — the rows jumped seven times in 1.7 s (07.12)
+REDRAW_GAP = 0.25
+
+
+def redraw_wait(drawn_at, now):
+    """Seconds a lane drawn at `drawn_at` still waits before drawing again for an event
+    (0: draw now) — one rule for every interface that redraws a lane per event."""
+    return max(0.0, drawn_at + REDRAW_GAP - now)
+
 
 @dataclass
 class CardSpec:

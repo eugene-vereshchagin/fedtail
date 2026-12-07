@@ -621,15 +621,17 @@ function redraw(p) {  // a post came back changed: every card of it, here and in
 }
 
 // ---- menus: a post's ⋯ and the window's ≡ (one at a time; items [label, fn] or "-") ----
-function popup(anchor, items) {
+function popup(anchor, items, host) {
   const pop = $("#pop");
+  (host || document.body).append(pop);  // a modal dialog's own menu stands inside it
   pop.textContent = "";
   for (const it of items) {
     if (it === "-") { pop.append(el("hr")); continue; }
     const b = el("button", "", it[0]);
     b.type = "button";
     b.setAttribute("role", "menuitem");
-    if (it[2]) b.title = it[2];  // a tooltip, as the windows' menus have
+    if (it[2]) b.title = it[2];
+    if (it[3]) b.id = it[3];  // a tooltip, as the windows' menus have
     b.onclick = () => { closePopup(); it[1](); };
     pop.append(b);
   }
@@ -804,7 +806,7 @@ function composeFrom(c, p) {  // the editor as the link asked: edit, quote, invi
   compose(parent);
   state.edit = c.edit || null;
   state.quote = c.quote || null;
-  if (c.edit || c.quote) { state.shelvable = false; $("#draft-shelve").hidden = true; }
+  if (c.edit || c.quote) state.shelvable = false;
   if (c.edit) {  // an edit changes words: pictures and who sees it stay (as the windows say)
     $("#compose-title").textContent = w("edit");
     $("#attach").disabled = $("#vis").disabled = $("#poll-toggle").disabled = true;
@@ -3045,13 +3047,11 @@ function compose(replyTo) {
         startFrom(st);
       }
       state.shelvable = !!st.shelvable;
-      $("#draft-shelve").hidden = !state.shelvable;
       showDrafts(st);
     }).catch(() => {});
   }
   state.shelvable = false;
-  $("#draft-shelve").hidden = true;
-  $("#drafts-open").hidden = true;
+  showDrafts({});
   if (!replyTo) { $("#cw").value = ""; showCw(cwAtStart(), true); }
   $("#quote-sel").hidden = !(replyTo && replyTo.html && state.me.quote_prefix);
   $("#vis").disabled = false;  // an edit before locked these (composeFrom)
@@ -3061,6 +3061,7 @@ function compose(replyTo) {
   hint("");
   counter();
   if (!d.open) d.showModal();
+  balanceBar();
   t.focus();
   t.setSelectionRange(t.value.length, t.value.length);
 }
@@ -3068,9 +3069,23 @@ function compose(replyTo) {
 // "Drafts (N)": the ones set aside, right in the editor (they were in ≡ only); the core
 // counts them, the page only shows the button it is told of
 function showDrafts(st) {
-  const b = $("#drafts-open");
-  b.textContent = st.drafts_label || "";
-  b.hidden = !(st.drafts_waiting > 0);
+  state.drafts = st.drafts_waiting > 0 ? { label: st.drafts_label || "", n: st.drafts_waiting }
+                                       : null;
+  $("#compose-more").textContent = state.drafts ? "⋯ " + state.drafts.n : "⋯";
+}
+
+// the ⋯ by the Send button: what is not the post's way out — a new draft, the drafts,
+// discard, close (ids kept on the items: the buttons they were)
+function composeMore() {
+  const items = [];
+  if (state.shelvable) items.push([w("draft_shelve"), shelveDraft, w("draft_shelve_tip"),
+                                   "draft-shelve"]);
+  if (state.drafts) items.push([state.drafts.label, () => { closeCompose(); openPlace("drafts"); },
+                                w("drafts_waiting_tip"), "drafts-open"]);
+  if (items.length) items.push("-");
+  items.push([w("discard"), discard, null, "discard"]);
+  items.push([w("close") + " (Esc)", closeCompose, w("close_tip"), "compose-close-item"]);
+  popup($("#compose-more"), items, $("#compose"));
 }
 
 // "New draft": the draft kept (as the page keeps it), set aside by the core, the editor clean
@@ -3217,6 +3232,7 @@ function fillFrom(replyTo) {
 function showCw(on, quiet) {
   $("#cw").hidden = !on;
   $("#cw-toggle").classList.toggle("on", on);
+  balanceBar();
   if (on && !quiet) $("#cw").focus();
 }
 
@@ -3502,15 +3518,23 @@ function drawEditMedia(box) {
   }
 }
 
+// the strip under the text: there only when something is attached (or being edited)
+function syncStrip() {
+  $("#strip").hidden = $("#attached").hidden;
+  balanceBar();
+}
+
 function drawAttached() {
   const box = $("#attached");
   box.textContent = "";
   if (state.edit && (state.editMedia || []).length) {
     box.hidden = false;
     drawEditMedia(box);
+    syncStrip();
     return;
   }
   box.hidden = !state.media.length;
+  syncStrip();
   $("#sensitive").hidden = !state.media.length;
   $("#sensitive").classList.toggle("on", state.sensitive);
   $("#poll-toggle").disabled = state.media.length > 0;  // pictures or a poll
@@ -3798,6 +3822,7 @@ function drawPoll() {
   box.textContent = "";
   box.hidden = !state.poll;
   $("#attach").disabled = !!state.poll;
+  balanceBar();
   if (!state.poll) return;
   const ed = state.me.editor || {};
   state.poll.options.forEach((o, i) => {
@@ -4220,9 +4245,13 @@ async function formatText(name) {
 
 function formatBar(items, place) {
   const bar = $("#format-bar");
-  $("#text-wrap").className = "fmt-" + (place || "top");  // beside, above or below
-  bar.replaceChildren();
-  bar.hidden = !items || !items.length;
+  // no marks (post.format_bar off, or no Markdown): the insert buttons alone, a row over the text
+  const marks = !!(items && items.length);
+  state.barPlace = marks ? (place || "top") : "top";
+  $("#text-wrap").className = "fmt-" + state.barPlace;  // beside, above or below
+  for (const b of bar.querySelectorAll(".fmt")) b.remove();
+  const line = $("#bar-line");
+  line.hidden = !marks;
   const keys = {};
   for (const f of items || []) {
     const b = el("button", "tool fmt fmt-" + f.name, f.face);
@@ -4231,16 +4260,48 @@ function formatBar(items, place) {
     b.setAttribute("aria-label", f.tip);
     b.addEventListener("mousedown", (e) => e.preventDefault());  // the text keeps its selection
     b.onclick = () => formatText(f.name);
-    bar.append(b);
+    bar.insertBefore(b, line);
     if (f.keys) keys[f.keys.split("+").pop().toLowerCase()] = f.name;
   }
+  for (const b of $("#compose").querySelectorAll(".ins")) {  // what is put in: icons only
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+  }
+  state.barMarks = marks;
+  if (window.ResizeObserver && !state.barWatch) {
+    state.barWatch = new ResizeObserver(() => balanceBar());
+    state.barWatch.observe($("#text"));
+  }
+  balanceBar();
   $("#text").addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
     const name = keys[(e.key || "").toLowerCase()];
-    if (!name || bar.hidden) return;
+    if (!name || !state.barMarks) return;
     e.preventDefault();
     formatText(name);
   });
+}
+
+// One column while it fits the text's height; when it doesn't (a low window, an attachment's
+// strip, a poll), what is put in goes to a column on the other side of the text, and back
+// when there is room again (the Qt editor's _balance). Beside the text only: a row above
+// or below, or a phone's width, keeps them all in the bar.
+function balanceBar() {
+  const bar = $("#format-bar"), side = $("#bar2"), text = $("#text");
+  if (!bar || !text || !$("#compose").open) return;
+  const ins = [...$("#compose").querySelectorAll(".ins")];
+  const beside = state.barMarks && /^(left|right)$/.test(state.barPlace) &&
+                 !matchMedia("(max-width: 600px)").matches;
+  const put = (split) => {
+    if (split === (ins[0].parentNode === side)) return;
+    for (const b of ins) (split ? side : bar).append(b);
+    $("#bar-line").hidden = split || !state.barMarks;
+    side.hidden = !split;
+  };
+  put(false);  // measured with them in the bar
+  if (!beside) return;
+  const kids = [...bar.children].filter((k) => !k.hidden);
+  const need = kids.reduce((n, k) => n + k.offsetHeight, 0) + 2 * (kids.length - 1);
+  if (need > text.offsetHeight) put(true);
 }
 
 // ---- start --------------------------------------------------------------------------------
@@ -4306,8 +4367,8 @@ async function start() {
   $("#send").textContent = w("send");
   $("#compose-close").onclick = closeCompose;
   $("#compose-close").title = w("close_tip");
-  $("#discard").textContent = w("discard");
-  $("#discard").onclick = discard;
+  $("#compose-more").title = w("compose_more_tip");
+  $("#compose-more").onclick = (e) => { e.stopPropagation(); composeMore(); };
   $("#preview").textContent = "👁";
   $("#preview").title = w("preview") + ": " + w("preview_tip");
   $("#preview").hidden = (me.editor || {}).preview === false;
@@ -4342,7 +4403,7 @@ async function start() {
   $("#cw-toggle").textContent = "⚠";
   $("#cw-toggle").title = w("cw_add_tip");
   $("#cw-toggle").onclick = () => showCw($("#cw").hidden);
-  $("#emoji-pick").textContent = w("emoji_pick");
+  $("#emoji-pick").textContent = "☺";
   $("#emoji-pick").title = w("emoji_pick_tip");
   $("#emoji-title").textContent = w("emoji_title");
   $("#emoji-search").placeholder = w("emoji_search");
@@ -4359,11 +4420,6 @@ async function start() {
     clearTimeout(emojiPick.timer);
     emojiPick.timer = setTimeout(loadEmoji, 250);  // the core searches; asked again on a pause
   });
-  $("#draft-shelve").textContent = w("draft_shelve");
-  $("#draft-shelve").title = w("draft_shelve_tip");
-  $("#draft-shelve").onclick = shelveDraft;
-  $("#drafts-open").title = w("drafts_waiting_tip");
-  $("#drafts-open").onclick = () => { closeCompose(); openPlace("drafts"); };
   $("#lang").title = w("lang_tip");
   for (const [code, label] of (me.editor || {}).languages || [["", ""]]) {
     const o = el("option", "", label);

@@ -70,6 +70,9 @@ class TuiEmojiDraftsTest(Base):
             app.screen.query_one("#e-settings").press()
             await self.wait(pilot, lambda: isinstance(app.screen, PlaceScreen))
             self.assertEqual((app.screen.name_, app.screen.arg), ("settings", "emoji"))
+            # the place mounts its choices a moment more: left before they are in, the
+            # app's end met a Select half mounted (NoMatches: SelectOverlay, 07.12)
+            await pilot.pause(0.3)
 
     async def test_picker_server_empty_and_standard_off(self):
         from fedtail.frontends.tui.screens import EmojiScreen

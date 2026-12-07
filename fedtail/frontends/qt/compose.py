@@ -6,7 +6,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import (
     QGuiApplication,
     QIcon,
@@ -291,9 +291,31 @@ class Compose(QDialog):
                                      else _("text_placeholder"))
         from .markup import bar as format_bar
         from .markup import put
-        # B I S code link quote list (post.format_bar): at the side, above or below
+        from .markup import tools as tool_bar
+        # the bar by the text — what goes INTO the post: its marks, B I S code link
+        # quote list (post.format_bar: at the side, above or below), and after a line
+        # what is put in: a file, an emoji, a poll, a warning
         self.format_bar = format_bar(self.text, win.cfg, self.core.markdown)
-        put(lay, self.text, self.format_bar)
+        self._build_inserts()
+        self.tool_bar = tool_bar(self.format_bar, win.cfg, [
+            self.attach_btn, self.emoji_btn, self.poll_btn, self.cw_btn])
+        # a column that doesn't fit the text's height gives its insert group to a second
+        # column on the other side of the text (_balance)
+        from PySide6.QtWidgets import QFrame
+
+        from ..common import markup as cmarkup
+        self.side_bar = None
+        self._split = False
+        if self.format_bar is not None and self.tool_bar.place in cmarkup.VERTICAL:
+            self.side_bar = QWidget()
+            self.side_bar.setObjectName("formatBar")
+            col = QVBoxLayout(self.side_bar)
+            col.setContentsMargins(0, 0, 0, 0)
+            col.setSpacing(2)
+            col.addStretch(1)
+            self.side_bar.hide()
+            self._bar_line = self.tool_bar.findChild(QFrame, "barLine")
+        put(lay, self.text, self.tool_bar, other=self.side_bar)
         # "#ge" offers the tags already in use: #georgia, #GeorgiaNews…
         from .complete import Completer
         self.completion = Completer(self, self.text, self.core, win.bridge)
@@ -311,6 +333,12 @@ class Compose(QDialog):
         self.newcomer.hide()
         lay.addWidget(self.newcomer)
 
+        # ---- the attachments, and what is theirs alone: shown once there are any
+        self.media_box = QWidget()
+        self.media_box.setObjectName("mediaBox")
+        strip = QHBoxLayout(self.media_box)
+        strip.setContentsMargins(0, 0, 0, 0)
+        strip.setSpacing(8)
         self.media = QListWidget()
         self.media.setObjectName("mediaList")
         self.media.setViewMode(QListWidget.ViewMode.IconMode)
@@ -321,19 +349,61 @@ class Compose(QDialog):
         self.media.setVisible(False)
         self.media.setToolTip(_("media_tip"))
         self.media.itemDoubleClicked.connect(self.edit_description)
-        lay.addWidget(self.media)
+        strip.addWidget(self.media, 1)
+        theirs = QVBoxLayout()
+        theirs.setSpacing(4)
+        # this post's pictures (post.picture_presets): a preset or one's own, the
+        # settings untouched (100)
+        self.pictures = ""
+        self.pics_btn = QPushButton(_("pics_choice", name=_("pics_as_set")))
+        self.pics_btn.setObjectName("tool")
+        self.pics_btn.setToolTip(_("pics_tip"))
+        self.pics_btn.clicked.connect(self._pics_menu)
+        # an edit keeps its pictures; post.picture_choice off: no chooser
+        self.pics_btn.setVisible(not self.edit and rules.picture_choice_on(self.core.cfg))
+        theirs.addWidget(self.pics_btn)
+        self.sensitive_btn = QPushButton(_("sensitive_mark"))
+        self.sensitive_btn.setObjectName("tool")
+        self.sensitive_btn.setCheckable(True)
+        self.sensitive_btn.setToolTip(_("sensitive_mark_tip"))
+        self.sensitive_btn.setVisible(False)
+        self.sensitive_btn.toggled.connect(lambda _on: self._changed())
+        theirs.addWidget(self.sensitive_btn)
+        pair = QHBoxLayout()
+        pair.setSpacing(4)
+        self.cover_btn = QPushButton(_("media_cover"))
+        self.cover_btn.setObjectName("tool")
+        self.cover_btn.setToolTip(_("media_cover_tip"))
+        self.cover_btn.clicked.connect(lambda: self.pick_cover())
+        self.cover_btn.setVisible(False)
+        pair.addWidget(self.cover_btn)
+        self.detach_btn = QPushButton(_("detach"))
+        self.detach_btn.setObjectName("tool")
+        self.detach_btn.clicked.connect(self.detach)
+        pair.addWidget(self.detach_btn)
+        theirs.addLayout(pair)
+        theirs.addStretch(1)
+        strip.addLayout(theirs)
+        self.media_box.setVisible(False)
+        lay.addWidget(self.media_box)
         self._build_poll(lay)
 
+        # the count in the text field's own corner, bottom right (no row of its own)
+        self.counter = QLabel(self.text)
+        self.counter.setObjectName("counter")
+        self.counter.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.hint = _Hint()
+        self.hint.setObjectName("muted")
+        self.hint.setWordWrap(True)
+        self.hint.setVisible(False)
+        lay.addWidget(self.hint)
+
+        # ---- the bottom row — how the post GOES: from whom, who sees it, its
+        # language, when (left); the rare things under ⋯, a look at it, Send (right).
+        # One row when there's room, two in a narrow window: the halves keep their sides
         tools_w = QWidget()
-        # wraps when the window is narrow (a screen turned upright): squeezed side by side
-        # the buttons were cut and ran into each other (a tester, 01.12)
         from .flow import FlowLayout
         row = FlowLayout(tools_w, spacing=6, one_row_hint=True)
-        self.vis = QComboBox()
-        self.vis.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        for v in VISIBILITIES:
-            self.vis.addItem(_("vis_" + VIS_KEY.get(v, v)), v)
-        row.addWidget(self.vis)
         # all accounts in one window: which one it goes from, its whole @name@server
         # (one name on two servers looked like one account — 23.10)
         self.from_box = None
@@ -348,104 +418,17 @@ class Compose(QDialog):
             self.from_box.setCurrentIndex(max(0, self.from_box.findData(first)))
             self._from_first = first
             self.from_box.currentIndexChanged.connect(self._from_changed)
-            row.insertWidget(0, self.from_box)
+            row.addWidget(self.from_box)
+        self.vis = QComboBox()
+        self.vis.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        for v in VISIBILITIES:
+            self.vis.addItem(_("vis_" + VIS_KEY.get(v, v)), v)
+        row.addWidget(self.vis)
         self.lang = QComboBox()
         self.lang.setToolTip(_("lang_tip"))
         self.lang.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self._fill_languages()
         row.addWidget(self.lang)
-        # this post's pictures (post.picture_presets): a preset or one's own, the
-        # settings untouched (100)
-        self.pictures = ""
-        self.pics_btn = QPushButton(_("pics_choice", name=_("pics_as_set")))
-        self.pics_btn.setObjectName("tool")
-        self.pics_btn.setToolTip(_("pics_tip"))
-        self.pics_btn.clicked.connect(self._pics_menu)
-        row.addWidget(self.pics_btn)
-        # an edit keeps its pictures; post.picture_choice off: no chooser
-        self.pics_btn.setVisible(not self.edit and rules.picture_choice_on(self.core.cfg))
-        add = QPushButton(QIcon.fromTheme("mail-attachment"), _("attach"))
-        self.attach_btn = add
-        add.setObjectName("tool")
-        add.clicked.connect(self.attach)
-        row.addWidget(add)
-        if self.edit:  # an edit changes words; pictures and who sees it stay as they were
-            add.setEnabled(False)
-            add.setToolTip(_("edit_media_kept"))
-            self.setAcceptDrops(False)
-        self.cover_btn = QPushButton(_("media_cover"))
-        self.cover_btn.setObjectName("tool")
-        self.cover_btn.setToolTip(_("media_cover_tip"))
-        self.cover_btn.clicked.connect(lambda: self.pick_cover())
-        self.cover_btn.setVisible(False)
-        row.addWidget(self.cover_btn)
-        self.cw_btn = QPushButton("⚠ " + _("cw_add"))
-        self.cw_btn.setObjectName("tool")
-        self.cw_btn.setCheckable(True)
-        self.cw_btn.setToolTip(_("cw_add_tip"))
-        self.cw_btn.toggled.connect(self._toggle_cw)
-        row.addWidget(self.cw_btn)
-        self.poll_btn = QPushButton("📊 " + _("poll_add"))
-        self.poll_btn.setObjectName("tool")
-        self.poll_btn.setCheckable(True)
-        self.poll_btn.setToolTip(_("poll_add_tip"))
-        self.poll_btn.toggled.connect(self._toggle_poll)
-        self.poll_btn.setVisible(not self.edit)
-        row.addWidget(self.poll_btn)
-        self.emoji_btn = QPushButton(_("emoji_pick"))  # its ☺ is in the words
-        self.emoji_btn.setObjectName("tool")
-        self.emoji_btn.setToolTip(_("emoji_pick_tip"))
-        self.emoji_btn.clicked.connect(self.pick_emoji)
-        row.addWidget(self.emoji_btn)
-        # "New draft": the new post's text set aside (Drafts), the editor clean
-        self.shelve_btn = QPushButton(_("draft_shelve"))
-        self.shelve_btn.setObjectName("tool")
-        self.shelve_btn.setToolTip(_("draft_shelve_tip"))
-        self.shelve_btn.clicked.connect(self.shelve)
-        self.shelve_btn.setVisible(self._shelvable())
-        row.addWidget(self.shelve_btn)
-        # "Drafts (N)": the ones set aside, right here (they were in the ≡ menu only)
-        self.drafts_btn = QPushButton()
-        self.drafts_btn.setObjectName("tool")
-        self.drafts_btn.setToolTip(_("drafts_waiting_tip"))
-        self.drafts_btn.clicked.connect(lambda: self.win.open_place("drafts"))
-        row.addWidget(self.drafts_btn)
-        self._drafts_count()
-        self.sensitive_btn = QPushButton("🔞 " + _("sensitive_mark"))
-        self.sensitive_btn.setObjectName("tool")
-        self.sensitive_btn.setCheckable(True)
-        self.sensitive_btn.setToolTip(_("sensitive_mark_tip"))
-        self.sensitive_btn.setVisible(False)
-        self.sensitive_btn.toggled.connect(lambda _on: self._changed())
-        row.addWidget(self.sensitive_btn)
-        rm = QPushButton(_("detach"))
-        rm.setObjectName("tool")
-        self.detach_btn = rm
-        rm.clicked.connect(self.detach)
-        row.addWidget(rm)
-        # the count in the text field's own corner, bottom right (no row of its own)
-        self.counter = QLabel(self.text)
-        self.counter.setObjectName("counter")
-        self.counter.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.hint = _Hint()
-        self.hint.setObjectName("muted")
-        self.hint.setWordWrap(True)
-        self.hint.setVisible(False)
-        lay.addWidget(self.hint)
-        # what the post is (left) and what to do with it (right): one row when there's
-        # room, two in a narrow window — the halves keep to their sides
-        acts_w = QWidget()
-        row = QHBoxLayout(acts_w)
-        row.setContentsMargins(0, 0, 0, 0)
-        close_btn = QPushButton(_("close"))
-        close_btn.setObjectName("tool")
-        close_btn.setToolTip(_("close_tip"))
-        close_btn.clicked.connect(self.reject)
-        row.addWidget(close_btn)
-        self.discard_btn = QPushButton(_("discard"))
-        self.discard_btn.setObjectName("tool")
-        self.discard_btn.clicked.connect(self.discard)
-        row.addWidget(self.discard_btn)
         self.later_btn = QPushButton(_("schedule"))
         self.later_btn.setObjectName("tool")
         # the theme's clock, not the glyph ⏰: drawn from an emoji font, taller than the
@@ -460,10 +443,38 @@ class Compose(QDialog):
         self.later_btn.clicked.connect(self.ask_schedule)
         self.later_btn.setVisible(not self.edit and self.core.cfg["post"].get("schedule", True))
         row.addWidget(self.later_btn)
+
+        acts_w = QWidget()
+        row = QHBoxLayout(acts_w)
+        row.setContentsMargins(0, 0, 0, 0)
+        # ⋯ — the rare things: this draft set aside, the ones waiting, thrown away, closed
+        self.more_btn = QPushButton("⋯")
+        self.more_btn.setObjectName("tool")
+        self.more_btn.setToolTip(_("compose_more_tip"))
+        self.more_menu = QMenu(self.more_btn)
+        # "New draft": the new post's text set aside (Drafts), the editor clean
+        self.shelve_btn = self.more_menu.addAction(_("draft_shelve"), self.shelve)
+        self.shelve_btn.setToolTip(_("draft_shelve_tip"))
+        self.shelve_btn.setVisible(self._shelvable())
+        # "Drafts (N)": the ones set aside, right here (they were in the ≡ menu only)
+        self.drafts_btn = self.more_menu.addAction(
+            "", lambda: self.win.open_place("drafts"))
+        self.drafts_btn.setToolTip(_("drafts_waiting_tip"))
+        self.more_menu.addSeparator()
+        self.discard_btn = self.more_menu.addAction(_("discard"), self.discard)
+        self.close_act = self.more_menu.addAction(_("close") + " (Esc)", self.reject)
+        self.close_act.setToolTip(_("close_tip"))
+        self.more_menu.setToolTipsVisible(True)
+        self.more_btn.clicked.connect(lambda: self.more_menu.exec(
+            self.more_btn.mapToGlobal(self.more_btn.rect().topLeft())
+            - QPoint(0, self.more_menu.sizeHint().height())))
+        row.addWidget(self.more_btn)
+        self._drafts_count()
         if self.core.cfg["post"].get("preview", True):
-            pv = QPushButton("👁 " + _("preview"))
+            pv = QPushButton("👁")  # a look at it: its words in the tooltip
             pv.setObjectName("tool")
-            pv.setToolTip(_("preview_tip"))
+            pv.setToolTip(_("preview") + ": " + _("preview_tip"))
+            self.preview_btn = pv
             pv.clicked.connect(self.preview)
             row.addWidget(pv)
         self.send_btn = QPushButton(_("send"))
@@ -525,6 +536,84 @@ class Compose(QDialog):
         from .spellcheck import Spell
         self.spell = Spell(self, self.text)
         self.lang.currentIndexChanged.connect(self.spell.repick)
+
+    def _balance(self):
+        """One column while it fits the height the text has; when it doesn't (a low
+        window, an attachment's strip, a poll), what is put in goes to a column on the
+        other side of the text, and back when there is room again."""
+        if getattr(self, "side_bar", None) is None:
+            return
+        bar, side = self.tool_bar, self.side_bar
+        marks = [b for b in bar.buttons.values()]
+        ins = [self.attach_btn, self.emoji_btn, self.poll_btn, self.cw_btn]
+        ins = [b for b in ins if not b.isHidden()]
+        sp = bar.layout().spacing()
+        need = sum(b.minimumSize().height() for b in marks + ins) + 1 \
+            + sp * (len(marks) + len(ins))  # (the line is one more, a gap each)
+        # the room: the window's height less what stands over and under that row
+        rest = self.layout().minimumSize().height() - max(
+            self.text.minimumSizeHint().height(), bar.minimumSizeHint().height(),
+            side.minimumSizeHint().height() if side.isVisibleTo(self) else 0)
+        split = need > self.height() - rest
+        if split == self._split:
+            return
+        self._split = split
+        for b in [self._bar_line] + [self.attach_btn, self.emoji_btn, self.poll_btn,
+                                     self.cw_btn]:
+            bar.layout().removeWidget(b)
+        if split:
+            self._bar_line.hide()
+            col = side.layout()
+            for i, b in enumerate((self.attach_btn, self.emoji_btn, self.poll_btn,
+                                   self.cw_btn)):
+                col.insertWidget(i, b)
+            side.show()
+        else:
+            side.hide()
+            at = bar.layout().count() - 1  # before the stretch
+            for b in (self._bar_line, self.attach_btn, self.emoji_btn, self.poll_btn,
+                      self.cw_btn):
+                bar.layout().insertWidget(at, b)
+                at += 1
+            self._bar_line.show()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._balance()
+
+    def _insert(self, name, glyph, tip, checkable=False):
+        """A button of the bar by the text: the theme's picture (or its glyph), its
+        words in the tooltip."""
+        from PySide6.QtWidgets import QToolButton
+
+        from . import icons
+        b = QToolButton()
+        b.setObjectName("tool")
+        b.setAutoRaise(True)
+        b.setCheckable(checkable)
+        b.setToolTip(tip)
+        b.setCursor(Qt.CursorShape.PointingHandCursor)
+        icons.dress(b, name, self.win.theme, glyph=glyph)
+        return b
+
+    def _build_inserts(self):
+        """What is put into the post, for the bar by the text: a file, an emoji, a
+        poll, a warning — pictures of one size, the words in their tooltips."""
+        self.attach_btn = self._insert("attach", "📎\ufe0e", _("attach"))
+        self.attach_btn.clicked.connect(self.attach)
+        if self.edit:  # an edit changes words; pictures and who sees it stay as they were
+            self.attach_btn.setEnabled(False)
+            self.attach_btn.setToolTip(_("edit_media_kept"))
+            self.setAcceptDrops(False)
+        self.emoji_btn = self._insert("emoji", "☺", _("emoji_pick_tip"))
+        self.emoji_btn.clicked.connect(self.pick_emoji)
+        self.poll_btn = self._insert("poll", "📊\ufe0e", _("poll_add") + ": "
+                                     + _("poll_add_tip"), checkable=True)
+        self.poll_btn.toggled.connect(self._toggle_poll)
+        self.poll_btn.setVisible(not self.edit)
+        self.cw_btn = self._insert("warning", "⚠", _("cw_add") + ": " + _("cw_add_tip"),
+                                   checkable=True)
+        self.cw_btn.toggled.connect(self._toggle_cw)
 
     def _pics_menu(self):
         menu = QMenu(self)
@@ -692,8 +781,9 @@ class Compose(QDialog):
     def _drafts_count(self):
         """How many drafts wait besides this one (the core's count): none — no button."""
         n = self.core.drafts_waiting(self.key)
-        self.drafts_btn.setText("🗂 " + _("drafts_waiting", n=n))
+        self.drafts_btn.setText(_("drafts_waiting", n=n))
         self.drafts_btn.setVisible(n > 0)
+        self.more_btn.setText(f"⋯ {n}" if n else "⋯")  # (they wait: said on the button)
 
     def pick_emoji(self):
         """The picker: a click puts the emoji where the cursor is."""
@@ -784,6 +874,7 @@ class Compose(QDialog):
         lay.addWidget(self.poll_box)
 
     def _toggle_poll(self, on):
+        QTimer.singleShot(0, self._balance)
         self.poll_box.setVisible(on)
         if on:
             self.poll_options[0].setFocus()
@@ -845,6 +936,7 @@ class Compose(QDialog):
 
     def _toggle_cw(self, on):
         self.cw.setVisible(on)
+        QTimer.singleShot(0, self._balance)
         if on:
             self.cw.setFocus()
         elif self.cw.text():
@@ -1129,6 +1221,11 @@ class Compose(QDialog):
                 self.camel.setText(_("camel_hint", tags=", ".join("#" + t for t in flat[:3])))
         has_media = self.media.count() > 0
         self.media.setVisible(has_media)
+        was = self.media_box.isVisibleTo(self)
+        self.media_box.setVisible(has_media)
+        QTimer.singleShot(0, self._balance)  # (the text is another height now)
+        if self.inline and has_media != was and self.isVisible():
+            self._place()  # the strip is a row more: the panel as high as it needs
         self.detach_btn.setVisible(has_media and not self.edit)  # an edit keeps them all
         self.cover_btn.setVisible(any(self._is_covered(self.media.item(i))
                                       for i in range(self.media.count())))
@@ -1328,6 +1425,9 @@ class Compose(QDialog):
         else:
             w = min(820, max(420, win.width() - 80))
             h = min(540, max(320, win.height() - 120))
+        # never lower than the layout needs (a column of buttons at the text's side, an
+        # attachment's strip): they would overlap — as far as the window allows
+        h = min(max(h, self.layout().minimumSize().height()), max(320, win.height() - 20))
         x, y = rules.panel_xy(self.core, win.width() - 20, win.height() - 20, w, h)
         self.setGeometry(x + 10, y + 10, w, h)
         self.raise_()

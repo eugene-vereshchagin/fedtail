@@ -40,6 +40,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 
 | What | Android | Why |
 |---|---|---|
+| The editor by one idea: what is in the post by the text, how it goes at the bottom | · | the phone has an editor screen of its own |
 | Spell checking in the compose panel | ◐ | the phone's keyboard checks; no checking of fedtail's own |
 
 ### The application

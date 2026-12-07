@@ -77,6 +77,23 @@ details.ru = "Кнопка «👁 Предпросмотр» в панели: Ma
 details.en = "The “👁 Preview” button in the panel: the Markdown already rendered (if the server understands it), the CW, visibility, language, each part of a chain, how many pictures; “Send” or “Edit” from there."
 
 [[feature]]
+id = "editor-layout"
+status = "has"
+android = "na"
+android_note.ru = "у телефона свой экран редактора"
+android_note.en = "the phone has an editor screen of its own"
+since = "next"
+name.ru = "Редактор по одной идее: что в посте — у текста, как он уходит — внизу"
+name.en = "The editor by one idea: what is in the post by the text, how it goes at the bottom"
+config = "`post.format_bar`"
+api.ru = "своё"
+api.en = "own"
+others.ru = "—"
+others.en = "—"
+details.ru = "Редактор окон Qt и GTK и страницы устроен одинаково. Панель у текста — то, что попадает в пост: метки оформления и, после черты, вставка (файл, эмодзи, опрос, предупреждение), одинаковыми квадратами с подсказками. Полоса вложений появляется, когда что-то приложено, и держит то, что относится только к ним: «Картинки: …», «Чувствительное», подпись, фокус, правку, «Убрать». Нижняя строка — как пост уходит: от кого, кому виден, язык, «Позже»; справа «⋯» (новый черновик, черновики, выкинуть, закрыть), предпросмотр и «Отправить». Раскладка «split» и терминал — как были."
+details.en = "The editor of the Qt and GTK windows and of the page is laid out alike. The bar by the text is what goes into the post: the formatting marks and, after a line, what is put in (a file, an emoji, a poll, a warning) — equal squares with tooltips. The attachments strip comes when something is attached and holds what is theirs alone: \"Pictures: …\", \"Sensitive\", the description, the focus, the editing, \"Remove\". The bottom row is how the post goes: from whom, who sees it, its language, \"Later\"; at the right \"⋯\" (a new draft, the drafts, discard, close), the preview and \"Send\". The split layout and the terminal are as they were."
+
+[[feature]]
 id = "format-bar"
 status = "has"
 android = "has"
@@ -88,8 +105,8 @@ api.ru = "своё (Markdown)"
 api.en = "own (Markdown)"
 others = "Fedilab, Phanpy"
 clients = ["Fedilab", "Phanpy"]
-details.ru = "Кнопки у текста (в редакторе и в строке ввода раскладки «split»): жирный, курсив, зачёркнутый, код (несколько строк — блоком), ссылка, цитата, список. Ставят метки Markdown вокруг выделенного, нажатые ещё раз — снимают; Ctrl+B, Ctrl+I, Ctrl+K. Где стоят: слева (по умолчанию) или справа — столбиком, сверху или снизу — строкой, или их нет; только когда сервер понимает Markdown."
-details.en = "Buttons by the text (in the editor and in the split layout’s input line): bold, italic, strikethrough, code (several lines — a block), a link, a quote, a list. They put the Markdown marks around the selection, pressed again — take them off; Ctrl+B, Ctrl+I, Ctrl+K. Where they stand: left (the default) or right — a column, top or bottom — a row, or none; only when the server understands Markdown."
+details.ru = "Кнопки у текста (в редакторе и в строке ввода раскладки «split»): жирный, курсив, зачёркнутый, код (несколько строк — блоком), ссылка, цитата, список. Ставят метки Markdown вокруг выделенного, нажатые ещё раз — снимают; Ctrl+B, Ctrl+I, Ctrl+K. Где стоят: слева (по умолчанию) или справа — столбиком, сверху или снизу — строкой, или их нет; только когда сервер понимает Markdown. В редакторе окон и страницы в той же панели, после черты, — что вставить в пост: файл, эмодзи, опрос, предупреждение; если столбик не помещается по высоте текста, они переходят в столбик с другой стороны."
+details.en = "Buttons by the text (in the editor and in the split layout’s input line): bold, italic, strikethrough, code (several lines — a block), a link, a quote, a list. They put the Markdown marks around the selection, pressed again — take them off; Ctrl+B, Ctrl+I, Ctrl+K. Where they stand: left (the default) or right — a column, top or bottom — a row, or none; only when the server understands Markdown. In the windows' and the page's editor the same bar holds, after a line, what is put into the post: a file, an emoji, a poll, a warning; when the column doesn't fit the text's height, they move to a column on the other side."
 
 [[feature]]
 id = "compose-cw"

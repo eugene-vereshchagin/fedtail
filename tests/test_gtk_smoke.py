@@ -1286,7 +1286,7 @@ class GtkSmokeTest(_GtkBase):
         self.assertIsNotNone(dlg.format_bar)
         from gi.repository import Gtk as G
         self.assertEqual(dlg.format_bar.get_orientation(), G.Orientation.VERTICAL)
-        self.assertIsNotNone(dlg.format_bar.get_next_sibling())  # the first: the text after
+        self.assertIsNotNone(dlg.format_bar.holder.get_next_sibling())  # the first: the text after
         dlg.buffer.set_text("say hi 😀 now")
         b = dlg.buffer
         b.select_range(b.get_iter_at_offset(4), b.get_iter_at_offset(8))
@@ -1307,6 +1307,125 @@ class GtkSmokeTest(_GtkBase):
         self.core.cfg["post"]["format_bar"] = "off"
         dlg = self.win.compose()
         self.assertIsNone(dlg.format_bar)
+        dlg.close()
+
+    def test_the_editor_is_laid_out_by_one_idea(self):
+        """As Qt's: the bar by the text is what goes INTO the post (marks, a line, then a
+        file, an emoji, a poll, a warning); the strip under it is the attachments' alone;
+        the bottom row is how the post GOES, the rare things in "⋯". A column that doesn't
+        fit the text's height gives the insert group a column of its own on the other
+        side, and takes it back when there is room."""
+        from gi.repository import Gtk as G
+        self.core.cfg["account"]["markdown"] = "on"
+        self.addCleanup(self.core.cfg["account"].__setitem__, "markdown", "auto")
+        self.addCleanup(self.core.cfg["post"].__setitem__, "format_bar", "left")
+        png = self._png()
+
+        def under(widget, ancestor):
+            while widget is not None and widget is not ancestor:
+                widget = widget.get_parent()
+            return widget is ancestor
+
+        self.core.cfg["post"]["format_bar"] = "top"
+        dlg = self.win.compose()
+        pump(timeout=0.3)
+        bar = dlg.tool_bar
+        inserts = (dlg.attach_btn, dlg.emoji_btn, dlg.poll_btn, dlg.cw_btn)
+        self.assertIs(bar, dlg.format_bar)
+        for b in inserts:
+            self.assertIs(b.get_parent(), bar)
+        self.assertIsInstance(dlg.poll_btn, G.ToggleButton)
+        self.assertIsInstance(dlg.cw_btn, G.ToggleButton)
+        # one row, after the marks, all of one size
+        last = dlg.format_bar.buttons["list"]
+        for b in inserts:
+            here, there = b.compute_bounds(bar)[1], last.compute_bounds(bar)[1]
+            self.assertGreater(here.get_x(), there.get_x())
+            self.assertEqual(here.get_y(), there.get_y())
+        self.assertEqual({(round(b.compute_bounds(bar)[1].get_width()),
+                           round(b.compute_bounds(bar)[1].get_height()))
+                          for b in list(bar.buttons.values()) + list(inserts)}, {(30, 30)})
+        self.assertTrue(bar.line.get_visible())
+        # the strip: only with something attached
+        self.assertFalse(dlg.media_box.get_visible())
+        dlg.add_paths([str(png)])
+        self.assertTrue(dlg.media_box.get_visible())
+        for b in (dlg.pics_btn, dlg.sensitive_btn):
+            self.assertTrue(under(b, dlg.media_box))
+        self.assertTrue(dlg.sensitive_btn.get_visible())
+        self.assertFalse(dlg.attach_btn.get_visible() and under(dlg.attach_btn, dlg.media_box))
+        dlg._remove_media(dlg.media[0], dlg.media_rows.get_first_child())
+        self.assertFalse(dlg.media_box.get_visible())
+        # how it goes: the left half, the right half, the rare things behind "⋯"
+        self.assertIs(dlg.vis.get_parent().get_parent(), dlg.lang.get_parent().get_parent())
+        self.assertIs(dlg.vis.get_parent().get_parent(),
+                      dlg.later_btn.get_parent().get_parent())
+        self.assertIs(dlg.more_btn.get_parent(), dlg.send_btn.get_parent())
+        self.assertIsNot(dlg.vis.get_parent().get_parent(), dlg.send_btn.get_parent())
+        self.assertEqual(dlg.more_btn._ft_tip, i18n._("compose_more_tip"))
+        self.assertEqual(dlg.more_label.get_label(), "⋯")
+        menu = dlg.more_menu.get_child()
+        self.assertEqual([w for w in _walk(menu) if isinstance(w, G.Button)],
+                         [dlg.shelve_btn, dlg.drafts_btn, dlg.discard_btn, dlg.close_btn])
+        self.assertTrue(dlg.discard_btn.get_visible())
+        self.assertIn("Esc", dlg.close_btn.get_label())
+        self.assertFalse(under(dlg.close_btn, dlg.vis.get_parent().get_parent()))
+        self.assertEqual(dlg.preview_btn.get_label(), "👁")  # words in its tooltip
+        dlg.close()
+        # no marks: the insert buttons still stand, in a row over the text
+        self.core.cfg["post"]["format_bar"] = "off"
+        dlg = self.win.compose()
+        pump(timeout=0.3)
+        self.assertIsNone(dlg.format_bar)
+        inserts = (dlg.attach_btn, dlg.emoji_btn, dlg.poll_btn, dlg.cw_btn)
+        self.assertEqual({b.compute_bounds(dlg.tool_bar)[1].get_y() for b in inserts}, {0.0})
+        self.assertIs(dlg.attach_btn.get_parent(), dlg.tool_bar)
+        self.assertIs(dlg.tool_bar.get_next_sibling(), dlg.sides.get_last_child())
+        self.assertEqual(dlg.tool_bar.get_orientation(), G.Orientation.HORIZONTAL)
+        dlg.close()
+
+        # a column at the side: one while it fits, two when the text's height is short
+        self.core.cfg["post"]["format_bar"] = "left"
+        self.win.set_default_size(1100, 900)
+        pump(timeout=0.3)
+        dlg = self.win.compose()
+        pump(timeout=0.5)
+        inserts = (dlg.attach_btn, dlg.emoji_btn, dlg.poll_btn, dlg.cw_btn)
+        self.assertIs(dlg.tool_bar.holder, dlg.sides.get_first_child())
+        for b in inserts:
+            self.assertIs(b.get_parent(), dlg.tool_bar)
+        self.assertFalse(dlg.side_bar.holder.get_visible())
+        from unittest import mock
+
+        from fedtail.frontends.gtk import markup
+        room = dlg.sides.get_height()
+        self.assertGreaterEqual(room, markup.needs(dlg.tool_bar))
+        # (the window grows with a poll or a strip here, no window manager to stop it:
+        # the text's row is told it is low)
+        with mock.patch.object(dlg.sides, "get_height", return_value=200):
+            dlg.poll_btn.set_active(True)
+            dlg._balance()
+            for b in inserts:
+                self.assertIs(b.get_parent(), dlg.side_bar)
+            self.assertTrue(dlg.side_bar.holder.get_visible())
+            self.assertFalse(dlg.tool_bar.line.get_visible())
+            self.assertIs(dlg.side_bar.holder, dlg.sides.get_last_child())  # the other side
+            self.assertIs(dlg.side_bar.holder.get_prev_sibling(), dlg.sides.get_first_child()
+                          .get_next_sibling())  # (the text between the two columns)
+            self.assertEqual(len(dlg.format_bar.buttons), 7)
+            for b in dlg.format_bar.buttons.values():
+                self.assertIs(b.get_parent(), dlg.tool_bar)
+            # the tick sees it too, with no call of ours
+            dlg._balance()
+            self.assertTrue(dlg.side_bar.holder.get_visible())
+        # room again: they are back
+        dlg.poll_btn.set_active(False)
+        with mock.patch.object(dlg.sides, "get_height", return_value=room):
+            dlg._balance()
+        for b in inserts:
+            self.assertIs(b.get_parent(), dlg.tool_bar)
+        self.assertFalse(dlg.side_bar.holder.get_visible())
+        self.assertTrue(dlg.tool_bar.line.get_visible())
         dlg.close()
 
     def test_editor_keeps_a_draft(self):
@@ -1378,7 +1497,7 @@ class GtkSmokeTest(_GtkBase):
         # (the first editor's two pictures came back with its draft: the drop adds none)
         self.assertEqual([m[0] for m in c.media].count(str(png)), 1)
         for item in list(c.media):
-            c._remove_media(item, c.media_box.get_first_child())
+            c._remove_media(item, c.media_rows.get_first_child())
         c.close()
 
     def test_editor_pictures_and_poll(self):
@@ -1412,7 +1531,7 @@ class GtkSmokeTest(_GtkBase):
         dlg.buffer.set_text("с картинкой")
         dlg.send()
         self.assertEqual(asked, [1])  # no description: asked first
-        dlg._remove_media(dlg.media[0], dlg.media_box.get_first_child())
+        dlg._remove_media(dlg.media[0], dlg.media_rows.get_first_child())
         self.assertTrue(dlg.poll_btn.get_sensitive())
         dlg.poll_btn.set_active(True)
         self.assertFalse(dlg.attach_btn.get_sensitive())
@@ -1494,7 +1613,7 @@ class GtkSmokeTest(_GtkBase):
         ed2.reject()
         self.assertEqual(fd2.path, got)
         fd2.dlg.close()
-        dlg._remove_media(dlg.media[0], dlg.media_box.get_first_child())
+        dlg._remove_media(dlg.media[0], dlg.media_rows.get_first_child())
         dlg.close()
 
     def test_one_posts_pictures(self):
@@ -1717,7 +1836,7 @@ class GtkSmokeTest(_GtkBase):
         self.addCleanup(self.win.cfg["post"].__setitem__, "focus_point", True)
         dlg = self.win.compose()
         dlg.add_paths([str(self._png())])
-        self.assertFalse([w for w in _walk(dlg.media_box) if isinstance(w, Gtk.Button)
+        self.assertFalse([w for w in _walk(dlg.media_rows) if isinstance(w, Gtk.Button)
                           and w.get_label() == "◎"])
         dlg.media.clear()
         dlg.close()

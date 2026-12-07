@@ -38,6 +38,7 @@ from ..common.lane import (
     dwell_ms,
     jumps_to_new,
     reading_now,
+    redraw_wait,
     seen,
 )
 from ..common.strip import Strip
@@ -108,6 +109,8 @@ class LaneView(Gtk.Box):
         self._swept = set()      # unread cards the screen went over whole while scrolling
         self.positioned = False
         self.dirty = True        # the lane changed while not on screen
+        self._drawn_at = 0.0     # when it was drawn last (refresh_soon)
+        self._redraw_src = 0     # the draw after a burst, waiting
         self.stopped = False     # the window closed: no more work queued
         self.strip = Strip(GAP, 0, FIRST_GUESS)  # the places (common/strip.py)
         self._waiting = []       # keys near the screen not built yet, nearest first
@@ -272,8 +275,32 @@ class LaneView(Gtk.Box):
     def refresh(self):
         """Bring the rows in step with the lane. Cheap when nothing changed; the cards
         themselves are built later, in batches."""
+        if self._redraw_src:
+            GLib.source_remove(self._redraw_src)
+            self._redraw_src = 0
         with diag.busy(f"gtk lane {self.name}: refresh"):
             self._refresh()
+        self._drawn_at = time.monotonic()
+
+    def refresh_soon(self):
+        """For an event (the window's): drawn at once when the lane was not drawn just
+        now, else once after — a burst of events draws it twice, not once each
+        (common/lane.redraw_wait)."""
+        if self._redraw_src:
+            return  # the one after is coming, it covers this too
+        wait = redraw_wait(self._drawn_at, time.monotonic())
+        if wait <= 0:
+            self.refresh()
+            return
+
+        def later():
+            self._redraw_src = 0
+            if self.get_mapped():
+                self.refresh()
+            else:
+                self.dirty = True  # left meanwhile: it catches up when shown
+            return GLib.SOURCE_REMOVE
+        self._redraw_src = GLib.timeout_add(int(wait * 1000) + 5, later)
 
     def _refresh(self):
         self.dirty = False

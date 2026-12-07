@@ -7,6 +7,20 @@
 
 ## What's next
 
+- **The editor laid out by one idea** (the Qt and GTK windows, the page). Its buttons had
+  piled up in three rows as features came. Now: by the text — what goes into the post,
+  the formatting and, after a line, what is put in (a file, an emoji, a poll, a warning),
+  equal squares with tooltips; when the column doesn't fit, these four move to a column on
+  the other side. Under the text, once something is attached — the attachments with what
+  is theirs alone ("Pictures: …", "Sensitive", "Remove"). At the bottom — how the post
+  goes: who sees it, its language, "Later", and at the right "⋯" (a new draft, the
+  drafts, discard, close), the preview and "Send". The split layout is as it was.
+- **An answered follow request no longer makes the lane jump.** Accepting a request in
+  Activity (or any lane of events) drew the lane seven times in two seconds, the rows
+  jumping and the window freezing for a moment: the answer, the server's notification and
+  the next round each drew it whole. A burst of events now draws a lane at most twice (at
+  once, and once after), in the windows, the terminal and on the page; the core no longer repeats the
+  round's events for a request already answered.
 - **A simple picture editor before sending.** "Edit the picture…" next to a picture's
   description: crop, turn, brightness, contrast, a rectangle, an oval, a line, an arrow,
   a pencil, words — in the windows, on the page and on the phone. A copy goes; your file

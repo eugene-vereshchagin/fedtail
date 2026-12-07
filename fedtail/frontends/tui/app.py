@@ -39,6 +39,7 @@ from ...version import NAME
 from ..common import sidebar, timed
 from ..common.cardtext import direct_mark, indent_of
 from ..common.commands import History
+from ..common.lane import redraw_wait
 from ..common.strip import nearest_staying
 from ..richtext import openable
 from . import keymap, pictures, termcaps, themes
@@ -1279,6 +1280,9 @@ class FedtailApp(App, PostsMixin):
         self.lanes_width = int(tcfg.get("lanes_width", 26))
         self._theme_wanted = tcfg.get("theme", "")
         self._redraw_pending = False
+        self._redraw_timer = None  # the draw after a burst of events, waiting
+        self._redraw_again = False
+        self._drawn_at = 0.0
         self._pictures = {}  # (address, cols, rows) -> the drawn picture
         self._picture_failed = False
 
@@ -2133,14 +2137,38 @@ class FedtailApp(App, PostsMixin):
     async def lanes_updated(self, per_lane):
         if set(per_lane) - set(self._lane_names()):
             await self.fill_lanes()
-        if self.lane in per_lane and not self._redraw_pending:
-            self._redraw_pending = True
-            try:
-                await self.refresh_posts()
-            finally:
-                self._redraw_pending = False
+        if self.lane in per_lane:
+            await self._redraw_lane()
         else:
             self.update_lane_counts()
+
+    async def _redraw_lane(self):
+        """The lane on screen drawn anew for an event: at once if it was not drawn just
+        now, else once after (common/lane.redraw_wait) — a burst of events draws it twice,
+        not once each; one that came while it was drawing is not lost either."""
+        if self._redraw_pending or self._redraw_timer is not None:
+            self._redraw_again = True  # the draw after covers this event too
+            return
+        wait = redraw_wait(self._drawn_at, time.monotonic())
+        if wait > 0:
+            self._redraw_again = True
+            self._redraw_timer = self.set_timer(wait + 0.005, self._redraw_later)
+            return
+        self._redraw_pending = True
+        try:
+            await self.refresh_posts()
+        finally:
+            self._redraw_pending = False
+            self._drawn_at = time.monotonic()
+        if self._redraw_again and self._redraw_timer is None:  # came while it was drawing
+            self._redraw_timer = self.set_timer(redraw_wait(self._drawn_at, time.monotonic())
+                                                + 0.005, self._redraw_later)
+
+    async def _redraw_later(self):
+        self._redraw_timer = None
+        if self._redraw_again and self.lane and self.screen_stack:  # not while closing
+            self._redraw_again = False
+            await self._redraw_lane()
 
     async def read_changed(self, ids):
         """Posts marked read — here or anywhere else: the lane on screen takes their ● off
@@ -2212,12 +2240,8 @@ class FedtailApp(App, PostsMixin):
         if self.lane and self._takes_events(self.lane) and self.screen_stack:
             if event == "activity_seen":
                 self._events_seen()
-            elif not self._redraw_pending:
-                self._redraw_pending = True
-                try:
-                    await self.refresh_posts()
-                finally:
-                    self._redraw_pending = False
+            else:
+                await self._redraw_lane()
                 return
         self.update_lane_counts()
 

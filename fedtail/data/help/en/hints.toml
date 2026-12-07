@@ -427,3 +427,7 @@ help = "writing.md#pictures"
 [img_edit_tip]
 text = "Crop, turn, lighter or more contrast; a rectangle, an oval, a line, an arrow, a pencil, words over it. Your file isn't touched: a copy goes."
 help = "writing.md#pictures"
+
+[compose_more_tip]
+text = "The rare things: this draft set aside for a new one, the drafts waiting, the text thrown away, the editor closed (its draft kept)."
+help = "writing.md#the-compose-panel-and-drafts"

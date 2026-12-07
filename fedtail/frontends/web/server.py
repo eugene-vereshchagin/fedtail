@@ -921,6 +921,21 @@ class Web:
             self.changed.wait_for(
                 lambda: self.version != since or poll_since is not None and
                 poll_since >= 0 and getattr(self, "poll_seq", 0) != poll_since, timeout)
+            # a burst of events (an answered request: the answer, the stream's
+            # notification, the round) is one change for the page: it waits for the
+            # lanes to stand still a moment (common/lane.REDRAW_GAP, the windows' rule),
+            # a second at most — the page drew its lane for each of them (07.12)
+            if self.version != since:
+                import time
+
+                from ..common.lane import REDRAW_GAP
+                until = time.monotonic() + 4 * REDRAW_GAP
+                seen = self.version
+                while time.monotonic() < until:
+                    self.changed.wait_for(lambda seen=seen: self.version != seen, REDRAW_GAP)
+                    if self.version == seen:
+                        break
+                    seen = self.version
             return self.version
 
     def _posts(self, entries, parents=True, items=None):
@@ -2741,7 +2756,7 @@ WORDS = ("direct_badge", "direct_badge_tip", "mark_one_read", "gif_click_play",
          "find_everywhere", "find_everywhere_tip", "find_searching", "find_archive_none",
          "poll_results", "poll_refresh", "poll_sending", "preview", "preview_tip",
          "discard", "discard_q", "discard_q_title", "lang_other_title", "lang_other_ask",
-         "pics_choice", "pics_own_q", "pics_tip",
+         "pics_choice", "pics_own_q", "pics_tip", "compose_more_tip", "close",
          # "Edit the picture…" (common/imageedit)
          "img_edit", "img_edit_title", "img_edit_tip", "img_crop", "img_rect", "img_ellipse",
          "img_line", "img_arrow", "img_pen", "img_text", "img_text_q", "img_color",
