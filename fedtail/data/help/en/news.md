@@ -21,6 +21,7 @@ What's new in the latest versions, and the plans.
 - One post's pictures otherwise: presets and one's own
 - A simple picture editor before sending
 - The windows' status bar and tabs can go
+- Looks: “full” and “minimal” in one press
 - The mouse in the terminal: all of it, clicks only, or none
 - The terminal's line of key hints can be hidden
 - tv's shadows, desk pattern and window frames, each apart

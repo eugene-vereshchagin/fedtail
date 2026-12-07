@@ -85,6 +85,35 @@ class TuiPlacesTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             await self.wait(pilot, lambda: "9.0.0" in next(
                 r for r in app.screen.page.rows if r.key == "update").title, what="answer")
 
+    async def test_the_settings_offer_the_looks(self):
+        """≡ → Settings: "Look: Full · Minimal" as a row with two buttons (tv has the
+        same place); pressing Minimal writes the look's keys into config.toml and the
+        page is drawn again with the mark on it."""
+        from fedtail.core import config, looks
+        from fedtail.frontends.tui.app import FedtailApp
+        from fedtail.frontends.tui.screens import PlaceScreen
+        core, w = self.make()
+        w.add(status("001", BOB, minute=1, text="bob's", vis="public"), home=True)
+        core.paths.config_file.write_text(config.example_text("en"), "utf-8")
+        app = FedtailApp(core)
+        async with app.run_test(size=(140, 40)) as pilot:
+            await self.start(pilot, app, core)
+            app.open_thing({"page": "settings"})
+            await self.wait(pilot, lambda: isinstance(app.screen, PlaceScreen) and
+                            app.screen.page is not None, what="settings")
+            row = next(r for r in app.screen.page.rows if r.key == "_look")
+            self.assertEqual([b.label.lstrip("✓ ") for b in row.buttons],
+                             [i18n._("look_full"), i18n._("look_minimal")])
+            self.assertTrue(row.buttons[0].label.startswith("✓"))
+            page0 = app.screen.page
+            await app.screen.act(row.buttons[1])
+            await self.wait(pilot, lambda: app.screen.page is not page0, what="redrawn")
+            text = core.paths.config_file.read_text("utf-8")
+            self.assertEqual(looks.current_of_text(text), "minimal")
+            self.assertIn("key_hints = false", text)
+            row = next(r for r in app.screen.page.rows if r.key == "_look")
+            self.assertTrue(row.buttons[1].label.startswith("✓"))
+
     async def test_a_rows_button_keeps_that_row(self):
         """≡ → Lanes, ↓ on a lane in the middle: the page is drawn again with the same
         lane chosen where it is now — not the first row (10.11, as the windows keep

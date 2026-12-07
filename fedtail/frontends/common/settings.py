@@ -370,6 +370,34 @@ def save(view, changes):
     return words
 
 
+def look_names():
+    """[(name, words)] of the looks (core/looks): the buttons of every settings window."""
+    return [("full", _("look_full")), ("minimal", _("look_minimal"))]
+
+
+def look_now(view):
+    """The look the file's keys make now: "full", "minimal" or "" (own mix)."""
+    from ...core import looks
+    return looks.current_of_text(user_text(view))
+
+
+def look_words(view):
+    """"Look:" and, when the keys make none of the looks, "custom" after it."""
+    return _("look_label") + ("" if look_now(view) else " " + _("look_custom"))
+
+
+def apply_look(view, name):
+    """Write a look's keys into the file (core/looks): ordinary keys, each changed apart
+    after. → the words to show; SaveError (its words for the person) leaves the file as
+    it was. Like every setting these are read at the start: the words say so."""
+    from ...core import looks
+    path = config_file(view)
+    changed = looks.apply(path, name)
+    words = dict(look_names())[name]
+    return _("look_applied", look=words, n=len(changed), file=path.name) + " · " + \
+        _("settings_after_restart")
+
+
 def by_double_click(cfg):
     """ui.settings_edit: an option changed only after a double click on it, and written by
     its own Save — scrolling the window or a stray click changed settings unnoticed (a

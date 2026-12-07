@@ -10,6 +10,12 @@ the same file. How it works, and where the full reference is.
   explanations and your comments stay. The file as it was before this run's first change is
   kept next to it as `config.toml.bak`. The config is a link (kept with your dotfiles)? The real
   file is written, the link stays.
+- Want less on the screen at once? The top of the settings window has "Look: Full · Minimal"
+  (a row at the top of the settings in the terminal and on the page, on the phone's settings
+  page too; `fedtail --look minimal` from a terminal). It only writes ordinary settings
+  (post buttons, counts, the lane's and the window's tools, the status bar, the editor's
+  controls…) into the file, each of which you can change after; "Full" puts them back to
+  the defaults. Read at the start: restart.
 - Every setting is in it, by chapter, each with its default value and an explanation.
 - A value you wrote stays yours even when a new version changes the default. Want the program's
   default — comment the line out.

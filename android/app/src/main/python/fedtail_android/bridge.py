@@ -29,6 +29,7 @@ a copy of their logic.
     command(line, confirmed) / command_preview(line)   Point's command line (ui.command_line)
     settings() / setting_set(…) / settings_apply()   the settings page: the config's options
                                              by chapter, written into the file one at a time
+    settings_look(name)                      a look (core/looks): a group of keys at once
     config_text() / config_save(text)        the config file, edited in the app
     places() / page(name, arg, tab, cursor)  every place of the ≡ menu (common/places.py:
                                              search, lists, silence, the server, help…) as data
@@ -1568,8 +1569,26 @@ def settings():
         # a new version's options the file doesn't have yet: the page offers to write
         # them in (no terminal on a phone for --update-config: 01.12)
         news = common.news(_s["web"].core)
+        # the looks (core/looks): a group of keys at once, the current one marked
+        from fedtail.i18n import _
+        core = _s["web"].core
         return {"chapters": out, "news": len(news),
-                "news_button": common.news_button(len(news)) if news else ""}
+                "news_button": common.news_button(len(news)) if news else "",
+                "look": common.look_now(core), "look_label": common.look_words(core),
+                "look_tip": _("look_tip"),
+                "looks": [[n, w] for n, w in common.look_names()]}
+    return _answer(go)
+
+
+def settings_look(name):
+    """A look chosen (common/settings.apply_look): its keys written into the file, as
+    the page's own controls write them. → {"message", "look"} or {"error"}."""
+    def go():
+        from fedtail.frontends.common import settings as common
+        core = _s["web"].core
+        words = common.apply_look(core, name)
+        _s["settings_changed"] = True
+        return {"message": words, "look": common.look_now(core)}
     return _answer(go)
 
 

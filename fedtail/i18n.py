@@ -1675,6 +1675,15 @@ _STRINGS = {
         "settings_twice_tip": "Двойной щелчок — изменить (потом «Сохранить»)",
         "compose_move_tip": "Тащи за заголовок — панель встанет, где удобно, и останется там; "
             "двойной щелчок — снова в середину. Отдельным окном: post.compose = \"window\"",
+        "look_label": "Вид:", "look_full": "Полный", "look_minimal": "Минимальный",
+        "look_custom": "свой",
+        "look_tip": "Вид — сразу набор настроек показа. Полный: всё на месте, как по умолчанию. "
+            "Минимальный: у поста без кнопок и счётчиков, только время; у ленты — только "
+            "фильтры; у колонки окна — только числа непрочитанного; строка состояния — лишь "
+            "когда есть сообщение; без × на вкладках; в редакторе — только видимость, счётчик "
+            "знаков у предела, без панели форматирования; у терминала без строки клавиш, у tv "
+            "без теней и узора стола. Каждую из этих настроек можно потом поменять отдельно.",
+        "look_applied": "Вид «{look}»: в {file} изменено настроек — {n}",
         "settings_update": "Дописать новые опции ({n})",
         "settings_updated": "В {file} дописано новых опций: {n} — каждая в своей главе, со "
             "значением по умолчанию и пояснением; твои значения не тронуты, прежний файл — "
@@ -3669,6 +3678,16 @@ _STRINGS = {
         "compose_move_tip": "Drag it by the title: the panel stands where you put it and "
             "stays there; a double click — the middle again. As a window of its own: "
             "post.compose = \"window\"",
+        "look_label": "Look:", "look_full": "Full", "look_minimal": "Minimal",
+        "look_custom": "custom",
+        "look_tip": "A look sets a group of display settings at once. Full: everything in "
+            "place, the defaults. Minimal: a post without buttons or counts, its time only; "
+            "a lane with only its filters; the window's column with only the unread "
+            "numbers; the status bar only while there is a message; no × on tabs; the editor "
+            "with only visibility, the character counter near the limit, no formatting bar; "
+            "the terminal without its line of keys, tv without shadows and the desk's "
+            "pattern. Each of these settings can be changed apart after.",
+        "look_applied": "Look “{look}”: {n} setting(s) changed in {file}",
         "settings_update": "Add the new options ({n})",
         "settings_updated": "{n} new option(s) written into {file} — each in its chapter, at "
             "its default, with its explanation; your values untouched, the file as it was is "

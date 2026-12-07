@@ -89,7 +89,22 @@ class SettingsWindow(Gtk.Window):
             getattr(outer, f"set_margin_{m}")(12)
         self.search = Gtk.SearchEntry(placeholder_text=_("settings_search"))
         self.search.connect("search-changed", lambda _e: self._redraw())
-        outer.append(self.search)
+        self.search.set_hexpand(True)
+        # the looks: a group of the display's keys at once (core/looks); each key can be
+        # changed apart after, in its own chapter
+        top = Gtk.Box(spacing=8)
+        top.append(self.search)
+        self.look_label = _label("")
+        self.look_label.set_tooltip_text(_("look_tip"))
+        top.append(self.look_label)
+        self.look_buttons = {}
+        for name, words in model_of.look_names():
+            b = Gtk.ToggleButton(label=words, tooltip_text=_("look_tip"))
+            b.connect("clicked", lambda _b, n=name: self._look(n))
+            top.append(b)
+            self.look_buttons[name] = b
+        self._show_look()
+        outer.append(top)
 
         paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, vexpand=True)
         self.list = Gtk.ListBox()
@@ -179,6 +194,28 @@ class SettingsWindow(Gtk.Window):
         self.chapters = model_of.model(self.view)
         self.status.set_text(words)
         self._show_news()
+        GLib.idle_add(lambda: (self._redraw(), False)[1])
+
+    def _show_look(self):
+        now = model_of.look_now(self.view)
+        self.look_label.set_text(model_of.look_words(self.view))
+        for name, b in self.look_buttons.items():
+            b.set_active(name == now)
+
+    def _look(self, name):
+        """A look chosen: its keys into the file, as the cards would write them."""
+        try:
+            words = model_of.apply_look(self.view, name)
+        except model_of.SaveError as e:
+            self.status.set_text("⚠ " + str(e))
+            self._show_look()
+            return
+        log.info("settings: the look %s applied", name)
+        self.stamp = self._stamp()
+        self.chapters = model_of.model(self.view)
+        self.status.set_text(words)
+        self.restart.set_visible(True)
+        self._show_look()
         GLib.idle_add(lambda: (self._redraw(), False)[1])
 
     def _activated(self, *_a):

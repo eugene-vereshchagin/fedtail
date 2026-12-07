@@ -378,6 +378,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     // the options a new version brought that config.toml doesn't have yet: the button's
     // words ("Add the new options (N)"), "" when there are none
     var settingsNews by mutableStateOf("")
+    /** The looks (core/looks): (name, words) of each, the current one's name ("" — own mix),
+     *  the label before them and the tooltip's words. */
+    var settingsLooks by mutableStateOf(listOf<Pair<String, String>>())
+    var settingsLook by mutableStateOf("")
+    var settingsLookLabel by mutableStateOf("")
 
     var configText by mutableStateOf("")
     var configError by mutableStateOf<String?>(null)
@@ -1900,6 +1905,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         Core.failed(got)?.let { message = it; return }
         val chs = got.optJSONArray("chapters") ?: JSONArray()
         settingsNews = if (got.optInt("news") > 0) got.optString("news_button") else ""
+        val looks = got.optJSONArray("looks") ?: JSONArray()
+        settingsLooks = (0 until looks.length()).map { i ->
+            val pair = looks.getJSONArray(i)
+            pair.optString(0) to pair.optString(1)
+        }
+        settingsLook = got.optString("look")
+        settingsLookLabel = got.optString("look_label")
         settings = (0 until chs.length()).map { i ->
             val c = chs.getJSONObject(i)
             val opts = c.optJSONArray("options") ?: JSONArray()
@@ -1923,6 +1935,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun updateConfig() {
         viewModelScope.launch {
             val got = Core.settingsUpdate()
+            Core.failed(got)?.let { message = it; return@launch }
+            message = got.optString("message")
+            loadSettings()
+        }
+    }
+
+    /** A look: its keys into the file at once (the page's options are read again). */
+    fun applyLook(name: String) {
+        viewModelScope.launch {
+            val got = Core.settingsLook(name)
             Core.failed(got)?.let { message = it; return@launch }
             message = got.optString("message")
             loadSettings()

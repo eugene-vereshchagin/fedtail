@@ -101,6 +101,28 @@ class WebTest(TmpDir):
         help_page = json.loads(self.req("/api/page?name=help")[2])
         self.assertIn("<h1", help_page["rows"][0]["html"])
 
+    def test_the_settings_page_offers_the_looks(self):
+        """Settings: "Look: Full · Minimal" as a row of two buttons; a press writes the
+        look's keys into config.toml (read at the start: the words say so) and the page
+        shows the mark on it."""
+        from fedtail.core import config, looks
+        f = self.core.paths.config_file
+        f.write_text(config.example_text("en"), "utf-8")
+        page = json.loads(self.req("/api/page?name=settings")[2])
+        row = next(r for r in page["rows"] if r["key"] == "_look")
+        self.assertEqual([b["label"].lstrip("✓ ") for b in row["buttons"]],
+                         [i18n._("look_full"), i18n._("look_minimal")])
+        self.assertTrue(row["buttons"][0]["label"].startswith("✓"))
+        self.assertTrue(row["buttons"][1]["tip"])
+        r = json.loads(self.req("/api/place", {"act": row["buttons"][1]["act"]})[2])
+        self.assertTrue(r.get("refresh"))
+        self.assertIn(i18n._("settings_after_restart"), r["message"])
+        self.assertEqual(looks.current_of_text(f.read_text("utf-8")), "minimal")
+        page = json.loads(self.req("/api/page?name=settings")[2])
+        row = next(r for r in page["rows"] if r["key"] == "_look")
+        self.assertTrue(row["buttons"][1]["label"].startswith("✓"))
+        self.assertEqual(self.req("/api/place", {"act": ["settings", "look", "huge"]})[0], 400)
+
     def test_pictures_come_through_the_page_s_own_server(self):
         """The page's pictures are /pic: the windows' disk cache, fetched into it the
         checked way when missing — some servers give pictures to no other site, and the

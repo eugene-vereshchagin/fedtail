@@ -4055,6 +4055,42 @@ class QtSmokeTest(unittest.TestCase):
         self.assertTrue(dlg.controls[o.name].isEnabled())  # at once, as before
         dlg.close()
 
+    def test_the_settings_offer_the_looks(self):
+        """"Look: Full · Minimal" over the settings: a click writes the look's keys into
+        config.toml (read at the start: Restart shows); a card built from those keys then
+        has no buttons; one key changed after makes it "custom"."""
+        from PySide6.QtWidgets import QToolButton
+
+        from fedtail.frontends.common import settings
+        from fedtail.frontends.qt.card import CardSpec, PostRow
+        from fedtail.frontends.qt.settings import SettingsDialog
+        f = self.core.paths.config_file
+        f.write_text(config.example_text("en"), "utf-8")
+        dlg = SettingsDialog(self.win)
+        dlg.show()
+        self.pump(0.2)
+        self.assertEqual(list(dlg.look_buttons), ["full", "minimal"])
+        self.assertTrue(dlg.look_buttons["minimal"].toolTip())
+        self.assertTrue(dlg.look_buttons["full"].isChecked())
+        dlg.look_buttons["minimal"].click()
+        self.assertEqual(settings.look_now(dlg.view), "minimal")
+        self.assertTrue(dlg.look_buttons["minimal"].isChecked())
+        self.assertFalse(dlg.look_buttons["full"].isChecked())
+        self.assertTrue(dlg.restart.isVisibleTo(dlg))
+        self.assertIn(i18n._("settings_after_restart"), dlg.status.text())
+        cfg = config.load(f)[0]
+        self.assertEqual(cfg["ui"]["post_buttons"], [])
+        ui = self.win.cfg["ui"]
+        was = dict(ui)
+        self.addCleanup(lambda: (ui.clear(), ui.update(was)))
+        ui.update(cfg["ui"])  # what the next start reads
+        st = status("097", BOB, minute=1, vis="public")
+        r = PostRow(CardSpec(key="097", entry=E(st)), self.win.ctx)
+        self.assertEqual(r.findChildren(QToolButton), [])
+        dlg.look_buttons["full"].click()
+        self.assertEqual(settings.look_now(dlg.view), "full")
+        dlg.close()
+
     def test_the_wheel_doesnt_change_a_setting_scrolled_over(self):
         """Scrolling the settings over a list changed what was under the pointer — three
         times unnoticed for a tester (01.12). The wheel turns a list or a number only

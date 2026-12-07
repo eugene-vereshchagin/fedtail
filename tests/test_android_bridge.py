@@ -682,6 +682,27 @@ class BridgeTest(_Base):
         self.assertIsNot(self.bridge._s["core"], before)
         self.assertEqual(self.call("settings_apply"), {"restarted": False})
 
+    def test_the_settings_page_offers_the_looks(self):
+        """"Look: Full · Minimal" at the top of the settings page: the bridge says which
+        looks there are and which is on; choosing one writes its keys into the file and
+        the core is made anew once, on leaving the page."""
+        self.demo()
+        got = self.call("settings")
+        self.assertEqual([n for n, _w in got["looks"]], ["full", "minimal"])
+        self.assertEqual(got["look"], "full")
+        self.assertTrue(got["look_label"] and got["look_tip"])
+        before = self.bridge._s["core"]
+        done = self.call("settings_look", "minimal")
+        self.assertEqual(done["look"], "minimal")
+        self.assertTrue(done["message"])
+        text = self.call("config_text")["text"]
+        self.assertIn("post_buttons = []", text)
+        self.assertEqual(self.call("settings")["look"], "minimal")
+        self.assertIs(self.bridge._s["core"], before)  # not remade at the tap…
+        self.assertEqual(self.call("settings_apply"), {"restarted": True})  # …but on leaving
+        self.assertEqual(self.call("settings_look", "full")["look"], "full")
+        self.assertIn("error", json.loads(self.bridge.settings_look("huge")))
+
     def test_the_new_options_are_written_in_from_the_phone(self):
         """No terminal on a phone for --update-config: a config written by an older
         version never got the new options (a tester, 01.12). The settings page says how

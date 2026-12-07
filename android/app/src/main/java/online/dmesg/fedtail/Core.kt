@@ -161,6 +161,7 @@ object Core {
     suspend fun settings() = obj("settings")
     suspend fun settingSet(section: String, key: String, json: String) =
         obj("setting_set", section, key, json)
+    suspend fun settingsLook(name: String) = obj("settings_look", name)
     suspend fun settingsApply() = obj("settings_apply")
     suspend fun settingsUpdate() = obj("settings_update")
     suspend fun configText() = obj("config_text")

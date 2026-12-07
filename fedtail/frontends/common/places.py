@@ -941,6 +941,14 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
                                  self._btn(_("settings_open_file"), "settings", "file"))
                              + ((self._btn(settings.news_button(len(news)), "settings",
                                            "update", query),) if news else ())))
+        # the looks: a group of the display's keys at once (core/looks), the current one marked
+        now = settings.look_now(self.view)
+        page.rows.append(Row("item", settings.look_words(self.view),
+                             next((w for n, w in settings.look_names() if n == now), ""),
+                             key="_look", buttons=tuple(
+                                 self._btn(("✓ " if n == now else "") + w, "settings", "look",
+                                           n, tip=_("look_tip"))
+                                 for n, w in settings.look_names())))
         if query:
             options = [o for _c, hits in settings.find(chapters, query) for o in hits]
             page.empty = _("settings_none")
@@ -990,6 +998,14 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
         try:
             return Out(message=settings.bring_up_to_date(self.view), refresh=True)
         except settings.SaveError as e:
+            return Out(error=str(e))
+
+    def _a_settings_look(self, name, _v, _c, _ans):
+        """A look (core/looks): its keys written into the file, as the form would."""
+        from . import settings
+        try:
+            return Out(message=settings.apply_look(self.view, name), refresh=True)
+        except (KeyError, settings.SaveError) as e:
             return Out(error=str(e))
 
     def _a_settings_find(self, query, _v, _c, answer):

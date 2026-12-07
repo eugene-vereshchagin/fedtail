@@ -32,6 +32,11 @@ text = "The emoji picker: the standard ones by group and your server's own, with
 config = "post.emoji_standard"
 help = "writing.md#emoji"
 
+[look_tip]
+text = "A look sets a group of display settings at once: Full — everything in place (the defaults); Minimal — a post without buttons and counts, the lane with its filters only, no status bar unless there is a message, the editor with visibility alone, no key hints in the terminal. Ordinary settings are written into config.toml; each can be changed after. Read at the start: restart."
+config = "ui.post_buttons"
+help = "config.md#how-the-config-works"
+
 [emoji_settings_tip]
 text = "Opens the settings at every emoji option: emoji in the feed at all, the servers' emoji pictures, the Standard tab here and the :code suggestions as you type."
 config = "feed.emoji"

@@ -353,6 +353,40 @@ class GtkSmokeTest(_GtkBase):
         self.assertIn("appearance.font_size", w.controls)
         w.close()
 
+    def test_the_settings_offer_the_looks(self):
+        """As Qt's: "Look: Full · Minimal" over the settings; a click writes the look's
+        keys into config.toml, Restart shows, a card from those keys has no buttons."""
+        from fedtail.frontends.common import settings
+        from fedtail.frontends.gtk.settings import SettingsWindow
+        f = self.core.paths.config_file
+        f.write_text(config.example_text("en"), "utf-8")
+        w = SettingsWindow(self.win)
+        w.present()
+        pump(timeout=0.2)
+        self.assertEqual(list(w.look_buttons), ["full", "minimal"])
+        self.assertTrue(w.look_buttons["minimal"].get_tooltip_text())
+        self.assertTrue(w.look_buttons["full"].get_active())
+        w.look_buttons["minimal"].emit("clicked")
+        self.assertEqual(settings.look_now(w.view), "minimal")
+        self.assertTrue(w.look_buttons["minimal"].get_active())
+        self.assertFalse(w.look_buttons["full"].get_active())
+        self.assertTrue(w.restart.get_visible())
+        self.assertIn(i18n._("settings_after_restart"), w.status.get_text())
+        cfg = config.load(f)[0]
+        self.assertEqual(cfg["ui"]["post_buttons"], [])
+        self.assertEqual(cfg["post"]["editor_parts"], ["visibility"])
+        from fedtail.frontends.gtk.card import Card
+        from fedtail.protocols.mastodon import adapter
+        ui = self.win.cfg["ui"]
+        was = dict(ui)
+        self.addCleanup(lambda: (ui.clear(), ui.update(was)))
+        ui.update(cfg["ui"])  # what the next start reads
+        card = Card(self.win.ctx, "b", adapter.post(status("098", BOB, minute=2, vis="public")))
+        self.assertIsNone(card.actions.get_first_child())  # no buttons under the post
+        w.look_buttons["full"].emit("clicked")
+        self.assertEqual(settings.look_now(w.view), "full")
+        w.close()
+
     def test_the_inline_panel_is_dragged_by_its_title(self):
         """As Qt's (a tester, 01.12): dragged by its title the panel stands where put,
         the next one too; a double click — the middle again."""

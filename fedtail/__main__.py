@@ -24,7 +24,7 @@ if "--check" in sys.argv[1:] or not deps.at_start(None, quiet=True):
     sys.exit(3)
 
 from . import frontends, version  # noqa: E402
-from .core import config, config_update, paths  # noqa: E402
+from .core import config, config_update, looks, paths  # noqa: E402
 from .core.app import Core  # noqa: E402
 from .core.instance import SingleInstance  # noqa: E402
 from .frontends import cli  # noqa: E402
@@ -85,6 +85,10 @@ def parse_args(argv):
                    help="write the chosen set's lanes (lanes.preset) into your config as "
                         "[[lanes.custom]], to read and change there (a .bak copy is kept), "
                         "and exit")
+    p.add_argument("--look", choices=looks.NAMES, metavar="NAME",
+                   help="a look (full, minimal) written into your config as the ordinary "
+                        "keys it stands for (what each controls: the settings window; a "
+                        ".bak copy is kept) and exit")
     p.add_argument("--explain-lane", metavar="NAME",
                    help="a lane of rules: its warnings, its sources and, for the newest "
                         "stored posts, whether it takes each and by which condition — "
@@ -261,6 +265,16 @@ def main(argv=None):
         _write_whole(where.config_file, new_text)
         print(f"fedtail: the lanes of \"{report['preset']}\" written into {where.config_file} "
               f"(the old one is config.toml.bak):\n    " + ", ".join(report["written"]))
+        return 0
+    if args.look:  # the same as the settings' Look buttons
+        from .core import config_edit
+        try:
+            changed = looks.apply(where.config_file, args.look)
+        except config_edit.SaveError as e:
+            print(f"fedtail: {where.config_file} left as it is: {e}", file=sys.stderr)
+            return 1
+        print(f"fedtail: look \"{args.look}\" written into {where.config_file}"
+              + (":\n    " + ", ".join(changed) if changed else " (nothing to change)"))
         return 0
     if args.update_config:  # the same as the settings' "Add the new options" (01.12)
         from .core import config_edit

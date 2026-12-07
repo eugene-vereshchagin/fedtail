@@ -65,6 +65,20 @@ fun SettingsPlace(model: AppModel, snack: SnackbarHostState) {
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 placeholder = { Text(stringResource(R.string.find_setting)) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
+            if (model.settingsLooks.isNotEmpty()) {  // the looks: a group of keys at once
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(model.settingsLookLabel, Modifier.weight(1f))
+                    model.settingsLooks.forEach { (name, words) ->
+                        if (name == model.settingsLook) {
+                            Button(onClick = { model.applyLook(name) }) { Text(words) }
+                        } else {
+                            OutlinedButton(onClick = { model.applyLook(name) }) { Text(words) }
+                        }
+                    }
+                }
+            }
             if (model.settingsNews.isNotEmpty()) {  // a new version's options, not in the file
                 OutlinedButton(onClick = { model.updateConfig() },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {

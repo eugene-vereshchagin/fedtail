@@ -125,6 +125,21 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda _t: self._timer.start())
         top.addWidget(self.search, 1)
+        # the looks: a group of the display's keys at once (core/looks); each key can be
+        # changed apart after, in its own chapter
+        self.look_label = QLabel("")
+        self.look_label.setToolTip(_("look_tip"))
+        top.addWidget(self.look_label)
+        self.look_buttons = {}
+        for name, words in model_of.look_names():
+            b = QPushButton(words)
+            b.setObjectName("tool")
+            b.setCheckable(True)
+            b.setToolTip(_("look_tip"))
+            b.clicked.connect(lambda _c=False, n=name: self._look(n))
+            top.addWidget(b)
+            self.look_buttons[name] = b
+        self._show_look()
         lay.addLayout(top)
         self._timer = QTimer(self, singleShot=True, interval=250)
         self._timer.timeout.connect(self._searched)
@@ -226,6 +241,28 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         self.chapters = model_of.model(self.view)
         self.status.setText(words)
         self._show_news()
+        QTimer.singleShot(0, self._redraw)
+
+    def _show_look(self):
+        now = model_of.look_now(self.view)
+        self.look_label.setText(model_of.look_words(self.view))
+        for name, b in self.look_buttons.items():
+            b.setChecked(name == now)
+
+    def _look(self, name):
+        """A look chosen: its keys into the file, as the cards would write them."""
+        try:
+            words = model_of.apply_look(self.view, name)
+        except model_of.SaveError as e:
+            self.status.setText("⚠ " + str(e))
+            self._show_look()
+            return
+        log.info("settings: the look %s applied", name)
+        self.stamp = self._stamp()
+        self.chapters = model_of.model(self.view)
+        self.status.setText(words)
+        self.restart.setVisible(True)
+        self._show_look()
         QTimer.singleShot(0, self._redraw)
 
     def _restart(self):

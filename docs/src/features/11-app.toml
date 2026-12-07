@@ -150,6 +150,20 @@ details.ru = "`status_bar`: \"on\" (по умолчанию) — строка в
 details.en = "`status_bar`: \"on\" (the default) — the bar at the window's foot is always there; \"messages\" — hidden, it comes while a message is shown (\"Sent\", \"Link copied\") and goes again; \"off\" — never, messages are not seen except an error (\"Error: …\"): it has no other place, so it shows for its time. The sync mark, slow mode and the debugging corner go with the bar. `tab_bar`: \"auto\" (the default) — the tab bar shows with a second tab (in the messenger layouts the conversations' tabs are always there); \"off\" — never; a tab closes by Ctrl+W and Esc. `tab_close = false` — no × on a tab (the middle button and Ctrl+W close; `pin_tabs` works as before). The Qt and GTK windows; the terminal, the web page and the phone have no such bar or tabs."
 
 [[feature]]
+id = "looks"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Вид: «полный» и «минимальный» одним нажатием"
+name.en = "Looks: “full” and “minimal” in one press"
+config.ru = "≡ → Настройки → «Вид: Полный · Минимальный»; `fedtail --look full|minimal`; ключей у вида нет — он пишет обычные"
+config.en = "≡ → Settings → “Look: Full · Minimal”; `fedtail --look full|minimal`; a look has no key of its own — it writes the ordinary ones"
+others.ru = "нет"
+others.en = "none"
+details.ru = "Вид — это имя набора настроек показа: нажатие записывает их в твой `config.toml` обычными строками (комментарии и остальное не трогаются), и каждую потом можно поменять отдельно. «Полный» возвращает все эти настройки к умолчанию (строки закомментированы). «Минимальный» ставит: `card.post_buttons = []`, `card.post_counts = false`, `card.post_parts = [\"time\"]`, `card.visibility_mark = \"private\"`, `card.hover_tools = []`, `card.bookmark_button = false`, `window.lane_tools = [\"filters\"]`, `window.sidebar_parts = [\"counts\"]`, `window.status_bar = \"messages\"`, `window.tab_close = false`, `post.editor_parts = [\"visibility\"]`, `post.char_counter = \"near\"`, `post.format_bar = \"off\"`, `tui.key_hints = false`, `tv.shadows = false`, `tv.desk = false`; главное меню остаётся. Какой вид сейчас, читается из этих настроек: «Полный» — если все по умолчанию, «Минимальный» — если все такие, иначе подпись «Вид: свой». Кнопки — над настройками в окнах Qt и GTK, строкой на месте «Настройки» в терминале, tv и на странице, и вверху страницы настроек на телефоне. Настройки читаются при запуске: после нажатия — «Перезапустить» (на телефоне — при выходе со страницы)."
+details.en = "A look is the name of a group of display settings: pressing one writes them into your `config.toml` as ordinary lines (the comments and the rest stay), and each can be changed apart after. “Full” puts all of them back to their defaults (the lines commented out). “Minimal” sets: `card.post_buttons = []`, `card.post_counts = false`, `card.post_parts = [\"time\"]`, `card.visibility_mark = \"private\"`, `card.hover_tools = []`, `card.bookmark_button = false`, `window.lane_tools = [\"filters\"]`, `window.sidebar_parts = [\"counts\"]`, `window.status_bar = \"messages\"`, `window.tab_close = false`, `post.editor_parts = [\"visibility\"]`, `post.char_counter = \"near\"`, `post.format_bar = \"off\"`, `tui.key_hints = false`, `tv.shadows = false`, `tv.desk = false`; the main menu stays. Which look it is now is read back from those settings: “Full” when all are at their defaults, “Minimal” when all are so, else the label says “Look: custom”. The buttons sit over the settings in the Qt and GTK windows, as a row at the top of the settings place in the terminal, tv and the page, and at the top of the settings page on the phone. The settings are read at the start: after a press — “Restart” (on the phone, when the page is left)."
+
+[[feature]]
 id = "keys-own"
 status = "has"
 android = "na"

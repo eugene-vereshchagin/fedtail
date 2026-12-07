@@ -7,6 +7,20 @@
 
 ## What's next
 
+- **A look — "Full" or "Minimal" — in one press, in every interface.** The settings
+  (the Qt and GTK windows, the terminal, tv, the page and the phone) start with "Look:
+  Full · Minimal", and `fedtail --look full|minimal` does the same from a terminal. A look
+  is no key of its own: it writes the ordinary ones into `config.toml`, the comments kept,
+  and each can be changed after. "Minimal" sets `card.post_buttons = []`,
+  `card.post_counts = false`, `card.post_parts = ["time"]`, `card.visibility_mark =
+  "private"`, `card.hover_tools = []`, `card.bookmark_button = false`,
+  `window.lane_tools = ["filters"]`, `window.sidebar_parts = ["counts"]`,
+  `window.status_bar = "messages"`, `window.tab_close = false`, `post.editor_parts =
+  ["visibility"]`, `post.char_counter = "near"`, `post.format_bar = "off"`,
+  `tui.key_hints = false`, `tv.shadows = false` and `tv.desk = false`; "Full" puts them
+  back to the defaults. The label says "Look: custom" once the keys match neither. The
+  settings are read at the start, so the words after a press say "takes effect after a
+  restart".
 - **The terminal's line of key hints, tv's shadows, desk pattern and frames, the phone's
   strip of lanes and thread reply bar can be hidden.** `tui.key_hints = false` — no line
   of keys at the foot of any screen of the terminal and tv (tv's status line; Textual's
