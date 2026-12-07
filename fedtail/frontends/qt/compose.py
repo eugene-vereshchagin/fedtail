@@ -1035,9 +1035,14 @@ class Compose(QDialog):
         dlg = FocusDialog(self, it.data(Qt.ItemDataRole.UserRole),
                           it.data(Qt.ItemDataRole.UserRole + 1) or "",
                           it.data(Qt.ItemDataRole.UserRole + 2),
-                          with_focus=self.core.cfg["post"].get("focus_point", True))
+                          with_focus=self.core.cfg["post"].get("focus_point", True),
+                          edit_folder=None if it.data(ROLE_REMOTE) else
+                          self.core.paths.cache_dir / "edited")
 
         def done():
+            if dlg.path != it.data(Qt.ItemDataRole.UserRole):  # edited: its copy goes
+                it.setData(Qt.ItemDataRole.UserRole, dlg.path)
+                it.setIcon(QIcon(dlg.path))
             it.setData(Qt.ItemDataRole.UserRole + 1, dlg.description())
             it.setData(Qt.ItemDataRole.UserRole + 2, dlg.focus)
             self._label_item(it)

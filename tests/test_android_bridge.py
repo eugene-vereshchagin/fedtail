@@ -798,6 +798,42 @@ class BridgePlacesTest(_Base):
         self.assertIn("n", self.call("compose_check", json.dumps({"text": "hello"})))
 
 
+    def test_the_picture_editor(self):
+        """"Edit the picture…" on the phone (a tester, 102): the facts and words with the
+        editor's, the core's preview, the edit applied — a new token, the file cropped."""
+        import base64
+
+        from PIL import Image
+
+        from fedtail.frontends.common import imageedit
+        if not imageedit.available():
+            self.skipTest("no Pillow")
+        self.demo()
+        pic = self.cache / "picked.jpg"
+        Image.new("RGB", (120, 80), "#a03030").save(pic, "JPEG")
+        up = self.call("upload", str(pic), "upload-1.jpg")
+        facts = self.call("editor")["image_edit"]
+        self.assertIn(".jpg", facts["exts"])
+        self.assertTrue(facts["words"]["img_pen"])
+        shown = self.call("image_preview", json.dumps(
+            {"token": up["token"], "edit": {"rotate": 270, "contrast": 2}}))
+        self.assertTrue(base64.b64decode(shown["png"]).startswith(b"\x89PNG"))
+        self.assertEqual((shown["width"], shown["height"]), (80, 120))
+        done = self.call("image_apply", json.dumps({"token": up["token"], "edit": {
+            "crop": [0.5, 0.5, 1, 1],
+            "marks": [{"kind": "pen", "points": [[0, 0], [0.4, 0.2], [0.9, 0.9]]},
+                      {"kind": "text", "points": [[0.1, 0.1]], "text": "here"}]}}))
+        self.assertNotEqual(done["token"], up["token"])
+        web = self.bridge._s["web"]
+        with Image.open(web.upload_path(done["token"])) as im:
+            self.assertEqual(im.size, (60, 40))
+        bad = json.loads(self.bridge.image_apply(json.dumps({"token": "../auth.json"})))
+        self.assertIn("error", bad)
+        sent = self.call("post", json.dumps({"text": "edited", "media": [
+            {"token": done["token"], "alt": "a red one"}]}))
+        self.assertTrue(sent["id"])
+
+
 class BridgeNotesTest(_Base):
     """The phone's notification shade: what the windows notify about, by a round in the
     background as well as while the app is open."""

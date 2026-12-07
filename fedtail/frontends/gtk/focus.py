@@ -1,6 +1,8 @@
 """A picture's description and focus point before it is sent, as Qt's: a click on the
 picture puts a cross there (Mastodon's focus: what a cropped preview keeps), "Centre"
-takes it away; the description below. done(description, focus or None) on OK."""
+takes it away; the description below. done(description, focus or None) on OK.
+"Edit the picture…" (common/imageedit, Pillow) above: the picture becomes its edited
+copy — `path` then names it."""
 
 from __future__ import annotations
 
@@ -15,32 +17,38 @@ SIDE = 360
 
 
 class FocusDialog:
-    def __init__(self, parent, path, description, focus, done):
+    def __init__(self, parent, path, description, focus, done, edit_folder=None,
+                 with_focus=True):
         self.focus = list(focus) if focus else None
         self.done = done
+        self.path = path  # the picture: an edited copy once "Edit the picture…" is done
+        self.edit_folder = edit_folder
         self.dlg = dlg = _window(parent, _("alt_title"), 460, 560)
         dlg.set_modal(True)
         box = _box()
         self.size = (0, 0)
-        try:
-            tex = Gdk.Texture.new_from_filename(path)
-            w, h = tex.get_width(), tex.get_height()
-            k = min(SIDE / w, SIDE / h, 1.0)
-            self.size = (max(1, int(w * k)), max(1, int(h * k)))
-        except GLib.Error:
-            tex = None
+        self.pic = None
+        # "Edit the picture…": a still picture only, and Pillow to make it
+        from ..common import imageedit
+        from ..common.compose import picture_kind
+        from .gi_setup import tip
+        if edit_folder and imageedit.available() and picture_kind(path):
+            self.edit_btn = Gtk.Button(label=_("img_edit"), halign=Gtk.Align.START)
+            tip(self.edit_btn, _("img_edit_tip"))
+            self.edit_btn.connect("clicked", lambda _b: self.edit_picture())
+            box.append(self.edit_btn)
+        tex = self._texture(path) if with_focus else None
         if tex is not None:
-            pic = Gtk.Picture.new_for_paintable(tex)
+            self.pic = pic = Gtk.Picture.new_for_paintable(tex)
             pic.set_can_shrink(True)
             pic.set_size_request(*self.size)
             self.cross = Gtk.DrawingArea()
             self.cross.set_draw_func(self._draw)
-            over = Gtk.Overlay(halign=Gtk.Align.CENTER)
+            self.over = over = Gtk.Overlay(halign=Gtk.Align.CENTER)
             over.set_child(pic)
             over.add_overlay(self.cross)
             over.set_size_request(*self.size)
             over.set_cursor(Gdk.Cursor.new_from_name("crosshair", None))
-            from .gi_setup import tip
             tip(over, _("focus_tip"))
             click = Gtk.GestureClick()
             click.connect("pressed", lambda _g, _n, x, y: self._clicked(x, y))
@@ -70,6 +78,39 @@ class FocusDialog:
         self._show_where()
         dlg.present()
         self.text.grab_focus()
+
+    def _texture(self, path):
+        """The picture to show, its size on screen in self.size; None — unreadable."""
+        try:
+            tex = Gdk.Texture.new_from_filename(path)
+        except GLib.Error:
+            return None
+        w, h = tex.get_width(), tex.get_height()
+        k = min(SIDE / w, SIDE / h, 1.0)
+        self.size = (max(1, int(w * k)), max(1, int(h * k)))
+        return tex
+
+    def edit_picture(self):
+        """The editor; done — the picture is its edited copy (the focus point set anew:
+        a crop moved what it pointed at)."""
+        from .imageedit import ImageEditDialog
+
+        def done(edit):
+            from ..common import imageedit
+            new = imageedit.apply(self.path, edit, self.edit_folder)
+            if new == self.path:
+                return
+            self.path = new
+            self.focus = None
+            if self.pic is not None:
+                tex = self._texture(new)
+                if tex is not None:
+                    self.pic.set_paintable(tex)
+                    self.pic.set_size_request(*self.size)
+                    self.over.set_size_request(*self.size)
+            self._show_where()
+        self.editor = ImageEditDialog(self.dlg, self.path, done)
+        return self.editor
 
     def description(self):
         buf = self.text.get_buffer()

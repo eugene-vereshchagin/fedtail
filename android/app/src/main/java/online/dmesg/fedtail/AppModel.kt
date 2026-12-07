@@ -2593,6 +2593,62 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- "Edit the picture…" (common/imageedit: the screen collects the edit, the core
+    // draws it — the windows' and the page's editor; a tester, 102)
+
+    /** A still picture attached here, and pictures can be edited (Pillow): the editor's facts. */
+    fun imageEditable(a: Attachment): Boolean {
+        if (a.kind != "image" || a.token.isBlank()) return false
+        val exts = editorFacts?.optJSONObject("image_edit")?.optJSONArray("exts") ?: return false
+        val low = a.token.lowercase(Locale.ROOT)
+        return (0 until exts.length()).any { low.endsWith(exts.optString(it)) }
+    }
+
+    /** The picture editor's words (img_*), as the core says them. */
+    fun imageWord(key: String): String =
+        editorFacts?.optJSONObject("image_edit")?.optJSONObject("words")?.optString(key)
+            ?.ifBlank { null } ?: key
+
+    /** The picture with the edit done as the core does it: PNG bytes, null — it failed. */
+    suspend fun imagePreview(token: String, edit: JSONObject, side: Int = 1024): ByteArray? {
+        val got = Core.imagePreview(token, edit, side)
+        Core.failed(got)?.let { message = it; return null }
+        return try {
+            android.util.Base64.decode(got.optString("png"), android.util.Base64.DEFAULT)
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+    }
+
+    /** OK in the editor: the attachment is its edited copy (a new token, its picture);
+     *  the focus point set anew — a crop moved what it pointed at. */
+    fun applyImageEdit(a: Attachment, edit: JSONObject, done: () -> Unit) {
+        viewModelScope.launch {
+            val got = Core.imageApply(a.token, edit)
+            Core.failed(got)?.let { message = it; done(); return@launch }
+            val token = got.optString("token")
+            if (token.isNotBlank() && token != a.token) {
+                val app = getApplication<Application>()
+                val file = File(app.cacheDir, "edited-${token.substringBefore('.')}.png")
+                val ok = withContext(Dispatchers.IO) {
+                    try {
+                        file.writeBytes(android.util.Base64.decode(got.optString("png"),
+                            android.util.Base64.DEFAULT))
+                        true
+                    } catch (e: Exception) {
+                        false
+                    }
+                }
+                attachments = attachments.map {
+                    if (it.token == a.token && it.id == a.id) it.copy(token = token, name = token,
+                        preview = if (ok) Uri.fromFile(file).toString() else it.preview,
+                        focus = null) else it
+                }
+            }
+            done()
+        }
+    }
+
     fun describe(a: Attachment, alt: String) {
         attachments = attachments.map { if (it.token == a.token && it.id == a.id) it.copy(alt = alt) else it }
     }

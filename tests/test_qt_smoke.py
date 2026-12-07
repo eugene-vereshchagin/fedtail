@@ -418,6 +418,58 @@ class QtSmokeTest(unittest.TestCase):
         self.assertEqual(self.core.cfg["post"]["photo_format"], "webp")  # untouched
         dlg.reject()
 
+    def test_a_picture_edited_before_it_goes(self):
+        """"Edit the picture…" (a tester, 102): crop, turn, marks — the attachment becomes
+        the edited copy (common/imageedit makes it), the reader's file untouched."""
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow is not installed")
+        import tempfile
+        from pathlib import Path
+
+        from PySide6.QtCore import Qt
+
+        from fedtail.frontends.qt.compose import Compose
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(__import__("shutil").rmtree, tmp, True)
+        pic = tmp / "photo.jpg"
+        Image.new("RGB", (400, 200), (90, 90, 90)).save(pic, "JPEG")
+        dlg = Compose(self.win)
+        dlg.add_paths([str(pic)])
+        it = dlg.media.item(0)
+        focus = dlg.edit_description(it)
+        self.assertTrue(focus.edit_btn.isVisible() or not focus.isVisible())
+        ed = focus.edit_picture()
+        self.pump(0.1)
+        self.assertFalse(ed.canvas.pixmap().isNull())
+        ed.set_tool("rect")
+        ed._press(0.1, 0.1)
+        ed._move(0.5, 0.5)
+        ed._release(0.6, 0.6)
+        self.assertEqual([m["kind"] for m in ed.marks], ["rect"])
+        ed._turn()  # 200×400 now; the mark turned with it
+        ed.set_tool("crop")
+        ed._press(0.0, 0.0)
+        ed._release(1.0, 0.5)
+        ed.bright.setValue(150)
+        ed.undo()  # the crop undone…
+        self.assertIsNone(ed.crop)
+        ed.set_crop([0, 0, 1, 0.5])  # …and made again
+        ed.accept()
+        self.pump(0.1)
+        self.assertNotEqual(focus.path, str(pic))
+        focus.accept()
+        self.pump(0.1)
+        got = it.data(Qt.ItemDataRole.UserRole)
+        self.assertEqual(got, focus.path)
+        with Image.open(got) as im:
+            self.assertEqual(im.size, (200, 200))
+        with Image.open(pic) as im:
+            self.assertEqual(im.size, (400, 200))  # mine untouched
+        self.assertEqual(dlg._media_list()[0][0], got)  # the copy is what goes
+        dlg.reject()
+
     def test_later_stands_in_its_row(self):
         """"⏰ Later": the glyph came from an emoji font, taller than the row's, and the
         button stood out of it (a tester's screenshot, 01.12). The theme's clock now."""

@@ -200,6 +200,71 @@ class WebTest(TmpDir):
         self.assertIn('"/api/pictures_choice"', js)
         self.assertIn('id="pics"', web.static_text("index.html"))
 
+    def test_picture_editor(self):
+        """"Edit the picture…" on the page (a tester, 102): the core's preview of an edit
+        as PNG, the edit applied — a new token, its file the edited copy (a crop makes it
+        smaller), the first one kept; a bad token refused, a junk edit normalised."""
+        import base64
+        import io
+
+        from PIL import Image
+
+        from fedtail.frontends.common import imageedit
+        if not imageedit.available():
+            self.skipTest("no Pillow")
+        buf = io.BytesIO()
+        Image.new("RGB", (200, 100), "#3060a0").save(buf, "JPEG")
+        _code, got = self.upload(buf.getvalue(), "фото.jpg")
+        token = got["token"]
+        me = json.loads(self.req("/api/me")[2])
+        facts = me["editor"]["image_edit"]
+        self.assertIn(".jpg", facts["exts"])
+        self.assertNotIn(".gif", facts["exts"])
+        self.assertEqual(facts["words"]["img_crop"], "Crop")
+        self.assertEqual(me["words"]["img_edit"], i18n._("img_edit"))
+        code, _h, body = self.req("/api/image_preview", {
+            "token": token, "edit": {"rotate": 90, "brightness": 1.5}, "side": 100})
+        self.assertEqual(code, 200, body)
+        r = json.loads(body)
+        png = base64.b64decode(r["png"])
+        self.assertTrue(png.startswith(b"\x89PNG"))
+        self.assertEqual((r["width"], r["height"]), (50, 100))  # turned, made to fit
+        edit = {"crop": [0, 0, 0.5, 0.5], "marks": [
+            {"kind": "rect", "points": [[0.1, 0.1], [0.3, 0.3]], "color": "#00ff00"}]}
+        code, _h, body = self.req("/api/image_apply", {"token": token, "edit": edit})
+        self.assertEqual(code, 200, body)
+        r = json.loads(body)
+        self.assertNotEqual(r["token"], token)
+        new = self.core.paths.data_dir / "web-uploads" / r["token"]
+        with Image.open(new) as im:
+            self.assertEqual(im.size, (100, 50))  # cropped
+        self.assertTrue((self.core.paths.data_dir / "web-uploads" / token).is_file())
+        self.assertTrue(base64.b64decode(r["png"]).startswith(b"\x89PNG"))
+        # the edited copy is an attachment as any: it is posted
+        code, _h, body = self.req("/api/post", {"text": "обрезано", "visibility": "public",
+                                                "media": [{"token": r["token"], "alt": "x"}]})
+        self.assertEqual(code, 200, body)
+        # nothing done: the same picture; junk normalised, not refused
+        junk = {"rotate": "x", "brightness": "bright", "marks": [{"kind": "bomb"}, 7,
+                {"kind": "text", "points": [[0.5, 0.5]], "text": "  "}], "crop": "all"}
+        r = json.loads(self.req("/api/image_apply", {"token": token, "edit": junk})[2])
+        self.assertEqual(r["token"], token)  # only junk: nothing to do
+        r = json.loads(self.req("/api/image_apply", {"token": token, "edit": {}})[2])
+        self.assertEqual((r["token"], r["size"]), (token, len(buf.getvalue())))
+        self.assertEqual(self.req("/api/image_preview", {"token": token, "edit": junk})[0], 200)
+        self.assertEqual(self.req("/api/image_preview", {"token": token, "edit": "junk"})[0],
+                         200)
+        # tokens as the post takes them: nothing outside the uploads, no film
+        for bad in ("../state.db", "../../x.jpg", "nonexistent00000.jpg", 5, None):
+            for path in ("/api/image_preview", "/api/image_apply"):
+                self.assertEqual(self.req(path, {"token": bad, "edit": {}})[0], 400, (bad, path))
+        _code, gif = self.upload(b"GIF89a fake", "кот.gif")
+        self.assertEqual(self.req("/api/image_apply", {"token": gif["token"],
+                                                       "edit": {"rotate": 90}})[0], 400)
+        js = web.static_text("app.js")
+        self.assertIn('"/api/image_apply"', js)
+        self.assertIn("function editPicture", js)
+
     def test_editor_media_poll_schedule_and_lane_choices(self):
         """The editor as the windows': a picture with its description, a poll, later;
         a lane's choices (common/lane.py): posts only, the media funnel."""

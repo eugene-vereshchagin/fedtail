@@ -145,6 +145,7 @@ class ComposeWindow(Gtk.Box):
         self.media = []             # [[path, description entry, focus [x, y] or None]]
         self.covers = {}            # path of a video or a sound -> its cover picture's path
         self._cover_labels = {}     # path -> the label saying which cover
+        self._media_names = {}      # id(media item) -> the label naming its file
         # edit: the post's attachments — [media id, description entry, focus, as they were]
         self.remote = []
         self.poll_box = self._build_poll()
@@ -896,20 +897,28 @@ class ComposeWindow(Gtk.Box):
             self.hint.set_text(_("media_limit", n=limit))
             return
         row = Gtk.Box(spacing=6)
-        row.append(Gtk.Label(label="🖼 " + Path(path).name, xalign=0))
+        name = Gtk.Label(label="🖼 " + Path(path).name, xalign=0)
+        row.append(name)
         alt = Gtk.Entry(placeholder_text=_("alt_prompt"))
         alt.set_text(desc or "")
         alt.set_hexpand(True)
         alt.connect("changed", lambda _e: self._changed())
         row.append(alt)
         item = [path, alt, list(focus) if focus else None]
-        if path.lower().rsplit(".", 1)[-1] in ("png", "jpg", "jpeg", "gif", "webp") and \
-                self.cfg["post"].get("focus_point", True):
+        self._media_names[id(item)] = name
+        picture = path.lower().rsplit(".", 1)[-1] in ("png", "jpg", "jpeg", "gif", "webp")
+        if picture and self.cfg["post"].get("focus_point", True):
             aim = Gtk.Button(label="◎")  # where on the picture the main thing is (Qt's)
             aim.add_css_class("flat")
             tip(aim, _("focus_tip"))
             aim.connect("clicked", lambda _b: self._focus_dialog(item))
             row.append(aim)
+        elif picture and self._can_edit(path):  # no focus point: the editor all the same
+            pen = Gtk.Button(label="✎")
+            pen.add_css_class("flat")
+            tip(pen, _("img_edit_tip"))
+            pen.connect("clicked", lambda _b: self._focus_dialog(item))
+            row.append(pen)
         if path.lower().rsplit(".", 1)[-1] in COVERED:  # a video or a sound: a cover
             cover = Gtk.Button(label=_("media_cover"))
             cover.add_css_class("flat")
@@ -945,17 +954,36 @@ class ComposeWindow(Gtk.Box):
         buf.place_cursor(it)
         self.text.grab_focus()
 
+    def _can_edit(self, path):
+        """Can "Edit the picture…" be offered for path (a still picture, Pillow)?"""
+        from ..common import imageedit
+        from ..common.compose import picture_kind
+        return bool(picture_kind(path)) and imageedit.available()
+
     def _focus_dialog(self, item):
+        """The picture's description and focus point — and "Edit the picture…": done,
+        the attachment is its edited copy (the file picked stays as it was)."""
+        from pathlib import Path
+
         from .focus import FocusDialog
 
         def done(desc, focus):
+            if dlg.path != item[0]:  # edited: its copy goes
+                item[0] = dlg.path
+                name = self._media_names.get(id(item))
+                if name is not None:
+                    name.set_text("🖼 " + Path(dlg.path).name)
             item[1].set_text(desc)
             item[2] = focus
             self._changed()
-        return FocusDialog(self.get_root(), item[0], item[1].get_text(), item[2], done)
+        dlg = FocusDialog(self.get_root(), item[0], item[1].get_text(), item[2], done,
+                          edit_folder=self.view.paths.cache_dir / "edited",
+                          with_focus=self.cfg["post"].get("focus_point", True))
+        return dlg
 
     def _remove_media(self, item, row):
         self.media.remove(item)
+        self._media_names.pop(id(item), None)
         self.covers.pop(item[0], None)
         self.media_box.remove(row)
         self._media_or_poll()

@@ -185,7 +185,10 @@ fedtail/
                      with call/status/error/confirm/compose/open_* (§14b)
       actions.py     the buttons under a post and its ⋯ menu: what, when, which link
       compose.py     writing rules: draft key, what an editor starts with, counter,
-                     #tag/@name/:emoji: being typed, polls, keep or drop a draft
+                     #tag/@name/:emoji: being typed, polls, keep or drop a draft;
+                     one post's pictures (post.picture_presets): with_pictures
+      imageedit.py   a picture edited before it's sent: the editors collect an "edit"
+                     (turn, light, contrast, marks, crop), this makes it (Pillow)
       commands.py    the Point command line: Commands (run), preview, History — the
                      terminal, the web page and both windows
       activity.py    the Activity lane's rows: grouping, act_key, the words, notices
@@ -204,6 +207,8 @@ fedtail/
       feed.py        LaneWidget, ThreadWidget, AccountWidget, TagWidget, PeopleWidget
       card.py        PostRow (one post), CardSpec, SeparatorRow, media grid
       compose.py     the compose dialog (drafts, media, drag&drop, CW, hint)
+      focus.py       a picture's description and focus point; "Edit the picture…"
+      imageedit.py   the picture editor (common/imageedit makes the picture)
       help.py        HelpPanel: the help as a panel over the lanes, like compose's
       hints.py       HintMode: "What's this?" — an app-wide filter on tooltip events
       text.py        server HTML → QLabel rich text (an allow-list sanitizer: no scripts,

@@ -37,6 +37,7 @@ a copy of their logic.
                                              item done the windows' way (common/links.py)
     account(id, show) / profile_act(…)       a profile and its buttons (common/profile.py)
     upload(path, name) / vote(id, choices) / editor()   attachments, polls, the editor's facts
+    image_preview(body) / image_apply(body)  "Edit the picture…": the core draws the edit
 
 demo: a made-up world instead of a server (tools/showcase.py, the one every screenshot
 of fedtail shows), in a profile of its own — for the emulator's screenshots in CI.
@@ -764,6 +765,20 @@ def upload(path, name=""):
             pass
         return _s["web"].upload(data, name or os.path.basename(path))
     return _answer(go)
+
+
+def image_preview(body_json):
+    """"Edit the picture…" (common/imageedit, the windows' and the page's own): an
+    uploaded picture with {token, edit, side} done as the core does it → {"png": base64,
+    "width", "height"} — the screen only collects the edit (Web.image_preview)."""
+    return _answer(lambda: _s["web"].image_preview(json.loads(body_json or "{}")))
+
+
+def image_apply(body_json):
+    """The edit done: {token, edit} → the edited copy's {"token", "size", "png",
+    "width", "height"} (the same token when nothing was done; Web.image_apply). Whether
+    pictures can be edited and the editor's words come with editor(): "image_edit"."""
+    return _answer(lambda: _s["web"].image_apply(json.loads(body_json or "{}")))
 
 
 def _builtin_open(path, mode):

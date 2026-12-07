@@ -102,6 +102,13 @@ object Core {
             .put("end", end).toString())
     suspend fun addLanguage(code: String) = obj("add_language", code)
     suspend fun picturesChoice(text: String) = obj("pictures_choice", text)
+    /** "Edit the picture…": the core draws the edit (common/imageedit) → {png: base64, …}. */
+    suspend fun imagePreview(token: String, edit: JSONObject, side: Int) = obj(
+        "image_preview", JSONObject().put("token", token).put("edit", edit).put("side", side)
+            .toString())
+    /** The edit done: the edited copy's {token, size, png, …} (the same token: nothing done). */
+    suspend fun imageApply(token: String, edit: JSONObject) = obj(
+        "image_apply", JSONObject().put("token", token).put("edit", edit).toString())
     suspend fun textFile(sid: String, i: Int) = obj("text_file", sid, i)
     suspend fun draftStart(replyTo: String) = obj("draft_start", replyTo, "", "", false)
     suspend fun draftShelvable(key: String) = obj("draft_shelvable", key)

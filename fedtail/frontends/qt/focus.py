@@ -31,12 +31,24 @@ class _Picture(QLabel):
 
 
 class FocusDialog(QDialog):
-    def __init__(self, parent, path, description="", focus=None, with_focus=True):
+    def __init__(self, parent, path, description="", focus=None, with_focus=True,
+                 edit_folder=None):
         super().__init__(parent)
         self.setWindowTitle(_("alt_title"))
         self.focus = list(focus) if focus else None
+        self.path = path  # the picture: an edited copy once "Edit the picture…" is done
+        self.edit_folder = edit_folder
         lay = QVBoxLayout(self)
         self.picture = None
+        # "Edit the picture…" (common/imageedit, Pillow): a still picture only
+        from ..common import imageedit
+        from ..common.compose import picture_kind
+        if edit_folder and imageedit.available() and picture_kind(path):
+            self.edit_btn = QPushButton(_("img_edit"))
+            self.edit_btn.setObjectName("tool")
+            self.edit_btn.setToolTip(_("img_edit_tip"))
+            self.edit_btn.clicked.connect(self.edit_picture)
+            lay.addWidget(self.edit_btn, 0, Qt.AlignmentFlag.AlignLeft)
         if with_focus:
             src = QPixmap(path)
             if not src.isNull():
@@ -71,6 +83,29 @@ class FocusDialog(QDialog):
 
     def description(self):
         return self.text.toPlainText().strip()
+
+    def edit_picture(self):
+        """The editor; done — the picture is its edited copy (the focus point set anew:
+        a crop moved what it pointed at)."""
+        from .imageedit import ImageEditDialog
+        dlg = ImageEditDialog(self, self.path)
+        self.editor = dlg
+
+        def done():
+            from ..common import imageedit
+            new = imageedit.apply(self.path, dlg.edit(), self.edit_folder)
+            if new == self.path:
+                return
+            self.path = new
+            self.focus = None
+            if self.picture is not None:
+                self.src = QPixmap(new).scaled(SIDE, SIDE, Qt.AspectRatioMode.KeepAspectRatio,
+                                               Qt.TransformationMode.SmoothTransformation)
+                self.picture.setFixedSize(self.src.size())
+                self._draw()
+        dlg.accepted.connect(done)
+        dlg.open()
+        return dlg
 
     def _clicked(self, x, y):
         self.focus = list(to_focus(x, y, self.src.width(), self.src.height()))

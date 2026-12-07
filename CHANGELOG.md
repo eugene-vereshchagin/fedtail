@@ -7,6 +7,10 @@
 
 ## What's next
 
+- **A simple picture editor before sending.** "Edit the picture…" next to a picture's
+  description: crop, turn, brightness, contrast, a rectangle, an oval, a line, an arrow,
+  a pencil, words — in the windows, on the page and on the phone. A copy goes; your file
+  isn't touched.
 - **Markdown in others' posts drawn as meant.** Mastodon knows none, so **bold**,
   *italic*, `code`, lists, quotes ("> ") and ```code``` came as typed; only ~~struck~~
   was drawn. Now all of them are (`appearance.text_markup`), in the windows, on the page

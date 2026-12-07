@@ -165,6 +165,21 @@ details.ru = "«Картинки:» в редакторе — как облег�
 details.en = "\"Pictures:\" in the editor — how this post's pictures are made lighter, the settings untouched: \"whole, without loss\" (PNG at full size: a long screenshot readable), \"crushed\" (JPEG 40, 1024 px), \"small (480)\", \"original, with EXIF\" (the file as it is — made smaller only if the server won't take it) or one's own — \"jpeg 70 480\". The presets are lines `name = format quality side` in `post.picture_presets`. The choice is kept in the draft. On the phone the chip comes once a picture is attached."
 
 [[feature]]
+id = "picture-editor"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Простой редактор картинки перед отправкой"
+name.en = "A simple picture editor before sending"
+config = "—"
+api.ru = "своё"
+api.en = "own"
+others.ru = "Fedilab (обрезка), Moshidon"
+others.en = "Fedilab (crop), Moshidon"
+details.ru = "«Править картинку…» у приложенной картинки (там же, где подпись и точка фокуса): обрезать, повернуть, светлее или контрастнее, пометить прямоугольником, овалом, линией, стрелкой, карандашом, словами — цвет и толщина на выбор, «Отменить» и «Как было». Картинку делает ядро (Pillow) — одинаково в окнах, на странице и на телефоне; уходит копия, твой файл не трогается. Терминал — без редактора: там нечем рисовать."
+details.en = "\"Edit the picture…\" on an attached picture (where its description and focus point are): crop, turn, lighter or more contrast, mark it with a rectangle, an oval, a line, an arrow, a pencil, words — the colour and width yours to pick, \"Undo\" and \"As it was\". The core makes the picture (Pillow) — the same in the windows, on the page and on the phone; a copy goes, your file isn't touched. The terminal has no editor: nothing to draw with there."
+
+[[feature]]
 id = "media-types"
 status = "has"
 android = "has"

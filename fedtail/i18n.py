@@ -1525,6 +1525,15 @@ _STRINGS = {
         "pics_full": "целиком, без потерь", "pics_light": "зашакалить",
         "pics_small": "маленькие (480)", "pics_original": "оригинал, с EXIF",
         "pics_own": "Своё…",
+        "img_edit": "Править картинку…", "img_edit_title": "Картинка",
+        "img_edit_tip": "Обрезать, повернуть, светлее или контрастнее, пометить "
+                        "прямоугольником, овалом, линией, стрелкой, карандашом, словами",
+        "img_crop": "Обрезать", "img_rect": "Прямоугольник", "img_ellipse": "Овал",
+        "img_line": "Линия", "img_arrow": "Стрелка", "img_pen": "Карандаш",
+        "img_text": "Текст", "img_text_q": "Что написать?", "img_color": "Цвет",
+        "img_thin": "тонко", "img_medium": "средне", "img_thick": "толсто",
+        "img_rotate": "Повернуть", "img_bright": "Яркость", "img_contrast": "Контраст",
+        "img_undo": "Отменить", "img_reset": "Как было",
         "pics_own_q": "Формат, качество и длинная сторона: например «jpeg 70 480», «png»,\n"
                       "«original» — файл как есть, с EXIF. Пусто — как в настройках.",
         "pics_bad": "Не понял «{text}»: формат webp, jpeg, png или original, качество "
@@ -3504,6 +3513,15 @@ _STRINGS = {
         "pics_full": "whole, without loss", "pics_light": "crushed",
         "pics_small": "small (480)", "pics_original": "original, with EXIF",
         "pics_own": "One's own…",
+        "img_edit": "Edit the picture…", "img_edit_title": "The picture",
+        "img_edit_tip": "Crop, turn, lighter or more contrast, mark it with a rectangle, "
+                        "an oval, a line, an arrow, a pencil, words",
+        "img_crop": "Crop", "img_rect": "Rectangle", "img_ellipse": "Oval",
+        "img_line": "Line", "img_arrow": "Arrow", "img_pen": "Pencil",
+        "img_text": "Text", "img_text_q": "What to write?", "img_color": "Colour",
+        "img_thin": "thin", "img_medium": "medium", "img_thick": "thick",
+        "img_rotate": "Turn", "img_bright": "Brightness", "img_contrast": "Contrast",
+        "img_undo": "Undo", "img_reset": "As it was",
         "pics_own_q": "Format, quality and longest side: say \"jpeg 70 480\", \"png\",\n"
                       "\"original\" — the file as it is, with EXIF. Empty — as set.",
         "pics_bad": "Didn't understand \"{text}\": format webp, jpeg, png or original, "

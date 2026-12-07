@@ -564,6 +564,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Shrinking pictures to the server's limit | has | 0.14.0 | `post.resize_images` | `instance.configuration.media_attachments` | Fedilab |
 | Lighter pictures before the upload: WebP, size, no EXIF | has | 0.24.1 | `post.photo_format`, `post.photo_quality`, `post.photo_max_side`, `post.png_format`, `post.png_quality`, `post.png_max_side` | `instance.configuration.media_attachments.supported_mime_types` | Fedilab (compression, on or off), Tusky (to the server's limit) |
 | One post's pictures otherwise: presets and one's own | has | next | `post.picture_presets` | own | — |
+| A simple picture editor before sending | has | next | — | own | Fedilab (crop), Moshidon |
 | A file the server won't take — said at once | has | 0.22.6 | `post.check_media_types` | `instance.configuration.media_attachments.supported_mime_types` | none |
 | Completing #tags, @nicks, :emoji: | has | 0.7.0 | `post.complete_tags`, `post.complete_mentions`, `post.complete_emoji`, `post.emoji_standard` | `accounts/search`, `custom_emojis` | everyone |
 | An emoji picker in the editor: the standard ones and the server's | has | 0.23.3 | `post.emoji_standard`, `post.complete_emoji` | `custom_emojis` | many have it |
@@ -610,6 +611,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 **Lighter pictures before the upload: WebP, size, no EXIF.** Photos (JPEG, HEIC, AVIF, TIFF) and PNGs (screenshots, drawings) — each kind by its own settings: what to make it (WebP, JPEG, PNG or as it is), the quality (80 by default) and the longest side (2560 px by default). WebP only where the server says it takes it, JPEG otherwise. The copy is made anew from the pixels: no EXIF goes (where and when it was taken, the camera), the photo stands as it was held, its colours (ICC) are kept. A 4–8 MB photo off a phone becomes a few hundred KB. Your file isn't touched; GIF, WebP, video and sound go as they are.
 
 **One post's pictures otherwise: presets and one's own.** "Pictures:" in the editor — how this post's pictures are made lighter, the settings untouched: "whole, without loss" (PNG at full size: a long screenshot readable), "crushed" (JPEG 40, 1024 px), "small (480)", "original, with EXIF" (the file as it is — made smaller only if the server won't take it) or one's own — "jpeg 70 480". The presets are lines `name = format quality side` in `post.picture_presets`. The choice is kept in the draft. On the phone the chip comes once a picture is attached.
+
+**A simple picture editor before sending.** "Edit the picture…" on an attached picture (where its description and focus point are): crop, turn, lighter or more contrast, mark it with a rectangle, an oval, a line, an arrow, a pencil, words — the colour and width yours to pick, "Undo" and "As it was". The core makes the picture (Pillow) — the same in the windows, on the page and on the phone; a copy goes, your file isn't touched. The terminal has no editor: nothing to draw with there.
 
 **A file the server won't take — said at once.** The server says which file types it takes (usually pictures, video, sound). PDF, EPUB, FB2 and anything else not on its list fedtail doesn't upload but says at once: “The server doesn't take such files: book.pdf (it takes: pictures, video, sound)” — the text stays in the draft. fedtail knows a file's type itself, the same on every system (.md, .fb2, .epub — on Windows too), so a server that takes documents (Akkoma, Pleroma) gets them with the right type. A server that gives no list decides itself. `post.check_media_types = false` — no check.
 
@@ -1024,6 +1027,7 @@ fedtail is a Qt window (KDE, Windows), a GTK window (GNOME), a terminal, a web p
 
 | What | Qt | GTK | Terminal | Web | Android | Why |
 |---|---|---|---|---|---|---|
+| The picture editor before sending | ✓ | ✓ | — | ✓ | ✓ | The windows, the page and the phone: crop, turn, brightness, contrast, marks and words — the core makes the picture (common/imageedit). The terminal has nothing to draw with: the picture goes as it is. |
 | A picture's focus for previews | ✓ | ✓ | · | ✓ | ✓ | A terminal has nothing to click a picture with; the focus stays in the centre. |
 | Formatting buttons in the editor | ✓ | ✓ | ◐ | ✓ | ✓ | post.format_bar: bold, italic, strikethrough, code, a link, a quote, a list — Markdown marks around the selection. In the terminal — by the buttons with the mouse only: Ctrl+B/I/K belong to the text field there (Ctrl+I is Tab). |
 | Spell checking in the post window | ✓ | ✓ | ◐ | ◐ | ◐ | The windows underline mistakes and fix them with a right click; the terminal — as a list on F7 (its input has no underline); the web page — the browser's own checker in the post's language. Android: the phone's keyboard checks |

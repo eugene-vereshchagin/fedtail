@@ -170,6 +170,20 @@ android_note.en = "No tabs: screens stack, \"back\" is the one before."
 keys = ["tab_pin", "tab_unpin", "tab_pinned", "tab_unpinned", "tab_pinned_stays"]
 
 [[capability]]
+id = "picture-editor"
+area = "writing"
+tui = "no"
+android = "has"
+name.ru = "Редактор картинки перед отправкой"
+name.en = "The picture editor before sending"
+note.ru = "Окна, страница и телефон: обрезка, поворот, яркость, контраст, пометки и слова — картинку делает ядро (common/imageedit). В терминале рисовать нечем: картинка уходит как есть."
+note.en = "The windows, the page and the phone: crop, turn, brightness, contrast, marks and words — the core makes the picture (common/imageedit). The terminal has nothing to draw with: the picture goes as it is."
+keys = ["img_edit", "img_edit_tip", "img_edit_title", "img_crop", "img_rect", "img_ellipse",
+        "img_line", "img_arrow", "img_pen", "img_text", "img_text_q", "img_color",
+        "img_thin", "img_medium", "img_thick", "img_rotate", "img_bright", "img_contrast",
+        "img_undo", "img_reset"]
+
+[[capability]]
 id = "thread-reopen"
 area = "window"
 tui = "na"

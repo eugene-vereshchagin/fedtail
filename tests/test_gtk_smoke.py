@@ -1427,6 +1427,76 @@ class GtkSmokeTest(_GtkBase):
         self.assertEqual(back.poll_options[1].get_text(), "нет")
         back.close()
 
+    def test_a_picture_edited_before_it_goes(self):
+        """"Edit the picture…" (a tester, 102), as Qt's: crop, turn, marks — the
+        attachment becomes the edited copy (common/imageedit makes it), the reader's
+        file untouched."""
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow is not installed")
+        pic = Path(self._tmp.name) / "photo.jpg"
+        Image.new("RGB", (400, 200), (90, 90, 90)).save(pic, "JPEG")
+        dlg = self.win.compose()
+        dlg._add_media(str(pic))
+        fd = dlg._focus_dialog(dlg.media[0])
+        self.assertTrue(fd.edit_btn.get_visible())
+        ed = fd.edit_picture()
+        pump(timeout=0.1)
+        self.assertIsNotNone(ed.pic.get_paintable())
+        self.assertEqual(ed.size, (760, 380))  # 2:1, as wide as the view
+        ed.set_tool("rect")
+        ed._press(0.1, 0.1)
+        ed._move(0.5, 0.5)
+        ed.layer.queue_draw()
+        pump(timeout=0.1)  # the mark being dragged drawn over
+        ed._release(0.6, 0.6)
+        self.assertEqual([m["kind"] for m in ed.marks], ["rect"])
+        ed._turn()  # 200×400 now; the mark turned with it
+        self.assertEqual(ed.marks[0]["points"], [[0.9, 0.1], [0.4, 0.6]])
+        ed.set_tool("crop")
+        ed._press(0.0, 0.0)
+        ed._release(1.0, 0.5)
+        self.assertEqual(ed.crop, [0.0, 0.0, 1.0, 0.5])
+        ed.bright.set_value(150)
+        ed.undo()  # the crop undone…
+        self.assertIsNone(ed.crop)
+        ed.set_crop([0, 0, 1, 0.5])  # …and made again
+        pump(timeout=0.1)  # the crop's shade drawn
+        ed.set_color("#2060e0")
+        ed.set_tool("pen")
+        ed._press(0.2, 0.2)
+        ed._move(0.3, 0.25)
+        ed._release(0.4, 0.3)
+        self.assertEqual(ed.marks[-1]["color"], "#2060e0")
+        ed.undo()  # the pencil's stroke gone
+        self.assertEqual(len(ed.marks), 1)
+        self.assertEqual(ed.edit()["brightness"], 1.5)
+        ed.accept()
+        pump(timeout=0.1)
+        self.assertNotEqual(fd.path, str(pic))
+        self.assertIsNone(fd.focus)  # set anew: the crop moved what it pointed at
+        fd._ok()
+        got = dlg.media[0][0]
+        self.assertEqual(got, fd.path)
+        with Image.open(got) as im:
+            self.assertEqual(im.size, (200, 200))
+        with Image.open(pic) as im:
+            self.assertEqual(im.size, (400, 200))  # mine untouched
+        self.assertEqual(dlg._media_list()[0][0], got)  # the copy is what goes
+        self.assertIn("-edited-", dlg._media_names[id(dlg.media[0])].get_text())
+        # Cancel: nothing done, the picture as it was
+        fd2 = dlg._focus_dialog(dlg.media[0])
+        ed2 = fd2.edit_picture()
+        ed2.set_tool("rect")
+        ed2._press(0.1, 0.1)
+        ed2._release(0.5, 0.5)
+        ed2.reject()
+        self.assertEqual(fd2.path, got)
+        fd2.dlg.close()
+        dlg._remove_media(dlg.media[0], dlg.media_box.get_first_child())
+        dlg.close()
+
     def test_one_posts_pictures(self):
         """"Pictures:" — a preset or one's own for this post, the settings untouched
         (a tester, 100), as Qt's: what the button says, its menu, the draft keeps it, the

@@ -3535,6 +3535,13 @@ function drawAttached() {
       where.title = w("focus_centre");
       where.onclick = () => { m.focus = null; drawAttached(); };
       cell.append(pic, where);
+      if (imageEditable(m)) {  // "Edit the picture…": crop, turn, lighter, marks (common/imageedit)
+        const edit = el("button", "tool small img-edit", w("img_edit"));
+        edit.type = "button";
+        edit.title = w("img_edit_tip");
+        edit.onclick = () => editPicture(m);
+        cell.append(edit);
+      }
     } else {
       cell.append(el("span", "muted", "▣ " + m.name));
       if (/^(video|audio)\//.test(m.type || "")) {  // a cover for it, as the windows offer
@@ -3557,6 +3564,233 @@ function drawAttached() {
     cell.append(alt, x);
     box.append(cell);
   });
+}
+
+// ---- "Edit the picture…" (common/imageedit): the page only collects the edit — turned,
+// cropped, lighter, marked — the core draws it (the preview shown here and the copy sent),
+// the same as the windows' and the phone's editors (a tester, 102)
+const IMG_TOOLS = ["crop", "rect", "ellipse", "line", "arrow", "pen", "text"];
+const IMG_WIDTHS = [[0.003, "img_thin"], [0.006, "img_medium"], [0.012, "img_thick"]];
+
+function imageEditable(m) {  // a still picture, and the core can edit (Pillow)
+  const ie = ((state.me || {}).editor || {}).image_edit;
+  const low = String(m.token || "").toLowerCase();
+  return !!(ie && low && (ie.exts || []).some((e) => low.endsWith(e)));
+}
+
+function editPicture(m) {
+  const ed = { rotate: 0, marks: [], crop: null, brightness: 1, contrast: 1 };
+  let undos = [];  // what each step was: "mark", "crop"
+  let tool = "rect";
+  let color = "#e02020";
+  let width = 0.006;
+  let drag = null;  // [tool, points]
+  let asked = 0;  // the newest preview asked for: an older answer is dropped
+  let timer = null;
+  const d = el("dialog");
+  d.id = "imgedit-dlg";
+  const f = el("form");
+  f.method = "dialog";
+  f.append(el("h3", "", w("img_edit_title")));
+  const tools = el("div", "imgedit-row");
+  const toolBtns = [];
+  for (const t of IMG_TOOLS) {
+    const b = el("button", "tool", w("img_" + t));
+    b.type = "button";
+    b.dataset.tool = t;
+    b.onclick = () => { tool = t; toolBtns.forEach((x) => x.classList.toggle("on", x === b)); };
+    b.classList.toggle("on", t === tool);
+    toolBtns.push(b);
+    tools.append(b);
+  }
+  const pick = el("input");
+  pick.type = "color";
+  pick.value = color;
+  pick.title = w("img_color");
+  pick.setAttribute("aria-label", w("img_color"));
+  pick.oninput = () => { color = pick.value; };
+  const thick = el("select");
+  for (const [v, key] of IMG_WIDTHS) {
+    const o = el("option", "", w(key));
+    o.value = String(v);
+    thick.append(o);
+  }
+  thick.value = String(width);
+  thick.onchange = () => { width = Number(thick.value); };
+  tools.append(pick, thick);
+  const stage = el("div", "imgedit-stage");
+  const img = el("img");
+  img.alt = "";
+  const canvas = el("canvas");
+  stage.append(img, canvas);
+  const adjust = el("div", "imgedit-row");
+  const turn = el("button", "tool", "↻ " + w("img_rotate"));
+  turn.type = "button";
+  turn.onclick = () => {  // what was marked or cut stands on the turned picture: turned too
+    ed.rotate = (ed.rotate + 90) % 360;
+    ed.marks = ed.marks.map((k) => Object.assign({}, k, { points: k.points.map(([x, y]) => [1 - y, x]) }));
+    if (ed.crop) { const [x0, y0, x1, y1] = ed.crop; ed.crop = [1 - y1, x0, 1 - y0, x1]; }
+    redraw();
+  };
+  const slider = (key, prop) => {
+    const lab = el("label", "imgedit-slider", w(key) + " ");
+    const s = el("input");
+    s.type = "range";
+    s.min = "25";
+    s.max = "300";
+    s.value = "100";
+    s.dataset.prop = prop;
+    s.oninput = () => { ed[prop] = Number(s.value) / 100; redrawSoon(); };
+    lab.append(s);
+    adjust.append(lab);
+    return s;
+  };
+  adjust.append(turn);
+  const bright = slider("img_bright", "brightness");
+  const contrast = slider("img_contrast", "contrast");
+  const undo = el("button", "tool", w("img_undo"));
+  undo.type = "button";
+  undo.onclick = () => {
+    const what = undos.pop();
+    if (what === "mark") ed.marks.pop();
+    else if (what === "crop") ed.crop = null;
+    else return;
+    redraw();
+  };
+  const reset = el("button", "tool", w("img_reset"));
+  reset.type = "button";
+  reset.onclick = () => {
+    Object.assign(ed, { rotate: 0, marks: [], crop: null, brightness: 1, contrast: 1 });
+    undos = [];
+    bright.value = contrast.value = "100";
+    redraw();
+  };
+  adjust.append(undo, reset);
+  const foot = el("div", "dlg-foot");
+  const cancel = el("button", "tool", w("web_cancel"));
+  cancel.type = "button";
+  const ok = el("button", "primary", w("tui_submit"));
+  ok.type = "button";
+  foot.append(cancel, ok);
+  f.append(tools, stage, adjust, foot);
+  d.append(f);
+  let closed = false;
+  const finish = () => { if (closed) return; closed = true; clearTimeout(timer); d.close(); d.remove(); };
+  cancel.onclick = finish;
+  d.addEventListener("close", finish);
+  ok.onclick = async () => {
+    ok.disabled = true;
+    try {
+      const r = await api("/api/image_apply", { token: m.token, edit: ed });
+      m.token = r.token;
+      m.url = "data:image/png;base64," + r.png;
+      m.focus = null;  // a crop moved what it pointed at: set anew
+      finish();
+      drawAttached();
+    } catch (e) { toast(e.message); ok.disabled = false; }
+  };
+
+  // the picture as the core makes it, without the crop: that is drawn over it, dimmed
+  async function redraw() {
+    clearTimeout(timer);
+    const n = ++asked;
+    try {
+      const r = await api("/api/image_preview", { token: m.token, edit: Object.assign({}, ed, { crop: null }),
+                                                  side: 1024 });
+      if (n !== asked || closed) return;
+      img.src = "data:image/png;base64," + r.png;
+    } catch (e) { if (n === asked) toast(e.message); }
+  }
+  function redrawSoon() { clearTimeout(timer); timer = setTimeout(redraw, 120); }
+  function fit() {  // the overlay as big as the picture shown
+    canvas.width = img.clientWidth;
+    canvas.height = img.clientHeight;
+    overlay();
+  }
+  img.onload = fit;
+  function overlay() {
+    const c = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+    c.clearRect(0, 0, W, H);
+    if (ed.crop) {
+      const [x0, y0, x1, y1] = ed.crop;
+      c.fillStyle = "rgba(0,0,0,.55)";
+      c.fillRect(0, 0, W, y0 * H);
+      c.fillRect(0, y1 * H, W, H - y1 * H);
+      c.fillRect(0, y0 * H, x0 * W, (y1 - y0) * H);
+      c.fillRect(x1 * W, y0 * H, W - x1 * W, (y1 - y0) * H);
+      c.strokeStyle = "#fff";
+      c.setLineDash([5, 4]);
+      c.lineWidth = 1;
+      c.strokeRect(x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H);
+    }
+    if (!drag || drag[1].length < 2) return;
+    const [t, pts] = drag;
+    const p = pts.map(([x, y]) => [x * W, y * H]);
+    c.strokeStyle = color;
+    c.lineWidth = 2;
+    c.setLineDash(t === "crop" ? [5, 4] : []);
+    const [a, b] = [p[0], p[p.length - 1]];
+    c.beginPath();
+    if (t === "crop" || t === "rect") c.rect(Math.min(a[0], b[0]), Math.min(a[1], b[1]),
+                                             Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+    else if (t === "ellipse") c.ellipse((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(b[0] - a[0]) / 2,
+                                        Math.abs(b[1] - a[1]) / 2, 0, 0, Math.PI * 2);
+    else if (t === "pen") { c.moveTo(...p[0]); p.slice(1).forEach((q) => c.lineTo(...q)); }
+    else { c.moveTo(...a); c.lineTo(...b); }
+    c.stroke();
+  }
+  const frac = (e) => {
+    const box = canvas.getBoundingClientRect();
+    return [(e.clientX - box.left) / Math.max(1, box.width), (e.clientY - box.top) / Math.max(1, box.height)];
+  };
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    const at = frac(e);
+    if (tool === "text") {
+      const text = (window.prompt(w("img_text_q"), "") || "").trim();
+      if (text) addMark({ kind: "text", points: [at], text, color, size: width * 8 });
+      return;
+    }
+    canvas.setPointerCapture(e.pointerId);
+    drag = [tool, [at]];
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const at = frac(e);
+    if (drag[0] === "pen") drag[1].push(at);
+    else drag[1][1] = at;
+    overlay();
+  });
+  const release = (e) => {
+    if (!drag) return;
+    const [t, pts] = drag;
+    drag = null;
+    const all = t === "pen" ? pts : [pts[0], frac(e)];
+    if (t === "crop") {
+      const [[x0, y0], [x1, y1]] = all;
+      const box = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)]
+        .map((v) => Math.min(1, Math.max(0, v)));
+      if (box[2] - box[0] >= 0.01 && box[3] - box[1] >= 0.01) { ed.crop = box; undos.push("crop"); }
+      overlay();
+      return;
+    }
+    if (all.length < 2) { overlay(); return; }
+    addMark({ kind: t, points: all, color, width });
+  };
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", () => { drag = null; overlay(); });
+  function addMark(mark) {
+    ed.marks.push(mark);
+    undos.push("mark");
+    redraw();
+  }
+  const onResize = () => { if (closed) window.removeEventListener("resize", onResize); else fit(); };
+  window.addEventListener("resize", onResize);
+  document.body.append(d);
+  d.showModal();
+  redraw();
 }
 
 function drawPoll() {

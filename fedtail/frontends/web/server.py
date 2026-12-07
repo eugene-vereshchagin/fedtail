@@ -1301,6 +1301,8 @@ class Web:
                 # windows' editors (post.cw_field, post.focus_point)
                 "cw_field": bool(self.core.cfg["post"].get("cw_field", False)),
                 "focus_point": bool(self.core.cfg["post"].get("focus_point", True)),
+                # "Edit the picture…" (common/imageedit): None — no Pillow here
+                "image_edit": self.image_edit_facts(),
                 # spell checking: the browser's own (post.spellcheck), in the post's
                 # language — the windows check with the system's dictionaries
                 "spellcheck": bool(self.core.cfg["post"].get("spellcheck", True)),
@@ -1362,6 +1364,82 @@ class Web:
         if not path.is_file():
             raise ValueError("attachment gone")
         return path
+
+    # ---- "Edit the picture…": the page and the phone collect the edit, the core draws ---
+    def image_edit_facts(self):
+        """What the picture editor needs (common/imageedit.py, Pillow): the names a still
+        picture may have, its words — None when pictures can't be edited here."""
+        from ..common import imageedit
+        from ..common.compose import PICTURE_KINDS
+        if not imageedit.available():
+            return None
+        keys = ("img_edit", "img_edit_title", "img_edit_tip", "img_crop", "img_rect",
+                "img_ellipse", "img_line", "img_arrow", "img_pen", "img_text", "img_text_q",
+                "img_color", "img_thin", "img_medium", "img_thick", "img_rotate",
+                "img_bright", "img_contrast", "img_undo", "img_reset")
+        return {"exts": sorted({e for exts in PICTURE_KINDS.values() for e in exts}),
+                "words": {k: _(k) for k in keys}}
+
+    def _editable(self, token):
+        """An uploaded still picture the core can edit → its path; else ValueError."""
+        from ..common import imageedit
+        from ..common.compose import picture_kind
+        path = self.upload_path(token)
+        if not imageedit.available():
+            raise ValueError("pictures can't be edited here (no Pillow)")
+        if not picture_kind(path):
+            raise ValueError("not a still picture")
+        return path
+
+    def image_preview(self, body):
+        """{token, edit, side} → {"png": base64, "width", "height"}: the uploaded picture
+        with the edit done as the core does it (common/imageedit.preview) — what the
+        page's and the phone's editors show; the edit is normalised, never trusted."""
+        import base64
+        import struct
+
+        from ..common import imageedit
+        path = self._editable(body.get("token"))
+        try:
+            side = min(2048, max(64, int(body.get("side") or 1024)))
+        except (TypeError, ValueError):
+            side = 1024
+        data = imageedit.preview(path, imageedit.normal(body.get("edit")), max_side=side)
+        if not data:
+            raise ValueError("unreadable picture")
+        w, h = struct.unpack(">II", data[16:24])  # the PNG's IHDR
+        return {"png": base64.b64encode(data).decode("ascii"), "width": w, "height": h}
+
+    def image_apply(self, body):
+        """{token, edit} → {"token", "size", "png", "width", "height"}: the edited copy
+        uploaded anew (the first upload stays, as a dropped attachment's does, until the
+        post goes or the next start), with a small preview of it; nothing done — the
+        same token."""
+        import shutil
+        import tempfile
+
+        from ..common import imageedit
+        token = body.get("token")
+        path = self._editable(token)
+        edit = imageedit.normal(body.get("edit"))
+        # made aside (its name isn't a token), then uploaded as any file is
+        try:
+            room = Path(self.core.paths.cache_dir)
+            room.mkdir(parents=True, exist_ok=True)
+        except (OSError, AttributeError, TypeError):  # (a core without a profile: tests)
+            room = None
+        tmp = Path(tempfile.mkdtemp(prefix="edit-", dir=room))
+        try:
+            out = Path(imageedit.apply(path, edit, tmp))
+            if out == path:
+                new, size = token, path.stat().st_size
+            else:
+                got = self.upload(out.read_bytes(), out.name)
+                new, size = got["token"], got["size"]
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        shown = self.image_preview({"token": new, "side": 512})
+        return dict(shown, token=new, size=size)
 
     @staticmethod
     def help_url():
@@ -2662,6 +2740,11 @@ WORDS = ("direct_badge", "direct_badge_tip", "mark_one_read", "gif_click_play",
          "poll_results", "poll_refresh", "poll_sending", "preview", "preview_tip",
          "discard", "discard_q", "discard_q_title", "lang_other_title", "lang_other_ask",
          "pics_choice", "pics_own_q", "pics_tip",
+         # "Edit the picture…" (common/imageedit)
+         "img_edit", "img_edit_title", "img_edit_tip", "img_crop", "img_rect", "img_ellipse",
+         "img_line", "img_arrow", "img_pen", "img_text", "img_text_q", "img_color",
+         "img_thin", "img_medium", "img_thick", "img_rotate", "img_bright", "img_contrast",
+         "img_undo", "img_reset", "tui_submit",
          "edit_media_kept", "focus_at", "focus_centre", "focus_none", "focus_tip",
          "media_cover", "media_cover_tip", "media_cover_set", "alt_title",
          "viewer_save", "viewer_save_tip", "viewer_keys", "viewer_unreachable", "saving",
@@ -2951,6 +3034,8 @@ class Handler(BaseHTTPRequestHandler):
             "/api/add_language": lambda: web.add_language(body.get("code")),
             "/api/pictures_choice": lambda: web.pictures_choice(body.get("text")),
             "/api/preview": lambda: web.preview(body),
+            "/api/image_preview": lambda: web.image_preview(body),
+            "/api/image_apply": lambda: web.image_apply(body),
             "/api/save": lambda: web.save_media(body.get("url")),
             "/api/older": lambda: web.older(body.get("name"), bool(body.get("ahead"))),
             "/api/full_width": lambda: web.full_width(body.get("on")),

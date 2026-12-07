@@ -607,3 +607,17 @@ dialog#emoji-dlg::backdrop { background: rgba(0, 0, 0, .4); }
 /* a thread's branch folded (app.js foldButton): its head says how many are under it */
 .post .fold { float: right; margin-left: 6px; }
 .post.folded { border-style: dashed; }
+
+/* "Edit the picture…" (common/imageedit draws; the page collects the edit) */
+dialog#imgedit-dlg { max-width: 820px; width: 94vw; border: 1px solid var(--line);
+                     border-radius: 14px; background: var(--card); color: var(--text);
+                     padding: 12px 14px; }
+dialog#imgedit-dlg::backdrop { background: rgba(0, 0, 0, .4); }
+#imgedit-dlg h3 { margin: 0 0 6px; }
+.imgedit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 6px 0; }
+.imgedit-row input[type=color] { width: 36px; height: 28px; padding: 0; }
+.imgedit-slider { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.imgedit-slider input { width: 110px; }
+.imgedit-stage { position: relative; display: inline-block; line-height: 0; max-width: 100%; }
+.imgedit-stage img { max-width: min(780px, 88vw); max-height: 58vh; display: block; }
+.imgedit-stage canvas { position: absolute; left: 0; top: 0; cursor: crosshair; touch-action: none; }

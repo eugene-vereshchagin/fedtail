@@ -43,7 +43,9 @@ Drag a file onto the window or paste it (`Ctrl+V`). A double click on a picture 
 description (alt) and focus point. Without a description fedtail asks before sending. A picture
 too big for the server is shrunk to its limit; your file stays as it is. "Pictures:" in the
 editor — this post's pictures otherwise, the settings untouched: whole without loss, crushed,
-480 px, the original with its EXIF, or one's own ("jpeg 70 480").
+480 px, the original with its EXIF, or one's own ("jpeg 70 480"). "Edit the picture…" in the
+description's window — crop, turn, lighter or more contrast, a rectangle, an oval, a line, an
+arrow, a pencil, words over it; a copy goes.
 
 ## Polls, quotes, chains, scheduled posts
 

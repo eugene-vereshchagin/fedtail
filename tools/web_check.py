@@ -345,6 +345,7 @@ def by_hand(page, out):
         ERRORS.append("drop: a file dropped on the page wasn't attached")
     else:
         page.screenshot(path=str(out / "desktop-05d-dropped.png"))
+        picture_editor(page, out)
     if page.is_visible("#compose"):
         page.evaluate("state.media = []; drawAttached()")
         page.click("#compose-close")
@@ -389,6 +390,69 @@ def by_hand(page, out):
     page.evaluate("$('#text').value = ''")
     page.click("#compose-close")
     page.wait_for_timeout(300)
+
+
+def picture_editor(page, out):
+    """"Edit the picture…" (common/imageedit, a tester, 102): a picture attached, the
+    editor opened from it, a crop and a rectangle dragged, OK — the attachment is the
+    edited copy (a new token, its thumbnail the core's)."""
+    page.evaluate("""() => new Promise((done) => {
+        const c = document.createElement('canvas');
+        c.width = 300; c.height = 200;
+        const g = c.getContext('2d');
+        g.fillStyle = '#3070b0'; g.fillRect(0, 0, 300, 200);
+        g.fillStyle = '#f0c020'; g.fillRect(100, 50, 100, 100);
+        c.toBlob((b) => attachFiles([new File([b], 'edit.png', { type: 'image/png' })])
+                 .then(done), 'image/png');
+    })""")
+    page.wait_for_timeout(500)
+    if not page.evaluate("((state.me || {}).editor || {}).image_edit"):
+        NOTES.append("picture editor: not offered (no Pillow on this side)")
+        return
+    before = page.evaluate("state.media[state.media.length - 1].token")
+    btn = page.locator("#attached button.img-edit").last
+    if not btn.count():
+        ERRORS.append("picture editor: no “Edit the picture…” on an attached PNG")
+        return
+    btn.click()
+    try:
+        page.wait_for_function("() => { const i = document.querySelector('#imgedit-dlg img');"
+                               " return i && i.naturalWidth > 0; }", timeout=8000)
+    except Exception:  # noqa: BLE001 — said, the walk goes on
+        ERRORS.append("picture editor: the core's preview didn't come")
+        return
+    page.wait_for_timeout(200)
+    box = page.locator("#imgedit-dlg canvas").bounding_box()
+    if not box or box["width"] < 50:
+        ERRORS.append(f"picture editor: the drawing layer has no size ({box})")
+        return
+
+    def drag(tool, a, b):
+        page.locator(f"#imgedit-dlg button[data-tool={tool}]").click()
+        page.mouse.move(box["x"] + a[0] * box["width"], box["y"] + a[1] * box["height"])
+        page.mouse.down()
+        page.mouse.move(box["x"] + b[0] * box["width"], box["y"] + b[1] * box["height"],
+                        steps=5)
+        page.mouse.up()
+        page.wait_for_timeout(500)
+    drag("rect", (0.3, 0.3), (0.6, 0.6))
+    drag("crop", (0.1, 0.1), (0.9, 0.8))
+    if page.evaluate("document.querySelector('#imgedit-dlg input[type=range]') === null"):
+        ERRORS.append("picture editor: no brightness slider")
+    page.screenshot(path=str(out / "desktop-05e-picture-editor.png"))
+    page.locator("#imgedit-dlg button.primary").click()
+    page.wait_for_timeout(1500)
+    if page.evaluate("!!document.querySelector('#imgedit-dlg')"):
+        ERRORS.append("picture editor: OK left the dialog open")
+        page.evaluate("document.querySelector('#imgedit-dlg').close()")
+        return
+    after = page.evaluate("state.media[state.media.length - 1]")
+    if after["token"] == before:
+        ERRORS.append("picture editor: OK kept the picture as it was (same token)")
+    elif not str(after.get("url", "")).startswith("data:image/png"):
+        ERRORS.append("picture editor: the attachment's thumbnail isn't the edited copy's")
+    else:
+        page.screenshot(path=str(out / "desktop-05f-picture-edited.png"))
 
 
 def keys_and_title(page, core):

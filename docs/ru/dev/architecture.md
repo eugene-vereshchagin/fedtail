@@ -186,7 +186,10 @@ fedtail/
                      с call/status/error/confirm/compose/open_* (§14b)
       actions.py     кнопки под постом и его меню ⋯: что, когда, какая ссылка
       compose.py     правила письма: ключ черновика, с чего начинается редактор, счётчик,
-                     набираемые #тег/@имя/:emoji:, опросы, сохранить или выбросить черновик
+                     набираемые #тег/@имя/:emoji:, опросы, сохранить или выбросить черновик;
+                     картинки одного поста (post.picture_presets): with_pictures
+      imageedit.py   картинка, поправленная перед отправкой: редакторы собирают «правку»
+                     (поворот, яркость, контраст, пометки, обрезка), он её делает (Pillow)
       commands.py    командная строка Point: Commands (выполнение), предпросмотр, History —
                      терминал, веб-страница и оба окна
       activity.py    строки ленты «Активность»: группировка, act_key, слова, заметки
@@ -205,6 +208,8 @@ fedtail/
       feed.py        LaneWidget, ThreadWidget, AccountWidget, TagWidget, PeopleWidget
       card.py        PostRow (один пост), CardSpec, SeparatorRow, сетка медиа
       compose.py     окно написания (черновики, медиа, drag&drop, CW, подсказка)
+      focus.py       подпись картинки и точка фокуса; «Править картинку…»
+      imageedit.py   редактор картинки (картинку делает common/imageedit)
       help.py        HelpPanel: справка панелью поверх лент, как окно написания
       hints.py       HintMode: «Что это?» — фильтр событий всплывашек на всё приложение
       text.py        HTML сервера → rich text для QLabel (санитайзер по белому списку: без

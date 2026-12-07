@@ -997,6 +997,8 @@ private fun AttachmentRow(model: AppModel, a: Attachment, editing: Boolean) {
         if (uri != null) model.setCover(a, uri)
     }
     val moving = a.kind == "video" || a.kind == "audio"
+    var pictureEditor by remember(a.token) { mutableStateOf(false) }
+    if (pictureEditor) PictureEditor(model, a) { pictureEditor = false }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
         // a picture: a tap says where its previews centre on (the focus point)
         Box(Modifier.size(96.dp).clip(corners(8.dp))
@@ -1031,6 +1033,10 @@ private fun AttachmentRow(model: AppModel, a: Attachment, editing: Boolean) {
                     pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }) { Text(stringResource(if (a.cover.isBlank()) R.string.cover else R.string.cover_set)) }
                 if (!editing) TextButton(onClick = { model.detach(a) }) { Text(stringResource(R.string.detach)) }
+                // "Edit the picture…": crop, turn, lighter, marks (common/imageedit draws)
+                if (!editing && model.imageEditable(a)) TextButton(onClick = { pictureEditor = true }) {
+                    Text(model.imageWord("img_edit"))
+                }
             }
             if (!moving) Text(stringResource(R.string.focus_tip), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
