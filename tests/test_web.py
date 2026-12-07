@@ -314,6 +314,22 @@ class WebTest(TmpDir):
         self.assertIs(me["command_line"], False)  # Point's line hidden: ":" brings it
         self.assertEqual(me["editor"]["limit"], self.core.caps.max_characters)
         self.assertEqual(me["editor"]["languages"][0][0], "")
+        from fedtail.core import config
+        self.assertEqual(me["editor"]["parts"], list(config.EDITOR_PARTS))  # post.editor_parts
+        self.assertEqual(me["editor"]["char_counter"], "always")  # post.char_counter
+        self.assertEqual(me["editor"]["counter_near"], 0.8)
+        chk = json.loads(self.req("/api/compose_check", {"text": "hi"})[2])
+        self.assertIs(chk["counter"], True)
+        self.core.cfg["post"]["editor_parts"] = ["poll"]
+        self.core.cfg["post"]["char_counter"] = "off"
+        me2 = json.loads(self.req("/api/me")[2])["editor"]
+        self.assertEqual((me2["parts"], me2["char_counter"]), (["poll"], "off"))
+        long = {"text": "x" * (me["editor"]["limit"] + 1)}
+        chk = json.loads(self.req("/api/compose_check", long)[2])
+        self.assertIs(chk["counter"], False)
+        self.assertTrue(chk["over_line"])
+        self.core.cfg["post"]["editor_parts"] = list(config.EDITOR_PARTS)
+        self.core.cfg["post"]["char_counter"] = "always"
         code, got = self.upload(b"\x89PNG fake", "кот.png")
         self.assertEqual(code, 200)
         token = got["token"]
@@ -1300,6 +1316,33 @@ class ActionsRowTest(unittest.TestCase):
         self.assertIn('btn.hidden = !sideOn("columns")', js)
         self.assertIn('sideOn("counts")', js[js.index("async function loadLanes"):])
         self.assertIn('toolOn("info")', js[js.index("function countUnread"):])
+
+    def test_the_editors_parts_and_the_counter_are_the_cores_word(self):
+        """post.editor_parts / post.char_counter reach the page with the editor's facts; the
+        page hides what is left out (the selects stay, holding the value), draws the title
+        and ⋯ only when told, keeps the tips apart from the warnings, and shows the count
+        by the core's mode."""
+        js = web.static_text("app.js")
+        self.assertIn("const editorOn", js)
+        parts = js[js.index("function editorParts"):js.index("// post.cw_field")]
+        for needle in ('$(id).hidden = !editorOn(word)',
+                       '$("#vis").hidden = !editorOn("visibility")',
+                       '$("#lang").hidden = !editorOn("language")',
+                       '$("#compose-form .dlg-head").hidden = !editorOn("title")',
+                       '$("#compose-more").hidden = !editorOn("more")'):
+            self.assertIn(needle, parts)
+        for word in ("attach", "emoji", "poll", "cw"):
+            self.assertIn(f'"{word}"', parts)
+        self.assertIn("editorParts();", js[js.index("async function start"):])
+        hint = js[js.index("function hint("):js.index("async function checkText")]
+        self.assertIn('editorOn("hints")', hint)
+        self.assertIn("state.hintMatters", hint)
+        check = js[js.index("async function checkText"):js.index("function closeCompose")]
+        self.assertIn("true);", check)  # a chain, a newcomer, #CamelCase: what matters
+        count = js[js.index("function showCount"):js.index("function counter(")]
+        for needle in ("ed.char_counter", "ed.counter_near", "state.parts > 1", "over_limit"):
+            self.assertIn(needle, count)
+        self.assertIn("filter((b) => !b.dataset.out)", js)
 
     def test_the_more_button_and_the_numbers_are_the_cores_word(self):
         """ui.post_buttons / ui.post_counts reach the page through me(); the ⋯ is drawn

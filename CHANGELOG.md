@@ -7,6 +7,19 @@
 
 ## What's next
 
+- **The post editor's buttons and strips can be hidden, each apart, and the character
+  counter set to "near" or off** (every interface). `post.editor_parts` lists what the
+  editor draws (`attach` 📎, `emoji` ☺, `poll` 📊, `cw` ⚠, `visibility`, `language`,
+  `title` — the strip of the inline editor: ⤡, the title, ✕ — `more` — the ⋯, and
+  `hints` — the general tips under the text); a word left out is gone, while Esc, a file
+  dropped into the text and ":name:" completion work as before; without `visibility` the
+  post goes with `default_visibility` (a reply never wider than the post answered).
+  The warnings (a text over the limit, a private answer bringing in someone new, a chain's
+  parts) stay without `hints`. `post.char_counter`: `"always"` (the default), `"near"`
+  (from 80 % of the limit, over it, and for a chain) or `"off"` — a text over the limit
+  is still told, in a line of its own. The settings window has a tick for each word and
+  a choice for the counter. The terminal has no 📎 📊 ⚠ buttons (Ctrl+O), the phone no
+  title strip; the split layout's input line is not touched.
 - **The windows' status bar and tab bar can be hidden** (the Qt and GTK windows; the other
   interfaces have neither). `ui.status_bar`: `on` (as always), `messages` (the bar comes
   while a message is shown, then goes) or `off` (never — an error still shows for its

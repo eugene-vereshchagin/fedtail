@@ -87,6 +87,18 @@ android_note.ru = "Телефон: всё, кроме поиска, ↔ и ❯ �
 android_note.en = "The phone: everything but the search box, ↔ and ❯ — it has none of them; the ⋮ always stays."
 
 [[capability]]
+id = "hide-editor-parts"
+area = "writing"
+tui = "partly"
+android = "partly"
+name.ru = "Убрать кнопки и полосы окна поста (`editor_parts`)"
+name.en = "Hide the post editor's buttons and strips (`editor_parts`)"
+note.ru = "Qt, GTK и страница рисуют всё по списку. Терминал: ☺ (кнопка), «more» (кнопки «Новый черновик» и «Черновики»), заголовок, подсказки, видимость и язык (поля прячутся, но держат значение); кнопок 📎 📊 ⚠ там нет — они в меню Ctrl+O, а записи меню не убираются. Однострочный ввод раскладки «split» списком не управляется: он и так минимален."
+note.en = "Qt, GTK and the page draw everything by the list. The terminal: ☺ (the button), \"more\" (the \"New draft\" and \"Drafts\" buttons), the title line, the tips, who-sees-it and the language (the fields are hidden but hold their value); it has no 📎 📊 ⚠ buttons — they are in the Ctrl+O menu, and menus' entries are never trimmed. The split layout's one-line input is not run by the list: it is minimal as it is."
+android_note.ru = "Телефон: всё, кроме полосы заголовка — её у редактора нет (шапка с «назад»); «more» убирает чипы «Новый черновик» и «Черновики» и корзину."
+android_note.en = "The phone: everything but the title strip — its editor has none (a bar with \"back\"); \"more\" takes away the \"New draft\" and \"Drafts\" chips and the bin."
+
+[[capability]]
 id = "char-count-tip"
 area = "reading"
 tui = "na"

@@ -3029,6 +3029,7 @@ function compose(replyTo) {
   state.editMedia = [];
   state.poll = null;
   state.sensitive = false;
+  state.parts = 1;
   drawAttached();
   drawPoll();
   $("#schedbox").hidden = true;
@@ -3265,18 +3266,48 @@ function showCw(on, quiet) {
   if (on && !quiet) $("#cw").focus();
 }
 
+// post.editor_parts: what is left out is hidden, and told apart for balanceBar; they stay
+// in the page (the selects still hold the value that goes with the post)
+function editorParts() {
+  for (const [id, word] of [["#attach", "attach"], ["#emoji-pick", "emoji"],
+                            ["#poll-toggle", "poll"], ["#cw-toggle", "cw"]]) {
+    $(id).hidden = !editorOn(word);
+    if (!editorOn(word)) $(id).dataset.out = "1";
+  }
+  $("#vis").hidden = !editorOn("visibility");
+  $("#lang").hidden = !editorOn("language");
+  $("#compose-form .dlg-head").hidden = !editorOn("title");
+  $("#compose-more").hidden = !editorOn("more");
+}
+
 // post.cw_field: the warning's field shown in every new editor, as the windows'
 const focusPoint = () => ((state.me || {}).editor || {}).focus_point !== false;
 const cwAtStart = () => !!((state.me || {}).editor || {}).cw_field;
 
-function counter(quiet) {
+// post.editor_parts: is this control of the editor drawn (the core's list, as me() says)
+const editorOn = (word) => (((state.me || {}).editor || {}).parts || []).includes(word);
+
+// the count by the text (post.char_counter, the core's word and its 80 %): "always", "near"
+// — from the share of the limit, over it, and when the text splits into a chain — "off"
+function showCount() {
   const n = [...$("#text").value].length + [...$("#cw").value].length;
   // the server's (max_characters), as told — of the account it goes from (all in one)
   const ed = state.me.editor || {};
   const from = $("#from").hidden ? null : $("#from").value;
   const limit = (from !== null && ed.limits && ed.limits[from]) || ed.limit;
-  $("#chars").textContent = n && limit ? n + " / " + limit : "";
-  $("#chars").classList.toggle("over", !!limit && n > limit);
+  const over = !!limit && n > limit;
+  const mode = ed.char_counter || "always";
+  const shown = mode === "always" ||
+    (mode === "near" && (over || state.parts > 1 || (!!limit && n >= ed.counter_near * limit)));
+  $("#chars").textContent = shown && n && limit ? n + " / " + limit : "";
+  $("#chars").classList.toggle("over", over);
+  // over the limit with no count: a line of its own, the server will not take the post
+  state.overLine = over && !shown ? w("over_limit", { extra: n - limit, n, limit }) : "";
+  drawHint();
+}
+
+function counter(quiet) {
+  showCount();
   // typed: kept a moment after (the core's draft); an input event isn't "quiet"
   if (quiet !== true) saveDraftSoon();
   clearTimeout(state.checkTimer);  // the chain and the #CamelCase hint, as the windows count
@@ -3284,8 +3315,18 @@ function counter(quiet) {
 }
 
 // the line under the text: an edit's note, how many posts a chain makes, #CamelCase
-function hint(extra) {
-  const line = [state.editNote, extra].filter(Boolean).join(" · ");
+// post.editor_parts without "hints": only what matters (a text over the limit, whom a private
+// answer brings in, a chain's parts) stays; the tips (an edit's note, a draft kept) go
+function hint(extra, matters) {
+  state.hintExtra = extra || "";
+  state.hintMatters = !!matters;
+  drawHint();
+}
+
+function drawHint() {
+  const tips = editorOn("hints");
+  const line = [state.overLine, tips ? state.editNote : "",
+                tips || state.hintMatters ? state.hintExtra : ""].filter(Boolean).join(" · ");
   $("#compose-hint").textContent = line;
   $("#compose-hint").hidden = !line;
 }
@@ -3293,13 +3334,15 @@ function hint(extra) {
 async function checkText() {
   const text = $("#text").value;
   if (!$("#compose").open) return;
-  if (!text.trim()) { hint(""); return; }
+  if (!text.trim()) { state.parts = 1; hint(""); showCount(); return; }
   try {
     const r = await api("/api/compose_check", { text, cw: $("#cw").hidden ? "" : $("#cw").value,
       reply_to: state.replyTo ? state.replyTo.sid : "", visibility: $("#vis").value,
       account: $("#from").hidden ? null : $("#from").value });
-    hint([r.newcomers, r.chain, r.camel].filter(Boolean).join(" · "));
+    state.parts = r.parts;  // a chain: the count shows (post.char_counter "near")
+    hint([r.newcomers, r.chain, r.camel].filter(Boolean).join(" · "), true);
     $("#compose-hint").classList.toggle("newcomer", !!r.newcomers);
+    showCount();
   } catch (e) { /* the local counter stands */ }
 }
 
@@ -4309,6 +4352,8 @@ function formatBar(items, place) {
     b.addEventListener("mousedown", (e) => e.preventDefault());
   }
   state.barMarks = marks;
+  // neither marks nor anything to put in (post.editor_parts): no bar at all
+  bar.hidden = !marks && !["attach", "emoji", "poll", "cw"].some(editorOn);
   if (window.ResizeObserver && !state.barWatch) {
     state.barWatch = new ResizeObserver(() => balanceBar());
     state.barWatch.observe($("#text"));
@@ -4330,7 +4375,8 @@ function formatBar(items, place) {
 function balanceBar() {
   const bar = $("#format-bar"), side = $("#bar2"), text = $("#text");
   if (!bar || !text || !$("#compose").open) return;
-  const ins = [...$("#compose").querySelectorAll(".ins")];
+  const ins = [...$("#compose").querySelectorAll(".ins")].filter((b) => !b.dataset.out);
+  if (!ins.length) return;  // post.editor_parts left them all out
   const beside = state.barMarks && /^(left|right)$/.test(state.barPlace) &&
                  !matchMedia("(max-width: 600px)").matches;
   const put = (split) => {
@@ -4516,6 +4562,7 @@ async function start() {
   $("#sched-label").textContent = w("schedule_when");
   $("#sched-toggle").onclick = () => { $("#schedbox").hidden = !$("#schedbox").hidden; };
   $("#sched-toggle").hidden = (me.editor || {}).schedule === false;  // post.schedule
+  editorParts();
   $("#text").placeholder = w("write");
   const vis = $("#vis");
   for (const v of ["public", "unlisted", "followers", "direct"]) {

@@ -35,7 +35,7 @@ from ...i18n import _
 from ...model import Account, Share, only_private, real
 from ...model.text import reply_mentions, snippet
 from .. import notifytext
-from ..common import actions, cardparts, lanetools, timed
+from ..common import actions, cardparts, editorparts, lanetools, timed
 from ..common.cardtext import (
     context_chars,
     context_on,
@@ -1320,6 +1320,11 @@ class Web:
                 if len(accounts) > 1 else {},
                 "poll_lengths": [[secs, _(key)] for secs, key in cc.POLL_TIMES],
                 "preview": bool(self.core.cfg["post"].get("preview", True)),
+                # the editor's own controls (post.editor_parts) and when the count by the
+                # text shows (post.char_counter; "near": from this share of the limit)
+                "parts": editorparts.part_words(self.core.cfg),
+                "char_counter": self.core.cfg["post"].get("char_counter", "always"),
+                "counter_near": editorparts.NEAR,
                 # "⏰ Later" (post.schedule), the draft kept this long after the last key
                 # (post.autosave_ms): as the windows' editors
                 "schedule": bool(self.core.cfg["post"].get("schedule", True)),
@@ -2432,7 +2437,11 @@ class Web:
                 if c.newcomers else "",
                 "chain": _("chain_count", n=c.parts) if c.parts > 1 else "",
                 "camel": _("camel_hint", tags=", ".join("#" + t for t in c.flat_tags[:3]))
-                if c.flat_tags else ""}
+                if c.flat_tags else "",
+                # post.char_counter: is the count shown, and the line said over the limit
+                # when it is not (common/editorparts) — the phone draws what it is told
+                "counter": editorparts.counter_shown(self.core.cfg, c),
+                "over_line": editorparts.over_warning(self.core.cfg, c)}
 
     def preview(self, body):
         """The post as it will read (Qt's preview): who sees it, the language, a chain's
@@ -2769,7 +2778,8 @@ WORDS = ("direct_badge", "direct_badge_tip", "mark_one_read", "gif_click_play",
          "group_fold_tip", "thread_loading", "loading", "find_deeper", "find_deeper_tip",
          "find_everywhere", "find_everywhere_tip", "find_searching", "find_archive_none",
          "poll_results", "poll_refresh", "poll_sending", "preview", "preview_tip",
-         "discard", "discard_q", "discard_q_title", "lang_other_title", "lang_other_ask",
+         "discard", "discard_q", "discard_q_title", "over_limit",
+         "lang_other_title", "lang_other_ask",
          "pics_choice", "pics_own_q", "pics_tip", "compose_more_tip", "close",
          # "Edit the picture…" (common/imageedit)
          "img_edit", "img_edit_title", "img_edit_tip", "img_crop", "img_rect", "img_ellipse",

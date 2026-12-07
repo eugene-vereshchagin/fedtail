@@ -17,6 +17,7 @@ from ...i18n import _
 from ...model import VISIBILITIES, Scheduled, real
 from ...model.text import snippet
 from ..common import compose as rules
+from ..common import editorparts
 from ..common import markup as rules_markup
 from ..common.actions import vis_word
 from .gi_setup import Gdk, GLib, GObject, Gtk, Pango, close_on_esc, focus_back, tip
@@ -88,7 +89,8 @@ class ComposeWindow(Gtk.Box):
             tip(x, _("close_tip") + " (Esc)")
             x.connect("clicked", lambda _b: self.close())
             head.append(x)
-            inner.append(head)
+            if editorparts.part_on(self.cfg, "title"):  # post.editor_parts: else no strip
+                inner.append(head)
         box = inner
         about = self._about()
         if about:
@@ -130,13 +132,19 @@ class ComposeWindow(Gtk.Box):
         # put in: a file, an emoji, a poll, a warning
         self.format_bar = format_bar(self.text, self.cfg, self._markdown(), held=True)
         self._build_inserts()
-        self.tool_bar = markup.tools(self.format_bar, self.cfg, [
-            self.attach_btn, self.emoji_btn, self.poll_btn, self.cw_btn])
+        # post.editor_parts: a left-out one is in no bar (it still holds its state)
+        shown = [b for w, b in zip(("attach", "emoji", "poll", "cw"),
+                                   (self.attach_btn, self.emoji_btn, self.poll_btn,
+                                    self.cw_btn), strict=True)
+                 if editorparts.part_on(self.cfg, w)]
+        self.tool_bar = markup.tools(self.format_bar, self.cfg, shown) \
+            if self.format_bar is not None or shown else None
         # a column that doesn't fit the text's height gives its insert group to a second
         # column on the other side of the text (_balance)
         self.side_bar = None
         self._split = False
-        if self.format_bar is not None and self.tool_bar.place in rules_markup.VERTICAL:
+        if self.tool_bar is not None and self.format_bar is not None \
+                and self.tool_bar.place in rules_markup.VERTICAL:
             self.side_bar = markup.column()
             self.side_bar.holder.set_visible(False)
         self.sides = around(over, self.tool_bar, self.side_bar)
@@ -152,6 +160,11 @@ class ComposeWindow(Gtk.Box):
         self.camel.add_css_class("ft-muted")
         self.camel.set_visible(False)
         box.append(self.camel)
+        # post.char_counter = "off": the one thing said of the count, a text too long
+        self.over = Gtk.Label(xalign=0, wrap=True)
+        self.over.add_css_class("ft-newcomer")
+        self.over.set_visible(False)
+        box.append(self.over)
         # a private answer that brings someone new into the talk: said before it goes
         self.newcomer = Gtk.Label(xalign=0, wrap=True)
         self.newcomer.add_css_class("ft-newcomer")
@@ -221,12 +234,14 @@ class ComposeWindow(Gtk.Box):
         self.vis = Gtk.DropDown.new_from_strings(
             [vis_word(v) for v in VISIBILITIES])
         tip(self.vis, _("web_visibility"))
-        bar.append(self.vis)
+        if editorparts.part_on(self.cfg, "visibility"):
+            bar.append(self.vis)
         self._langs = [""]
         self.lang = Gtk.DropDown.new_from_strings([_("lang_default")])
         tip(self.lang, _("lang_tip"))
         self._fill_languages()
-        bar.append(self.lang)
+        if editorparts.part_on(self.cfg, "language"):
+            bar.append(self.lang)
         self.later_btn = Gtk.Button(label=_("schedule"))
         # the theme's clock, not the glyph ⏰ (an emoji font's, taller than the row: 01.12)
         from . import icons
@@ -246,7 +261,10 @@ class ComposeWindow(Gtk.Box):
         self.hint = Gtk.Label(xalign=0, wrap=True)
         self.hint.add_css_class("ft-muted")
         self.hint.set_visible(False)
-        self.hint.connect("notify::label", lambda lab, *_a: lab.set_visible(bool(lab.get_label())))
+        self._hint_matters = False  # what is said now can't be left out (an error)
+        self.hint.connect("notify::label", lambda lab, *_a: lab.set_visible(
+            bool(lab.get_label()) and (self._hint_matters
+                                       or editorparts.part_on(self.cfg, "hints"))))
         box.append(self.hint)
         row = Gtk.Box(spacing=6)
         # ⋯ — the rare things: this draft set aside, the ones waiting, thrown away, closed
@@ -278,7 +296,8 @@ class ComposeWindow(Gtk.Box):
         menu.append(Gtk.Separator())
         self.discard_btn = item(_("discard"), "", self.discard)
         self.close_btn = item(_("close") + " (Esc)", _("close_tip"), self.close)
-        row.append(self.more_btn)
+        if editorparts.part_on(self.cfg, "more"):
+            row.append(self.more_btn)
         self._drafts_count()
         if self.cfg["post"].get("preview", True):
             pv = Gtk.Button(label="👁")  # a look at it: its words in the tooltip
@@ -581,7 +600,7 @@ class ComposeWindow(Gtk.Box):
         def got(text):
             text = " ".join((text or "").split())
             if text and rules.picture_choice(self.cfg, text) is None:
-                self.hint.set_text(_("pics_bad", text=text))
+                self._say(_("pics_bad", text=text), True)
                 return
             self.set_pictures(text)
         dialogs.ask_text(self.get_root(), _("pics_own").rstrip("…"), _("pics_own_q"), got,
@@ -648,7 +667,7 @@ class ComposeWindow(Gtk.Box):
         new = self.view.shelve_draft(self.key)
         self._clear()
         self.initial = self._snapshot()
-        self.hint.set_text(_("draft_shelved") if new else "")
+        self._say(_("draft_shelved") if new else "")
         self._drafts_count()
         self.text.grab_focus()
 
@@ -659,6 +678,13 @@ class ComposeWindow(Gtk.Box):
         self.drafts_btn.get_child().set_xalign(0)
         self.drafts_btn.set_visible(n > 0)
         self.more_label.set_label(f"⋯ {n}" if n else "⋯")  # (they wait: said on the button)
+
+    def _say(self, text, matters=False):
+        """The line under the text. post.editor_parts without "hints": only what matters
+        (an error, a limit) is shown, the general tips are not."""
+        self._hint_matters = matters
+        self.hint.set_text(text)
+        self.hint.set_visible(bool(text) and (matters or editorparts.part_on(self.cfg, "hints")))
 
     def _insert(self, name, glyph, words, button, checkable=False):
         """A button of the bar by the text: the theme's picture (or its glyph), its
@@ -764,7 +790,7 @@ class ComposeWindow(Gtk.Box):
                 self.poll_time.set_selected(secs.index(st.poll["expires_in"]))
             self.poll_multiple.set_active(bool(st.poll.get("multiple")))
         if st.hint:
-            self.hint.set_text(_(st.hint))
+            self._say(_(st.hint))
         self.initial = self._snapshot()
 
     def _load_edit(self):
@@ -776,11 +802,11 @@ class ComposeWindow(Gtk.Box):
         if d:
             self.buffer.set_text(d.get("text", ""))
             self._set_cw(d.get("cw", ""))
-            self.hint.set_text(_("draft_restored"))
+            self._say(_("draft_restored"))
             self.initial = self._snapshot()
             return
         self.text.set_sensitive(False)
-        self.hint.set_text(_("loading"))
+        self._say(_("loading"))
         self.initial = self._snapshot()
 
         def got(src):
@@ -788,11 +814,11 @@ class ComposeWindow(Gtk.Box):
             self.text.set_sensitive(True)
             self.buffer.set_text(text)
             self._set_cw(warning)
-            self.hint.set_text(_("edit_hint"))
+            self._say(_("edit_hint"))
             self.initial = self._snapshot()
         self.win.call(self.view.source(self.edit), got,
                       lambda e: (self.text.set_sensitive(True),
-                                 self.hint.set_text(_("load_failed", err=e))))
+                                 self._say(_("load_failed", err=e), True)))
 
     def fill(self, text, warning="", visibility=None, language=None):
         """Put a redrafted post in."""
@@ -963,7 +989,7 @@ class ComposeWindow(Gtk.Box):
         so instead."""
         if self.edit:
             if paths:
-                self.hint.set_text(_("edit_media_kept"))
+                self._say(_("edit_media_kept"))
             return
         known = {m[0] for m in self.media}
         for path in paths:
@@ -986,7 +1012,7 @@ class ComposeWindow(Gtk.Box):
         from pathlib import Path
         limit = getattr(self.view.caps, "max_media", 4) or 4
         if len(self.media) >= limit:
-            self.hint.set_text(_("media_limit", n=limit))
+            self._say(_("media_limit", n=limit), True)
             return
         row = Gtk.Box(spacing=6)
         name = Gtk.Label(label="🖼 " + Path(path).name, xalign=0)
@@ -1211,7 +1237,7 @@ class ComposeWindow(Gtk.Box):
             self.view.delete_draft(self.key)
         elif what == "save":
             self.view.save_draft(self.key, snap)
-            self.hint.set_text(_("draft_saved"))
+            self._say(_("draft_saved"))
 
     def _count(self):
         # the server's limit — of the account it goes from (all accounts in one, 08.11)
@@ -1230,6 +1256,11 @@ class ComposeWindow(Gtk.Box):
         text = (_("chain_count", n=c.parts) + " · " if c.parts > 1 else "") + f"{c.n} / {c.limit}"
         self.counter.set_text(text)
         (self.counter.add_css_class if c.over else self.counter.remove_css_class)("error")
+        # post.char_counter: the count itself, or — over the limit with no count — a line
+        self.counter.set_visible(editorparts.counter_shown(self.cfg, c))
+        said = editorparts.over_warning(self.cfg, c)
+        self.over.set_text(said)
+        self.over.set_visible(bool(said))
         flat = c.flat_tags if self.cfg["post"].get("camelcase_hint", True) else []
         self.camel.set_visible(bool(flat))
         if flat:
@@ -1396,9 +1427,8 @@ class ComposeWindow(Gtk.Box):
         away = not (self.host or self).get_visible()
         self._away(False)  # sent in the background (post.send_in_background): back
         maybe = getattr(err, "maybe_sent", False)  # no answer: the post may be out
-        self.hint.set_text((_("send_maybe") + ". " if maybe else "")
-                           + _("sent_background_failed" if away else "send_failed_text",
-                               err=err))
+        self._say((_("send_maybe") + ". " if maybe else "")
+                  + _("sent_background_failed" if away else "send_failed_text", err=err), True)
 
     def _closing(self, *_a):
         if getattr(self, "spell", None) is not None:

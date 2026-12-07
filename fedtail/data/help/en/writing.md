@@ -14,6 +14,9 @@ The panel is laid out so: by the text — what goes into the post (the formattin
 line, what is put in: a file, an emoji, a poll, a warning); under it, once something is attached,
 the attachments strip with what is theirs; at the bottom — how the post goes (who sees it, its
 language, "Later") and at the right "⋯", the preview, "Send".
+Every one of these buttons and strips can be left out — `post.editor_parts` (a tick for each in
+the settings); the character count by the text is `post.char_counter`: always, near the limit, or
+never (a text over the limit is told all the same).
 
 Several new posts at once: "New draft" under "⋯" sets the text in the panel aside and gives a
 clean one. Everything set aside, and the drafts of replies and quotes, is in ≡ → Drafts; "Open" there

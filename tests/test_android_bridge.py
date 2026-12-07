@@ -833,6 +833,25 @@ class BridgePlacesTest(_Base):
         self.assertIn("n", self.call("compose_check", json.dumps({"text": "hello"})))
 
 
+    def test_the_editor_parts_and_the_counter_reach_the_phone(self):
+        """post.editor_parts and post.char_counter come with the editor's facts; a check of
+        the text says whether the count shows and the line over the limit without it."""
+        from fedtail.core import config
+        self.demo()
+        ed = self.call("editor")
+        self.assertEqual(ed["parts"], list(config.EDITOR_PARTS))
+        self.assertEqual(ed["char_counter"], "always")
+        self.assertGreater(ed["counter_near"], 0)
+        self.assertIs(self.call("compose_check", json.dumps({"text": "hi"}))["counter"], True)
+        self.bridge._core().cfg["post"]["editor_parts"] = ["poll"]
+        self.bridge._core().cfg["post"]["char_counter"] = "off"
+        ed = self.call("editor")
+        self.assertEqual((ed["parts"], ed["char_counter"]), (["poll"], "off"))
+        got = self.call("compose_check", json.dumps({"text": "x" * (ed["limit"] + 5)}))
+        self.assertIs(got["counter"], False)
+        self.assertIn(str(ed["limit"]), got["over_line"])
+        self.assertEqual(self.call("compose_check", json.dumps({"text": "hi"}))["over_line"], "")
+
     def test_the_picture_editor(self):
         """"Edit the picture…" on the phone (a tester, 102): the facts and words with the
         editor's, the core's preview, the edit applied — a new token, the file cropped."""

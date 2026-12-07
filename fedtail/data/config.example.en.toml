@@ -2399,6 +2399,29 @@ chain = true
 # "Send". false — no button.
 preview = true
 
+# The editor's own controls. A word left out is gone from the editor (the keys, Esc, a file
+# dropped or pasted into the text and ":name:" completion still work); [] — the text and
+# Send alone. The main menu is not here: it never goes.
+#   "attach" — 📎, attach a file
+#   "emoji" — ☺, the emoji picker
+#   "poll" — 📊, a poll
+#   "cw" — ⚠, the content warning (its field from the start: `cw_field`)
+#   "visibility" — who sees the post (gone: it goes as `default_visibility`; a reply is
+#     never more public than the post it answers)
+#   "language" — the post's language (gone: `language`, or the server's guess)
+#   "title" — the strip over the inline editor (⤡ size, the title, ✕); Esc still closes
+#   "more" — the ⋯ button: a new draft, the drafts, discard, close
+#   "hints" — the general tips under the text (not the warnings: a text over the limit,
+#     a private answer bringing someone new in, the chain's parts)
+editor_parts = ["attach", "emoji", "poll", "cw", "visibility", "language", "title", "more", "hints"]
+
+# The count of characters by the text. Over the server's limit it is told anyway (a line
+# of its own when the number is off), and the server refuses such a post as before.
+#   "always" — always: 120 / 500
+#   "near" — from 80 % of the limit, and when the text splits into a chain's parts
+#   "off" — never
+char_counter = "always"
+
 # The formatting buttons by the text (B, I, S, code, link, quote, list): they put the
 # Markdown marks around the selection, pressed again — take them off; Ctrl+B, Ctrl+I,
 # Ctrl+K. Where they stand: "left", "right" (a column beside the text; when the column

@@ -306,6 +306,10 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "check_media_types": True,
         "chain": True,
         "preview": True,
+        # the editor's own controls (common/editorparts); a word left out is gone
+        "editor_parts": ["attach", "emoji", "poll", "cw", "visibility", "language", "title",
+                         "more", "hints"],
+        "char_counter": "always",  # the count by the text: "always", "near", "off"
         "format_bar": "left",
         "complete_emoji": True,
         "emoji_standard": True,    # the picker's "Standard" tab and :smile: as one types
@@ -528,6 +532,7 @@ CHOICES = {
     ("post", "who_can_reply"): {'', 'followers', 'mentioned', 'everyone', 'me', 'following'},
     ("post", "quote_policy"): {'', 'public', 'followers', 'nobody'},
     ("post", "format_bar"): {"left", "right", "top", "bottom", "off"},
+    ("post", "char_counter"): {"always", "near", "off"},
     ("post", "photo_format"): {"", "webp", "jpeg", "png"},
     ("post", "png_format"): {"", "webp", "jpeg", "png"},
     ("post", "reply_warning"): {"copy", "none"},
@@ -782,7 +787,7 @@ FILE_LAYOUT = (
                            "png_format png_quality png_max_side picture_choice picture_presets "
                            "picture_editor picture_edit_button "
                            "check_media_types focus_point "
-                           "chain preview "
+                           "chain preview editor_parts char_counter "
                            "format_bar lang_check "
                            "link_quote send_in_background scheduled_to_draft drafts_place")
      + _keys("account", "markdown")
@@ -1024,6 +1029,10 @@ SIDEBAR_PARTS = ("account", "write", "search", "wide", "columns", "counts")
 LANE_TOOLS = ("info", "filters", "conversations", "media", "to_new", "read_all", "clear",
               "refresh", "older")
 
+# the post editor's controls post.editor_parts may list (common/editorparts)
+EDITOR_PARTS = ("attach", "emoji", "poll", "cw", "visibility", "language", "title", "more",
+                "hints")
+
 # the parts of a card ui.post_parts may list (common/cardparts)
 POST_PARTS = ("avatar", "handle", "time", "unread", "alias", "via", "reactions", "replied")
 
@@ -1180,6 +1189,9 @@ def validate(user):
     if bad_parts:
         errors.append(f"card.post_parts: unknown {bad_parts}; "
                       f"known: {', '.join(POST_PARTS)}")
+    bad = [x for x in cfg["post"]["editor_parts"] if x not in EDITOR_PARTS]
+    if bad:
+        errors.append(f"post.editor_parts: unknown {bad}; known: {', '.join(EDITOR_PARTS)}")
     for key, known in (("sidebar_parts", SIDEBAR_PARTS), ("lane_tools", LANE_TOOLS)):
         bad = [x for x in cfg["ui"][key] if x not in known]
         if bad:

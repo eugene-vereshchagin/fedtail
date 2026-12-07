@@ -2393,6 +2393,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var composeHints by mutableStateOf("")
     var composeNewcomers by mutableStateOf("") // "⚠ @eve wasn't in this private talk"
     var composeCounted by mutableStateOf<Triple<String, String, Int>?>(null) // (text, cw, n)
+    // post.char_counter: whether the count shows, as the core said at the last check (null —
+    // not asked yet), and the line it says over the limit when the count itself is not shown
+    var composeShown by mutableStateOf<Boolean?>(null)
+    var composeOver by mutableStateOf("")
 
     suspend fun checkCompose() {
         val body = JSONObject().put("text", composeText)
@@ -2407,6 +2411,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val got = Core.composeCheck(body)
         if (Core.failed(got) != null) return
         composeNewcomers = got.optString("newcomers")
+        composeShown = if (got.has("counter")) got.optBoolean("counter") else null
+        composeOver = got.optString("over_line")
         // the windows' count (a chain: its longest part, each counted on its own)
         composeCounted = if (got.has("n")) Triple(composeText, composeCw, got.optInt("n")) else null
         composeHints = listOf(got.optString("chain"), got.optString("camel"))
@@ -2484,6 +2490,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun maxMedia(): Int = editorFacts?.optInt("max_media", 4) ?: 4
     // the windows' editor switches, as the core says them (web/server.py editor_facts)
     fun autosaveMs(): Long = (editorFacts?.optLong("autosave_ms", 700L) ?: 700L).coerceAtLeast(100L)
+    // post.editor_parts: is this control of the editor drawn (the core's list; before the
+    // facts are here, all of them)
+    fun editorOn(word: String): Boolean {
+        val arr = editorFacts?.optJSONArray("parts") ?: return true
+        return (0 until arr.length()).any { arr.optString(it) == word }
+    }
+    // post.char_counter: the count by the text (the core's say after a check, till then "always")
+    fun counterShown(): Boolean = composeShown
+        ?: ((editorFacts?.optString("char_counter", "always") ?: "always") == "always")
     fun previewOn(): Boolean = editorFacts?.optBoolean("preview", true) ?: true
     fun scheduleOn(): Boolean = editorFacts?.optBoolean("schedule", true) ?: true
     private fun cwAtStart(): Boolean = editorFacts?.optBoolean("cw_field") ?: false

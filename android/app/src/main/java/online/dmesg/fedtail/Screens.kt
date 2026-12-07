@@ -540,7 +540,8 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
     }
     val context = androidx.compose.ui.platform.LocalContext.current
     PlaceScaffold(title, model, snack, actions = {
-        IconButton(onClick = { model.discard() }) {
+        // post.editor_parts "more": the ⋯'s own entries (discard) go with it
+        if (model.editorOn("more")) IconButton(onClick = { model.discard() }) {
             Icon(Icons.Filled.Delete, stringResource(R.string.discard))
         }
         val previewWords = stringResource(R.string.preview)
@@ -619,7 +620,7 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
                 Text("❝ " + model.quoteOf, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (!editing) {
+            if (!editing && model.editorOn("visibility")) {  // post.editor_parts
                 // wrapped, not scrolled sideways: with big letters "Direct" stood past the
                 // screen's edge and nothing said there was a fourth (24.11)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -761,9 +762,12 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
                             it.second == cw }?.third
                         ?: (model.composeText.length + cw.length)
                     Column {
-                        Text("$n / ${model.charLimit()}",
+                        // post.char_counter: the count, or over the limit with none, a line
+                        if (model.counterShown()) Text("$n / ${model.charLimit()}",
                             color = if (n > model.charLimit()) MaterialTheme.colorScheme.error
                                     else MaterialTheme.colorScheme.onSurfaceVariant)
+                        else if (n > model.charLimit() && model.composeOver.isNotBlank())
+                            Text(model.composeOver, color = MaterialTheme.colorScheme.error)
                         // a chain's parts, "#CamelCase for screen readers" — the windows' words
                         if (model.composeHints.isNotBlank()) Text(model.composeHints,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -793,8 +797,8 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
                 model.countDrafts()
             }
             val chips = buildList<@Composable (Modifier) -> Unit> {
-                add { m -> FilterChip(selected = model.composeCwOn, modifier = m,
-                    onClick = { model.composeCwOn = !model.composeCwOn },
+                if (model.editorOn("cw")) add { m -> FilterChip(selected = model.composeCwOn,
+                    modifier = m, onClick = { model.composeCwOn = !model.composeCwOn },
                     label = { ChipLabel(stringResource(R.string.cw_add)) }) }
                 if (!editing) {
                     // "send later": the server keeps it until then (scheduled_at);
@@ -808,30 +812,33 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
                             ChipLabel(if (model.composeWhen.isBlank()) stringResource(R.string.send_later)
                                  else "⏰ " + model.composeWhen.replace("T", " "))
                         }) }
-                    add { m -> FilterChip(selected = false, modifier = m,
+                    if (model.editorOn("attach")) add { m -> FilterChip(selected = false,
+                        modifier = m,
                         enabled = !model.pollOn && model.attachments.size < model.maxMedia(),
                         onClick = { pick.launch(PickVisualMediaRequest(
                             ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
                         label = { ChipLabel(stringResource(R.string.attach)) }) }
-                    add { m -> FilterChip(selected = model.pollOn, modifier = m,
-                        enabled = model.attachments.isEmpty(),
+                    if (model.editorOn("poll")) add { m -> FilterChip(selected = model.pollOn,
+                        modifier = m, enabled = model.attachments.isEmpty(),
                         onClick = { model.pollOn = !model.pollOn },
                         label = { ChipLabel(stringResource(R.string.poll)) }) }
-                    if (model.languages().isNotEmpty()) add { m -> LanguagePick(model, m) }
+                    if (model.languages().isNotEmpty() && model.editorOn("language"))
+                        add { m -> LanguagePick(model, m) }
                     // this post's pictures, the settings untouched: with pictures attached
                     if (model.editId == null && model.attachments.any { it.kind == "image" } &&
                         model.pictureMenu().isNotEmpty()) add { m -> PicturesPick(model, m) }
                 }
                 // my server's own emoji, all of them as pictures: a tap puts ":code: " at
                 // the cursor (typing ":" offers them too, in the chips over the keyboard)
-                add { m -> FilterChip(selected = false, onClick = { emojiOpen = true }, modifier = m,
+                if (model.editorOn("emoji")) add { m -> FilterChip(selected = false,
+                    onClick = { emojiOpen = true }, modifier = m,
                     label = { ChipLabel(stringResource(R.string.emoji_pick)) }) }
                 // "New draft": this one set aside in Drafts, the editor clean (the core's say)
-                if (shelvable && model.editId == null) add { m ->
+                if (shelvable && model.editId == null && model.editorOn("more")) add { m ->
                     FilterChip(selected = false, onClick = { model.shelveDraft() }, modifier = m,
                         label = { ChipLabel(stringResource(R.string.draft_shelve)) }) }
                 // "Drafts (N)": the ones set aside, right here (they were in the menu only)
-                if (model.draftsLabel.isNotBlank()) add { m ->
+                if (model.draftsLabel.isNotBlank() && model.editorOn("more")) add { m ->
                     FilterChip(selected = false, onClick = { model.openPage("drafts") },
                         modifier = m, label = { ChipLabel(model.draftsLabel) }) }
             }
@@ -863,7 +870,7 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
                 }
             }
             if (model.pollOn && !editing) PollEditor(model)
-            if (model.composeHint.isNotBlank()) Text(model.composeHint,
+            if (model.composeHint.isNotBlank() && model.editorOn("hints")) Text(model.composeHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (model.sending) CircularProgressIndicator()

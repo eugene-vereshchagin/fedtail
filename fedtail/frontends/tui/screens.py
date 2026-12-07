@@ -903,15 +903,21 @@ class ComposeScreen(Screen):
             title = _("compose_reply")
         else:
             title = _("compose_new")
-        yield Static(Text(title + "  ·  Ctrl+S — " + _("send").split(" (")[0], style="bold"),
-                     id="c-title")
+        from ..common.editorparts import part_on
+        self.parts = {w: part_on(core.cfg, w) for w in
+                      ("emoji", "visibility", "language", "title", "more", "hints")}
+        if self.parts["title"]:  # post.editor_parts: the title line (Esc, Ctrl+S stay)
+            yield Static(Text(title + "  ·  Ctrl+S — " + _("send").split(" (")[0],
+                              style="bold"), id="c-title")
         ctx = self.reply_to or self.quote
         if ctx is not None:
             from ...model.text import snippet
             p = real(ctx)
             yield Static(Text(("❝ " if self.quote is not None else "↳ ") + "@" + p.author.handle
                               + ": " + snippet(p, 400)), id="c-context")
-        if self.edit is not None:
+        if not self.parts["hints"]:  # post.editor_parts: the general tips under the title
+            pass
+        elif self.edit is not None:
             yield Static(_("edit_hint") + " " + _("edit_media_kept"), id="c-hint")
         elif st.hint:
             yield Static(_(st.hint), id="c-hint")
@@ -928,28 +934,38 @@ class ComposeScreen(Screen):
                 yield Select([(_("post_from", acct=h), k) for k, h in self.accounts],
                              value=first if first in [k for k, _h in self.accounts] else "",
                              allow_blank=False, id="c-from")
-            yield Select([(_(VIS_WORD[v]), v) for v in VISIBILITIES],
-                         value=vis if vis in VISIBILITIES else "followers", allow_blank=False,
-                         id="c-vis")
+            pick_vis = Select([(_(VIS_WORD[v]), v) for v in VISIBILITIES],
+                              value=vis if vis in VISIBILITIES else "followers",
+                              allow_blank=False, id="c-vis")
+            pick_vis.display = self.parts["visibility"]  # (left out: still holds the value)
+            yield pick_vis
             cw = Input(value=st.cw or "", placeholder=_("cw_placeholder"), id="c-cw")
             # post.cw_field: the warning's field from the start, or behind Ctrl+O →
             # "Warning" (as the windows' button) — the terminal showed it always (21.11)
             cw.display = bool(st.cw) or bool(core.cfg["post"].get("cw_field", False))
             yield cw
-            yield Input(value=st.language or "", placeholder=_("lang_label"), id="c-lang")
-        with Horizontal(id="c-tools"):
-            yield Button(_("emoji_pick"), id="c-emoji", tooltip=_("emoji_pick_tip"))
-            if core.shelvable(self.key) and core.cfg["post"].get("drafts_place", True):
-                yield Button(_("draft_shelve"), id="c-shelve", tooltip=_("draft_shelve_tip"))
-            # "Drafts (N)": the ones set aside, right here (they were in the menu only)
-            n = core.drafts_waiting(self.key)
-            b = Button("🗂 " + _("drafts_waiting", n=n), id="c-drafts",
-                       tooltip=_("drafts_waiting_tip"))
-            b.display = n > 0
-            yield b
+            lang_in = Input(value=st.language or "", placeholder=_("lang_label"), id="c-lang")
+            lang_in.display = self.parts["language"]
+            yield lang_in
+        pics = self.edit is None and cc.picture_choice_on(core.cfg)  # post.picture_choice
+        tools = Horizontal(id="c-tools")
+        tools.display = self.parts["emoji"] or self.parts["more"] or pics
+        with tools:
+            if self.parts["emoji"]:
+                yield Button(_("emoji_pick"), id="c-emoji", tooltip=_("emoji_pick_tip"))
+            if self.parts["more"]:  # the terminal's ⋯: a new draft, the drafts waiting
+                if core.shelvable(self.key) and core.cfg["post"].get("drafts_place", True):
+                    yield Button(_("draft_shelve"), id="c-shelve",
+                                 tooltip=_("draft_shelve_tip"))
+                # "Drafts (N)": the ones set aside, right here (they were in the menu only)
+                n = core.drafts_waiting(self.key)
+                b = Button("🗂 " + _("drafts_waiting", n=n), id="c-drafts",
+                           tooltip=_("drafts_waiting_tip"))
+                b.display = n > 0
+                yield b
             # this post's pictures (post.picture_presets): a preset or one's own, the
             # settings untouched (a tester, 100) — Ctrl+O has it too; an edit keeps its own
-            if self.edit is None and cc.picture_choice_on(core.cfg):  # post.picture_choice
+            if pics:
                 yield Button(_("pics_choice", name=_("pics_as_set")), id="c-pics",
                              tooltip=_("pics_tip"))
         from ..common import markup
@@ -1026,14 +1042,15 @@ class ComposeScreen(Screen):
         self.start.restored = False
         self.initial = self._snapshot()
         n = core.drafts_waiting(self.key)
-        drafts = self.query_one("#c-drafts", Button)
-        drafts.label = "🗂 " + _("drafts_waiting", n=n)
-        drafts.display = n > 0
+        for drafts in self.query("#c-drafts"):  # (post.editor_parts "more" left out: none)
+            drafts.label = "🗂 " + _("drafts_waiting", n=n)
+            drafts.display = n > 0
         hint = _("draft_shelved")
-        try:
-            self.query_one("#c-hint", Static).update(hint)
-        except Exception:  # noqa: BLE001 — no hint line yet: put one in
-            self.mount(Static(hint, id="c-hint"), after="#c-title")
+        if self.parts["hints"]:
+            try:
+                self.query_one("#c-hint", Static).update(hint)
+            except Exception:  # noqa: BLE001 — no hint line yet: put one in
+                self.mount(Static(hint, id="c-hint"), before=0)
         self.query_one("#c-text", TextArea).focus()
 
     def format_text(self, name):
@@ -1079,6 +1096,7 @@ class ComposeScreen(Screen):
         """n / limit, "a chain of N posts" when it will be split, and the accessibility
         hint for #lowercasetags (post.camelcase_hint) — as the windows' counter."""
         from ..common import compose as cc
+        from ..common import editorparts
         core = self.app.core
         text = self.query_one("#c-text", TextArea).text
         cw = self.query_one("#c-cw", Input).value
@@ -1098,15 +1116,20 @@ class ComposeScreen(Screen):
         c = cc.count(text, cw, limit,
                      core.cfg, reply_to=self.reply_to, visibility=vis if isinstance(vis, str)
                      else "", me=getattr(core, "me", None))
-        line = Text(f"{c.n} / {c.limit}", style="bold red" if c.over else "")
+        # post.char_counter: the count itself, or — over the limit with no count — a line
+        if editorparts.counter_shown(core.cfg, c):
+            line = Text(f"{c.n} / {c.limit}", style="bold red" if c.over else "")
+            if c.parts > 1:
+                line = Text(_("chain_count", n=c.parts) + " · ") + line
+        else:
+            line = Text(editorparts.over_warning(core.cfg, c), style="bold red")
         if c.newcomers:  # a private answer that brings someone new in
             line = Text(_("dm_newcomer_typed", who=", ".join(c.newcomers)) + "\n",
                         style="bold red") + line
-        if c.parts > 1:
-            line = Text(_("chain_count", n=c.parts) + " · ") + line
         if c.flat_tags:
-            line.append("\n" + _("camel_hint", tags=", ".join("#" + t for t in
-                                                               c.flat_tags[:3])), style="dim")
+            line.append(("\n" if line.plain else "")
+                        + _("camel_hint", tags=", ".join("#" + t for t in c.flat_tags[:3])),
+                        style="dim")
         self.query_one("#c-count", Static).update(line)
         return c
 

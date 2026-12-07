@@ -336,6 +336,47 @@ class CommonTest(TmpDir):
             self.assertEqual(o.kind, "checks")
             self.assertEqual({v for v, _w in o.choices}, set(known))
 
+    def test_editor_parts_and_the_counter_are_one_decision(self):
+        """post.editor_parts: editorparts decides, an unknown word is an error, the
+        settings offer a tick per word and a choice for post.char_counter. The counter:
+        "always" at any length; "near" from 80 % of the limit, over it and for a chain;
+        "off" never — and then a text over the limit is told in a line of its own."""
+        from fedtail.core import config
+        from fedtail.frontends.common import compose as cc
+        from fedtail.frontends.common import editorparts, settings
+        cfg = config.validate({})[0]
+        self.assertEqual(cfg["post"]["editor_parts"], list(config.EDITOR_PARTS))
+        self.assertEqual(cfg["post"]["char_counter"], "always")
+        for name in config.EDITOR_PARTS:
+            self.assertTrue(editorparts.part_on(cfg, name))
+        cfg["post"]["editor_parts"] = ["poll", "fly"]
+        self.assertEqual(editorparts.part_words(cfg), ["poll"])
+        self.assertFalse(editorparts.part_on(cfg, "attach"))
+        for bad in ({"editor_parts": ["attach", "fly"]}, {"char_counter": "sometimes"}):
+            with self.assertRaises(config.ConfigError):
+                config.validate({"post": bad})
+        limit = 500
+        for mode, tenth, near, over in (("always", True, True, True),
+                                        ("near", False, True, True),
+                                        ("off", False, False, False)):
+            cfg["post"]["char_counter"] = mode
+            for n, want in ((50, tenth), (425, near), (550, over)):
+                c = cc.count("x" * n, "", limit, cfg)
+                self.assertEqual(editorparts.counter_shown(cfg, c), want, (mode, n))
+                said = editorparts.over_warning(cfg, c)
+                self.assertEqual(bool(said), mode == "off" and n > limit, (mode, n))
+        cfg["post"]["char_counter"] = "near"  # a chain: each part counted, shown at 10 %
+        c = cc.count("a" * 50 + "\n\n" + "---" + "\n\n" + "b" * 50, "", limit, cfg)
+        self.assertEqual(c.parts, 2)
+        self.assertTrue(editorparts.counter_shown(cfg, c))
+        opts = {(o.section, o.key): o for c in settings.model(self.view) for o in c.options}
+        o = opts[("post", "editor_parts")]
+        self.assertEqual(o.kind, "checks")
+        self.assertEqual({v for v, _w in o.choices}, set(config.EDITOR_PARTS))
+        o = opts[("post", "char_counter")]
+        self.assertEqual(o.kind, "choice")
+        self.assertEqual({v for v, _w in o.choices}, {"always", "near", "off"})
+
     def test_card_words_leave_out_the_parts(self):
         """The words every interface shares (card_words) drop the time, the mark of who
         sees it, the reactions, "you replied" and the conversation with ui.post_parts and

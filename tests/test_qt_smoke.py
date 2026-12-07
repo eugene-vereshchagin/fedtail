@@ -1941,7 +1941,65 @@ class QtSmokeTest(unittest.TestCase):
         item.set_count(5)
         self.assertFalse(item.badge.isHidden())
 
+    def test_the_editor_leaves_out_its_parts_and_the_counter_follows_its_mode(self):
+        """post.editor_parts = []: no 📎 ☺ 📊 ⚠, no who-sees-it or language in the rows,
+        no title strip, no ⋯, no tips — the text and Send stay. post.char_counter: "near"
+        shows the count from 80 % of the limit, "off" never, but a text over the limit is
+        told on a line of its own, and Send is not taken away."""
+        from PySide6.QtWidgets import QToolButton
+
+        from fedtail.frontends.qt.compose import Compose
+        post = self.win.cfg["post"]
+        was = post["editor_parts"], post["char_counter"]
+
+        def restore():
+            post["editor_parts"], post["char_counter"] = was
+        self.addCleanup(restore)
+        full = Compose(self.win)
+        self.assertEqual(len(full.inserts), 4)
+        self.assertFalse(full.more_btn.isHidden())
+        self.assertFalse(full.vis.isHidden())
+        full.reject()
+        post["editor_parts"] = []
+        dlg = Compose(self.win)
+        dlg.show()
+        self.pump(0.1)
+        self.assertEqual(dlg.inserts, [])
+        for w in (dlg.attach_btn, dlg.emoji_btn, dlg.poll_btn, dlg.cw_btn, dlg.vis, dlg.lang,
+                  dlg.more_btn, dlg.size_btn):
+            self.assertFalse(w.isVisibleTo(dlg), w)
+        # the title strip is in no layout of the panel (a hidden child only)
+        self.assertEqual(dlg.layout().indexOf(dlg.size_btn.parentWidget()), -1)
+        if dlg.format_bar is None:  # no marks and nothing put in: no bar by the text at all
+            self.assertIsNone(dlg.tool_bar)
+        else:
+            self.assertNotIn(dlg.attach_btn, dlg.tool_bar.findChildren(QToolButton))
+        self.assertTrue(dlg.text.isVisibleTo(dlg))
+        self.assertTrue(dlg.send_btn.isVisibleTo(dlg))
+        dlg.hint.setText("a tip")
+        self.assertFalse(dlg.hint.isVisibleTo(dlg))
+        dlg.hint.setText("a warning", True)
+        self.assertTrue(dlg.hint.isVisibleTo(dlg))
+        dlg.hint.setText("")
+        limit = self.win.ctx.view.post_limit(None, None)
+        post["char_counter"] = "near"
+        dlg.text.setPlainText("x" * (limit // 10))
+        self.assertFalse(dlg.counter.isVisibleTo(dlg.text))
+        dlg.text.setPlainText("x" * (limit * 85 // 100))
+        self.assertTrue(dlg.counter.isVisibleTo(dlg.text))
+        post["char_counter"] = "off"
+        dlg.text.setPlainText("x" * (limit * 85 // 100))
+        self.assertFalse(dlg.counter.isVisibleTo(dlg.text))
+        self.assertFalse(dlg.over.isVisibleTo(dlg))
+        dlg.text.setPlainText("x" * (limit * 110 // 100))
+        self.assertFalse(dlg.counter.isVisibleTo(dlg.text))
+        self.assertTrue(dlg.over.isVisibleTo(dlg))
+        self.assertIn(str(limit), dlg.over.text())
+        self.assertTrue(dlg.send_btn.isEnabled())
+        dlg.reject()
+
     def test_a_text_file_attached(self):
+
         """12.11: a file attached — "📄 notes.txt" in the card; its link reads it in a
         window of its own (the words from the core, without the token)."""
         from concurrent.futures import Future

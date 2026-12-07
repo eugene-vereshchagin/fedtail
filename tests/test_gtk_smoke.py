@@ -1249,6 +1249,54 @@ class GtkSmokeTest(_GtkBase):
         card = next(c for c in self._lane("home").rows.values() if c.post.id == "011")
         self.assertTrue(pump(lambda: bool(card.mine_ids), 5))
 
+    def test_the_editor_leaves_out_its_parts_and_the_counter_follows_its_mode(self):
+        """post.editor_parts = []: no 📎 ☺ 📊 ⚠, no who-sees-it or language in the rows,
+        no title strip, no ⋯, no tips — the text and Send stay. post.char_counter: "near"
+        shows the count from 80 % of the limit, "off" never, but a text over the limit is
+        told on a line of its own, and Send is not taken away."""
+        post = self.win.cfg["post"]
+        was = post["editor_parts"], post["char_counter"]
+
+        def restore():
+            post["editor_parts"], post["char_counter"] = was
+        self.addCleanup(restore)
+        full = self.win.compose()
+        self.assertIsNotNone(full.vis.get_parent())
+        self.assertIsNotNone(full.more_btn.get_parent())
+        self.assertIsNotNone(full.size_btn.get_root())
+        full.close()
+        post["editor_parts"] = []
+        dlg = self.win.compose()
+        for w in (dlg.attach_btn, dlg.emoji_btn, dlg.poll_btn, dlg.cw_btn, dlg.vis, dlg.lang,
+                  dlg.more_btn):
+            self.assertIsNone(w.get_parent(), w)  # in no bar and no row
+        self.assertIsNone(dlg.size_btn.get_root())  # the title strip is not in the window
+        if dlg.format_bar is None:
+            self.assertIsNone(dlg.tool_bar)
+        self.assertTrue(dlg.text.get_visible())
+        self.assertTrue(dlg.send_btn.get_visible())
+        dlg._say("a tip")
+        self.assertFalse(dlg.hint.get_visible())
+        dlg._say("a warning", True)
+        self.assertTrue(dlg.hint.get_visible())
+        dlg._say("")
+        limit = self.view.post_limit(None, None)
+        post["char_counter"] = "near"
+        dlg.buffer.set_text("x" * (limit // 10))
+        self.assertFalse(dlg.counter.get_visible())
+        dlg.buffer.set_text("x" * (limit * 85 // 100))
+        self.assertTrue(dlg.counter.get_visible())
+        post["char_counter"] = "off"
+        dlg.buffer.set_text("x" * (limit * 85 // 100))
+        self.assertFalse(dlg.counter.get_visible())
+        self.assertFalse(dlg.over.get_visible())
+        dlg.buffer.set_text("x" * (limit * 110 // 100))
+        self.assertFalse(dlg.counter.get_visible())
+        self.assertTrue(dlg.over.get_visible())
+        self.assertIn(str(limit), dlg.over.get_text())
+        self.assertTrue(dlg.send_btn.get_sensitive())
+        dlg.close()
+
     def test_the_editor_is_a_panel_in_the_window(self):
         """As Qt's: over the window's middle, following its size; language, Later,
         Preview, Discard; one editor at a time."""

@@ -30,7 +30,8 @@ _ITEMS = {("activity", "types"): config.ACTIVITY_TYPES, ("subs", "auto"): config
           ("ui", "post_buttons"): config.POST_WORDS,
           ("ui", "post_parts"): config.POST_PARTS,
           ("ui", "sidebar_parts"): config.SIDEBAR_PARTS,
-          ("ui", "lane_tools"): config.LANE_TOOLS}
+          ("ui", "lane_tools"): config.LANE_TOOLS,
+          ("post", "editor_parts"): config.EDITOR_PARTS}
 _LANE_CHOICE = {("ui", "start_lane")}
 # arrays of tables ([[lanes.custom]], [[lanes.tag_groups]]): no line to type them in — a
 # list's field would show them as text and write them back broken; the file is their place

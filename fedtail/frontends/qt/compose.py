@@ -36,17 +36,23 @@ from ...i18n import _
 from ...model import VISIBILITIES, Post, Scheduled, Share, real
 from ...model.text import chain_parts, join_quote, quote_lines, snippet
 from ..common import compose as rules
+from ..common import editorparts
 from .card import VIS_KEY
 from .text import display_name, esc
 
 
 class _Hint(QLabel):
     """A line of what happened (draft restored, saved…): there only when it says
-    something."""
+    something. Without post.editor_parts' "hints" only what matters is told: a text that
+    can't be loaded, a picture that isn't taken, too many attachments."""
 
-    def setText(self, text):
+    def __init__(self, tips=True):
+        super().__init__()
+        self.tips = tips
+
+    def setText(self, text, matters=False):
         super().setText(text)
-        self.setVisible(bool(text))
+        self.setVisible(bool(text) and (self.tips or matters))
 
 
 class _Bar(QWidget):
@@ -261,7 +267,11 @@ class Compose(QDialog):
             close.setCursor(Qt.CursorShape.PointingHandCursor)
             close.clicked.connect(self.reject)
             top.addWidget(close)
-            lay.addWidget(head_box)
+            if editorparts.part_on(win.cfg, "title"):
+                lay.addWidget(head_box)
+            else:  # post.editor_parts: no strip; kept, hidden, so no stray show() makes a window
+                head_box.setParent(self)
+                head_box.hide()
             win.installEventFilter(self)
 
         if self.reply_to:
@@ -297,8 +307,16 @@ class Compose(QDialog):
         # what is put in: a file, an emoji, a poll, a warning
         self.format_bar = format_bar(self.text, win.cfg, self.core.markdown)
         self._build_inserts()
-        self.tool_bar = tool_bar(self.format_bar, win.cfg, [
-            self.attach_btn, self.emoji_btn, self.poll_btn, self.cw_btn])
+        # post.editor_parts: a left-out one is in no layout, kept as a hidden child
+        self.inserts = [b for w, b in zip(("attach", "emoji", "poll", "cw"), self._all_inserts,
+                                          strict=True)
+                        if editorparts.part_on(win.cfg, w)]
+        for b in self._all_inserts:
+            if b not in self.inserts:
+                b.setParent(self)
+                b.hide()
+        self.tool_bar = tool_bar(self.format_bar, win.cfg, self.inserts) \
+            if self.format_bar is not None or self.inserts else None
         # a column that doesn't fit the text's height gives its insert group to a second
         # column on the other side of the text (_balance)
         from PySide6.QtWidgets import QFrame
@@ -306,7 +324,8 @@ class Compose(QDialog):
         from ..common import markup as cmarkup
         self.side_bar = None
         self._split = False
-        if self.format_bar is not None and self.tool_bar.place in cmarkup.VERTICAL:
+        if self.tool_bar is not None and self.format_bar is not None \
+                and self.tool_bar.place in cmarkup.VERTICAL:
             self.side_bar = QWidget()
             self.side_bar.setObjectName("formatBar")
             col = QVBoxLayout(self.side_bar)
@@ -326,6 +345,12 @@ class Compose(QDialog):
         self.camel.setWordWrap(True)
         self.camel.hide()
         lay.addWidget(self.camel)
+        # post.char_counter = "off": the one thing said of the count, a text too long
+        self.over = QLabel()
+        self.over.setObjectName("newcomer")
+        self.over.setWordWrap(True)
+        self.over.hide()
+        lay.addWidget(self.over)
         # a private answer that brings someone new into the talk: said before it goes
         self.newcomer = QLabel()
         self.newcomer.setObjectName("newcomer")
@@ -402,7 +427,7 @@ class Compose(QDialog):
         self.counter = QLabel(self.text)
         self.counter.setObjectName("counter")
         self.counter.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.hint = _Hint()
+        self.hint = _Hint(editorparts.part_on(win.cfg, "hints"))
         self.hint.setObjectName("muted")
         self.hint.setWordWrap(True)
         self.hint.setVisible(False)
@@ -433,12 +458,12 @@ class Compose(QDialog):
         self.vis.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         for v in VISIBILITIES:
             self.vis.addItem(_("vis_" + VIS_KEY.get(v, v)), v)
-        row.addWidget(self.vis)
+        self._row_or_away(row, self.vis, "visibility")
         self.lang = QComboBox()
         self.lang.setToolTip(_("lang_tip"))
         self.lang.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self._fill_languages()
-        row.addWidget(self.lang)
+        self._row_or_away(row, self.lang, "language")
         self.later_btn = QPushButton(_("schedule"))
         self.later_btn.setObjectName("tool")
         # the theme's clock, not the glyph ⏰: drawn from an emoji font, taller than the
@@ -478,7 +503,7 @@ class Compose(QDialog):
         self.more_btn.clicked.connect(lambda: self.more_menu.exec(
             self.more_btn.mapToGlobal(self.more_btn.rect().topLeft())
             - QPoint(0, self.more_menu.sizeHint().height())))
-        row.addWidget(self.more_btn)
+        self._row_or_away(row, self.more_btn, "more")
         self._drafts_count()
         if self.core.cfg["post"].get("preview", True):
             pv = QPushButton("👁")  # a look at it: its words in the tooltip
@@ -555,8 +580,7 @@ class Compose(QDialog):
             return
         bar, side = self.tool_bar, self.side_bar
         marks = [b for b in bar.buttons.values()]
-        ins = [self.attach_btn, self.emoji_btn, self.poll_btn, self.cw_btn]
-        ins = [b for b in ins if not b.isHidden()]
+        ins = [b for b in self.inserts if not b.isHidden()]
         sp = bar.layout().spacing()
         need = sum(b.minimumSize().height() for b in marks + ins) + 1 \
             + sp * (len(marks) + len(ins))  # (the line is one more, a gap each)
@@ -568,21 +592,18 @@ class Compose(QDialog):
         if split == self._split:
             return
         self._split = split
-        for b in [self._bar_line] + [self.attach_btn, self.emoji_btn, self.poll_btn,
-                                     self.cw_btn]:
+        for b in [self._bar_line] + self.inserts:
             bar.layout().removeWidget(b)
         if split:
             self._bar_line.hide()
             col = side.layout()
-            for i, b in enumerate((self.attach_btn, self.emoji_btn, self.poll_btn,
-                                   self.cw_btn)):
+            for i, b in enumerate(self.inserts):
                 col.insertWidget(i, b)
             side.show()
         else:
             side.hide()
             at = bar.layout().count() - 1  # before the stretch
-            for b in (self._bar_line, self.attach_btn, self.emoji_btn, self.poll_btn,
-                      self.cw_btn):
+            for b in [self._bar_line] + self.inserts:
                 bar.layout().insertWidget(at, b)
                 at += 1
             self._bar_line.show()
@@ -624,6 +645,16 @@ class Compose(QDialog):
         self.cw_btn = self._insert("warning", "⚠", _("cw_add") + ": " + _("cw_add_tip"),
                                    checkable=True)
         self.cw_btn.toggled.connect(self._toggle_cw)
+        self._all_inserts = (self.attach_btn, self.emoji_btn, self.poll_btn, self.cw_btn)
+
+    def _row_or_away(self, row, widget, word):
+        """The widget into the bottom row — or, with post.editor_parts leaving `word`
+        out, kept as a hidden child: it still holds the value (who sees it, the language)."""
+        if editorparts.part_on(self.win.cfg, word):
+            row.addWidget(widget)
+        else:
+            widget.setParent(self)
+            widget.hide()
 
     def _pics_menu(self):
         menu = QMenu(self)
@@ -643,7 +674,7 @@ class Compose(QDialog):
             return
         text = " ".join((text or "").split())
         if text and rules.picture_choice(self.core.cfg, text) is None:
-            self.hint.setText(_("pics_bad", text=text))
+            self.hint.setText(_("pics_bad", text=text), True)
             return
         self.set_pictures(text)
 
@@ -844,7 +875,7 @@ class Compose(QDialog):
         self.initial = self._snapshot()
         self.win.bridge.call(self.core.source(self.edit), ok=got,
                              fail=lambda e: (self.text.setEnabled(True),
-                                             self.hint.setText(_("load_failed", err=e))))
+                                             self.hint.setText(_("load_failed", err=e), True)))
 
     def _snapshot(self):
         return rules.snapshot(self.text.toPlainText(), self.cw.text(), self.vis.currentData(),
@@ -1093,7 +1124,7 @@ class Compose(QDialog):
         paths = [p for p in paths if p not in known]
         left = self.core.caps.max_media - self.media.count()
         if len(paths) > left:
-            self.hint.setText(_("media_limit", n=self.core.caps.max_media))
+            self.hint.setText(_("media_limit", n=self.core.caps.max_media), True)
         for p in paths[:max(left, 0)]:
             self._add_media(p)
         if paths:
@@ -1120,7 +1151,7 @@ class Compose(QDialog):
     def attach(self):
         left = self.core.caps.max_media - self.media.count()
         if left <= 0:
-            self.hint.setText(_("media_limit", n=self.core.caps.max_media))
+            self.hint.setText(_("media_limit", n=self.core.caps.max_media), True)
             return
         last = self.core.get_state("last_media_dir", str(Path.home()))
         paths, _f = QFileDialog.getOpenFileNames(self, _("attach"), last,
@@ -1280,6 +1311,11 @@ class Compose(QDialog):
             self.counter.setText(_("chain_count", n=c.parts) + f" · {c.n} / {c.limit}")
         else:
             self.counter.setText(f"{c.n} / {c.limit}")
+        # post.char_counter: the count itself, or — over the limit with no count — a line
+        self.counter.setVisible(editorparts.counter_shown(self.core.cfg, c))
+        said = editorparts.over_warning(self.core.cfg, c)
+        self.over.setText(said)
+        self.over.setVisible(bool(said))
         over = "true" if c.over else "false"
         self._place_counter()
         if self.counter.property("over") != over:

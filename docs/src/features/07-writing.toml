@@ -109,6 +109,37 @@ details.ru = "Кнопки у текста (в редакторе и в стро
 details.en = "Buttons by the text (in the editor and in the split layout’s input line): bold, italic, strikethrough, code (several lines — a block), a link, a quote, a list. They put the Markdown marks around the selection, pressed again — take them off; Ctrl+B, Ctrl+I, Ctrl+K. Where they stand: left (the default) or right — a column, top or bottom — a row, or none; only when the server understands Markdown. In the windows' and the page's editor the same bar holds, after a line, what is put into the post: a file, an emoji, a poll, a warning; when the column doesn't fit the text's height, they move to a column on the other side."
 
 [[feature]]
+id = "editor-parts"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Какие кнопки и полосы стоят в окне поста"
+name.en = "Which buttons and strips stand in the post editor"
+config = "`post.editor_parts`"
+api.ru = "своё"
+api.en = "own"
+others.ru = "нет"
+others.en = "none"
+details.ru = "`editor_parts` — список: attach (📎), emoji (☺), poll (📊), cw (⚠), visibility (кто увидит пост), language, title (полоса над окном внутри главного: ⤡, заголовок, ✕), more (кнопка ⋯: новый черновик, черновики, выбросить, закрыть) и hints (общие подсказки под текстом). Убранное слово пропадает во всех интерфейсах; что оно делало, остаётся своими путями: файл, брошенный или вставленный в текст, подсказка «:имя:», Esc, Ctrl+Enter. Без visibility пост уходит с `default_visibility` (ответ — не шире исходного поста), без language — с `language`. Предупреждения (текст длиннее предела, личный ответ с новым человеком, части цепочки) остаются и без hints. `[]` — только текст и «Отправить». В настройках — по галочке на слово."
+details.en = "`editor_parts` is a list: attach (📎), emoji (☺), poll (📊), cw (⚠), visibility (who sees the post), language, title (the strip over the inline editor: ⤡, the title, ✕), more (the ⋯ button: a new draft, the drafts, discard, close) and hints (the general tips under the text). A word left out is gone from every interface; what it did stays by its other ways: a file dropped or pasted into the text, the \":name:\" completion, Esc, Ctrl+Enter. Without visibility the post goes with `default_visibility` (a reply is never more public than the post it answers), without language — with `language`. The warnings (a text over the limit, a private answer bringing in someone new, a chain's parts) stay without hints. `[]` — the text and Send alone. In the settings, a tick for each word."
+
+[[feature]]
+id = "char-counter"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Счётчик знаков: всегда, у предела или никогда"
+name.en = "The character counter: always, near the limit or never"
+config = "`post.char_counter`"
+api.ru = "лимит сервера (`max_characters`)"
+api.en = "the server's limit (`max_characters`)"
+others.ru = "Tusky, Ivory: счётчик всегда"
+others.en = "Tusky, Ivory: always shown"
+clients = ["Tusky", "Ivory"]
+details.ru = "Число знаков у текста поста: \"always\" (по умолчанию) — всегда, \"near\" — от 80 % предела, сверх него и когда текст делится на части цепочки, \"off\" — никогда. Сверх предела об этом говорят всё равно — строкой «Длиннее предела на N» (когда самого числа нет); сервер такой пост не примет, как и раньше. Во всех интерфейсах и на телефоне. Число под постом в ленте — свой ключ, `card.char_count`."
+details.en = "The number of characters by a post's text: \"always\" (the default), \"near\" — from 80 % of the limit, over it and when the text splits into a chain's parts, \"off\" — never. Over the limit it is told all the same — a line \"Over the limit by N\" (when the number itself is not there); the server will not take such a post, as before. In every interface and on the phone. The number under a post in a lane has its own key, `card.char_count`."
+
+[[feature]]
 id = "compose-cw"
 status = "has"
 android = "has"

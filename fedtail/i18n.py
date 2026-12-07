@@ -1129,6 +1129,8 @@ _STRINGS = {
                              "и они",
         "camel_hint": "♿ {tags}: напиши с большими буквами внутри слов (#GeorgiaNews) — "
                       "экранные дикторы прочтут по словам, а не одной кашей",
+        "over_limit": "⚠ Длиннее предела на {extra}: {n} из {limit} знаков — сервер такой "
+                      "пост не примет",
         "cw_add": "Предупреждение", "alt_set": "есть подпись",
         "cw_add_tip": "Спрятать текст под предупреждение (CW): его покажут по кнопке",
         "boost_time": "продвинуто {when}",
@@ -3129,6 +3131,8 @@ _STRINGS = {
                              "this answer too",
         "camel_hint": "♿ {tags}: capitalise the words inside (#GeorgiaNews) — screen "
                       "readers will read it word by word, not as one mumble",
+        "over_limit": "⚠ Over the limit by {extra}: {n} of {limit} characters — the server "
+                      "will not take such a post",
         "cw_add": "Content warning", "alt_set": "described",
         "cw_add_tip": "Hide the text behind a warning (CW); readers open it with a click",
         "boost_time": "boosted {when}",

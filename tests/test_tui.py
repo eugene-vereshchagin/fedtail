@@ -10,6 +10,7 @@ except ImportError:
     HAVE_TEXTUAL = False
 
 from fedtail import i18n
+from fedtail.core import config
 
 from . import fakes, test_cli, test_cov_tui_host
 from .fakes import BOB, ME, status
@@ -314,6 +315,61 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(title.display, bool(tools))
                 self.assertEqual(digits, bool(parts))
                 await pilot.press("q")
+
+    async def test_the_editor_leaves_out_its_parts_and_the_counter_follows_its_mode(self):
+        """post.editor_parts = []: no title line, no ☺ / drafts buttons, no who-sees-it or
+        language (they stay in the page as hidden holders of the value), no tips; the text
+        stays. post.char_counter: "near" shows the count from 80 % of the limit, "off"
+        never, but a text over the limit is told in the same place."""
+        from textual.widgets import Button, Input, Select, Static
+
+        from fedtail.frontends.tui.app import FedtailApp
+        from fedtail.frontends.tui.screens import ComposeScreen, PostText
+        core, _w = self.make()
+        core.cfg["post"]["editor_parts"] = []
+        core.cfg["post"]["char_counter"] = "near"
+        app = FedtailApp(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await self.wait(pilot, lambda: app.lane == "home")
+            await pilot.press("w")
+            await self.wait(pilot, lambda: isinstance(app.screen, ComposeScreen))
+            scr = app.screen
+            self.assertEqual(len(scr.query("#c-title")), 0)
+            self.assertEqual(len(scr.query("#c-emoji")), 0)
+            self.assertEqual(len(scr.query("#c-drafts")), 0)
+            self.assertFalse(scr.query_one("#c-vis", Select).display)
+            self.assertFalse(scr.query_one("#c-lang", Input).display)
+            self.assertTrue(scr.query_one("#c-text", PostText).display)
+            limit = int(getattr(core.caps, "max_characters", 500) or 500)
+            text = scr.query_one("#c-text", PostText)
+            count = scr.query_one("#c-count", Static)
+            text.load_text("x" * (limit // 10))
+            scr.show_count()
+            self.assertEqual(str(count.render()).strip(), "")
+            text.load_text("x" * (limit * 85 // 100))
+            scr.show_count()
+            self.assertIn(f"/ {limit}", str(count.render()))
+            core.cfg["post"]["char_counter"] = "off"
+            scr.show_count()
+            self.assertEqual(str(count.render()).strip(), "")
+            text.load_text("x" * (limit * 110 // 100))
+            scr.show_count()
+            self.assertNotIn(f"/ {limit}", str(count.render()))
+            self.assertIn(str(limit), str(count.render()))  # told, in words
+            self.assertTrue(all(isinstance(b, Button) for b in scr.query("#c-pics")))
+            await pilot.press("escape")
+            core.cfg["post"]["editor_parts"] = list(config.EDITOR_PARTS)
+            core.cfg["post"]["char_counter"] = "always"
+            await self.wait(pilot, lambda: not isinstance(app.screen, ComposeScreen))
+            await pilot.press("w")
+            await self.wait(pilot, lambda: isinstance(app.screen, ComposeScreen))
+            scr = app.screen
+            self.assertEqual(len(scr.query("#c-title")), 1)
+            self.assertEqual(len(scr.query("#c-emoji")), 1)
+            self.assertTrue(scr.query_one("#c-vis", Select).display)
+            self.assertTrue(scr.query_one("#c-lang", Input).display)
+            await pilot.press("escape")
+            await pilot.press("q")
 
     async def test_private_thread_frames_none(self):
         """The thread screen marks a private message as the lanes do (a frame), and none

@@ -163,6 +163,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Visibility: private by default, a reply never wider than the post | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Preview before sending | ✓ |   |   |   |   |   |   |   | ✓ |   |   |   |   |   |
 | Formatting buttons | ✓ |   |   |   | ✓ |   |   |   | ✓ |   |   |   |   |   |
+| The character counter: always, near the limit or never | ✓ |   | ✓ | ✓ |   |   |   |   |   |   |   |   |   |   |
 | Content warning (CW) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Pictures: drag, paste, description, focus | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Shrinking pictures to the server's limit | ✓ |   |   |   |   |   |   |   | ✓ |   |   |   |   |   |
@@ -284,4 +285,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **80** features of the 220 compared.
+Only in fedtail — **80** features of the 221 compared.

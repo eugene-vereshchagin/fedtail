@@ -9,6 +9,8 @@
 - The mark of who sees a post: always, only on non-public ones, or never
 - A video your server wouldn't take: its picture from the author's server
 - The editor by one idea: what is in the post by the text, how it goes at the bottom
+- Which buttons and strips stand in the post editor
+- The character counter: always, near the limit or never
 - One post's pictures otherwise: presets and one's own
 - A simple picture editor before sending
 - The windows' status bar and tabs can go
