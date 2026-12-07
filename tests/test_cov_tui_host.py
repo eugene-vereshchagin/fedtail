@@ -213,12 +213,12 @@ class TuiEntryTest(TmpDir):
         from fedtail.frontends import tui
         from fedtail.frontends.tui.app import FedtailApp
         core, _w = self.make()
-        with mock.patch.object(FedtailApp, "run", lambda self: None), \
+        with mock.patch.object(FedtailApp, "run", lambda self, **_kw: None), \
                 mock.patch.object(type(core), "shutdown") as shut:
             self.assertEqual(tui.run(core, None, ["fedtail"]), 0)
             shut.assert_called_once()
 
-        def ran(self):
+        def ran(self, **_kw):
             self._return_code = 3
         with mock.patch.object(FedtailApp, "run", ran), \
                 mock.patch.object(FedtailApp, "return_code", 3, create=True), \

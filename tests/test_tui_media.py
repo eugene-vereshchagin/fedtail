@@ -235,7 +235,7 @@ class RunTest(unittest.TestCase):
         with mock.patch("fedtail.frontends.tui.pictures.prepare",
                         side_effect=lambda m: order.append(("prepare", m))), \
                 mock.patch("fedtail.frontends.tui.app.FedtailApp") as App:
-            App.return_value.run.side_effect = lambda: order.append(("run", None))
+            App.return_value.run.side_effect = lambda **_kw: order.append(("run", None))
             App.return_value.return_code = None
             App.return_value.relaunch = None  # a Mock's is truthy: a profile switch
             self.assertEqual(tui.run(core, None, []), 0)
