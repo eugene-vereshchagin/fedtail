@@ -168,6 +168,10 @@ class CardActions(
     val readOne: (PostItem) -> Unit = {},
     val showMore: Boolean = true,                    // ui.post_buttons lists "more": the ⋮ by a card
     val showCounts: Boolean = true,                  // ui.post_counts: the numbers by the buttons
+    // ui.post_parts: the parts of a card drawn (common/cardparts); the words around it
+    // (reactions, "you replied", the conversation, the time and who sees it among the marks)
+    // come already left out
+    val parts: Set<String> = setOf("avatar", "handle", "time", "unread", "alias", "via"),
     val aliasTaps: Boolean = false,                  // ui.command_line: #alias into the line
     val holdSelects: Boolean = true,                 // phone.hold_text: a long press selects words
     // a private message among posts (the core's: ui.direct_highlight, the theme's
@@ -201,7 +205,7 @@ fun AppModel.cardActions(openBrowser: (String) -> Unit, cwOpen: Boolean = false)
     quoteReply = { quoteReply(it) }, vote = { p, choices -> vote(p, choices) },
     actAs = { p, tag, action -> actAs(p, tag, action) }, pollRefresh = { pollRefresh(it) },
     aliasTaps = commandLine, holdSelects = holdSelects,
-    showMore = postMore, showCounts = postCounts,
+    showMore = postMore, showCounts = postCounts, parts = postParts,
     mediaLook = mediaLook, readOne = { markRead(listOf(it.key), inThread = it in threadPosts) },
     directMark = directMark, directColor = hexColor(themeColors["direct"]),
     onDirect = hexColor(themeColors["on-direct"]))
@@ -666,9 +670,9 @@ fun PostCard(p: PostItem, act: CardActions, hideSensitive: Boolean) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 val who = stringResource(R.string.profile_of, p.handle)
-                Box(Modifier.clip(CircleShape).clickable(enabled = p.accountId.isNotBlank()) {
-                    act.profile(p.accountId)
-                }.semantics { contentDescription = who }) { Avatar(p, 36) }
+                if ("avatar" in act.parts) Box(Modifier.clip(CircleShape)
+                    .clickable(enabled = p.accountId.isNotBlank()) { act.profile(p.accountId) }
+                    .semantics { contentDescription = who }) { Avatar(p, 36) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Head(p, act, dim = !p.unread)
                     // "♻ boosted by X · 14:02": a tap — their profile
@@ -680,9 +684,10 @@ fun PostCard(p: PostItem, act: CardActions, hideSensitive: Boolean) {
                     // the windows' marks (time, edited, old, bot…), each with its link (the
                     // thread, the post's edits), and, all accounts in one, whose
                     val tint = hexColor(p.viaColor)
-                    MetaLine(p, act, if (tint == null) p.via else "")
-                    if (tint != null && p.via.isNotBlank()) {  // whose: in that account's colour
-                        Text(p.via, fontSize = 12.sp, color = Color.White,
+                    val via = if ("via" in act.parts) p.via else ""
+                    MetaLine(p, act, if (tint == null) via else "")
+                    if (tint != null && via.isNotBlank()) {  // whose: in that account's colour
+                        Text(via, fontSize = 12.sp, color = Color.White,
                             modifier = Modifier.clip(corners(4.dp)).background(tint)
                                 .padding(horizontal = 6.dp, vertical = 1.dp))
                     }
@@ -736,9 +741,9 @@ fun ThreadRow(p: PostItem, focused: Boolean, act: CardActions, hideSensitive: Bo
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.clip(CircleShape).clickable(enabled = p.accountId.isNotBlank()) {
-                    act.profile(p.accountId)
-                }) { Avatar(p, 24) }
+                if ("avatar" in act.parts) Box(Modifier.clip(CircleShape)
+                    .clickable(enabled = p.accountId.isNotBlank()) { act.profile(p.accountId) }
+                ) { Avatar(p, 24) }
                 // no weight here: the spacer's is the only one, so /N stands at the right edge
                 val name = remember(p.name, p.nameHtml) { nameText(p.name, p.nameHtml) }
                 Text(name, inlineContent = remember(name) { emojiContent(name) },
@@ -746,7 +751,7 @@ fun ThreadRow(p: PostItem, focused: Boolean, act: CardActions, hideSensitive: Bo
                     fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
                     fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 220.dp))
-                Text(shownTime(p.created), fontSize = 13.sp,
+                if ("time" in act.parts) Text(shownTime(p.created), fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.weight(1f))
                 // a top comment with answers under it: its branch folded by a tap
@@ -766,7 +771,7 @@ fun ThreadRow(p: PostItem, focused: Boolean, act: CardActions, hideSensitive: Bo
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            MetaLine(p, act, p.via)
+            MetaLine(p, act, if ("via" in act.parts) p.via else "")
             p.newcomer?.let { BitLine(it, act, MaterialTheme.colorScheme.error) }
             Body(p, act, hideSensitive)
             Actions(p, act, menu) { menu = it }
@@ -810,7 +815,7 @@ private fun Modifier.innerGlow(c: Color) = drawBehind {
 @Composable
 private fun Head(p: PostItem, act: CardActions, dim: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (p.unread) {
+        if (p.unread && "unread" in act.parts) {
             Box(Modifier.padding(end = 6.dp).size(8.dp).clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primary))
         }
@@ -831,15 +836,19 @@ private fun Head(p: PostItem, act: CardActions, dim: Boolean) {
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
                     .alpha(if (dim) 0.85f else 1f)
                     .clickable(enabled = p.accountId.isNotBlank()) { act.profile(p.accountId) })
-            Spacer(Modifier.width(6.dp))
-            Text("@" + p.handle.substringBefore("@"), fontSize = 13.sp, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp),
+            if ("handle" in act.parts) {
+                Spacer(Modifier.width(6.dp))
+                Text("@" + p.handle.substringBefore("@"), fontSize = 13.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if ("time" in act.parts) {
+            Spacer(Modifier.width(8.dp))
+            Text(shownTime(p.created), fontSize = 13.sp, maxLines = 1,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.width(8.dp))
-        Text(shownTime(p.created), fontSize = 13.sp, maxLines = 1,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (p.alias.isNotBlank()) {
+        if (p.alias.isNotBlank() && "alias" in act.parts) {
             Text("#" + p.alias, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 // a tap puts it into the command line — only when there is one: off, the

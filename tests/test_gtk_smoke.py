@@ -2001,6 +2001,52 @@ class GtkSmokeTest(_GtkBase):
         self.assertTrue(pump(lambda: any(isinstance(w, Gtk.Popover) and w.get_mapped()
                                          for w in _walk(card)), 3))
 
+    def test_post_parts_and_the_visibility_mark(self):
+        """ui.post_parts = []: the card's head has no picture, handle, time, unread mark,
+        #abc or "→ account"; ui.visibility_mark "private" hides the mark of who sees a
+        public post and keeps it on a followers-only one."""
+        from fedtail.frontends.common import actions
+        from fedtail.frontends.gtk.card import Card
+        from fedtail.protocols.mastodon import adapter
+        ui = self.win.cfg["ui"]
+        was = ui["post_parts"], ui["visibility_mark"]
+
+        def restore():
+            ui["post_parts"], ui["visibility_mark"] = was
+        self.addCleanup(restore)
+
+        def card(vis="public"):
+            st = status("094", BOB, minute=2, vis=vis)
+            return Card(self.win.ctx, "b", adapter.post(st), unread=True, short_id="abc",
+                        via="@mira@example.test")
+
+        def head(c):
+            return [w.get_label() for w in _walk(c.head) if isinstance(w, Gtk.Label)]
+        c = card()
+        self.assertIsNotNone(c.dot)
+        self.assertTrue(any("abc" in t for t in head(c)))
+        self.assertTrue(any("@mira@example.test" in t for t in head(c)))
+        self.assertTrue(any("@" + BOB["acct"] in t for t in head(c)))
+        ui["post_parts"] = []
+        c = card()
+        text = " ".join(head(c))
+        self.assertIsNone(c.dot)
+        self.assertIsNone(getattr(c, "face", None))
+        self.assertNotIn("abc", text)
+        self.assertNotIn("mira@example.test", text)
+        self.assertNotIn("@" + BOB["acct"], text)
+        ui["post_parts"] = list(config.POST_PARTS)
+
+        def sees(c, vis):  # the mark of who sees it: its word in a tip of the head
+            word = actions.vis_word(vis)
+            return any(word in getattr(w, "_ft_tip", "") for w in _walk(c.head))
+        self.assertTrue(sees(card("public"), "public"))
+        ui["visibility_mark"] = "private"
+        self.assertFalse(sees(card("public"), "public"))
+        self.assertTrue(sees(card("private"), "private"))
+        ui["visibility_mark"] = "off"
+        self.assertFalse(sees(card("private"), "private"))
+
     def test_the_command_line_hidden_comes_on_ctrl_l(self):
         """ui.command_line = false (the default, 12.11): the line is there, hidden; Ctrl+L
         shows it — as Qt (GTK had none at all, so Ctrl+L did nothing)."""

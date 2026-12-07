@@ -114,6 +114,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | The post under the mouse lit | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Private messages stand out in a lane | ✓ |   |   |   |   |   |   |   | ✓ |   |   |   |   |   |
 | The numbers by the buttons can go | ✓ |   | ✓ | ✓ | ✓ |   |   |   |   |   |   |   |   |   |
+| The mark of who sees a post: always, only on non-public ones, or never | ✓ |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |   |
 | Tools over the post instead of a long menu | ✓ | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |
 | The numbers under the posts on screen kept fresh | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | The Thread button counts the whole thread's comments | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
@@ -283,4 +284,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **80** features of the 219 compared.
+Only in fedtail — **80** features of the 220 compared.

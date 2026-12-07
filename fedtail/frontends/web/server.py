@@ -35,7 +35,7 @@ from ...i18n import _
 from ...model import Account, Share, only_private, real
 from ...model.text import reply_mentions, snippet
 from .. import notifytext
-from ..common import actions, timed
+from ..common import actions, cardparts, timed
 from ..common.cardtext import (
     context_chars,
     context_on,
@@ -407,6 +407,7 @@ def post_json(view, entry, alias=None, unread=False, parent=None, number=None, d
         "id": entry.id, "item": item_id or entry.id, "sid": p.id, "alias": alias,
         "account": account_json(p.author, view.cfg), "created": _iso(p.created),
         "edited": p.edited is not None, "visibility": p.visibility,
+        "vis_mark": cardparts.visibility_shown(view.cfg, p.visibility),  # ui.visibility_mark
         "can_boost": actions.can_boost(p),
         "chars": actions.char_count(entry, view.cfg),  # card.char_count: "" — off
         "warning": p.warning, "sensitive": p.sensitive,
@@ -1000,6 +1001,8 @@ class Web:
                 # ui.post_counts; common/actions): the page draws what it is told
                 "post_more": actions.more_button(c),
                 "post_counts": actions.post_counts(c),
+                # the parts of a card (ui.post_parts; common/cardparts): the page draws these
+                "post_parts": cardparts.part_words(c),
                 # the buttons under a post: glyphs, words or both (card.actions); the ✓
                 # under an unread one (read.read_button) — the page drew neither (21.11)
                 "actions": c["ui"].get("actions", "both"),

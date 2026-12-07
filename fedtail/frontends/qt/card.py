@@ -32,7 +32,7 @@ from ...model.text import (
     snippet,
     without_quote_fallback,
 )
-from ..common import actions
+from ..common import actions, cardparts
 from ..common.cardtext import (
     context_chars,
     direct_mark,
@@ -635,7 +635,8 @@ class PostRow(QWidget):
             cv.addWidget(card)
         if p.poll:
             cv.addWidget(self._poll(p))
-        reacted = emoji_reactions(p) if self.ctx.cfg["feed"].get("emoji", True) else []
+        reacted = emoji_reactions(p) if self.ctx.cfg["feed"].get("emoji", True) \
+            and self._part("reactions") else []
         if reacted:
             line = self._label(" ".join(
                 (esc(name) if len(name) <= 4 else ":" + esc(name.strip(":")) + ":")
@@ -675,7 +676,7 @@ class PostRow(QWidget):
         v.addWidget(content)
         self.actions_box = self._actions(p)
         v.addWidget(self.actions_box)
-        answers = spec.extra.get("my_replies") or []
+        answers = (spec.extra.get("my_replies") or []) if self._part("replied") else []
         if answers:
             last = answers[-1]
             more = f" (+{len(answers) - 1})" if len(answers) > 1 else ""
@@ -683,7 +684,7 @@ class PostRow(QWidget):
                 "you_replied", when=self.theme.date(last.created),
                 text=esc(snippet(last, 120))) + more, self.theme.css("on_myreply")),
                 "myreply"))
-        line = conversation_line(spec)
+        line = conversation_line(spec) if self._part("replied") else None
         if line:
             text, last_id = line
             from . import icons as pictures
@@ -707,12 +708,19 @@ class PostRow(QWidget):
         return THREAD_AT.get(getattr(self.spec, "open_at", "post"), "thread")
 
     # ---- header -------------------------------------------------------------------
+    def _part(self, name):
+        """Is this part of the card drawn (ui.post_parts; common/cardparts)?"""
+        return cardparts.part_on(self.ctx.cfg, name, self.theme.shape)
+
+    def _vis_shown(self, p):
+        return cardparts.visibility_shown(self.ctx.cfg, p.visibility)
+
     def _short_id(self, h, replies=None, where="header"):
         """#a3f: in the header (where="header") or under the post with the number of
         replies (shape.short_id = "footer", point.im). Called from both places: each
         puts it only where the theme wants it."""
         place = where
-        if (self.theme.shape.get("short_id") or "header") != place:
+        if (self.theme.shape.get("short_id") or "header") != place or not self._part("alias"):
             return
         sid = self.spec.extra.get("short_id")
         if sid:
@@ -843,14 +851,18 @@ class PostRow(QWidget):
                 b.style().polish(b)
 
     def _unread_mark(self):
-        if self.theme.shape["unread_mark"] == "star":
-            m = QLabel("*")
-            m.setObjectName("star")
-        else:
-            m = QLabel()
-            m.setObjectName("dot")
-            m.setFixedSize(8, 8)
-        m.setToolTip(_("unread_tip"))
+        """The unread mark and the private message's plate after it; None when neither is
+        drawn (ui.post_parts without "unread", the plate has its own key)."""
+        m = None
+        if self._part("unread"):
+            if self.theme.shape["unread_mark"] == "star":
+                m = QLabel("*")
+                m.setObjectName("star")
+            else:
+                m = QLabel()
+                m.setObjectName("dot")
+                m.setFixedSize(8, 8)
+            m.setToolTip(_("unread_tip"))
         self.mark = m
         if getattr(self, "direct", "none") != "badge":
             return m
@@ -858,12 +870,18 @@ class PostRow(QWidget):
         h = QHBoxLayout(box)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(6)
-        h.addWidget(m, 0, Qt.AlignmentFlag.AlignVCenter)
+        if m is not None:
+            h.addWidget(m, 0, Qt.AlignmentFlag.AlignVCenter)
         plate = QLabel(_("direct_badge"))
         plate.setObjectName("directBadge")
         plate.setToolTip(_("direct_badge_tip"))
         h.addWidget(plate, 0, Qt.AlignmentFlag.AlignVCenter)
         return box
+
+    def _add_mark(self, row):
+        mark = self._unread_mark()
+        if mark is not None:
+            row.addWidget(mark)
 
     def _here(self, acc):
         """This person's own profile is where the card is (spec.extra "profile_of"): their
@@ -889,7 +907,7 @@ class PostRow(QWidget):
         h = QHBoxLayout()
         h.setSpacing(12)
         size = int(self.theme.shape["avatar"])
-        if self.theme.shape["card_avatars"] and size:
+        if self._part("avatar") and size:
             avatar = ClickLabel()
             avatar.setFixedSize(QSize(size, size))
             avatar.setToolTip(plain_tip("@" + acc.handle))
@@ -918,29 +936,32 @@ class PostRow(QWidget):
                                                            esc(acc.username or acc.handle),
                                                            named)))
         bot = f" [{_('bot')}]" if is_bot(acc, self.ctx.cfg["lanes"]["extra_bots"]) else ""
-        line.addWidget(self._label(
-            f'@{esc(acc.handle)}{esc(bot)} · '
-            + link(self._thread_at(), p.id, self.theme.date(p.created),
-                   self.theme.css("muted")),
-            "meta", wrap=False))
+        facts = ([f'@{esc(acc.handle)}{esc(bot)}'] if self._part("handle") else []) + (
+            [link(self._thread_at(), p.id, self.theme.date(p.created),
+                  self.theme.css("muted"))] if self._part("time") else [])
+        if facts:
+            line.addWidget(self._label(" · ".join(facts), "meta", wrap=False))
         vis = p.visibility
-        from . import icons as pictures
-        icon = pictures.icon(actions.vis_picture(vis), self.theme)
-        vis_label = QLabel()
-        vis_label.setToolTip(_("vis_" + VIS_KEY.get(vis, vis)))
-        if icon.isNull():
-            vis_label.setText("· " + VIS_WORD.get(vis, vis))
-            vis_label.setObjectName("meta")
-        else:
-            vis_label.setPixmap(icon.pixmap(14, 14))
-        line.addWidget(vis_label)
+        if self._vis_shown(p):
+            from . import icons as pictures
+            icon = pictures.icon(actions.vis_picture(vis), self.theme)
+            vis_label = QLabel()
+            vis_label.setToolTip(_("vis_" + VIS_KEY.get(vis, vis)))
+            if icon.isNull():
+                vis_label.setText("· " + VIS_WORD.get(vis, vis))
+                vis_label.setObjectName("meta")
+            else:
+                vis_label.setPixmap(icon.pixmap(14, 14))
+            line.addWidget(vis_label)
         if p.edited:
             line.addWidget(self._edited_mark(p))
         old = self._old_mark(p)
         if old:
             line.addWidget(old)
         self._via_mark(line)
-        top.addWidget(self._unread_mark(), 0, Qt.AlignmentFlag.AlignVCenter)
+        mark = self._unread_mark()
+        if mark is not None:
+            top.addWidget(mark, 0, Qt.AlignmentFlag.AlignVCenter)
         self._pinned_mark(top)
         top.addStretch(1)
         if self.spec.focus and self.spec.in_thread:
@@ -977,7 +998,7 @@ class PostRow(QWidget):
         acc = p.author
         h = QHBoxLayout()
         h.setSpacing(6)
-        h.addWidget(self._unread_mark())
+        self._add_mark(h)
         if self.spec.number:
             num = QLabel(f"/{self.spec.number}")
             num.setObjectName("num")
@@ -987,9 +1008,12 @@ class PostRow(QWidget):
         when = self.theme.date(p.created, self.theme.words.get("chat_date")) \
             if p.created else ""
         name = self._who(acc, display_name(acc), acc.color or color)
-        stamp = link(self._thread_at(), p.id, esc(when), color, bold=True)
+        stamp = link(self._thread_at(), p.id, esc(when), color, bold=True) \
+            if self._part("time") else ""
         line = _fill_html(self.theme.words.get("chat", "{name} ({when})"),
                           name=name, when=stamp)
+        if not stamp:  # no time: the name alone, not "Name ()"
+            line = name
         # one line, as in the originals: a narrow window cuts the name, never wraps it
         head = self._emoji_label(line, acc.emojis, "chatName", wrap=False)
         head.setMinimumWidth(60)  # below its width: cut at the edge
@@ -1010,13 +1034,13 @@ class PostRow(QWidget):
         acc = p.author
         h = QHBoxLayout()
         h.setSpacing(8)
-        h.addWidget(self._unread_mark())
+        self._add_mark(h)
         if self.spec.number:
             num = QLabel(f"/{self.spec.number}")
             num.setObjectName("num")
             h.addWidget(num)
         size = min(int(self.theme.shape["avatar"]), 28)  # one line: a small face
-        if self.theme.shape["card_avatars"] and size:
+        if self._part("avatar") and size:
             avatar = ClickLabel()
             avatar.setFixedSize(QSize(size, size))
             avatar.setToolTip(plain_tip("@" + acc.handle))
@@ -1032,13 +1056,15 @@ class PostRow(QWidget):
         vis = p.visibility
         bot = f" [{_('bot')}]" if is_bot(acc, self.ctx.cfg["lanes"]["extra_bots"]) else ""
         days = _age_days(p, self.ctx.cfg)
-        meta = " · ".join(x for x in (esc(host) + esc(bot),
+        meta = " · ".join(x for x in (esc(host) + esc(bot) if self._part("handle") else "",
                                       link(self._thread_at(), p.id,
                                            self.theme.date(p.created),
-                                           self.theme.css("muted")),
-                                      VIS_WORD.get(vis, vis),
+                                           self.theme.css("muted"))
+                                      if self._part("time") else "",
+                                      VIS_WORD.get(vis, vis) if self._vis_shown(p) else "",
                                       _("old_post", n=days) if days else "") if x)
-        h.addWidget(self._label(meta, "meta", wrap=False))
+        if meta:
+            h.addWidget(self._label(meta, "meta", wrap=False))
         if p.edited:
             h.addWidget(self._edited_mark(p))
         self._via_mark(h)
@@ -1060,7 +1086,7 @@ class PostRow(QWidget):
     def _via_mark(self, row):
         """All accounts in one window: which of mine got this post (and acts on it)."""
         via = self.spec.extra.get("via")
-        if via:
+        if via and self._part("via"):
             lab = QLabel("→ " + via)
             lab.setObjectName("via")
             lab.setToolTip(_("via_tip", acct=via))

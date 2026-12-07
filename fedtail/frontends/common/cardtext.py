@@ -19,6 +19,7 @@ from ...i18n import _
 from ...model import Post, Share, real
 from ...model.text import snippet
 from . import actions
+from .cardparts import part_on, visibility_shown
 from .lane import age_days, conversation_line
 from .links import thread_url
 
@@ -261,10 +262,12 @@ def card_words(spec, cfg, date, in_thread=None):
         if entry.created:
             text += " · " + _("boost_time", when=date(entry.created))
         w.boosted = Bit(text, f"fedtail:account/{by.id}")
-    if p.created:
+    # ui.post_parts / ui.visibility_mark (common/cardparts): a part left out is not here
+    if p.created and part_on(cfg, "time"):
         w.meta.append(Bit(date(p.created), thread_url(p.id, spec.open_at), kind="time"))
-    w.meta.append(Bit(actions.vis_word(p.visibility), tip=actions.vis_word(p.visibility),
-                      kind="vis"))
+    if visibility_shown(cfg, p.visibility):
+        w.meta.append(Bit(actions.vis_word(p.visibility), tip=actions.vis_word(p.visibility),
+                          kind="vis"))
     if bot_mark(p.author, cfg):  # a bot, as its server says or lanes.extra_bots
         w.meta.append(Bit(_("bot"), kind="bot"))
     if p.edited:
@@ -297,14 +300,15 @@ def card_words(spec, cfg, date, in_thread=None):
         w.warning = " · ".join(([_("filtered_by", title=", ".join(warned))] if warned else [])
                                + (["⚠ " + p.warning] if p.warning else []))
         w.folded = bool(warned)
-    for mine in list(spec.extra.get("my_replies") or ())[:3]:
+    replied = part_on(cfg, "replied")
+    for mine in list(spec.extra.get("my_replies") or ())[:3] if replied else ():
         when = date(mine.created) if mine.created else ""
         w.my_replies.append(Bit("↳ " + _("you_replied", when=when, text=snippet(mine, 80)),
                                 f"fedtail:thread/{mine.id}"))
-    conv = conversation_line(spec)
+    conv = conversation_line(spec) if replied else None
     if conv is not None:
         w.conversation = Bit(conv[0], thread_url(conv[1], spec.open_at))
-    if emoji_look(cfg) != "none":
+    if emoji_look(cfg) != "none" and part_on(cfg, "reactions"):
         reacted = sorted(((r.name, r.count) for r in p.reactions if r.count > 0),
                          key=lambda x: -x[1])
         w.reactions = " ".join((name if len(name) <= 4 else ":" + name.strip(":") + ":")

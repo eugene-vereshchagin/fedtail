@@ -292,6 +292,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var commandLine by mutableStateOf(false)
     var postMore by mutableStateOf(true)    // ui.post_buttons lists "more": the ⋮ by a card
     var postCounts by mutableStateOf(true)  // ui.post_counts: the numbers by the buttons
+    // ui.post_parts: the parts of a card drawn (avatar, handle, time, unread, alias, via)
+    var postParts by mutableStateOf(setOf("avatar", "handle", "time", "unread", "alias", "via"))
     var overview by mutableStateOf("lanes") // phone.overview: lanes | all | list
     var layoutPref by mutableStateOf("auto") // phone.layout: auto | one | two | three
     var toNewBottom by mutableStateOf(true) // phone.to_new: the "↓ N" button by the thumb
@@ -689,6 +691,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         commandLine = me.optBoolean("command_line")
         postMore = me.optBoolean("post_more", true)
         postCounts = me.optBoolean("post_counts", true)
+        me.optJSONArray("post_parts")?.let { a -> postParts = (0 until a.length()).map { a.optString(it) }.toSet() }
         overview = me.optString("overview", "lanes")
         layoutPref = me.optString("layout", "auto")
         toNewBottom = me.optString("to_new", "bottom") != "top"

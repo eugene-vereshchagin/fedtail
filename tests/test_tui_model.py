@@ -3,6 +3,7 @@
 import unittest
 
 from fedtail import i18n
+from fedtail.core import config
 from fedtail.core.view import View
 from fedtail.frontends.common import sidebar
 from fedtail.frontends.tui import model
@@ -41,6 +42,34 @@ class TuiModelTest(TmpDir):
         self.assertEqual(foot(post), "☆ 3")
         core.cfg["ui"]["post_buttons"] = []
         self.assertEqual(foot(post), "")
+
+    def test_head_follows_post_parts_and_the_visibility_mark(self):
+        """ui.post_parts leaves out the handle (the name stays), the time, the #abc, the
+        unread mark; ui.visibility_mark: ✉ / 🔒 on every post, only the non-public, none."""
+        core, w = self.make()
+        view = View(core)
+        st = status("003", BOB, minute=2, text="hi", vis="private")
+        st["account"] = dict(st["account"], display_name="Bobby")
+        post = to_post(st)
+
+        def head(p=post, **kw):
+            return model.show_post(view, p, alias="abc", unread=True, **kw).head
+        kinds = lambda h: [k for k, _t in h]  # noqa: E731
+        self.assertEqual(kinds(head()), ["alias", "who", "name", "time", "muted", "unread"])
+        core.cfg["ui"]["post_parts"] = ["time"]
+        self.assertEqual(kinds(head()), ["name", "time", "muted"])
+        core.cfg["ui"]["post_parts"] = []
+        self.assertEqual(kinds(head()), ["name", "muted"])
+        core.cfg["ui"]["post_parts"] = list(config.POST_PARTS)
+        core.cfg["ui"]["visibility_mark"] = "private"
+        self.assertIn("muted", kinds(head()))  # followers only: kept
+        public = to_post(status("004", BOB, minute=3, text="hi", vis="public"))
+        direct = to_post(status("005", BOB, minute=4, text="hi", vis="direct"))
+        self.assertIn("direct", kinds(head(direct)))
+        core.cfg["ui"]["visibility_mark"] = "off"
+        self.assertNotIn("muted", kinds(head()))
+        self.assertNotIn("direct", kinds(head(direct)))
+        self.assertEqual(kinds(head(public)), ["alias", "who", "name", "time", "unread"])
 
     def test_post_lines(self):
         core, w = self.make()

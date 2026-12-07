@@ -240,6 +240,59 @@ class CommonTest(TmpDir):
         self.assertEqual({v for v, _w in o.choices}, set(config.POST_WORDS))
         self.assertEqual(opts[("card", "post_counts")].kind, "bool")
 
+    def test_post_parts_and_visibility_mark_are_one_decision(self):
+        """ui.post_parts / ui.visibility_mark: cardparts decides; an unknown word or a
+        mark is an error; the settings offer a tick per part and a choice for the mark;
+        a theme's shape and the list must both allow the avatar."""
+        from fedtail.core import config
+        from fedtail.frontends.common import cardparts, settings
+        cfg = config.validate({})[0]
+        self.assertEqual(cfg["ui"]["post_parts"], list(config.POST_PARTS))
+        self.assertEqual(cfg["ui"]["visibility_mark"], "always")
+        for name in config.POST_PARTS:
+            self.assertTrue(cardparts.part_on(cfg, name))
+        cfg["ui"]["post_parts"] = ["time", "fly"]
+        self.assertEqual(cardparts.part_words(cfg), ["time"])
+        self.assertTrue(cardparts.part_on(cfg, "time"))
+        self.assertFalse(cardparts.part_on(cfg, "handle"))
+        cfg["ui"]["post_parts"] = ["avatar"]
+        self.assertTrue(cardparts.part_on(cfg, "avatar", {"card_avatars": True, "avatar": 40}))
+        self.assertFalse(cardparts.part_on(cfg, "avatar", {"card_avatars": False, "avatar": 40}))
+        self.assertFalse(cardparts.part_on(cfg, "avatar", {"card_avatars": True, "avatar": 0}))
+        for want, shown in (("always", (True, True, True, True)),
+                            ("private", (False, True, True, True)),
+                            ("off", (False, False, False, False))):
+            cfg["ui"]["visibility_mark"] = want
+            self.assertEqual(tuple(cardparts.visibility_shown(cfg, v) for v in (
+                "public", "unlisted", "followers", "direct")), shown, want)
+        with self.assertRaises(config.ConfigError):
+            config.validate({"card": {"post_parts": ["avatar", "fly"]}})
+        with self.assertRaises(config.ConfigError):
+            config.validate({"card": {"visibility_mark": "sometimes"}})
+        opts = {(o.section, o.key): o for c in settings.model(self.view) for o in c.options}
+        o = opts[("card", "post_parts")]
+        self.assertEqual(o.kind, "checks")
+        self.assertEqual({v for v, _w in o.choices}, set(config.POST_PARTS))
+        o = opts[("card", "visibility_mark")]
+        self.assertEqual(o.kind, "choice")
+        self.assertEqual({v for v, _w in o.choices}, {"always", "private", "off"})
+
+    def test_card_words_leave_out_the_parts(self):
+        """The words every interface shares (card_words) drop the time, the mark of who
+        sees it, the reactions, "you replied" and the conversation with ui.post_parts and
+        ui.visibility_mark."""
+        from fedtail.frontends.common.cardtext import card_words
+        from fedtail.frontends.common.lane import CardSpec
+        spec = CardSpec(key="001", entry=self.view.by_id("001"))
+        cfg = self.core.cfg
+        was = dict(cfg["ui"])
+        self.addCleanup(lambda: cfg["ui"].update(was))
+        kinds = lambda: [b.kind for b in card_words(spec, cfg, str).meta]  # noqa: E731
+        self.assertEqual(kinds()[:2], ["time", "vis"])
+        cfg["ui"]["post_parts"] = []
+        self.assertEqual(kinds(), ["vis"])
+        cfg["ui"]["visibility_mark"] = "off"
+        self.assertEqual(kinds(), [])
     def test_a_click_on_the_code(self):
         """ui.code_click (08.11): "auto" — with point.im's command line on (ui.command_line)
         #abc goes into it, without it the post's thread opens; "thread", "line" — always

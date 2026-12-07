@@ -1717,6 +1717,29 @@ post_buttons = ["reply", "boost", "like", "thread", "more"]
 # (★ liked, ♻ boosted). Who liked and who boosted — from the post's menu, as before.
 post_counts = true
 
+# Which parts a post's card shows (the buttons under it have `post_buttons`). A part left
+# out is simply not drawn, whatever the theme says; the theme's own look decides the rest
+# (its unread mark's shape, where its #abc stands) for the parts left in. [] — only the
+# name, the text and what belongs to them.
+#   "avatar" — the author's picture
+#   "handle" — @user@host by the name (the name stays)
+#   "time" — the post's time (the thread opens from the button or Enter all the same)
+#   "unread" — the mark of an unread post (a dot, a star)
+#   "alias" — the short #abc id (point.im's)
+#   "via" — "→ @account": which of your accounts got the post, when accounts are merged
+#   "reactions" — the emoji reactions line
+#   "replied" — "you replied" and the conversation line under a post (a followed
+#     thread's news have `thread_news`)
+post_parts = ["avatar", "handle", "time", "unread", "alias", "via", "reactions", "replied"]
+
+# The mark of who sees a post (the picture or the word by the time): "always", "private" —
+# only on a post that is not public (unlisted, followers only, direct), "off" — never. The
+# "DM" plate and the frame of a private message have `direct_highlight`.
+#   "always" — on every post
+#   "private" — only where not public
+#   "off" — never
+visibility_mark = "always"
+
 # The "Bookmark" button in the row under a post (otherwise — only in the ⋯ menu and with the m key).
 bookmark_button = true
 

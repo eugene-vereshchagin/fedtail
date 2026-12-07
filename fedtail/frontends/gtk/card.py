@@ -11,7 +11,7 @@ from ...i18n import _
 from ...model import Post, Share, real
 from ...model.text import snippet
 from .. import pango, richtext
-from ..common import actions
+from ..common import actions, cardparts
 from ..common.cardtext import (
     bot_mark,
     context_chars,
@@ -145,7 +145,7 @@ class Card(Gtk.Box):
         self.column.set_hexpand(True)
         body = Gtk.Overlay()
         body.set_child(self.column)
-        if shape.get("card_avatars", True) and ctx.images is not None:
+        if cardparts.part_on(ctx.cfg, "avatar", shape) and ctx.images is not None:
             size = int(shape.get("avatar", 40))
             face = self.face = Avatar(ctx, self.post.author, size)
             face.set_halign(Gtk.Align.START)
@@ -278,6 +278,10 @@ class Card(Gtk.Box):
         self.head.append(lab)
         return lab
 
+    def _part(self, name):
+        """Is this part of the card drawn (ui.post_parts; common/cardparts)?"""
+        return cardparts.part_on(self.ctx.cfg, name, self.ctx.theme.shape)
+
     # ---- state -------------------------------------------------------------------
     @property
     def post(self) -> Post:
@@ -289,7 +293,8 @@ class Card(Gtk.Box):
             return
         self.unread = on
         (self.add_css_class if on else self.remove_css_class)("ft-unread")
-        self.dot.set_visible(on)
+        if self.dot is not None:
+            self.dot.set_visible(on)
         self._fill_actions()
 
     def update(self, entry):
@@ -335,7 +340,10 @@ class Card(Gtk.Box):
         if p.author.color:  # people.nick_colors
             name = name.replace(f'foreground="{color}"', f'foreground="{p.author.color}"', 1)
         line = line.replace("{name}", name)
-        line = line.replace("{when}", part(thread_url(p.id, self.open_at), when))
+        line = line.replace("{when}", part(thread_url(p.id, self.open_at), when)
+                            if self._part("time") else "")
+        if not self._part("time"):  # no time: the name alone, not "Name ()"
+            line = name
         lab = rich_line(ctx, line, p.author.emojis, ("ft-chat-name",),
                         lambda uri: self._link(None, uri))
         if isinstance(lab, Gtk.Label):
@@ -351,7 +359,7 @@ class Card(Gtk.Box):
         spacer = Gtk.Box()
         spacer.set_hexpand(True)
         head.append(spacer)
-        if self.short_id:
+        if self.short_id and self._part("alias"):
             sid = _label(link_markup(f"fedtail:alias/{self.short_id}", "#" + self.short_id),
                          ("ft-mono",), markup=True)
             sid.connect("activate-link", self._link)
@@ -378,9 +386,11 @@ class Card(Gtk.Box):
             col.append(boost)
         head = Gtk.Box(spacing=6)
         mark = "*" if ctx.theme.shape.get("unread_mark") == "star" else "●"
-        self.dot = _label(mark, ("ft-dot",))
-        tip(self.dot, _("unread_tip"))
-        head.append(self.dot)
+        self.dot = None  # (ui.post_parts without "unread": no mark; the DM plate stays)
+        if self._part("unread"):
+            self.dot = _label(mark, ("ft-dot",))
+            tip(self.dot, _("unread_tip"))
+            head.append(self.dot)
         if self.direct == "badge":
             plate = _label(_("direct_badge"), ("ft-direct-badge",))
             tip(plate, _("direct_badge_tip"))
@@ -400,15 +410,21 @@ class Card(Gtk.Box):
             at = "@" + p.author.handle
             if bot_mark(p.author, ctx.cfg):  # "[bot]", as Qt's (lanes.extra_bots too)
                 at += f" [{_('bot')}]"
-            handle = _label(GLib.markup_escape_text(at) if p.author.id == self.profile_of
-                            else link_markup(f"fedtail:account/{p.author.id}", at),
-                            ("ft-muted",), markup=True)
-            handle.connect("activate-link", self._link)
-            handle.set_ellipsize(Pango.EllipsizeMode.END)
-            handle.set_hexpand(True)
-            head.append(handle)
-            self.who.append(handle)
-            if self.via:  # → @account, in a colour of its own (ui.account_colors), as Qt's
+            if self._part("handle"):
+                handle = _label(GLib.markup_escape_text(at) if p.author.id == self.profile_of
+                                else link_markup(f"fedtail:account/{p.author.id}", at),
+                                ("ft-muted",), markup=True)
+                handle.connect("activate-link", self._link)
+                handle.set_ellipsize(Pango.EllipsizeMode.END)
+                handle.set_hexpand(True)
+                head.append(handle)
+                self.who.append(handle)
+            else:  # the rest of the row stays at the right, as the handle held it
+                gap = Gtk.Box()
+                gap.set_hexpand(True)
+                head.append(gap)
+            # → @account, in a colour of its own (ui.account_colors), as Qt's
+            if self.via and self._part("via"):
                 from ..common.lane import account_color
                 text = GLib.markup_escape_text("→ " + self.via)
                 if ctx.cfg["ui"].get("account_colors", True):
@@ -419,7 +435,7 @@ class Card(Gtk.Box):
                 head.append(via_lab)
             if number:
                 head.append(_label(f"/{number}", ("ft-mono",)))
-            if self.short_id:
+            if self.short_id and self._part("alias"):
                 sid = _label(link_markup(f"fedtail:alias/{self.short_id}", "#" + self.short_id),
                              ("ft-mono",), markup=True)
                 sid.connect("activate-link", self._link)
@@ -428,12 +444,14 @@ class Card(Gtk.Box):
                 self.sid_label = sid  # the tools stand left of it: it stays clickable
             # the time (the thread), who sees it, "edited" — as Qt's header has them
             meta = []
-            if p.created:
+            if p.created and self._part("time"):
                 meta.append(link_markup(thread_url(p.id, self.open_at),
                                         ctx.theme.date(p.created)))
             from . import icons
-            vis_pic = icons.image(actions.vis_picture(p.visibility), ctx.theme, 14)
-            if vis_pic is None:  # the theme's picture of who sees it, or the word
+            vis_on = cardparts.visibility_shown(ctx.cfg, p.visibility)
+            vis_pic = icons.image(actions.vis_picture(p.visibility), ctx.theme, 14) \
+                if vis_on else None
+            if vis_pic is None and vis_on:  # the theme's picture of who sees it, or the word
                 meta.append(GLib.markup_escape_text(VIS_WORD.get(p.visibility, p.visibility)))
             if p.edited:
                 meta.append(link_markup(f"fedtail:history/{p.id}", _("edited_mark")))
@@ -442,14 +460,16 @@ class Card(Gtk.Box):
             if days:
                 meta.append(GLib.markup_escape_text(_("old_post", n=days)))
             info = _label(" · ".join(meta), ("ft-muted",), markup=True)
-            tips = [actions.vis_word(p.visibility)]
+            tips = [actions.vis_word(p.visibility)] if vis_on else []
             if p.edited:
                 tips.append(_("edited_tip", when=ctx.theme.date(p.edited)))
             if days:
                 tips.append(_("old_post_tip"))
-            tip(info, "\n".join(tips))
+            if tips:
+                tip(info, "\n".join(tips))
             info.connect("activate-link", self._link)
-            head.append(info)
+            if meta:
+                head.append(info)
             if vis_pic is not None:
                 tip(vis_pic, actions.vis_word(p.visibility))
                 head.append(vis_pic)
@@ -502,7 +522,8 @@ class Card(Gtk.Box):
         if link_card(p, ctx.cfg) is not None:  # common/cardtext decides, for every one
             inner.append(self._link_card(p.card))
         reacted = sorted(((r.name, r.count) for r in p.reactions if r.count > 0),
-                         key=lambda x: -x[1]) if ctx.cfg["feed"].get("emoji", True) else []
+                         key=lambda x: -x[1]) if ctx.cfg["feed"].get("emoji", True) \
+            and self._part("reactions") else []
         if reacted:  # emoji reactions where the server passes them on (Akkoma & kin)
             line = _label(" ".join((name if len(name) <= 4 else ":" + name.strip(":") + ":")
                                    + f" {count}" for name, count in reacted[:12]),
@@ -561,7 +582,7 @@ class Card(Gtk.Box):
     def set_my_replies(self, replies):
         """ "you replied" under the post (as Qt shows it), the newest few; rebuilt only
         when they changed — a reply just sent shows at once (the "parents" event)."""
-        replies = list(replies or ())
+        replies = list(replies or ()) if self._part("replied") else []
         ids = tuple(r.id for r in replies)
         if ids == self.mine_ids:
             return
@@ -587,6 +608,8 @@ class Card(Gtk.Box):
 
     def add_conversation(self, text, last_id):
         """A conversation card (common/lane.py conversation_line): the rest of it."""
+        if not self._part("replied"):
+            return
         lab = _label(link_markup(thread_url(last_id, self.open_at), text), ("ft-ctx",),
                      markup=True, wrap=True)
         lab.connect("activate-link", self._link)

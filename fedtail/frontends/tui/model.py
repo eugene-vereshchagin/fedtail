@@ -71,20 +71,25 @@ def show_post(core, entry, alias=None, unread=False, number=None, width=80, pare
         words = card_words(spec, core.cfg, when, in_thread=number is not None)
     if number is not None:
         out.head.append(("num", f"/{number}" if number else "#"))
-    if alias:
+    from ..common.cardparts import part_on, visibility_shown
+    if alias and part_on(core.cfg, "alias"):
         out.head.append(("alias", f"#{alias}"))
-    out.head.append(("who", "@" + (acc.handle or "?")))
     name = acc.name.strip()
     if name:  # feed.emoji off: the name without them (common/cardtext), as the windows
         from html import escape, unescape
 
         from ..common.cardtext import emoji_cut
         name = unescape(emoji_cut(core.cfg, escape(name), acc.emojis)).strip()
-    if name and name != acc.username:
+    # ui.post_parts: the @handle goes, the name stays (a name that is only the handle: kept)
+    named = bool(name and name != acc.username)
+    if part_on(core.cfg, "handle") or not named:
+        out.head.append(("who", "@" + (acc.handle or "?")))
+    if named:
         out.head.append(("name", name))
     if acc.color:  # people.nick_colors: who in my colour for them
         out.colors["who"] = out.colors["name"] = acc.color
-    out.head.append(("time", when(p.created)))
+    if part_on(core.cfg, "time"):
+        out.head.append(("time", when(p.created)))
     if words is not None:
         if words.boosted is not None:
             out.above.append(("boost", words.boosted.text))
@@ -95,15 +100,17 @@ def show_post(core, entry, alias=None, unread=False, number=None, width=80, pare
                 out.head.append(("muted", b.text))
     elif isinstance(entry, Share):
         out.head.append(("boost", "♻ @" + (entry.by.handle or "?")))
+    show_vis = visibility_shown(core.cfg, p.visibility)  # ui.visibility_mark
     if p.visibility == "direct":
-        out.head.append(("direct", "✉"))
+        if show_vis:
+            out.head.append(("direct", "✉"))
         from ..common.cardtext import direct_mark
         private = lane_private or spec is not None and spec.extra.get("lane_private", False)
         if direct_mark(core.cfg, None, p, private) == "badge":  # a red plate (frame, fill: row's)
             out.head.append(("dm_badge", f" {_('direct_badge')} "))
-    elif p.visibility == "followers":
+    elif p.visibility == "followers" and show_vis:
         out.head.append(("muted", "🔒"))
-    if unread:
+    if unread and part_on(core.cfg, "unread"):
         out.head.append(("unread", "●"))
     # feed.show_reply_context for every interface; tui.show_context the terminal's own
     if p.reply_to and tcfg.get("show_context", True) and context_on(core.cfg) and number is None:
@@ -168,7 +175,8 @@ def show_post(core, entry, alias=None, unread=False, number=None, width=80, pare
     if p.mine.bookmarked:
         foot.append("🔖")
     via = _via(core, entry)
-    if via:  # every account in one window: the one that got it (and acts on it)
+    # every account in one window: the one that got it (and acts on it)
+    if via and part_on(core.cfg, "via"):
         foot.append("⇄ " + via)
     out.foot = "  ".join(foot)
     # the page a post links to (feed.link_cards, "full" and "text" alike: a terminal

@@ -7,6 +7,15 @@
 
 ## What's next
 
+- **Every part of a post's card can be hidden, and the mark of who sees it** (every
+  interface). `ui.post_parts` lists the parts (`avatar`, `handle`, `time`, `unread`,
+  `alias`, `via`, `reactions`, `replied`); a word left out is gone — the name stays when
+  the handle goes, the thread still opens from its button or Enter when the time goes;
+  the terminal has no pictures. Where a theme shapes a part (the unread mark, where `#abc`
+  stands, the pictures) both must allow. `ui.visibility_mark` — `"always"` (the default),
+  `"private"` (only on a post that is not public) or `"off"`; the "DM" plate is still
+  `ui.direct_highlight`'s. The settings window has a tick for each part and a choice for
+  the mark.
 - **Every button under a post can be hidden, the ⋯ too, and the numbers by them**
   (every interface). `ui.post_buttons` lists the buttons (`reply`, `boost`, `like`,
   `thread`, `more` — the ⋯, ⋮ on the phone); a word left out is gone everywhere, from a

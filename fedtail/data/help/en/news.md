@@ -10,6 +10,8 @@ What's new in the latest versions, and the plans.
 - A thread opened again is opened anew
 - Which buttons stand under a post, the ⋯ among them
 - The numbers by the buttons can go
+- What a post's card is made of, each part apart
+- The mark of who sees a post: always, only on non-public ones, or never
 - A video your server wouldn't take: its picture from the author's server
 - The editor by one idea: what is in the post by the text, how it goes at the bottom
 - One post's pictures otherwise: presets and one's own

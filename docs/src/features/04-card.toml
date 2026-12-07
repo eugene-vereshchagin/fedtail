@@ -329,6 +329,37 @@ details.ru = "`post_counts = false` — у кнопок ответа, лайка
 details.en = "`post_counts = false` — the reply, like, boost and thread buttons carry no numbers, in every interface; the terminal's line of counters under a post loses its numbers and keeps only my own marks (★ liked, ♻ boosted), and goes if there is nothing to mark. Who liked and who boosted — a right click on the button and the post's menu."
 
 [[feature]]
+id = "post-parts"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Из чего состоит карточка поста, каждая часть отдельно"
+name.en = "What a post's card is made of, each part apart"
+config = "`card.post_parts`"
+api.ru = "своё"
+api.en = "own"
+others.ru = "нет"
+others.en = "none"
+details.ru = "`post_parts` — список частей: avatar (картинка автора), handle (@user@host рядом с именем; имя остаётся), time (время поста; тред открывается и кнопкой, и Enter), unread (метка непрочитанного), alias (короткий #abc), via («→ @account» при слитых аккаунтах), reactions (эмодзи-реакции), replied («вы ответили» и строка беседы под постом; новости треда — `feed.thread_news`). Убранной части нет во всех интерфейсах; где её форму решает тема (метка непрочитанного, место #abc, картинки в карточке), рисуется то, что разрешают оба. В терминале нет картинок автора. Плашка «ЛС» личного сообщения — по своему ключу `direct_highlight`. В настройках — по галочке на слово."
+details.en = "`post_parts` is a list of parts: avatar (the author's picture), handle (@user@host by the name; the name stays), time (the post's time; the thread opens from its button or Enter all the same), unread (the mark of an unread post), alias (the short #abc), via (\"→ @account\" when accounts are merged), reactions (the emoji reactions), replied (\"you replied\" and the conversation line under a post; a thread's news have `feed.thread_news`). A part left out is gone in every interface; where a theme decides its shape (the unread mark, where #abc stands, pictures on a card) it is drawn when both allow. The terminal has no author pictures. The \"DM\" plate of a private message has its own key, `direct_highlight`. In the settings, a tick for each word."
+
+[[feature]]
+id = "visibility-mark"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Метка «кто видит пост» — всегда, только у непубличных или никогда"
+name.en = "The mark of who sees a post: always, only on non-public ones, or never"
+config = "`card.visibility_mark`"
+api.ru = "своё"
+api.en = "own"
+others.ru = "Ivory, Phanpy: значок видимости не у каждого поста"
+others.en = "Ivory, Phanpy: the visibility icon is not on every post"
+clients = ["Ivory", "Phanpy"]
+details.ru = "`visibility_mark`: \"always\" (по умолчанию) — значок или слово видимости у каждого поста; \"private\" — только у тех, что не публичные (скрытые, для подписчиков, личные), чтобы обычный публичный пост не шумел; \"off\" — нигде. Во всех интерфейсах и на телефоне. Плашка и рамка личных сообщений — отдельно, `direct_highlight`."
+details.en = "`visibility_mark`: \"always\" (the default) — the visibility icon or word on every post; \"private\" — only on those that are not public (unlisted, followers only, direct), so the usual public post stays quiet; \"off\" — nowhere. In every interface and on the phone. The plate and frame of private messages are apart, `direct_highlight`."
+
+[[feature]]
 id = "hover-tools"
 status = "has"
 android = "na"

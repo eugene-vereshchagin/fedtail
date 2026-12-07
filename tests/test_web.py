@@ -912,6 +912,8 @@ class WebTest(TmpDir):
         # mouse and asks for its menu without them; the phone (no hover) keeps it whole
         self.assertTrue(me["hover_tools"])
         self.assertTrue(me["post_more"] and me["post_counts"])  # ui.post_buttons/_counts
+        from fedtail.core import config
+        self.assertEqual(me["post_parts"], list(config.POST_PARTS))  # ui.post_parts
         tools = [t["tool"] for t in got["tools"]]
         self.assertEqual(tools[:2], ["open", "copy_link"])
         self.assertTrue(all(t["glyph"] for t in got["tools"]))
@@ -1269,6 +1271,16 @@ class ActionsRowTest(unittest.TestCase):
         self.assertIn("if (acts) card.append(acts)", js)
         menu = js[js.index('document.addEventListener("contextmenu"'):]
         self.assertIn("postMenu(card._post, at)", menu[:900])
+
+    def test_the_parts_of_a_card_are_the_cores_word(self):
+        """ui.post_parts reaches the page through me() and the post's own "vis_mark"
+        (ui.visibility_mark); renderPost draws each part only when told."""
+        js = web.static_text("app.js")
+        self.assertIn("state.me.post_parts", js[js.index("function partOn"):])
+        post = js[js.index("function renderPost"):js.index("function renderMedia")]
+        for name in ("avatar", "handle", "unread", "via", "alias", "time"):
+            self.assertIn(f'partOn("{name}")', post)
+        self.assertIn("p.vis_mark !== false", post)
 
 
 class CssTest(unittest.TestCase):

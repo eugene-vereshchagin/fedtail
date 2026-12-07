@@ -61,6 +61,11 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         # the buttons under a post (common/actions.button_words): [] — none; "more" — the ⋯
         "post_buttons": ["reply", "boost", "like", "thread", "more"],
         "post_counts": True,  # the numbers by those buttons (and the terminal's foot line)
+        # the parts of a card's head and foot (common/cardparts.part_on); a word left out is gone
+        "post_parts": ["avatar", "handle", "time", "unread", "alias", "via", "reactions",
+                       "replied"],
+        # the visibility icon / word in the head: "always", "private" (not on a public post), "off"
+        "visibility_mark": "always",
         "char_count": False,
         "additional_highlight": True,
         # a private message among posts, as in Fedilab: "theme" (the theme's [shape]
@@ -492,6 +497,7 @@ CHOICES = {
     ("ui", "code_click"): {"auto", "thread", "line"},
     ("ui", "number_keys"): {"alt", "ctrl", "both"},
     ("ui", "direct_highlight"): {"theme", "frame", "fill", "badge", "none"},
+    ("ui", "visibility_mark"): {"always", "private", "off"},
     ("feed", "translate_backend"): {"server", "libretranslate", "device"},
     ("phone", "stream"): {"always", "wifi", "off"},
     ("ui", "layout"): {'single', 'split'},
@@ -723,9 +729,9 @@ FILE_LAYOUT = (
                            "repeat_across_lanes quotes link_cards "
                            "old_days collapse_tags fold_chars long_form sensitive_media "
                            "around_post why_home")
-     + _keys("ui", "arts_mode expand_cw actions post_buttons post_counts bookmark_button "
-             "char_count additional_highlight direct_highlight hover_tools menu_groups code_click "
-             "links_in_app")
+     + _keys("ui", "arts_mode expand_cw actions post_buttons post_counts post_parts "
+             "visibility_mark bookmark_button char_count additional_highlight direct_highlight "
+             "hover_tools menu_groups code_click links_in_app")
      + _keys("feed", "show_moved honest_counters counts_minutes thread_size_minutes tag_click "
              "counters_via_accounts "
              "translate "
@@ -1001,6 +1007,9 @@ HOVER_TOOLS = ("open", "copy_link", "translate", "quote", "reply_quote", "sub_th
 # the buttons under a post ui.post_buttons may list (common/actions.button_words); "more" is ⋯
 POST_WORDS = ("reply", "boost", "like", "thread", "more")
 
+# the parts of a card ui.post_parts may list (common/cardparts)
+POST_PARTS = ("avatar", "handle", "time", "unread", "alias", "via", "reactions", "replied")
+
 
 def validate(user):
     """Merge user config over defaults. Returns (config, warnings) or raises ConfigError."""
@@ -1150,6 +1159,10 @@ def validate(user):
     if bad_words:
         errors.append(f"card.post_buttons: unknown {bad_words}; "
                       f"known: {', '.join(POST_WORDS)}")
+    bad_parts = [x for x in cfg["ui"]["post_parts"] if x not in POST_PARTS]
+    if bad_parts:
+        errors.append(f"card.post_parts: unknown {bad_parts}; "
+                      f"known: {', '.join(POST_PARTS)}")
     for section, key in (("ui", "image_search"), ("feed", "fact_check")):
         bad = [x for x in cfg[section][key]
                if not (isinstance(x, str) and "http" in x and "://" in x)]

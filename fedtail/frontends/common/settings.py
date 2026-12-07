@@ -27,7 +27,8 @@ from ...i18n import _
 # list options whose items come from a known set: shown as ticks, not a line to type
 _LANE_LISTS = set(config.LANE_LISTS)
 _ITEMS = {("activity", "types"): config.ACTIVITY_TYPES, ("subs", "auto"): config.SUBS_AUTO,
-          ("ui", "post_buttons"): config.POST_WORDS}
+          ("ui", "post_buttons"): config.POST_WORDS,
+          ("ui", "post_parts"): config.POST_PARTS}
 _LANE_CHOICE = {("ui", "start_lane")}
 # arrays of tables ([[lanes.custom]], [[lanes.tag_groups]]): no line to type them in — a
 # list's field would show them as text and write them back broken; the file is their place

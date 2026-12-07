@@ -1763,6 +1763,50 @@ class QtSmokeTest(unittest.TestCase):
         self.assertIsNotNone(menu)  # the right click's menu
         self.assertTrue(menu.actions())
 
+    def test_post_parts_and_the_visibility_mark(self):
+        """ui.post_parts = []: the card's head has no picture, handle, time, unread mark,
+        #abc or "→ account"; ui.visibility_mark "private" hides the mark of who sees a
+        public post, and keeps it on a followers-only one; "off" hides both."""
+        from PySide6.QtWidgets import QLabel
+
+        from fedtail.frontends.qt import card as card_module
+        from fedtail.frontends.qt.card import CardSpec, PostRow
+        ui = self.win.cfg["ui"]
+        was = ui["post_parts"], ui["visibility_mark"]
+
+        def restore():
+            ui["post_parts"], ui["visibility_mark"] = was
+        self.addCleanup(restore)
+
+        def row(vis="public"):
+            st = status("097", BOB, minute=1, vis=vis, text="hello")
+            return PostRow(CardSpec(key="097", entry=E(st), unread=True,
+                                    extra={"short_id": "abc", "via": "@mira@example.test"}),
+                           self.win.ctx)
+
+        def seen(r, vis):
+            tip = i18n._("vis_" + card_module.VIS_KEY.get(vis, vis))
+            return any(x.toolTip() == tip for x in r.findChildren(QLabel))
+        r = row()
+        on = {x.objectName() for x in r.findChildren(QLabel)}
+        self.assertTrue({"shortId", "via"} <= on)
+        self.assertIsNotNone(r.mark)
+        self.assertTrue(any("@" + BOB["acct"] in x.text() for x in r.findChildren(QLabel)))
+        self.assertTrue(seen(r, "public"))
+        ui["post_parts"] = []
+        r = row()
+        off = {x.objectName() for x in r.findChildren(QLabel)}
+        self.assertFalse(off & {"shortId", "via", "dot", "star"})
+        self.assertIsNone(r.mark)
+        self.assertFalse(r.findChildren(card_module.ClickLabel))
+        self.assertFalse(any("@" + BOB["acct"] in x.text() for x in r.findChildren(QLabel)))
+        ui["post_parts"] = list(config.POST_PARTS)
+        ui["visibility_mark"] = "private"
+        self.assertFalse(seen(row("public"), "public"))
+        self.assertTrue(seen(row("private"), "private"))
+        ui["visibility_mark"] = "off"
+        self.assertFalse(seen(row("private"), "private"))
+
     def test_a_text_file_attached(self):
         """12.11: a file attached — "📄 notes.txt" in the card; its link reads it in a
         window of its own (the words from the core, without the token)."""

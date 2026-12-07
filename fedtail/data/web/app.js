@@ -118,6 +118,12 @@ function bitEl(b, cls) {  // a piece of the card's words: plain, or a fedtail: l
   return x;
 }
 
+// ui.post_parts (common/cardparts): is this part of a card drawn?
+function partOn(name) {
+  const parts = state.me.post_parts;
+  return !parts || parts.includes(name);
+}
+
 function renderPost(p, inThread) {
   const card = el("article", "post" + (p.unread ? " unread" : "") + (p.own ? " own" : ""));
   card.dataset.id = p.id;
@@ -147,13 +153,14 @@ function renderPost(p, inThread) {
   face.setAttribute("aria-label", face.title);
   face.onclick = (e) => { e.preventDefault(); openAccount(p.account.id); };
   face.append(avatar(p.account));
-  head.append(face);
+  if (partOn("avatar")) head.append(face);
   const names = el("div", "names");
   const who = nameEl("a", "who", p.account);
   if (p.account.color) who.style.color = p.account.color;  // people.nick_colors
   who.href = "#";
   who.onclick = (e) => { e.preventDefault(); openAccount(p.account.id); };
-  names.append(who, el("span", "acct", "@" + p.account.handle));
+  names.append(who);
+  if (partOn("handle")) names.append(el("span", "acct", "@" + p.account.handle));
   head.append(names);
   if (state.me.hover_tools) {  // ui.hover_tools: the post's tools, seen under the mouse
     const tools = el("span", "own-tools");
@@ -164,7 +171,7 @@ function renderPost(p, inThread) {
   }
   const meta = el("div", "meta");
   if (inThread) meta.append(el("span", "num", p.number ? "/" + p.number : "#"));
-  if (p.unread) {  // the windows' mark of the new, its word on hover
+  if (p.unread && partOn("unread")) {  // the windows' mark of the new, its word on hover
     const dot = el("span", "dot", "●");
     dot.title = w("unread_tip");
     meta.append(dot);
@@ -174,14 +181,14 @@ function renderPost(p, inThread) {
     plate.title = w("direct_badge_tip");
     meta.append(plate);
   }
-  if (p.via) {  // all accounts in one window: which of mine got it
+  if (p.via && partOn("via")) {  // all accounts in one window: which of mine got it
     const v = el("span", "via", p.via.text);
     v.title = p.via.tip;
     if (p.via.color) { v.style.background = p.via.color; v.style.color = "#fff"; v.classList.add("tinted"); }
     meta.append(v);
   }
   if (p.came_from) meta.append(el("span", "came-from", p.came_from));
-  if (p.alias) {
+  if (p.alias && partOn("alias")) {
     const a = el("span", "alias", "#" + p.alias);
     a.title = w("short_id_tip");
     // ui.code_click: the thread (the hand reaches for it, 08.11), or the command line
@@ -191,7 +198,7 @@ function renderPost(p, inThread) {
     };
     meta.append(a);
   }
-  if (VIS_MARK[p.visibility]) {
+  if (VIS_MARK[p.visibility] && p.vis_mark !== false) {  // ui.visibility_mark
     const v = el("span", "vis", VIS_MARK[p.visibility]);
     v.title = w(VIS[p.visibility]);
     meta.append(v);
@@ -202,9 +209,11 @@ function renderPost(p, inThread) {
       meta.append(bitEl(b, b.kind === "time" ? "time" : "mark"));
     });
   } else {
-    const t = el("span", "time", when(p.created) + (p.edited ? " · " + w("web_edited") : ""));
-    t.title = new Date(p.created).toLocaleString(locale());
-    meta.append(t);
+    if (partOn("time")) {
+      const t = el("span", "time", when(p.created) + (p.edited ? " · " + w("web_edited") : ""));
+      t.title = new Date(p.created).toLocaleString(locale());
+      meta.append(t);
+    }
   }
   head.append(meta);
   card.append(head);
