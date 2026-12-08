@@ -564,9 +564,9 @@ As of 8 December 2026, counted at the release (the first commit: 15 October 2026
 | tools, packaging, CI | ~13 000 |
 | docs in Markdown, Russian and English | ~22 000 |
 
-Some 190 000 lines of code without the docs; the sync server (its own repository) adds 800 more. 1 294 commits, 52 releases.
+Some 191 000 lines of code without the docs; the sync server (its own repository) adds 800 more. 1 301 commits, 52 releases.
 
-Tokens, from Claude Code's logs since 29 October 2026 (the earlier logs are gone, so the real total is higher): about 4.12 billion processed — of them 4.08 billion read from the prompt cache, 34.6 million written to it, 8.8 million generated. Mostly Claude Opus.
+Tokens, from Claude Code's logs since 29 October 2026 (the earlier logs are gone, so the real total is higher): about 4.16 billion processed — of them 4.12 billion read from the prompt cache, 35.1 million written to it, 8.9 million generated. Mostly Claude Opus.
 <!-- /stats -->
 
 ## License
