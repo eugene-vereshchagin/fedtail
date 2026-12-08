@@ -5,6 +5,8 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
+## What's next
+
 ## 0.25.3 — 2026-12-08
 
 - **A video with no picture anywhere gets a frame taken from the video itself.** Akkoma and
