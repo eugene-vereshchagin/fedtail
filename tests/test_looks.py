@@ -31,6 +31,7 @@ MINIMAL = {
     ("ui", "tab_close"): False, ("post", "editor_parts"): ["visibility"],
     ("post", "char_counter"): "near", ("post", "format_bar"): "off",
     ("tui", "key_hints"): False, ("tv", "shadows"): False, ("tv", "desk"): False,
+    ("feed", "older_ahead"): True,
 }
 
 
@@ -48,6 +49,11 @@ class LooksTest(unittest.TestCase):
     def test_minimal_is_these_keys_and_nothing_else(self):
         self.assertEqual(looks.keys_of("minimal"), MINIMAL)
         self.assertEqual(set(looks.keys_of("full")), set(MINIMAL))
+
+    def test_minimal_never_cuts_off_the_older_posts(self):
+        """"Older…" is the one way to older posts: a look without it has them come by themselves."""
+        keys = looks.keys_of("minimal")
+        self.assertTrue("older" in keys[("ui", "lane_tools")] or keys[("feed", "older_ahead")])
 
     def test_full_is_the_defaults(self):
         self.assertEqual(looks.keys_of("full"),

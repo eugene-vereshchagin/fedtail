@@ -460,9 +460,9 @@ private fun LaneMore(model: AppModel, name: String, state: LazyListState,
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val unread = model.posts.count { it.unread }
             // phone.to_new = "top": here, with how many (the windows' "↓ N"), when any
-            // the menu itself is never trimmed; this item is the to_new tool's own place when
-            // phone.to_new = "top", so ui.lane_tools gates it
-            if (!model.toNewBottom && "to_new" in model.laneTools && unread > 0) DropdownMenuItem(
+            // a menu's entries are never trimmed by ui.lane_tools (that gates the floating
+            // button only); this item is the to_new place of phone.to_new = "top"
+            if (!model.toNewBottom && unread > 0) DropdownMenuItem(
                 text = { Text(stringResource(R.string.to_new) + " $unread") },
                 onClick = { open = false; model.holdBreaks++; scope.launch {
                     aim(state, model.posts, model.newestFirst,

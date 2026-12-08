@@ -1216,14 +1216,14 @@ function laneBar(data) {  // the lane's choices, as the windows' header has them
     await api("/api/lane_set", Object.assign({ name: data.name }, body)).catch((e) => toast(e.message));
     selectLane(data.name, false);
   };
-  if (toolOn("filters") && data.filters && data.filters.length)
+  if (data.filters && data.filters.length)
     seg(data.filters.map(([f, label, tip]) => [label, tip, f === data.filter, () => set({ filter: f })]));
   const c = data.conversations;
-  if (toolOn("conversations") && c && c.offered)
+  if (c && c.offered)
     seg([[c.words[0], c.tips[0], !c.on, () => set({ conversations: false })],
          [c.words[1], c.tips[1], c.on, () => set({ conversations: true })]]);
   const m = data.media;
-  if (m && toolOn("media")) {
+  if (m) {
     const b = el("button", "tool" + (m.active ? " on" : ""), "▾ " + m.label);
     b.type = "button";
     b.title = m.tip;
@@ -1249,7 +1249,7 @@ function laneBar(data) {  // the lane's choices, as the windows' header has them
     b.onclick = () => setCursor(state.me.order === "newest_first" ? 0 : state.posts.length - 1);
     bar.append(b);
   }
-  if (data.clear && toolOn("clear")) {  // a lane of events only: every notification gone, the server's too
+  if (data.clear) {  // a lane of events only: every notification gone, the server's too
     const b = el("button", "tool", data.clear.label);
     b.type = "button";
     b.title = data.clear.tip;
@@ -3030,6 +3030,7 @@ function compose(replyTo) {
   state.poll = null;
   state.sensitive = false;
   state.parts = 1;
+  state.check = null;
   drawAttached();
   drawPoll();
   $("#schedbox").hidden = true;
@@ -3285,24 +3286,26 @@ const focusPoint = () => ((state.me || {}).editor || {}).focus_point !== false;
 const cwAtStart = () => !!((state.me || {}).editor || {}).cw_field;
 
 // post.editor_parts: is this control of the editor drawn (the core's list, as me() says)
-const editorOn = (word) => (((state.me || {}).editor || {}).parts || []).includes(word);
+const editorOn = (word) => {
+  const parts = ((state.me || {}).editor || {}).parts;
+  return !parts || parts.includes(word);  // no facts yet: everything is drawn
+};
 
-// the count by the text (post.char_counter, the core's word and its 80 %): "always", "near"
-// — from the share of the limit, over it, and when the text splits into a chain — "off"
+// the count by the text (post.char_counter): drawn as the core's last check said (counter,
+// over_line: a chain's longest part counts, not the whole text); before the first answer
+// only the plain length, and only for "always"
 function showCount() {
-  const n = [...$("#text").value].length + [...$("#cw").value].length;
-  // the server's (max_characters), as told — of the account it goes from (all in one)
   const ed = state.me.editor || {};
   const from = $("#from").hidden ? null : $("#from").value;
   const limit = (from !== null && ed.limits && ed.limits[from]) || ed.limit;
-  const over = !!limit && n > limit;
-  const mode = ed.char_counter || "always";
-  const shown = mode === "always" ||
-    (mode === "near" && (over || state.parts > 1 || (!!limit && n >= ed.counter_near * limit)));
+  const c = state.check;
+  const n = [...$("#text").value].length + [...$("#cw").value].length;  // as typed
+  const shown = c ? c.counter : (ed.char_counter || "always") === "always";
+  const over = c ? c.over : !!limit && n > limit;  // the core: a chain is not over
   $("#chars").textContent = shown && n && limit ? n + " / " + limit : "";
   $("#chars").classList.toggle("over", over);
   // over the limit with no count: a line of its own, the server will not take the post
-  state.overLine = over && !shown ? w("over_limit", { extra: n - limit, n, limit }) : "";
+  state.overLine = c ? c.over_line : "";
   drawHint();
 }
 
@@ -3334,12 +3337,13 @@ function drawHint() {
 async function checkText() {
   const text = $("#text").value;
   if (!$("#compose").open) return;
-  if (!text.trim()) { state.parts = 1; hint(""); showCount(); return; }
+  if (!text.trim()) { state.parts = 1; state.check = null; hint(""); showCount(); return; }
   try {
     const r = await api("/api/compose_check", { text, cw: $("#cw").hidden ? "" : $("#cw").value,
       reply_to: state.replyTo ? state.replyTo.sid : "", visibility: $("#vis").value,
       account: $("#from").hidden ? null : $("#from").value });
-    state.parts = r.parts;  // a chain: the count shows (post.char_counter "near")
+    state.parts = r.parts;
+    state.check = r;  // the core's count: n, over, counter, over_line
     hint([r.newcomers, r.chain, r.camel].filter(Boolean).join(" · "), true);
     $("#compose-hint").classList.toggle("newcomer", !!r.newcomers);
     showCount();
@@ -3668,10 +3672,10 @@ function drawAttached() {
 const IMG_TOOLS = ["crop", "rect", "ellipse", "line", "arrow", "pen", "text"];
 const IMG_WIDTHS = [[0.003, "img_thin"], [0.006, "img_medium"], [0.012, "img_thick"]];
 
-function imageEditable(m) {  // a still picture, and the core can edit (Pillow)
+function imageEditable(m) {  // a still picture, the core can edit (Pillow), the button is on
   const ie = ((state.me || {}).editor || {}).image_edit;
   const low = String(m.token || "").toLowerCase();
-  return !!(ie && low && (ie.exts || []).some((e) => low.endsWith(e)));
+  return !!(ie && ie.button !== false && low && (ie.exts || []).some((e) => low.endsWith(e)));
 }
 
 function editPicture(m) {

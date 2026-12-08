@@ -1679,7 +1679,8 @@ _STRINGS = {
         "look_custom": "свой",
         "look_tip": "Вид — сразу набор настроек показа. Полный: всё на месте, как по умолчанию. "
             "Минимальный: у поста без кнопок и счётчиков, только время; у ленты — только "
-            "фильтры; у колонки окна — только числа непрочитанного; строка состояния — лишь "
+            "фильтры (старые посты подгружаются сами); у колонки окна — только числа "
+            "непрочитанного; строка состояния — лишь "
             "когда есть сообщение; без × на вкладках; в редакторе — только видимость, счётчик "
             "знаков у предела, без панели форматирования; у терминала без строки клавиш, у tv "
             "без теней и узора стола. Каждую из этих настроек можно потом поменять отдельно.",
@@ -3682,7 +3683,8 @@ _STRINGS = {
         "look_custom": "custom",
         "look_tip": "A look sets a group of display settings at once. Full: everything in "
             "place, the defaults. Minimal: a post without buttons or counts, its time only; "
-            "a lane with only its filters; the window's column with only the unread "
+            "a lane with only its filters (older posts load by themselves); the window's "
+            "column with only the unread "
             "numbers; the status bar only while there is a message; no × on tabs; the editor "
             "with only visibility, the character counter near the limit, no formatting bar; "
             "the terminal without its line of keys, tv without shadows and the desk's "

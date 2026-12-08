@@ -263,20 +263,6 @@ keys = ["img_edit", "img_edit_tip", "img_edit_title", "img_crop", "img_rect", "i
         "img_undo", "img_reset"]
 
 [[capability]]
-id = "picture-edit-button"
-area = "writing"
-tui = "no"
-web = "no"
-android = "no"
-name.ru = "Переключатель «Править картинку…» у картинки"
-name.en = "The switch of \"Edit the picture…\" by the picture"
-note.ru = "post.picture_edit_button (окна Qt и GTK): кнопка у приложенной картинки и пункт меню правого клика; false — только в окне подписи. На странице кнопка у картинки — единственный путь к редактору, окна подписи там нет, возвращаться некуда: переключателя нет. В терминале редактора нет."
-note.en = "post.picture_edit_button (the Qt and GTK windows): a button by the attached picture and an item of its right-click menu; false — only inside the description window. On the page the button by the picture is the only way to the editor, and there is no description window to fall back on: no switch. The terminal has no editor."
-android_note.ru = "Кнопка у картинки — единственный путь к редактору, окна подписи, куда можно вернуться, нет: переключателя нет."
-android_note.en = "The button by the picture is the only way to the editor, and there is no description window to fall back on: no switch."
-keys = []
-
-[[capability]]
 id = "thread-reopen"
 area = "window"
 tui = "na"

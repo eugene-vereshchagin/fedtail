@@ -11,13 +11,13 @@
   (the Qt and GTK windows, the terminal, tv, the page and the phone) start with "Look:
   Full · Minimal", and `fedtail --look full|minimal` does the same from a terminal. A look
   is no key of its own: it writes the ordinary ones into `config.toml`, the comments kept,
-  and each can be changed after. "Minimal" sets `card.post_buttons = []`,
-  `card.post_counts = false`, `card.post_parts = ["time"]`, `card.visibility_mark =
-  "private"`, `card.hover_tools = []`, `card.bookmark_button = false`,
-  `window.lane_tools = ["filters"]`, `window.sidebar_parts = ["counts"]`,
-  `window.status_bar = "messages"`, `window.tab_close = false`, `post.editor_parts =
+  and each can be changed after. "Minimal" sets `ui.post_buttons = []`,
+  `ui.post_counts = false`, `ui.post_parts = ["time"]`, `ui.visibility_mark =
+  "private"`, `ui.hover_tools = []`, `ui.bookmark_button = false`,
+  `ui.lane_tools = ["filters"]`, `ui.sidebar_parts = ["counts"]`,
+  `ui.status_bar = "messages"`, `ui.tab_close = false`, `post.editor_parts =
   ["visibility"]`, `post.char_counter = "near"`, `post.format_bar = "off"`,
-  `tui.key_hints = false`, `tv.shadows = false` and `tv.desk = false`; "Full" puts them
+  `tui.key_hints = false`, `tv.shadows = false`, `tv.desk = false` and `feed.older_ahead = true` (the "Older…" button goes from the lane's tools, so the older posts come by themselves); "Full" puts them
   back to the defaults. The label says "Look: custom" once the keys match neither. The
   settings are read at the start, so the words after a press say "takes effect after a
   restart".

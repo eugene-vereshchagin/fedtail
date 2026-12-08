@@ -862,7 +862,7 @@ class BridgePlacesTest(_Base):
         ed = self.call("editor")
         self.assertEqual(ed["parts"], list(config.EDITOR_PARTS))
         self.assertEqual(ed["char_counter"], "always")
-        self.assertGreater(ed["counter_near"], 0)
+        self.assertNotIn("counter_near", ed)
         self.assertIs(self.call("compose_check", json.dumps({"text": "hi"}))["counter"], True)
         self.bridge._core().cfg["post"]["editor_parts"] = ["poll"]
         self.bridge._core().cfg["post"]["char_counter"] = "off"
@@ -910,6 +910,10 @@ class BridgePlacesTest(_Base):
         facts = self.call("editor")["image_edit"]
         self.assertIn(".jpg", facts["exts"])
         self.assertTrue(facts["words"]["img_pen"])
+        self.assertIs(facts["button"], True)  # post.picture_edit_button
+        self.bridge._core().cfg["post"]["picture_edit_button"] = False
+        self.assertIs(self.call("editor")["image_edit"]["button"], False)
+        self.bridge._core().cfg["post"]["picture_edit_button"] = True
         shown = self.call("image_preview", json.dumps(
             {"token": up["token"], "edit": {"rotate": 270, "contrast": 2}}))
         self.assertTrue(base64.b64decode(shown["png"]).startswith(b"\x89PNG"))

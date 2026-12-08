@@ -26,6 +26,7 @@ KEYS = (
     ("ui", "tab_close"),
     ("post", "editor_parts"), ("post", "char_counter"), ("post", "format_bar"),
     ("tui", "key_hints"), ("tv", "shadows"), ("tv", "desk"),
+    ("feed", "older_ahead"),
 )
 
 MINIMAL = {
@@ -45,6 +46,8 @@ MINIMAL = {
     ("tui", "key_hints"): False,
     ("tv", "shadows"): False,
     ("tv", "desk"): False,
+    # "Older" leaves the lane tools: the older posts come by themselves
+    ("feed", "older_ahead"): True,
 }
 
 

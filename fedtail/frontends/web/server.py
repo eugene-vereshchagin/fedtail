@@ -1324,7 +1324,6 @@ class Web:
                 # text shows (post.char_counter; "near": from this share of the limit)
                 "parts": editorparts.part_words(self.core.cfg),
                 "char_counter": self.core.cfg["post"].get("char_counter", "always"),
-                "counter_near": editorparts.NEAR,
                 # "⏰ Later" (post.schedule), the draft kept this long after the last key
                 # (post.autosave_ms): as the windows' editors
                 "schedule": bool(self.core.cfg["post"].get("schedule", True)),
@@ -1410,6 +1409,7 @@ class Web:
                 "img_color", "img_thin", "img_medium", "img_thick", "img_rotate",
                 "img_bright", "img_contrast", "img_undo", "img_reset")
         return {"exts": sorted({e for exts in PICTURE_KINDS.values() for e in exts}),
+                "button": imageedit.button_on(self.core.cfg),  # post.picture_edit_button
                 "words": {k: _(k) for k in keys}}
 
     def _editable(self, token):

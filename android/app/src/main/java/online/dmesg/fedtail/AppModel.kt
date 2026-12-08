@@ -2653,9 +2653,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     // ---- "Edit the picture…" (common/imageedit: the screen collects the edit, the core
     // draws it — the windows' and the page's editor; a tester, 102)
 
-    /** A still picture attached here, and pictures can be edited (Pillow): the editor's facts. */
+    /** A still picture attached here, pictures can be edited (Pillow) and the button is on. */
     fun imageEditable(a: Attachment): Boolean {
         if (a.kind != "image" || a.token.isBlank()) return false
+        // post.picture_edit_button off: no button by the picture
+        if (editorFacts?.optJSONObject("image_edit")?.optBoolean("button", true) == false) return false
         val exts = editorFacts?.optJSONObject("image_edit")?.optJSONArray("exts") ?: return false
         val low = a.token.lowercase(Locale.ROOT)
         return (0 until exts.length()).any { low.endsWith(exts.optString(it)) }

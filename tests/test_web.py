@@ -285,6 +285,12 @@ class WebTest(TmpDir):
         self.assertIn(".jpg", facts["exts"])
         self.assertNotIn(".gif", facts["exts"])
         self.assertEqual(facts["words"]["img_crop"], "Crop")
+        self.assertIs(facts["button"], True)  # post.picture_edit_button
+        self.core.cfg["post"]["picture_edit_button"] = False
+        self.addCleanup(self.core.cfg["post"].__setitem__, "picture_edit_button", True)
+        self.assertIs(json.loads(self.req("/api/me")[2])["editor"]["image_edit"]["button"], False)
+        self.core.cfg["post"]["picture_edit_button"] = True
+        self.assertIn("ie.button !== false", web.static_text("app.js"))
         self.assertEqual(me["words"]["img_edit"], i18n._("img_edit"))
         code, _h, body = self.req("/api/image_preview", {
             "token": token, "edit": {"rotate": 90, "brightness": 1.5}, "side": 100})
@@ -339,7 +345,7 @@ class WebTest(TmpDir):
         from fedtail.core import config
         self.assertEqual(me["editor"]["parts"], list(config.EDITOR_PARTS))  # post.editor_parts
         self.assertEqual(me["editor"]["char_counter"], "always")  # post.char_counter
-        self.assertEqual(me["editor"]["counter_near"], 0.8)
+        self.assertNotIn("counter_near", me["editor"])  # the core counts; the page draws
         chk = json.loads(self.req("/api/compose_check", {"text": "hi"})[2])
         self.assertIs(chk["counter"], True)
         self.core.cfg["post"]["editor_parts"] = ["poll"]
@@ -350,6 +356,11 @@ class WebTest(TmpDir):
         chk = json.loads(self.req("/api/compose_check", long)[2])
         self.assertIs(chk["counter"], False)
         self.assertTrue(chk["over_line"])
+        # a chain: the longest part counts, not the whole text — nothing over, no line
+        lim = me["editor"]["limit"]
+        chain = {"text": "a" * (lim - 10) + "\n---\n" + "b" * (lim - 10)}
+        chk = json.loads(self.req("/api/compose_check", chain)[2])
+        self.assertEqual((chk["parts"], chk["over"], chk["over_line"]), (2, False, ""))
         self.core.cfg["post"]["editor_parts"] = list(config.EDITOR_PARTS)
         self.core.cfg["post"]["char_counter"] = "always"
         code, got = self.upload(b"\x89PNG fake", "кот.png")
@@ -1323,8 +1334,10 @@ class ActionsRowTest(unittest.TestCase):
         self.assertIn("state.me.lane_tools", js[js.index("function toolOn"):])
         self.assertIn("state.me.sidebar_parts", js[js.index("function sideOn"):])
         bar = js[js.index("function laneBar"):js.index("async function laneClear")]
-        for name in ("filters", "conversations", "media", "to_new", "clear", "info"):
+        for name in ("to_new", "info"):
             self.assertIn(f'toolOn("{name}")', bar)
+        for name in ("filters", "conversations", "media", "clear"):  # lane() leaves them out
+            self.assertNotIn(f'toolOn("{name}")', bar)
         older = js[js.index("function olderButton"):js.index("// ---- columns")]
         self.assertIn('toolOn("older")', older)
         self.assertIn("older_ahead", older)
@@ -1362,8 +1375,12 @@ class ActionsRowTest(unittest.TestCase):
         check = js[js.index("async function checkText"):js.index("function closeCompose")]
         self.assertIn("true);", check)  # a chain, a newcomer, #CamelCase: what matters
         count = js[js.index("function showCount"):js.index("function counter(")]
-        for needle in ("ed.char_counter", "ed.counter_near", "state.parts > 1", "over_limit"):
+        for needle in ("ed.char_counter", "c.counter", "c.over_line"):
             self.assertIn(needle, count)
+        for old in ("counter_near", "state.parts > 1", "over_limit", "0.8"):  # the core's rule
+            self.assertNotIn(old, js[js.index("function showCount"):js.index("function counter(")])
+        self.assertIn("state.check = r", check)
+        self.assertIn("!parts || parts.includes(word)", js)
         self.assertIn("filter((b) => !b.dataset.out)", js)
 
     def test_the_more_button_and_the_numbers_are_the_cores_word(self):
