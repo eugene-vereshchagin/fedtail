@@ -122,6 +122,23 @@ class CliTest(unittest.TestCase):
             self.assertFalse((Path(d) / "config.example.toml").exists())
             self.assertIn("\nactions = ", cfg.read_text("utf-8"))
 
+    def test_look_alone_says_which(self):
+        """08.12: `fedtail --look` alone was "expected one argument"; now it says which
+        look the config makes and how to write one, the file untouched."""
+        import tempfile
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            cfg = Path(d) / "c.toml"
+            cfg.write_text('[ui]\ntheme = "terminal"\n', encoding="utf-8")
+            run = [sys.executable, "-m", "fedtail", "-c", str(cfg), "-d", d, "--look"]
+            out = subprocess.run(run, cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            self.assertIn("the look now: full", out.stdout)
+            self.assertIn("--look full|minimal", out.stdout)
+            self.assertEqual(cfg.read_text("utf-8"), '[ui]\ntheme = "terminal"\n')
+            subprocess.run(run + ["minimal"], cwd=ROOT, capture_output=True, check=True)
+            out = subprocess.run(run, cwd=ROOT, capture_output=True, text=True)
+            self.assertIn("the look now: minimal", out.stdout)
+
     def test_bad_config_is_explained(self):
         import tempfile
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:

@@ -99,8 +99,6 @@ class TuiModelTest(TmpDir):
         core.cfg["feed"]["show_reply_context"] = False  # every interface's switch (21.11)
         self.assertEqual(model.show_post(core, st, parent=parent).context, "")
         core.cfg["feed"]["show_reply_context"] = True
-        core.cfg["tui"]["show_context"] = False
-        self.assertEqual(model.show_post(core, st, parent=parent).context, "")
         # in a thread: the /N number instead of the context line
         self.assertEqual(model.show_post(core, st, number=2, parent=parent).head[0],
                          ("num", "/2"))

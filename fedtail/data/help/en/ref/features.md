@@ -969,7 +969,7 @@ The core knows nothing about a GUI; interfaces are plugins. Which one to start �
 | A Qt window | has | 0.1.0 | `window.frontend = "qt"` | — | the main one |
 | Commands in a terminal | has | 0.9.0 | `[cli]`: `enabled`, `color`, `max_lines`, `tail_lanes` | — | tut (TUI), toot (CLI) |
 | Android: a phone and a tablet | partly | 0.19.0 | `[phone]`: `overview`, `layout`, `to_new`, `lane_strip` | — | Tusky, Fedilab, Moshidon |
-| A terminal interface (Textual) | has | 0.10.0 | `window.frontend = "tui"`, `[tui]`: `theme`, `lanes_width`, `cursor`, `mouse`, `show_context`, `pictures`, `picture_rows`, `viewer`, `video` | — | tut |
+| A terminal interface (Textual) | has | 0.10.0 | `window.frontend = "tui"`, `[tui]`: `theme`, `lanes_width`, `cursor`, `mouse`, `pictures`, `picture_rows`, `viewer`, `video` | — | tut |
 | The mouse in the terminal: all of it, clicks only, or none | has | 0.25.3 | `tui.mouse` | own | — |
 | The terminal in Turbo Vision's clothes | has | 0.25.0 | `window.frontend = "tv"` (`--ui tv`), `[tv]`: `theme`, `beside`; `tui.theme`: `turbo`, `amiga` | — | — |
 | The terminal's line of key hints can be hidden | has | 0.25.3 | `tui.key_hints` | own | — |

@@ -190,6 +190,8 @@ class ConfigTest(unittest.TestCase):
         self.assertFalse([x for x in w if x.startswith("unknown key")], w)
         self.assertTrue(any("lanes.mentions_all is gone (0.21)" in x for x in w))
         self.assertTrue(any("build_at_once is gone" in x for x in w))
+        _cfg, w = config.validate({"tui": {"show_context": False}})  # 0.25.3: one switch
+        self.assertTrue(any("tui.show_context is gone" in x for x in w), w)
         _cfg, w = config.validate({"reading": {"build_at_once": 5}, "threads": {
             "replies_to_me": True}})
         self.assertFalse([x for x in w if x.startswith("unknown key")], w)

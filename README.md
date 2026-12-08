@@ -375,7 +375,7 @@ yourself beside the system's Python: `pip install --user --break-system-packages
 into an environment of its own: `python3 -m venv --system-site-packages ~/.fedtail-venv &&
 ~/.fedtail-venv/bin/pip install textual`, then run `~/.fedtail-venv/bin/python -m fedtail --ui
 tui` (PySide6 and the rest come from the system). The same dressed as Turbo Vision —
-`--ui tv`. `[tui]` in the config: `theme`, `lanes_width`, `cursor`, `show_context`.
+`--ui tv`. `[tui]` in the config: `theme`, `lanes_width`, `cursor`, `mouse`.
 
 ## In GTK
 

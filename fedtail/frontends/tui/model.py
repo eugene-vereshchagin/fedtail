@@ -63,7 +63,6 @@ def show_post(core, entry, alias=None, unread=False, number=None, width=80, pare
     CW"). lane_private: its lane or thread is private messages only (none marked out)."""
     p = real(entry)
     acc = p.author
-    tcfg = core.cfg.get("tui", {})
     out = Shown()
     words = None
     if spec is not None:
@@ -112,8 +111,8 @@ def show_post(core, entry, alias=None, unread=False, number=None, width=80, pare
         out.head.append(("muted", "🔒"))
     if unread and part_on(core.cfg, "unread"):
         out.head.append(("unread", "●"))
-    # feed.show_reply_context for every interface; tui.show_context the terminal's own
-    if p.reply_to and tcfg.get("show_context", True) and context_on(core.cfg) and number is None:
+    # feed.show_reply_context, for every interface
+    if p.reply_to and context_on(core.cfg) and number is None:
         if parent == "missing":
             out.context = "↳ " + _("tui_parent_gone")
         elif parent is not None:

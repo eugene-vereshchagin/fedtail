@@ -440,7 +440,6 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "lanes_width": 26,
         "cursor": "bar",  # the post under the cursor: "bar" at its side, "fill" (whole)
         "mouse": "all",   # what the terminal tells of the mouse: "all", "clicks", "off"
-        "show_context": True,
         "pictures": "auto",
         "picture_rows": 8,
         "viewer": "auto",
@@ -822,7 +821,7 @@ FILE_LAYOUT = (
                              "leak_samples object_census tracemalloc memory_map report_repo "
                              "issue_repo raw_json")),
     ("cli", _keys("cli", "enabled color max_lines tail_lanes")),
-    ("tui", _keys("tui", "theme sound lanes_width cursor mouse show_context pictures "
+    ("tui", _keys("tui", "theme sound lanes_width cursor mouse pictures "
                          "picture_rows viewer video key_hints keys")),
     ("tv", _keys("tv", "theme beside shadows desk frames")),
     ("web", _keys("web", "host port open_browser login_days keys")),
@@ -895,6 +894,8 @@ GONE = {
     "lanes.bots_in_home": f"lanes.bots_in_home is gone (0.21): {_RULES_SAY}",
     "subs.replies_to_me": f"subs.replies_to_me is gone (0.21): {_RULES_SAY}",
     "threads.replies_to_me": f"threads.replies_to_me is gone (0.21): {_RULES_SAY}",
+    "tui.show_context": "tui.show_context is gone (0.25.3): card.show_reply_context says it "
+                        "for every interface, the terminal too",
     "phone.tiles": "phone.tiles is gone (0.22.2): phone.overview = \"lanes\" | \"all\" | "
                    "\"list\" says it",
 }

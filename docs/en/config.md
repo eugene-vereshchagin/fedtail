@@ -36,7 +36,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `--update-config` | add this version's new settings to this file with explanations — and exit |
 | `--rebuild-config` | rebuild this file by chapters, with your values — and exit |
 | `--lanes-to-config` | write the set's lanes (lanes.preset) here as [[lanes.custom]] — and exit |
-| `--look NAME` | write a look (full, minimal: which controls are drawn) here — and exit |
+| `--look [NAME]` | write a look (full, minimal: which controls are drawn) here — and exit; alone: which one is now |
 | `--explain-lane NAME` | a lane of rules: what it takes of what is stored, by which condition — and exit |
 | `--install-desktop` | add fedtail (this profile) to the menu with its icon — and exit |
 | `--debug` | a detailed log for this run, into the terminal too |
@@ -600,7 +600,6 @@ The interface in a terminal — `fedtail --ui tui` (or window.frontend = "tui"):
 | `tui.lanes_width` | `26` | The width of the lanes column, in characters. |
 | `tui.cursor` | `"bar"` | The post under the cursor: "bar" — a bar down its left side and a faint tint, its words in their own colours; "fill" — the whole post in the theme's cursor colour, its words bold. |
 | `tui.mouse` | `"all"` | The mouse in the terminal (and in tv): "all" — clicks, the wheel and its moves (a post lit under it); "clicks" — clicks and the wheel only, its moves not asked of the terminal (where moving the mouse scrolls or does things of its own: some urxvt and xterm setups); "off" — the mouse is the terminal's own: its selection of text, no clicks in fedtail. |
-| `tui.show_context` | `true` | Over a reply — a line "↳ @who: the start of what it answers". false — without it. |
 | `tui.pictures` | `"auto"` | Pictures in the terminal (need Pillow, python3-pil). "auto" — real pictures where the terminal can show them: sixel (Konsole, WezTerm, foot, xterm in vt340 mode) or the kitty protocol (kitty), through textual-image (fedtail carries it; a copy installed by pip wins); elsewhere drawn by chafa when it is there, else with half blocks (any true colour terminal). A post's first picture small right in the lane, v — all of them big. "blocks" — half blocks always; "key" — on v only; "off" — none (o — open the post in the browser). |
 | `tui.picture_rows` | `8` | How high a picture in the lane is, in lines. |
 | `tui.viewer` | `"auto"` | v on a post with pictures: "auto" — shown by chafa, timg or kitty's icat when one of them is installed (the interface steps aside, Enter brings it back): real size and colours in Konsole, kitty, WezTerm and the rest; without them — in the interface itself. "app" — always in the interface. |

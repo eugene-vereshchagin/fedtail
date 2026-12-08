@@ -382,7 +382,7 @@ fedtail -p work show home             # другой профиль
 `python3 -m venv --system-site-packages ~/.fedtail-venv && ~/.fedtail-venv/bin/pip install
 textual`, и запуск `~/.fedtail-venv/bin/python -m fedtail --ui tui` (PySide6 и остальное
 берутся системные). То же в духе Turbo Vision — `--ui tv`. В конфиге `[tui]`: `theme`,
-`lanes_width`, `cursor`, `show_context`.
+`lanes_width`, `cursor`, `mouse`.
 
 ## В GTK
 

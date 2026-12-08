@@ -85,10 +85,12 @@ def parse_args(argv):
                    help="write the chosen set's lanes (lanes.preset) into your config as "
                         "[[lanes.custom]], to read and change there (a .bak copy is kept), "
                         "and exit")
-    p.add_argument("--look", choices=looks.NAMES, metavar="NAME",
+    p.add_argument("--look", nargs="?", const="", choices=("",) + looks.NAMES,
+                   metavar="NAME",
                    help="a look (full, minimal) written into your config as the ordinary "
                         "keys it stands for (what each controls: the settings window; a "
-                        ".bak copy is kept) and exit")
+                        ".bak copy is kept) and exit; without NAME: which look the config "
+                        "makes now, and the looks there are")
     p.add_argument("--explain-lane", metavar="NAME",
                    help="a lane of rules: its warnings, its sources and, for the newest "
                         "stored posts, whether it takes each and by which condition — "
@@ -265,6 +267,15 @@ def main(argv=None):
         _write_whole(where.config_file, new_text)
         print(f"fedtail: the lanes of \"{report['preset']}\" written into {where.config_file} "
               f"(the old one is config.toml.bak):\n    " + ", ".join(report["written"]))
+        return 0
+    if args.look == "":  # --look alone: say which, change nothing
+        try:
+            now = looks.current_of_text(where.config_file.read_text(encoding="utf-8"))
+        except OSError:
+            now = "full"  # no config yet: the defaults
+        print(f"fedtail: the look now: {now or 'your own (neither full nor minimal)'}\n"
+              f"    fedtail --look {'|'.join(looks.NAMES)} — to write one into "
+              f"{where.config_file}")
         return 0
     if args.look:  # the same as the settings' Look buttons
         from .core import config_edit

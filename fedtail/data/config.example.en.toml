@@ -34,7 +34,7 @@
 #   --update-config      add this version's new settings to this file with explanations — and exit
 #   --rebuild-config     rebuild this file by chapters, with your values — and exit
 #   --lanes-to-config    write the set's lanes (lanes.preset) here as [[lanes.custom]] — and exit
-#   --look NAME          write a look (full, minimal: which controls are drawn) here — and exit
+#   --look [NAME]        write a look (full, minimal: which controls are drawn) here — and exit; alone: which one is now
 #   --explain-lane NAME  a lane of rules: what it takes of what is stored, by which condition — and exit
 #   --install-desktop    add fedtail (this profile) to the menu with its icon — and exit
 #   --debug              a detailed log for this run, into the terminal too
@@ -3013,9 +3013,6 @@ cursor = "bar"
 # (where moving the mouse scrolls or does things of its own: some urxvt and xterm setups);
 # "off" — the mouse is the terminal's own: its selection of text, no clicks in fedtail.
 mouse = "all"
-
-# Over a reply — a line "↳ @who: the start of what it answers". false — without it.
-show_context = true
 
 # Pictures in the terminal (need Pillow, python3-pil). "auto" — real pictures where the
 # terminal can show them: sixel (Konsole, WezTerm, foot, xterm in vt340 mode) or the kitty
