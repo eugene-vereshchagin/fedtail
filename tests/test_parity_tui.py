@@ -221,7 +221,7 @@ class EditorTest(Base):
             scr.action_send()
             await self.wait(pilot, lambda: isinstance(app.screen, MenuScreen))
             app.screen.dismiss("send")
-            await self.wait(pilot, lambda: app.screen is not scr, what="sent")
+            await self.wait(pilot, lambda: app.screen is not scr, what="sent", timeout=30)
             self.assertTrue(scr.alt_ok)
 
             # post.lang_check: another language than the post's — asked, switched, sent
@@ -235,9 +235,11 @@ class EditorTest(Base):
             scr.action_send()
             await self.wait(pilot, lambda: isinstance(app.screen, MenuScreen), what="lang?")
             app.screen.dismiss("switch")
-            await self.wait(pilot, lambda: app.screen is not scr, what="sent")
+            # a send goes through the core's thread: 10 s was short on a loaded runner (08.12)
+            await self.wait(pilot, lambda: app.screen is not scr, what="sent", timeout=30)
             # the editor has gone with its fields: what reached the server says it
-            await self.wait(pilot, lambda: w.languages[-1:] == ["ka"], what="sent as ka")
+            await self.wait(pilot, lambda: w.languages[-1:] == ["ka"], what="sent as ka",
+                            timeout=30)
             app.core.cfg["post"]["lang_check"] = False
 
             # discard, asked first
