@@ -689,10 +689,14 @@ class ActivityRequestsTest(Base):
             await self.wait(pilot, lambda: req.body.region.width > 0, timeout=30,
                             what="the request's row laid out")
             await pilot.pause(0.2)
-            # a loaded runner may still move the row under the first click (08.12, twice):
-            # clicked again where it stands now, three times at most
+            # a loaded runner may still move the row under the first click, or a poll may
+            # draw the lane anew — the row first found then stands nowhere (08.12, CI four
+            # times): the row as it is now, clicked again, three times at most
             for _try in range(3):
-                await pilot.click(req.body, offset=(len(i18n._("ok_interaction")) + 4, 1))
+                now = (self.events(posts) or [req])[0]
+                await self.wait(pilot, lambda now=now: now.body.region.width > 0, timeout=30,
+                                what="the request's row laid out")
+                await pilot.click(now.body, offset=(len(i18n._("ok_interaction")) + 4, 1))
                 for _i in range(60):
                     await pilot.pause(0.05)
                     if not w.requests:
