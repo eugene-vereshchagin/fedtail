@@ -1498,6 +1498,12 @@ class PostRow(QWidget):
                     cap = self._label(esc(num + desc[:400]), "altCaption")
                     grid.addWidget(cap, row, 0, 1, 4)
                     row += 1
+        # an attachment my server didn't fetch: where it plays from (media.far_mark)
+        said = list(dict.fromkeys(n for n in (cardparts.far_note(self.ctx.cfg, m)
+                                              for m in atts) if n))
+        for note in said:
+            grid.addWidget(self._label("↗ " + esc(note), "altCaption"),
+                           grid.rowCount(), 0, 1, 4)
         grid.setColumnStretch(3, 1)
         return box
 

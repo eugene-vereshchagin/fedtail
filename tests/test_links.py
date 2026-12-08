@@ -151,3 +151,34 @@ class NotDownloadedNoteTest(unittest.TestCase):
         self.assertEqual(got["content"], "<p>A song</p>")
         self.assertEqual(got["media_attachments"][0]["remote_url"],
                          "https://f.example/a/ce22.mp4")
+
+    def test_the_mark_of_a_far_attachment(self):
+        """The reason of the note goes with the attachment (Media.far); the core says in
+        words where it plays from (common/cardparts.far_note), media.far_mark off — no
+        words, in the page's JSON too."""
+        import json
+
+        from fedtail import i18n
+        from fedtail.frontends.common.cardparts import far_note
+        from fedtail.frontends.web import server as web
+        from fedtail.protocols.mastodon import adapter
+        from fedtail.protocols.mastodon.raw import cleaned
+        i18n.setup("en")
+        got = cleaned(json.loads(json.dumps(dict(status("7", BOB), content=self.NOTE))))
+        raw = got["media_attachments"][0]
+        self.assertEqual(raw["_fedtail_far"], "file size limit reached")
+        m = adapter.post(got).media[0]
+        self.assertEqual(m.far, "file size limit reached")
+        cfg = {"ui": {"far_mark": True}}
+        self.assertIn("Too big", far_note(cfg, m))
+        self.assertEqual(web.media_json(m, cfg)["far"], far_note(cfg, m))
+        other = adapter.media(dict(raw, _fedtail_far="not downloaded"))
+        self.assertIn("didn't fetch", far_note(cfg, other))
+        # no reason in the note: still marked; a note without a link item: no attachment
+        bare = cleaned(dict(status("8", BOB), content=self.NOTE.replace(
+            " (error: file size limit reached)", "")))
+        self.assertEqual(bare["media_attachments"][0]["_fedtail_far"], "not downloaded")
+        cfg["ui"]["far_mark"] = False
+        self.assertEqual(far_note(cfg, m), "")
+        self.assertNotIn("far", web.media_json(m, cfg))
+        self.assertEqual(far_note(cfg, adapter.media({"id": "1", "type": "video"})), "")

@@ -2112,6 +2112,10 @@ video_player = "internal"
 # attachment (the terminal: mpv); false — the browser.
 links_in_player = true
 
+# A mark under an attachment that your server did not fetch (GoToSocial leaves a note "not
+# downloaded" when a file is too big): "it plays from the author's server".
+far_mark = true
+
 # What decodes video: "software" — the processor (videos in the fediverse are small, it copes
 # easily), "hardware" — the graphics card, as Qt decides. On some cards (NVIDIA:
 # "CUDA_ERROR_INVALID_VALUE", "more than 32 decode surfaces" in the log) hardware

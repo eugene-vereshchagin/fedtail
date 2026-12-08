@@ -14,6 +14,12 @@ from .fakes import BOB, ME, status
 from .test_core import TmpDir
 
 
+def _far():
+    from fedtail.model import Media, Ref
+    return Media(ref=Ref("media", "", "m"), kind="video", url="https://f.example/a.mp4",
+                 far="file size limit reached")
+
+
 class TuiModelTest(TmpDir):
     make = test_cli.CliTest.make
 
@@ -115,6 +121,18 @@ class TuiModelTest(TmpDir):
         self.assertNotIn("📄", shown.foot)
         core.cfg["feed"]["media_from_origin"] = False
         self.assertIn("📄", model.show_post(view, view.entry(st)).foot)
+
+    def test_a_far_attachment_says_where_it_plays_from(self):
+        """media.far_mark: GoToSocial's dropped attachment, a line in the terminal's foot."""
+        from dataclasses import replace
+
+        core, _w = self.make()
+        view = View(core)
+        post = to_post(status("003", BOB, text="a song"))
+        post = replace(post, media=(_far(),))
+        self.assertIn("↗ " + i18n._("media_far_big"), model.show_post(view, post).foot)
+        core.cfg["ui"]["far_mark"] = False
+        self.assertNotIn("↗", model.show_post(view, post).foot)
 
     def test_link_cards_and_tag_tails(self):
         """feed.link_cards and feed.collapse_tags, as the windows and the page show them

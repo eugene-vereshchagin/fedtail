@@ -332,6 +332,8 @@ _NOTE = re.compile(r"(?:<hr\s*/?>\s*)*<p>\s*(?:<i[^>]*>)?\s*\u2139\ufe0f?\s*Note
                    r"[^<]*not downloaded[^<]*(?:</i>)?\s*</p>\s*(<ul>.*?</ul>)?\s*$",
                    re.S | re.I)
 _HREF = re.compile(r"""<a\s[^>]*href=["']([^"']+)["']""", re.I)
+_ITEM = re.compile(r"<li[^>]*>(.*?)</li>", re.S | re.I)
+_REASON = re.compile(r"\(\s*error:\s*([^)]*?)\s*\)", re.I)
 _AUDIO = (".ogg", ".oga", ".opus", ".mp3", ".m4a", ".flac", ".wav", ".aac")
 _VIDEO = (".webm", ".mp4", ".m4v", ".mov", ".mkv", ".ogv")
 
@@ -347,7 +349,13 @@ def _not_downloaded(st):
     media = list(media) if isinstance(media, list) else []
     have = {u for m in media if isinstance(m, dict)
             for u in (m.get("url"), m.get("remote_url")) if u}
-    for i, link in enumerate(_HREF.findall(found.group(1) or "")):
+    items = []
+    for item in _ITEM.findall(found.group(1) or ""):
+        href = _HREF.search(item)
+        if href:
+            hit = _REASON.search(_html.unescape(re.sub(r"<[^>]+>", "", item)))
+            items.append((href.group(1), (hit.group(1) if hit else "").strip()))
+    for i, (link, why) in enumerate(items):
         link = _html.unescape(link)
         if not link.startswith(("https://", "http://")) or link in have:
             continue
@@ -357,7 +365,7 @@ def _not_downloaded(st):
             else "unknown"
         media.append({"id": f"{st.get('id')}~note{i}", "type": kind, "url": link,
                       "remote_url": link, "preview_url": None, "description": None,
-                      "meta": {}})
+                      "meta": {}, "_fedtail_far": why or "not downloaded"})
     st["content"] = text[:found.start()].rstrip()
     st["media_attachments"] = media
 

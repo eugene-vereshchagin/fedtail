@@ -2102,6 +2102,10 @@ video_player = "internal"
 # терминале — mpv); false — в браузер.
 links_in_player = true
 
+# Пометка под вложением, которое твой сервер не скачал (GoToSocial оставляет в тексте
+# заметку «not downloaded», когда файл слишком большой): «играет с сервера автора».
+far_mark = true
+
 # Чем декодировать видео: "software" — процессором (видео в федиверсе маленькие, ему
 # легко), "hardware" — видеокартой, как решит Qt. На некоторых картах (NVIDIA:
 # "CUDA_ERROR_INVALID_VALUE", "more than 32 decode surfaces" в логе) аппаратное

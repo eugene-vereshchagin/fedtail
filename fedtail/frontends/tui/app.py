@@ -376,7 +376,11 @@ class PictureScreen(Screen):
         head = self.query_one("#pic-title", Static)
         head.update(title)
         head.tooltip = _("viewer_save_tip")
-        self.query_one("#pic-alt", Static).update(Text(m.alt or "", style="dim"))
+        from ..common.cardparts import far_note
+        far = far_note(self.app.core.cfg, m)  # not on my server: plays from the author's
+        self.query_one("#pic-alt", Static).update(
+            Text("\n".join(x for x in (m.alt or "", "↗ " + far if far else "") if x),
+                 style="dim"))
         pic = self.query_one("#pic", Static)
         self._drop_graphic()
         pic.display = True

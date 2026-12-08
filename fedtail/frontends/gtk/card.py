@@ -740,14 +740,19 @@ class Card(Gtk.Box):
                 row = -(-pos // 3)
                 grid.attach(lab, 0, row, 3, 1)
                 pos = (row + 1) * 3
+        row = -(-pos // 3)
         if self.ctx.cfg["ui"].get("alt_text") == "caption" and not covered:
-            row = -(-pos // 3)
             for i, m in enumerate(visual):
                 if m.alt.strip():
                     num = f"{i + 1}. " if len(visual) > 1 else ""
                     grid.attach(_label(num + m.alt.strip()[:400], ("ft-muted",), wrap=True),
                                 0, row, 3, 1)
                     row += 1
+        # an attachment my server didn't fetch: where it plays from (media.far_mark)
+        for note in dict.fromkeys(n for n in (cardparts.far_note(self.ctx.cfg, m)
+                                              for m in atts) if n):
+            grid.attach(_label("↗ " + note, ("ft-muted",), wrap=True), 0, row, 3, 1)
+            row += 1
         self.media_box = grid
         return grid
 

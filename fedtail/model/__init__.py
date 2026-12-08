@@ -141,6 +141,8 @@ class Media:
     duration: float = 0.0          # seconds, for video and audio
     focus: tuple[float, float] | None = None  # -1…1, where to crop around
     blurhash: str = ""
+    far: str = ""                  # not on my server: why it wasn't fetched (GoToSocial);
+    #                                plays from the author's
 
 
 @dataclass(frozen=True, slots=True)

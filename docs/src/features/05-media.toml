@@ -152,6 +152,22 @@ details.ru = "Разжатые картинки держатся в памяти
 details.en = "Decoded pictures are held in memory up to `image_cache_mb` MB, the oldest thrown out first (reread from disk at once). `image_decode = \"box\"` — decode to the size of the frame, minding the screen's density: several times less memory; `\"full\"` — up to 1200 pixels on the longer side, sharper when the window is stretched."
 
 [[feature]]
+id = "far-attachment-mark"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Пометка на вложении, которое сервер не скачал"
+name.en = "A mark on an attachment the server didn't fetch"
+config = "`media.far_mark`"
+api.ru = "заметка GoToSocial «not downloaded» в тексте поста"
+api.en = "GoToSocial's \"not downloaded\" note in the post's text"
+others.ru = "ни у кого"
+others.en = "none"
+clients = []
+details.ru = "GoToSocial не берёт к себе слишком большой файл и пишет об этом в конце текста; fedtail возвращает ссылку вложением (играет в плеере) и подписывает под ним: слишком большое для твоего сервера, играет с сервера автора. `media.far_mark = false` — без подписи."
+details.en = "GoToSocial won't take a file that is too big and says so at the end of the text; fedtail puts the link back as an attachment (it plays in the player) and writes under it: too big for your server, plays from the author's. `media.far_mark = false` — no caption."
+
+[[feature]]
 id = "file-attachments"
 status = "has"
 android = "has"

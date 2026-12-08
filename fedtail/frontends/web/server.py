@@ -250,7 +250,7 @@ def _api_error(e):
     return str(e)[:300] if isinstance(e, ServerError) else e.__class__.__name__
 
 
-def media_json(m):
+def media_json(m, cfg=None):
     url = m.url or m.remote_url  # a picture through /pic too; a video plays from its own
     out = {"kind": m.kind, "preview": _pic(m.preview),
            "url": _pic(url) if m.kind == "image" else _https(url),
@@ -260,6 +260,9 @@ def media_json(m):
     if m.kind == "image" and m.remote_url and m.remote_url != url:
         # gone from my server (404): the same picture on its author's (Images.elsewhere)
         out["elsewhere"] = _pic(m.remote_url)
+    far = cardparts.far_note(cfg or {}, m) if m.far else ""
+    if far:  # my server didn't fetch it (too big): plays from the author's (media.far_mark)
+        out["far"] = far
     if m.kind == "unknown":  # a file: its name, and whether it is read here (/api/text_file)
         from ...model.text import is_text_attachment
         from ..common.links import file_link
@@ -417,7 +420,7 @@ def post_json(view, entry, alias=None, unread=False, parent=None, number=None, d
         "fold": {"html": _emoji(view.cfg, web_clean(folded[0], richtext_link_chars(view.cfg),
                                                     markup), p.emojis),
                  "label": folded[1]} if folded else None,
-        "url": _https(p.url or p.uri), "media": [media_json(m) for m in p.media],
+        "url": _https(p.url or p.uri), "media": [media_json(m, view.cfg) for m in p.media],
         # thread: the Thread button's number (the whole thread's comments when known)
         "counts": {"replies": p.counts.replies, "thread": actions.thread_count(p),
                    "shares": p.counts.shares,

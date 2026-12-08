@@ -558,6 +558,8 @@ _STRINGS = {
         "vis_private": "🔒 Только подписчикам", "vis_direct": "✉ Лично упомянутым",
         "direct_badge": "ЛС", "direct_badge_tip": "Личное сообщение: его видят только упомянутые",
         # media
+        "media_far_big": "Слишком большое для твоего сервера — играет с сервера автора",
+        "media_far": "Твой сервер его не скачал — играет с сервера автора",
         "media_video": "видео", "media_audio": "аудио", "media_image": "картинка",
         "media_gifv": "гифка", "media_unknown": "файл",
         # card
@@ -2569,6 +2571,8 @@ _STRINGS = {
         "vis_private": "🔒 Followers only", "vis_direct": "✉ Mentioned only",
         "direct_badge": "DM",
         "direct_badge_tip": "A private message: only those it mentions see it",
+        "media_far_big": "Too big for your server — plays from the author's server",
+        "media_far": "Your server didn't fetch it — plays from the author's server",
         "media_video": "video", "media_audio": "audio", "media_image": "image",
         "media_gifv": "gif", "media_unknown": "file",
         "boosted_by": "♻ boosted by {name}", "bot": "bot",

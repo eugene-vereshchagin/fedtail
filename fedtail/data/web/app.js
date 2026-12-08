@@ -297,6 +297,7 @@ function renderMedia(p) {
       // a right click (a long press on a phone): the picture's own menu — save, open,
       // copy, look it up elsewhere (common/actions.media_items)
       cell.oncontextmenu = (e) => { e.preventDefault(); mediaMenu(p, i, cell); };
+      cell.append(farLine(m));
       box.append(cell);
     });
   };
@@ -311,6 +312,11 @@ function renderMedia(p) {
 
 // s: a picture that didn't come is asked again by itself — the windows' times (me's)
 const later = () => (state.me && state.me.picture_later) || [];
+
+// media.far_mark: my server didn't fetch it (too big), it plays from the author's
+function farLine(m) {
+  return m.far ? el("figcaption", "alt far", "↗ " + m.far) : document.createDocumentFragment();
+}
 
 function renderOne(m, all, p, i) {
   const cell = el("figure", "cell");
@@ -331,6 +337,7 @@ function renderOne(m, all, p, i) {
     const box = broken(m);
     cell.replaceChildren(box);
     if (caption) cell.append(caption);
+    cell.append(farLine(m));
     const n = (cell._tries = (cell._tries || 0) + 1);
     const times = later();
     if (again && times.length && n <= times.length + 3)

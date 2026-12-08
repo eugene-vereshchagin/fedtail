@@ -101,6 +101,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "image_viewer": "internal",
         "video_player": "internal",
         "links_in_player": True,   # a link to a .mp4 / .mp3 in a post: the own player
+        "far_mark": True,          # a mark on an attachment my server didn't fetch
         "video_decode": "software",
         "gifv": "play",
         "gifv_max": 3,
@@ -773,7 +774,7 @@ FILE_LAYOUT = (
                              "home_hide watch_replies aliases "
                              "nick_colors")),
     ("media", _keys("ui", "image_height media_grid alt_text image_viewer video_player "
-                          "links_in_player "
+                          "links_in_player far_mark "
                           "video_decode gifv gifv_max gifv_fps image_upscale save_dir "
                           "image_search")
      + _keys("feed", "prefetch")

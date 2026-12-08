@@ -109,6 +109,7 @@ data class MediaItem(
     val index: Int = 0,             // its place among the post's attachments (the core's)
     val elsewhere: String = "",     // the same picture on its author's server: my server lost it
     val focusX: Float = 0f, val focusY: Float = 0f, // the author's focus point, -1…1 (y up)
+    val far: String = "",           // my server didn't fetch it (too big): the core's words
 )
 
 /** A button of a place (common/places.py Btn): act = [place, key, data]. */
@@ -2909,7 +2910,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     m.optJSONObject("file")?.optBoolean("text") ?: false, it,
                     str(m, "elsewhere"),
                     (m.optJSONArray("focus")?.optDouble(0) ?: 0.0).toFloat(),
-                    (m.optJSONArray("focus")?.optDouble(1) ?: 0.0).toFloat())
+                    (m.optJSONArray("focus")?.optDouble(1) ?: 0.0).toFloat(),
+                    str(m, "far"))
             }.filter { it.preview.isNotBlank() || it.url.isNotBlank() },
             card = card?.let { LinkCard(str(it, "url"), str(it, "title"), str(it, "provider"),
                 str(it, "image"), str(it, "description")) },

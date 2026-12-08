@@ -36,3 +36,14 @@ def visibility_shown(cfg, visibility):
     if want == "off":
         return False
     return want != "private" or visibility != "public"
+
+
+def far_note(cfg, m):
+    """The words for an attachment my server didn't fetch (GoToSocial: too big), which plays
+    from the author's server (media.far_mark); "" when it is on mine or the mark is off."""
+    if not getattr(m, "far", "") or not (cfg.get("ui") or {}).get("far_mark", True):
+        return ""
+    from ...i18n import _
+    why = m.far.lower()
+    big = any(w in why for w in ("size", "too large", "too big", "limit"))
+    return _("media_far_big" if big else "media_far")

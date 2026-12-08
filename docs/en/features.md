@@ -499,6 +499,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Search the web for a picture | has | 0.22.4 | `media.image_search` | none: a link opened in the browser | — |
 | Pictures and video ahead of time, a disk cache | has | 0.13.0 | `media.prefetch`, `media.image_disk_mb`, `media.video_disk_mb`, `media.video_via`, `media.video_max_mb` | own | only in fedtail |
 | Memory for pictures | has | 0.2.0 | `media.image_cache_mb`, `media.image_decode` | own | — |
+| A mark on an attachment the server didn't fetch | has | next | `media.far_mark` | GoToSocial's "not downloaded" note in the post's text | none |
 | Files attached, text ones read inside | has | 0.23.1 | — | `media_attachments` of type `unknown` (Akkoma, Misskey, GoToSocial and others take any file) | Mastodon's web shows a link to the file; none reads it inside |
 
 <details><summary>In detail</summary>
@@ -520,6 +521,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 **Pictures and video ahead of time, a disk cache.** As soon as a poll brings new posts, their pictures are fetched to disk by background workers of their own — open a lane and everything is there. `"previews"` (the default) — previews (of videos too), avatars and link pictures; `"all"` — also originals, the videos themselves and gifs (videos one at a time, up to 300 MB each); `"off"` — only when a post is on screen. The picture cache keeps within `image_disk_mb` (1 GB), videos — in their own folder, `video_disk_mb` (10 GB); over the limit go the ones not opened the longest. A video opened once plays from disk the next time. A video or sound file bigger than `video_max_mb` (300 MB) isn't fetched: it opens in the browser. Through a proxy (`net.proxy` or the system's) a video is fetched to disk through it first and played from there: the windows' player (FFmpeg, GStreamer) doesn't go through a SOCKS proxy and waited for a blocked server directly (`media.video_via`: `auto`, `server` — always straight, `disk` — always from disk).
 
 **Memory for pictures.** Decoded pictures are held in memory up to `image_cache_mb` MB, the oldest thrown out first (reread from disk at once). `image_decode = "box"` — decode to the size of the frame, minding the screen's density: several times less memory; `"full"` — up to 1200 pixels on the longer side, sharper when the window is stretched.
+
+**A mark on an attachment the server didn't fetch.** GoToSocial won't take a file that is too big and says so at the end of the text; fedtail puts the link back as an attachment (it plays in the player) and writes under it: too big for your server, plays from the author's. `media.far_mark = false` — no caption.
 
 **Files attached, text ones read inside.** A file that is no picture, video or sound — a line "📄 name.txt" under the post. A text one (txt, md, log, csv, json, xml, yaml, srt and the like) opens in a fedtail window: up to 1 MB, without the token, public addresses only; "Open in the browser" there too. Any other — in the browser. In the terminal — its name under the post, and `v`.
 

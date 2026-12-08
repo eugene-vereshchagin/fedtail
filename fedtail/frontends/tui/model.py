@@ -155,6 +155,10 @@ def show_post(core, entry, alias=None, unread=False, number=None, width=80, pare
         files = [file_link(m)[0] for m in p.media if m.kind == "unknown"]
         if files:  # files attached: their names; v reads a text one (or opens the file)
             foot.append(", ".join(files) + " — v")
+        from ..common.cardparts import far_note
+        # not fetched by my server (too big): it plays from the author's (media.far_mark)
+        for note in dict.fromkeys(n for n in (far_note(core.cfg, m) for m in p.media) if n):
+            foot.append("↗ " + note)
     if p.poll:
         foot.append("📊 " + _("tui_poll") + ": " + poll_line(p.poll))
     from ..common.actions import post_counts, post_words, thread_count

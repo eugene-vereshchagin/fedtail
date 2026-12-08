@@ -1024,6 +1024,8 @@ private fun Body(p: PostItem, act: CardActions, hideSensitive: Boolean) {
             modifier = Modifier.fillMaxWidth().clickable {
                 if (m.fileText) act.textFile(p, m) else act.browser(m.url)
             }.padding(vertical = 6.dp))
+        if (m.far.isNotBlank()) Text("↗ ${m.far}", fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (p.pollOpen && p.pollOptions.isNotEmpty()) {
         Vote(p, act)
@@ -1222,6 +1224,11 @@ fun MediaGrid(media: List<MediaItem>, blurred: Boolean, look: MediaLook = MediaL
     if (look.alt == "caption" && shown) media.filter { it.alt.isNotBlank() }.forEach { m ->
         Text(m.alt, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
              maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+             modifier = Modifier.padding(top = 4.dp))
+    }
+    // media.far_mark: my server didn't fetch it (too big), it plays from the author's
+    media.map { it.far }.filter { it.isNotBlank() }.distinct().forEach { far ->
+        Text("↗ $far", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
              modifier = Modifier.padding(top = 4.dp))
     }
 }

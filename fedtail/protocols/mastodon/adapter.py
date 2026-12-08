@@ -204,6 +204,7 @@ def media(raw, profile=""):
         duration=duration,
         focus=point,
         blurhash=_str(raw.get("blurhash")),
+        far=_str(raw.get("_fedtail_far")),
     )
 
 
