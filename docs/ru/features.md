@@ -2,7 +2,7 @@
 
 [English](/docs/en/features.md)
 
-Состояние на версию **0.25.2 и то, что сделано после неё**. Это полный перечень возможностей fedtail: что делает
+Состояние на версию **0.25.3**. Это полный перечень возможностей fedtail: что делает
 каждая, чем включается и выключается, с какой версии есть, на каком API или протоколе стоит и
 как то же самое сделано у других клиентов. Здесь же — планы и то, от чего отказались, с
 причинами.
@@ -96,8 +96,8 @@
 | Тренды | есть | 0.11.0 | — | `/api/v1/trends` (tags, links, statuses) | Mastodon web, Tusky, Ivory, Phanpy, Elk, Ice Cubes |
 | Пустая живая лента объясняет, почему пуста | есть | 0.11.0 | — | `timelines/public` | только в fedtail |
 | Фильтр ленты по медиа и бустам | есть | 0.11.0 | `lanes.funnel_fill_pages` (держится до перезапуска) | своё | только в fedtail |
-| Инструменты над лентой — каждый отдельно | есть | дальше | `window.lane_tools` | своё | нет |
-| Инструменты окна рядом с лентами — каждый отдельно | есть | дальше | `window.sidebar_parts` | своё | нет |
+| Инструменты над лентой — каждый отдельно | есть | 0.25.3 | `window.lane_tools` | своё | нет |
+| Инструменты окна рядом с лентами — каждый отдельно | есть | 0.25.3 | `window.sidebar_parts` | своё | нет |
 | Повторные бусты не поднимают старый пост | есть | 0.15.0 | `card.repeat_boosts` | своё | только в fedtail (сервер Mastodon гасит повтор лишь среди свежих) |
 | Буст поста, уже пришедшего в другой ленте, не приходит снова | есть | 0.25.0 | `card.repeat_across_lanes` | своё | только в fedtail |
 | Всё / Только посты / Новое; Лентой / Беседами | есть | 0.3.0 | `lanes.posts_only`, `reading.remember_choices`, `[[lanes.custom]]`: `switches` | своё | Phanpy — похоже на «Беседы» |
@@ -263,7 +263,7 @@
 | «К следующему новому» в треде | есть | 0.23.4 | `threads.next_new` | своё | Point, Juick (не клиенты федиверса) |
 | Следить за ответами на все посты человека | есть | 0.22.0 | `people.watch_replies` | своё (его посты и `/context` их тредов) | только в fedtail |
 | Новые комментарии в треде подсвечены, пока он открыт | есть | 0.24.0 | `threads.highlight_new` | своё | Point, Juick (не клиенты федиверса) |
-| Тред, открытый снова, открывается заново | есть | дальше | `threads.reopen_anew` | своё | — |
+| Тред, открытый снова, открывается заново | есть | 0.25.3 | `threads.reopen_anew` | своё | — |
 
 <details><summary>Подробнее</summary>
 
@@ -392,10 +392,10 @@
 | Честные счётчики | есть | 0.2.0 | `card.honest_counters` (выключен), `card.counters_via_accounts` | API сервера автора без токена | только в fedtail |
 | Пост под мышкой подсвечен | есть | 0.22.0 | `card.additional_highlight` (true) | своё | point.im |
 | Личные сообщения выделены в ленте | есть | 0.22.8 | `card.direct_highlight` ("theme"), `[shape] direct`, `[colors] direct` | своё | Fedilab |
-| Какие кнопки стоят под постом, и ⋯ среди них | есть | дальше | `card.post_buttons` | своё | нет |
-| Числа у кнопок можно убрать | есть | дальше | `card.post_counts` | своё | Tusky, Ivory, Phanpy: счётчики отключаются |
-| Из чего состоит карточка поста, каждая часть отдельно | есть | дальше | `card.post_parts` | своё | нет |
-| Метка «кто видит пост» — всегда, только у непубличных или никогда | есть | дальше | `card.visibility_mark` | своё | Ivory, Phanpy: значок видимости не у каждого поста |
+| Какие кнопки стоят под постом, и ⋯ среди них | есть | 0.25.3 | `card.post_buttons` | своё | нет |
+| Числа у кнопок можно убрать | есть | 0.25.3 | `card.post_counts` | своё | Tusky, Ivory, Phanpy: счётчики отключаются |
+| Из чего состоит карточка поста, каждая часть отдельно | есть | 0.25.3 | `card.post_parts` | своё | нет |
+| Метка «кто видит пост» — всегда, только у непубличных или никогда | есть | 0.25.3 | `card.visibility_mark` | своё | Ivory, Phanpy: значок видимости не у каждого поста |
 | Инструменты над постом вместо длинного меню | есть | 0.22.4 | `card.hover_tools` | своё | Mastodon web |
 | Меню поста подменю | есть | 0.22.4 | `card.menu_groups` | своё | — |
 | Числа под постами на экране свежие | есть | 0.22.0 | `card.counts_minutes` (5) | `GET /api/v1/statuses?id[]=` (Mastodon 4.3+), иначе по одному | только в fedtail |
@@ -495,12 +495,12 @@
 | Подписи к картинкам (alt) | есть | 0.9.0 | `media.alt_text` | `description` | у всех |
 | Видео, аудио, гифки внутри окна | есть | 0.11.0 | `media.video_player`, `media.links_in_player`, `media.gifv`, `media.gifv_max`, `media.gifv_fps` | `media_attachments` | у всех |
 | Видео без аппаратного декодера (по умолчанию) | есть | 0.16.0 | `media.video_decode` | — | только в fedtail |
-| Видео, которое сервер не взял: картинка с сервера автора | есть | дальше | `appearance.media_from_origin` | ActivityPub-объект поста (`icon`, `duration`); публичный `/api/v1/statuses/<id>` сервера автора | — |
+| Видео, которое сервер не взял: картинка с сервера автора | есть | 0.25.3 | `appearance.media_from_origin` | ActivityPub-объект поста (`icon`, `duration`); публичный `/api/v1/statuses/<id>` сервера автора | — |
 | Сохранить картинку, видео, гифку | есть | 0.2.0 | `media.save_dir` | — | Tusky, Ivory |
 | Искать такую картинку в интернете | есть | 0.22.4 | `media.image_search` | нет: ссылка открывается в браузере | — |
 | Картинки и видео заранее, кэш на диске | есть | 0.13.0 | `media.prefetch`, `media.image_disk_mb`, `media.video_disk_mb`, `media.video_via`, `media.video_max_mb` | своё | только в fedtail |
 | Память под картинки | есть | 0.2.0 | `media.image_cache_mb`, `media.image_decode` | своё | — |
-| Пометка на вложении, которое сервер не скачал | есть | дальше | `media.far_mark` | заметка GoToSocial «not downloaded» в тексте поста | ни у кого |
+| Пометка на вложении, которое сервер не скачал | есть | 0.25.3 | `media.far_mark` | заметка GoToSocial «not downloaded» в тексте поста | ни у кого |
 | Вложения-файлы, текстовые читаются внутри | есть | 0.23.1 | — | `media_attachments` с типом `unknown` (Akkoma, Misskey, GoToSocial и другие принимают любые файлы) | веб Mastodon показывает ссылку на файл; прочесть внутри не умеет никто |
 
 <details><summary>Подробнее</summary>
@@ -587,16 +587,16 @@
 | Видимость: приватно по умолчанию, ответ не шире исходного | есть | 0.1.0 | `post.default_visibility`, `post.reply_never_wider` | `visibility`, `/api/v1/preferences` | только в fedtail (ответ не шире) |
 | Markdown | есть | 0.1.0 | `post.markdown`, `post.plain_posts` | `content_type` | клиенты GoToSocial и Akkoma |
 | Предпросмотр перед отправкой | есть | 0.14.0 | `post.preview` | своё | Fedilab |
-| Редактор по одной идее: что в посте — у текста, как он уходит — внизу | есть | дальше | `post.format_bar` | своё | — |
+| Редактор по одной идее: что в посте — у текста, как он уходит — внизу | есть | 0.25.3 | `post.format_bar` | своё | — |
 | Кнопки разметки | есть | 0.22.0 | `post.format_bar` | своё (Markdown) | Fedilab, Phanpy |
-| Какие кнопки и полосы стоят в окне поста | есть | дальше | `post.editor_parts` | своё | нет |
-| Счётчик знаков: всегда, у предела или никогда | есть | дальше | `post.char_counter` | лимит сервера (`max_characters`) | Tusky, Ivory: счётчик всегда |
+| Какие кнопки и полосы стоят в окне поста | есть | 0.25.3 | `post.editor_parts` | своё | нет |
+| Счётчик знаков: всегда, у предела или никогда | есть | 0.25.3 | `post.char_counter` | лимит сервера (`max_characters`) | Tusky, Ivory: счётчик всегда |
 | Предупреждение (CW) | есть | 0.2.0 | `post.cw_field`, `post.reply_warning` | `spoiler_text` | у всех |
 | Картинки: перетащить, вставить, подпись, фокус | есть | 0.2.0 | `post.alt_reminder`, `post.focus_point` | `/api/v2/media`, `focus` | у всех (фокус — Mastodon web, Ivory) |
 | Ужимать картинки под лимит сервера | есть | 0.14.0 | `post.resize_images` | `instance.configuration.media_attachments` | Fedilab |
 | Облегчать картинки перед отправкой: WebP, размер, без EXIF | есть | 0.24.1 | `post.photo_format`, `post.photo_quality`, `post.photo_max_side`, `post.png_format`, `post.png_quality`, `post.png_max_side` | `instance.configuration.media_attachments.supported_mime_types` | Fedilab (compression, on or off), Tusky (to the server's limit) |
-| Картинки одного поста иначе: заготовки и своё | есть | дальше | `post.picture_choice`, `post.picture_presets` | своё | — |
-| Простой редактор картинки перед отправкой | есть | дальше | `post.picture_editor`, `post.picture_edit_button` | своё | Fedilab (обрезка), Moshidon |
+| Картинки одного поста иначе: заготовки и своё | есть | 0.25.3 | `post.picture_choice`, `post.picture_presets` | своё | — |
+| Простой редактор картинки перед отправкой | есть | 0.25.3 | `post.picture_editor`, `post.picture_edit_button` | своё | Fedilab (обрезка), Moshidon |
 | Файл, которого сервер не примет, — сразу | есть | 0.22.6 | `post.check_media_types` | `instance.configuration.media_attachments.supported_mime_types` | нет |
 | Дополнение #тегов, @ников, :эмодзи: | есть | 0.7.0 | `post.complete_tags`, `post.complete_mentions`, `post.complete_emoji`, `post.emoji_standard` | `accounts/search`, `custom_emojis` | у всех |
 | Выбор эмодзи в редакторе: обычные и эмодзи сервера | есть | 0.23.3 | `post.emoji_standard`, `post.complete_emoji` | `custom_emojis` | у многих |
@@ -867,8 +867,8 @@
 | Конфиг файлом по главам | есть | 0.6.1 | ≡ → Настройки → «Дописать новые опции»; ключи запуска `--update-config`, `--rebuild-config` | — | tut — тоже TOML, но без сборки по главам |
 | Справочник настроек | есть | 0.13.0 | — | `tools/config_doc.py` | tut (man-страница и сайт), MediaWiki (статья на каждую настройку) |
 | Окно, трей, клавиши | есть | 0.8.0 | `window.tray`, `window.close_to_tray`, `window.post_keys` | — | клавиши — Mastodon web, Phanpy, Elk, Ivory, tut |
-| Строка состояния и вкладки окон — убираются | есть | дальше | `window.status_bar`, `window.tab_bar`, `window.tab_close` | — | нет |
-| Вид: «полный» и «минимальный» одним нажатием | есть | дальше | ≡ → Настройки → «Вид: Полный · Минимальный»; `fedtail --look full\|minimal`; ключей у вида нет — он пишет обычные | — | нет |
+| Строка состояния и вкладки окон — убираются | есть | 0.25.3 | `window.status_bar`, `window.tab_bar`, `window.tab_close` | — | нет |
+| Вид: «полный» и «минимальный» одним нажатием | есть | 0.25.3 | ≡ → Настройки → «Вид: Полный · Минимальный»; `fedtail --look full\|minimal`; ключей у вида нет — он пишет обычные | — | нет |
 | Свои клавиши | есть | 0.24.0 | `[keys]`, `tui.keys`, `web.keys` | своё | tut |
 | Ссылки на посты и профили — внутри | есть | 0.2.0 | `card.links_in_app`, `card.link_chars` | `search?resolve=true` | Ivory, Phanpy, Elk, Megalodon, Fedilab |
 | Открыть ссылку в запущенном fedtail | есть | 0.14.0 | `fedtail open URL`; `--install-desktop` ставит обработчик `web+ap://` | своё | Megalodon (поделиться ссылкой в приложение) |
@@ -972,11 +972,11 @@
 | Команды в терминале | есть | 0.9.0 | `[cli]`: `enabled`, `color`, `max_lines`, `tail_lanes` | — | tut (TUI), toot (CLI) |
 | Android: телефон и планшет | частично | 0.19.0 | `[phone]`: `overview`, `layout`, `to_new`, `lane_strip` | — | Tusky, Fedilab, Moshidon |
 | Терминальный интерфейс (Textual) | есть | 0.10.0 | `window.frontend = "tui"`, `[tui]`: `theme`, `lanes_width`, `cursor`, `mouse`, `show_context`, `pictures`, `picture_rows`, `viewer`, `video` | — | tut |
-| Мышь в терминале: всё, только щелчки или ничего | есть | дальше | `tui.mouse` | своё | — |
+| Мышь в терминале: всё, только щелчки или ничего | есть | 0.25.3 | `tui.mouse` | своё | — |
 | Терминал в духе Turbo Vision | есть | 0.25.0 | `window.frontend = "tv"` (`--ui tv`), `[tv]`: `theme`, `beside`; `tui.theme`: `turbo`, `amiga` | — | — |
-| Строка подсказок клавиш в терминале можно убрать | есть | дальше | `tui.key_hints` | своё | — |
-| Тени, узор стола и рамки окон в tv — каждое отдельно | есть | дальше | `tv.shadows`, `tv.desk`, `tv.frames` | своё | — |
-| На телефоне можно убрать полосу лент и полосу ответа в тред | есть | дальше | `phone.lane_strip = "off"`, `phone.thread_reply_bar` | своё | — |
+| Строка подсказок клавиш в терминале можно убрать | есть | 0.25.3 | `tui.key_hints` | своё | — |
+| Тени, узор стола и рамки окон в tv — каждое отдельно | есть | 0.25.3 | `tv.shadows`, `tv.desk`, `tv.frames` | своё | — |
+| На телефоне можно убрать полосу лент и полосу ответа в тред | есть | 0.25.3 | `phone.lane_strip = "off"`, `phone.thread_reply_bar` | своё | — |
 | Веб на localhost | есть | 0.10.0 | `window.frontend = "web"`, `[web]`: `host`, `port`, `open_browser` | — | Phanpy, Elk — веб-клиенты |
 | Терминал — всё, что в окнах | частично | 0.19.0 | `window.frontend = "tui"`, `tui.sound` | — | — |
 | Веб — всё, что в окнах | частично | 0.19.0 | `window.frontend = "web"` | — | — |

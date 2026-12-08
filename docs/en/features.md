@@ -2,7 +2,7 @@
 
 [По-русски](/docs/ru/features.md)
 
-As of version **0.25.2 and what is done after it**. This is the full list of fedtail's features: what each one does,
+As of version **0.25.3**. This is the full list of fedtail's features: what each one does,
 what turns it on and off, since which version it's there, which API or protocol it stands on
 and how other clients do the same. The plans are here too, and what was turned down, with the
 reasons.
@@ -94,8 +94,8 @@ On the left, the lanes in groups: “Timelines” (from the widest down to your 
 | Trends | has | 0.11.0 | — | `/api/v1/trends` (tags, links, statuses) | Mastodon web, Tusky, Ivory, Phanpy, Elk, Ice Cubes |
 | An empty live lane says why it's empty | has | 0.11.0 | — | `timelines/public` | only in fedtail |
 | Filtering a lane by media and boosts | has | 0.11.0 | `lanes.funnel_fill_pages` (kept until restart) | own | only in fedtail |
-| The tools over a lane, each apart | has | next | `window.lane_tools` | own | none |
-| The window's own tools beside the lanes, each apart | has | next | `window.sidebar_parts` | own | none |
+| The tools over a lane, each apart | has | 0.25.3 | `window.lane_tools` | own | none |
+| The window's own tools beside the lanes, each apart | has | 0.25.3 | `window.sidebar_parts` | own | none |
 | Repeated boosts don't bring an old post up again | has | 0.15.0 | `card.repeat_boosts` | own | only in fedtail (a Mastodon server drops a repeat only among the freshest posts) |
 | A boost of a post that came in another lane doesn't come again | has | 0.25.0 | `card.repeat_across_lanes` | own | only in fedtail |
 | All / Posts only / New; Feed / Conversations | has | 0.3.0 | `lanes.posts_only`, `reading.remember_choices`, `[[lanes.custom]]`: `switches` | own | Phanpy — similar to “Conversations” |
@@ -262,7 +262,7 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 | "To the next new one" in a thread | has | 0.23.4 | `threads.next_new` | own | Point, Juick (not fediverse clients) |
 | Following the replies to all of someone's posts | has | 0.22.0 | `people.watch_replies` | own (their posts and their threads' `/context`) | only in fedtail |
 | A thread's new comments stay lit while it is open | has | 0.24.0 | `threads.highlight_new` | own | Point, Juick (not fediverse clients) |
-| A thread opened again is opened anew | has | next | `threads.reopen_anew` | own | — |
+| A thread opened again is opened anew | has | 0.25.3 | `threads.reopen_anew` | own | — |
 
 <details><summary>In detail</summary>
 
@@ -391,10 +391,10 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 | Honest counters | has | 0.2.0 | `card.honest_counters` (off), `card.counters_via_accounts` | the author's server's API without a token | only in fedtail |
 | The post under the mouse lit | has | 0.22.0 | `card.additional_highlight` (true) | own | point.im |
 | Private messages stand out in a lane | has | 0.22.8 | `card.direct_highlight` ("theme"), `[shape] direct`, `[colors] direct` | own | Fedilab |
-| Which buttons stand under a post, the ⋯ among them | has | next | `card.post_buttons` | own | none |
-| The numbers by the buttons can go | has | next | `card.post_counts` | own | Tusky, Ivory, Phanpy: counters can be turned off |
-| What a post's card is made of, each part apart | has | next | `card.post_parts` | own | none |
-| The mark of who sees a post: always, only on non-public ones, or never | has | next | `card.visibility_mark` | own | Ivory, Phanpy: the visibility icon is not on every post |
+| Which buttons stand under a post, the ⋯ among them | has | 0.25.3 | `card.post_buttons` | own | none |
+| The numbers by the buttons can go | has | 0.25.3 | `card.post_counts` | own | Tusky, Ivory, Phanpy: counters can be turned off |
+| What a post's card is made of, each part apart | has | 0.25.3 | `card.post_parts` | own | none |
+| The mark of who sees a post: always, only on non-public ones, or never | has | 0.25.3 | `card.visibility_mark` | own | Ivory, Phanpy: the visibility icon is not on every post |
 | Tools over the post instead of a long menu | has | 0.22.4 | `card.hover_tools` | own | Mastodon web |
 | A post's menu in submenus | has | 0.22.4 | `card.menu_groups` | own | — |
 | The numbers under the posts on screen kept fresh | has | 0.22.0 | `card.counts_minutes` (5) | `GET /api/v1/statuses?id[]=` (Mastodon 4.3+), else one by one | only in fedtail |
@@ -494,12 +494,12 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Picture descriptions (alt) | has | 0.9.0 | `media.alt_text` | `description` | everyone |
 | Video, audio, gifs inside the window | has | 0.11.0 | `media.video_player`, `media.links_in_player`, `media.gifv`, `media.gifv_max`, `media.gifv_fps` | `media_attachments` | everyone |
 | Video without a hardware decoder (the default) | has | 0.16.0 | `media.video_decode` | — | only in fedtail |
-| A video your server wouldn't take: its picture from the author's server | has | next | `appearance.media_from_origin` | the post's ActivityPub object (`icon`, `duration`); the author's server's public `/api/v1/statuses/<id>` | — |
+| A video your server wouldn't take: its picture from the author's server | has | 0.25.3 | `appearance.media_from_origin` | the post's ActivityPub object (`icon`, `duration`); the author's server's public `/api/v1/statuses/<id>` | — |
 | Save a picture, video, gif | has | 0.2.0 | `media.save_dir` | — | Tusky, Ivory |
 | Search the web for a picture | has | 0.22.4 | `media.image_search` | none: a link opened in the browser | — |
 | Pictures and video ahead of time, a disk cache | has | 0.13.0 | `media.prefetch`, `media.image_disk_mb`, `media.video_disk_mb`, `media.video_via`, `media.video_max_mb` | own | only in fedtail |
 | Memory for pictures | has | 0.2.0 | `media.image_cache_mb`, `media.image_decode` | own | — |
-| A mark on an attachment the server didn't fetch | has | next | `media.far_mark` | GoToSocial's "not downloaded" note in the post's text | none |
+| A mark on an attachment the server didn't fetch | has | 0.25.3 | `media.far_mark` | GoToSocial's "not downloaded" note in the post's text | none |
 | Files attached, text ones read inside | has | 0.23.1 | — | `media_attachments` of type `unknown` (Akkoma, Misskey, GoToSocial and others take any file) | Mastodon's web shows a link to the file; none reads it inside |
 
 <details><summary>In detail</summary>
@@ -586,16 +586,16 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Visibility: private by default, a reply never wider than the post | has | 0.1.0 | `post.default_visibility`, `post.reply_never_wider` | `visibility`, `/api/v1/preferences` | only in fedtail (never wider) |
 | Markdown | has | 0.1.0 | `post.markdown`, `post.plain_posts` | `content_type` | GoToSocial and Akkoma clients |
 | Preview before sending | has | 0.14.0 | `post.preview` | own | Fedilab |
-| The editor by one idea: what is in the post by the text, how it goes at the bottom | has | next | `post.format_bar` | own | — |
+| The editor by one idea: what is in the post by the text, how it goes at the bottom | has | 0.25.3 | `post.format_bar` | own | — |
 | Formatting buttons | has | 0.22.0 | `post.format_bar` | own (Markdown) | Fedilab, Phanpy |
-| Which buttons and strips stand in the post editor | has | next | `post.editor_parts` | own | none |
-| The character counter: always, near the limit or never | has | next | `post.char_counter` | the server's limit (`max_characters`) | Tusky, Ivory: always shown |
+| Which buttons and strips stand in the post editor | has | 0.25.3 | `post.editor_parts` | own | none |
+| The character counter: always, near the limit or never | has | 0.25.3 | `post.char_counter` | the server's limit (`max_characters`) | Tusky, Ivory: always shown |
 | Content warning (CW) | has | 0.2.0 | `post.cw_field`, `post.reply_warning` | `spoiler_text` | everyone |
 | Pictures: drag, paste, description, focus | has | 0.2.0 | `post.alt_reminder`, `post.focus_point` | `/api/v2/media`, `focus` | everyone (focus — Mastodon web, Ivory) |
 | Shrinking pictures to the server's limit | has | 0.14.0 | `post.resize_images` | `instance.configuration.media_attachments` | Fedilab |
 | Lighter pictures before the upload: WebP, size, no EXIF | has | 0.24.1 | `post.photo_format`, `post.photo_quality`, `post.photo_max_side`, `post.png_format`, `post.png_quality`, `post.png_max_side` | `instance.configuration.media_attachments.supported_mime_types` | Fedilab (compression, on or off), Tusky (to the server's limit) |
-| One post's pictures otherwise: presets and one's own | has | next | `post.picture_choice`, `post.picture_presets` | own | — |
-| A simple picture editor before sending | has | next | `post.picture_editor`, `post.picture_edit_button` | own | Fedilab (crop), Moshidon |
+| One post's pictures otherwise: presets and one's own | has | 0.25.3 | `post.picture_choice`, `post.picture_presets` | own | — |
+| A simple picture editor before sending | has | 0.25.3 | `post.picture_editor`, `post.picture_edit_button` | own | Fedilab (crop), Moshidon |
 | A file the server won't take — said at once | has | 0.22.6 | `post.check_media_types` | `instance.configuration.media_attachments.supported_mime_types` | none |
 | Completing #tags, @nicks, :emoji: | has | 0.7.0 | `post.complete_tags`, `post.complete_mentions`, `post.complete_emoji`, `post.emoji_standard` | `accounts/search`, `custom_emojis` | everyone |
 | An emoji picker in the editor: the standard ones and the server's | has | 0.23.3 | `post.emoji_standard`, `post.complete_emoji` | `custom_emojis` | many have it |
@@ -866,8 +866,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | The config as a file in chapters | has | 0.6.1 | ≡ → Settings → “Add the new options”; the launch keys `--update-config`, `--rebuild-config` | — | tut — TOML too, but not built by chapters |
 | The settings reference | has | 0.13.0 | — | `tools/docs_build.py` | tut (a man page and a site), MediaWiki (an article per setting) |
 | Window, tray, keys | has | 0.8.0 | `window.tray`, `window.close_to_tray`, `window.post_keys` | — | keys — Mastodon web, Phanpy, Elk, Ivory, tut |
-| The windows' status bar and tabs can go | has | next | `window.status_bar`, `window.tab_bar`, `window.tab_close` | — | none |
-| Looks: “full” and “minimal” in one press | has | next | ≡ → Settings → “Look: Full · Minimal”; `fedtail --look full\|minimal`; a look has no key of its own — it writes the ordinary ones | — | none |
+| The windows' status bar and tabs can go | has | 0.25.3 | `window.status_bar`, `window.tab_bar`, `window.tab_close` | — | none |
+| Looks: “full” and “minimal” in one press | has | 0.25.3 | ≡ → Settings → “Look: Full · Minimal”; `fedtail --look full\|minimal`; a look has no key of its own — it writes the ordinary ones | — | none |
 | Keys of your own | has | 0.24.0 | `[keys]`, `tui.keys`, `web.keys` | own | tut |
 | Links to posts and profiles — inside | has | 0.2.0 | `card.links_in_app`, `card.link_chars` | `search?resolve=true` | Ivory, Phanpy, Elk, Megalodon, Fedilab |
 | Open a link in the running fedtail | has | 0.14.0 | `fedtail open URL`; `--install-desktop` installs a `web+ap://` handler | own | Megalodon (share a link into the app) |
@@ -970,11 +970,11 @@ The core knows nothing about a GUI; interfaces are plugins. Which one to start �
 | Commands in a terminal | has | 0.9.0 | `[cli]`: `enabled`, `color`, `max_lines`, `tail_lanes` | — | tut (TUI), toot (CLI) |
 | Android: a phone and a tablet | partly | 0.19.0 | `[phone]`: `overview`, `layout`, `to_new`, `lane_strip` | — | Tusky, Fedilab, Moshidon |
 | A terminal interface (Textual) | has | 0.10.0 | `window.frontend = "tui"`, `[tui]`: `theme`, `lanes_width`, `cursor`, `mouse`, `show_context`, `pictures`, `picture_rows`, `viewer`, `video` | — | tut |
-| The mouse in the terminal: all of it, clicks only, or none | has | next | `tui.mouse` | own | — |
+| The mouse in the terminal: all of it, clicks only, or none | has | 0.25.3 | `tui.mouse` | own | — |
 | The terminal in Turbo Vision's clothes | has | 0.25.0 | `window.frontend = "tv"` (`--ui tv`), `[tv]`: `theme`, `beside`; `tui.theme`: `turbo`, `amiga` | — | — |
-| The terminal's line of key hints can be hidden | has | next | `tui.key_hints` | own | — |
-| tv's shadows, desk pattern and window frames, each apart | has | next | `tv.shadows`, `tv.desk`, `tv.frames` | own | — |
-| The phone's strip of lanes and the thread's reply bar can be hidden | has | next | `phone.lane_strip = "off"`, `phone.thread_reply_bar` | own | — |
+| The terminal's line of key hints can be hidden | has | 0.25.3 | `tui.key_hints` | own | — |
+| tv's shadows, desk pattern and window frames, each apart | has | 0.25.3 | `tv.shadows`, `tv.desk`, `tv.frames` | own | — |
+| The phone's strip of lanes and the thread's reply bar can be hidden | has | 0.25.3 | `phone.lane_strip = "off"`, `phone.thread_reply_bar` | own | — |
 | Web on localhost | has | 0.10.0 | `window.frontend = "web"`, `[web]`: `host`, `port`, `open_browser` | — | Phanpy, Elk — web clients |
 | The terminal — everything the windows have | partly | 0.19.0 | `window.frontend = "tui"`, `tui.sound` | — | — |
 | The web — everything the windows have | partly | 0.19.0 | `window.frontend = "web"` | — | — |

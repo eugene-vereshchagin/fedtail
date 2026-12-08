@@ -5,7 +5,7 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
-## What's next
+## 0.25.3 — 2026-12-08
 
 - **A look — "Full" or "Minimal" — in one press, in every interface.** The settings
   (the Qt and GTK windows, the terminal, tv, the page and the phone) start with "Look:
