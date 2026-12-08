@@ -684,7 +684,16 @@ class ActivityRequestsTest(Base):
             self.assertEqual(opened, [req.parts.people[0][1]] * 3)  # no post: the person
             # the real click on its "no" button
             no = req.parts.answers[0][1]
-            await pilot.pause(0.3)  # laid out (no command line under it now)
+            # laid out and still: a fixed 0.3 s was short on Windows' runner (08.12), and
+            # the click fell beside the button
+            seen = []
+
+            def still():
+                seen.append(tuple(req.body.region))
+                return req.body.region.width > 0 and seen[-2:] == [seen[-1]] * 2
+
+            await self.wait(pilot, still, what="the request's row laid out")
+            await pilot.pause(0.2)
             await pilot.click(req.body, offset=(len(i18n._("ok_interaction")) + 4, 1))
             await self.wait(pilot, lambda: not w.requests, what="rejected by a click")
             self.assertTrue(no.startswith("fedtail:eventno/"))

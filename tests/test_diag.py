@@ -517,14 +517,15 @@ class CtrlCWatchTest(unittest.TestCase):
         self.assertIsNone(hung.poll())
         # pressed again till it goes, as a person would: under load (CI) the first
         # press reached its handler late, and one more at a fixed time was "too soon"
-        end = time.monotonic() + 10
+        # (08.12: 10 s of presses weren't enough on a loaded runner — 30 now)
+        end = time.monotonic() + 30
         while hung.poll() is None and time.monotonic() < end:
             watch.send_signal(signal.SIGINT)
             try:
                 hung.wait(0.5)
             except subprocess.TimeoutExpired:
                 pass
-        self.assertEqual(hung.wait(1), -signal.SIGKILL)
+        self.assertEqual(hung.wait(10), -signal.SIGKILL)
         watch.wait(5)
         err = watch.stderr.read().decode()
         self.assertIn("HUNG", err)
