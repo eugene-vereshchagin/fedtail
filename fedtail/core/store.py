@@ -783,7 +783,10 @@ class Store:
         hit = self._parsed.get(sid)
         if hit is not None and hit._text_hash == h:
             return hit
-        st = Stored(json.loads(text, object_hook=Frozen))
+        body = text
+        if "not downloaded" in text:  # kept before the server's note was taken out
+            body = json.dumps(raw.cleaned(json.loads(text)))
+        st = Stored(json.loads(body, object_hook=Frozen))
         object.__setattr__(st, "_text_hash", h)
         self._parsed[sid] = st
         return st

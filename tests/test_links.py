@@ -99,3 +99,55 @@ class MediaLinkTest(unittest.TestCase):
                        types.SimpleNamespace(open_url=opened.append))  # no player there
         bare.open("https://f.example/b.mp3")
         self.assertEqual(opened[-1], "https://f.example/b.mp3")
+
+
+class NotDownloadedNoteTest(unittest.TestCase):
+    """08.12: GoToSocial's "ℹ️ Note from …: 1 attachment in this status was not downloaded.
+    Treat the following external link with care: ….mp4 (error: file size limit reached)"
+    stood at the end of the post's text in the lane. The note goes; its link comes back as
+    the post's attachment (a clip, played like any other)."""
+
+    NOTE = ('<p>A song</p><hr><p><i lang="en">ℹ️ Note from g.example: 1 attachment in this '
+            'status was not downloaded. Treat the following external link with care:</i>'
+            '</p><ul><li><a href="https://f.example/a/ce22.mp4" rel="nofollow noreferrer '
+            'noopener" target="_blank">ce22.mp4</a> (error: file size limit reached)</li>'
+            '</ul>')
+
+    def test_the_note_becomes_an_attachment(self):
+        import json
+
+        from fedtail.protocols.mastodon import adapter
+        from fedtail.protocols.mastodon.raw import cleaned
+        st = dict(status("7", BOB), content=self.NOTE,
+                  media_attachments=[{"id": "m1", "type": "image", "url": "https://g/p.png"}])
+        answer = cleaned(json.loads(json.dumps([{"id": "n", "account": BOB, "status": st}])))
+        got = answer[0]["status"]
+        self.assertEqual(got["content"], "<p>A song</p>")
+        self.assertEqual([(m["type"], m.get("remote_url")) for m in got["media_attachments"]],
+                         [("image", None), ("video", "https://f.example/a/ce22.mp4")])
+        post = adapter.post(got)
+        self.assertEqual(post.media[1].kind, "video")
+        self.assertEqual(post.media[1].url, "https://f.example/a/ce22.mp4")
+        # already among the attachments: not twice; a text without the note: untouched
+        again = cleaned({"id": "8", "account": BOB, "content": self.NOTE,
+                         "media_attachments": [{"id": "v", "type": "unknown",
+                                                "remote_url": "https://f.example/a/ce22.mp4"}]})
+        self.assertEqual(len(again["media_attachments"]), 1)
+        self.assertEqual(again["content"], "<p>A song</p>")
+        plain = {"id": "9", "account": BOB, "content": "<p>Note from a friend</p>"}
+        self.assertEqual(cleaned(dict(plain)), plain)
+
+    def test_a_post_kept_before(self):
+        import tempfile
+        from pathlib import Path
+
+        from fedtail.core.store import Store
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        store = Store(Path(tmp.name) / "s.db")
+        self.addCleanup(store.close)
+        store.put_statuses([dict(status("7", BOB), content=self.NOTE)])
+        got = store.get_status("7")
+        self.assertEqual(got["content"], "<p>A song</p>")
+        self.assertEqual(got["media_attachments"][0]["remote_url"],
+                         "https://f.example/a/ce22.mp4")

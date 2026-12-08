@@ -19,6 +19,7 @@ from ... import version
 from ...core import conns, health
 from ...core.remote import cleartext_ok  # noqa: F401 — the address rule, the core's
 from ..base import Budget, Capabilities, RateLimited, ServerError, media_type  # noqa: F401
+from .raw import cleaned as _cleaned
 
 OOB = "urn:ietf:wg:oauth:2.0:oob"
 SCOPES = "read write"
@@ -396,13 +397,14 @@ class Api:
         if not r.content:
             return None
         try:
-            return r.json()
+            got = r.json()
         except ValueError:  # not JSON: a captive portal's page, a provider's stub, a proxy
             kind = (r.headers.get("Content-Type") or "?").split(";")[0]
             log.warning("%s %s: the answer is not JSON (%s, %d B)", method, path, kind,
                         len(r.content))
             raise ApiError(r.status_code, f"not an API answer ({kind}): a login page of "
                                           "the network or a proxy in the way?") from None
+        return _cleaned(got)
 
     def _note_budget(self, headers):
         """X-RateLimit-Limit / -Remaining / -Reset (Mastodon, GoToSocial, Akkoma)."""

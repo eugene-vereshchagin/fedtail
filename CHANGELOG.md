@@ -153,6 +153,11 @@
   "shown: 6" over an empty page: the rows went into a part of the page that was empty
   when first laid out and was never laid out again. The same for suggestions and the
   directory.
+- **No more "ℹ️ Note from …: 1 attachment in this status was not downloaded" in the
+  text.** A GoToSocial server that won't fetch a big attachment drops it from the post
+  and writes a note with its link at the end of the text. The note is taken out and the
+  link becomes the post's attachment again: a clip plays in the player like any other.
+  Posts kept from before are read the same way, in every interface.
 
 ## 0.25.2 — 2026-12-03
 

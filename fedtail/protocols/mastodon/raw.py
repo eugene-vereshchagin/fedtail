@@ -8,6 +8,9 @@ Only what Mastodon calls differently from everyone is here; what every protocol 
 one name — an id, the account, the text, who sees it, when — the core reads as it is.
 No I/O, no state."""
 
+import html as _html
+import re
+
 # ---- a status ------------------------------------------------------------------------
 
 def boosted(st):
@@ -317,3 +320,59 @@ EVENT_OF = {"favourite": "favourite", "reblog": "reblog", "follow": "follow",
 # my marks on a post, the rules' word → the server's field: set — the mark is there; said
 # and false — it was taken back
 MY_MARKS = {"bookmarked": "bookmarked", "liked": "favourited", "boosted": "reblogged"}
+
+
+# ---- what a server wrote into the text --------------------------------------------------
+
+# GoToSocial: an attachment it would not fetch (too big, say) leaves the status's list and
+# comes back as a note at the end of the text — "<hr><p><i>ℹ️ Note from host: 1 attachment
+# in this status was not downloaded. Treat the following external link with care:</i></p>
+# <ul><li><a href="…/x.mp4">x.mp4</a> (error: file size limit reached)</li></ul>"
+_NOTE = re.compile(r"(?:<hr\s*/?>\s*)*<p>\s*(?:<i[^>]*>)?\s*\u2139\ufe0f?\s*Note from "
+                   r"[^<]*not downloaded[^<]*(?:</i>)?\s*</p>\s*(<ul>.*?</ul>)?\s*$",
+                   re.S | re.I)
+_HREF = re.compile(r"""<a\s[^>]*href=["']([^"']+)["']""", re.I)
+_AUDIO = (".ogg", ".oga", ".opus", ".mp3", ".m4a", ".flac", ".wav", ".aac")
+_VIDEO = (".webm", ".mp4", ".m4v", ".mov", ".mkv", ".ogv")
+
+
+def _not_downloaded(st):
+    """GoToSocial's note taken out of the text, its links put back among the attachments
+    (a clip plays in the player, like any other); the status changed in place."""
+    text = st.get("content")
+    found = _NOTE.search(text) if isinstance(text, str) and "Note from" in text else None
+    if not found:
+        return
+    media = st.get("media_attachments")
+    media = list(media) if isinstance(media, list) else []
+    have = {u for m in media if isinstance(m, dict)
+            for u in (m.get("url"), m.get("remote_url")) if u}
+    for i, link in enumerate(_HREF.findall(found.group(1) or "")):
+        link = _html.unescape(link)
+        if not link.startswith(("https://", "http://")) or link in have:
+            continue
+        have.add(link)
+        path = link.split("?", 1)[0].split("#", 1)[0].lower()
+        kind = "audio" if path.endswith(_AUDIO) else "video" if path.endswith(_VIDEO) \
+            else "unknown"
+        media.append({"id": f"{st.get('id')}~note{i}", "type": kind, "url": link,
+                      "remote_url": link, "preview_url": None, "description": None,
+                      "meta": {}})
+    st["content"] = text[:found.start()].rstrip()
+    st["media_attachments"] = media
+
+
+def cleaned(obj):
+    """A server's answer with what it wrote into posts' text for people (GoToSocial's note
+    on attachments it didn't fetch) put where it belongs; every status inside, in place."""
+    if isinstance(obj, dict):
+        if "content" in obj and "account" in obj:
+            _not_downloaded(obj)
+        for v in obj.values():
+            if isinstance(v, (dict, list)):
+                cleaned(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            if isinstance(v, (dict, list)):
+                cleaned(v)
+    return obj
