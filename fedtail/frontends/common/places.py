@@ -972,7 +972,8 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
 
     @staticmethod
     def _setting_field(o):
-        tip = (o.about + "\n" if o.about else "") + o.name
+        # a form has no headings: the group the windows draw it under goes in its tip
+        tip = (o.group + "\n" if o.group else "") + (o.about + "\n" if o.about else "") + o.name
         if not o.changed:  # as the windows say it under the name
             tip += "  ·  " + _("settings_default", value=o.default_shown())
         if o.kind == "bool":

@@ -267,10 +267,11 @@ class PlaceTest(unittest.TestCase):
         another window. Only what is changed in the form is written; changed here and
         there — this one, and said so."""
         import tomllib
-        page = self.pl.page("settings", "", "shown")
-        self.assertEqual(page.tab, "shown")
+        page = self.pl.page("settings", "", "appearance")
+        self.assertEqual(page.tab, "appearance")
         tabs = dict(page.tabs)
-        self.assertTrue(tabs["shown"].startswith("2.1. "), tabs["shown"])
+        self.assertTrue(tabs["appearance"].startswith("2. "), tabs["appearance"])
+        self.assertNotIn("shown", tabs)  # no chapter of its own: the end of Appearance
         stale = {f.name: f.value for f in page.form}
         self.assertIn("card.post_buttons", stale)
         out = self.pl.act("settings", "look", "minimal")  # meanwhile: elsewhere

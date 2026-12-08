@@ -79,23 +79,23 @@ class LayoutTest(unittest.TestCase):
             with self.subTest(lang=lang):
                 book = chapters_of(config.example_text(lang))
                 every = settings.model(view, lang=lang, text="")
-                # "What is on the screen" gathers keys of several chapters: not the file's
-                [shown] = [c for c in every if c.key == "shown"]
-                self.assertEqual(len(shown.options), len(settings.SHOWN))
-                at = every.index(shown)  # after "Appearance", each under where it came from
-                self.assertIn("appearance", every[at - 1].sections)
-                self.assertTrue(all(o.group for o in shown.options))
-                self.assertEqual(shown.label, "2.1. " + shown.title)  # by "2. Appearance"
-                for o in shown.options:
-                    self.assertIn((o.section, o.key), config.INTERNAL, o.name)
-                window = [c for c in every if c.key != "shown"]
-                self.assertEqual([(c.number, c.title) for c in window],
+                # "What is on the screen": keys of several chapters at the end of
+                # "Appearance", each under where it came from; the chapters stay the file's
+                [home] = [c for c in every if "appearance" in c.sections]
+                gathered = [o for o in home.options if (config.internal_place(
+                    o.section, o.key)[0], o.key) in settings.SHOWN]
+                self.assertTrue(all(" · " in o.group for o in gathered))
+                self.assertEqual(len(gathered), len(settings.SHOWN))
+                self.assertEqual(home.options[-len(gathered):], gathered)
+                self.assertEqual([(c.number, c.title) for c in every],
                                  [(n, t) for n, t, _x in book])
-                for ch, (_n, _t, tables) in zip(window, book, strict=True):
+                self.assertEqual(home.label, f"{home.number}. {home.title}")
+                for ch, (_n, _t, tables) in zip(every, book, strict=True):
                     self.assertEqual(ch.sections, tables)
                     for o in ch.options:
                         self.assertIn((o.section, o.key), config.INTERNAL, o.name)
-                        self.assertIn(o.section, tables, o.name)
+                        if o not in gathered:
+                            self.assertIn(o.section, tables, o.name)
                 shown = {(o.section, o.key) for c in every for o in c.options}
                 left = {(config.FILE_TABLE[st], k) for st in settings.TABLES for k in [st[1]]}
                 self.assertEqual(shown | left, set(config.INTERNAL))

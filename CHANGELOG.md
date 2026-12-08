@@ -31,11 +31,11 @@
   settings are read at the start, so the words after a press say "takes effect after a
   restart".
 - **"What is on the screen": every switch of what is drawn on one page of the settings**
-  (every interface), right after "Appearance": the buttons and parts of a post, the
+  (every interface), at the end of "Appearance": the buttons and parts of a post, the
   lane's and the window's tools, the status bar and tabs, the editor's buttons and
-  counter, the terminal's hints, tv's shadows and desk, the phone's strip — each under
-  the title of the chapter it comes from (the windows); numbered "2.1", by the chapter it
-  follows, so the others keep the file's numbers. The file keeps them where they were.
+  counter, the terminal's hints, tv's shadows and desk, the phone's strip — in groups
+  "What is on the screen · <the chapter it comes from>". The chapters keep the file's
+  numbers; the file keeps the keys where they were.
 - **A settings form no longer undoes what was changed elsewhere meanwhile** (the web
   page, the terminal, tv: their forms send a whole chapter). A field left alone put back
   the value it was drawn with — over a look pressed since, another chapter or another

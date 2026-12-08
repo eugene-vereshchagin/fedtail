@@ -131,7 +131,6 @@ class Chapter:
     title: str
     sections: list = field(default_factory=list)
     options: list = field(default_factory=list)
-    numbered: str = ""  # a chapter not in the file: its number by the one it follows ("2.1")
 
     @property
     def key(self):
@@ -139,10 +138,8 @@ class Chapter:
 
     @property
     def label(self):
-        """"5. Card" as the file's banner numbers it; a chapter not in the file: "2.1. …",
-        by the one it follows (the file's numbers stay the file's)."""
-        number = self.numbered or (str(self.number) if self.number else "")
-        return f"{number}. {self.title}" if number else self.title
+        """"5. Card" as the file's banner numbers it."""
+        return f"{self.number}. {self.title}" if self.number else self.title
 
 
 _BANNER = re.compile(r"^#\s+(\d+)\.\s+(.+?)\s*$")
@@ -365,28 +362,27 @@ def model(view, lang=None, text=None):
 
 
 def _gather_shown(chapters):
-    """SHOWN's options taken out of their chapters into one of their own, after
-    "Appearance": "What is on the screen", numbered by it ("2.1"), each under the title
-    of the chapter it came from."""
+    """SHOWN's options taken out of their chapters to the end of "Appearance", each under
+    "What is on the screen · <the chapter it came from>": every switch of what is drawn on
+    one page, and the window's chapters stay the file's, numbered as its banners."""
+    home = next((c for c in chapters if "appearance" in c.sections), None)
+    if home is None:
+        return chapters
     found = {}
     for ch in chapters:
+        if ch is home:
+            continue
         keep = []
         for o in ch.options:
             pair = (config.internal_place(o.section, o.key)[0], o.key)
             if pair in SHOWN and pair not in found:
-                o.group = ch.title
+                o.group = f"{_('settings_shown')} · {ch.title}"
                 found[pair] = o
             else:
                 keep.append(o)
         ch.options = keep
-    if not found:
-        return chapters
-    shown = Chapter(0, _("settings_shown"), sections=["shown"],
-                    options=[found[p] for p in SHOWN if p in found])
-    out = [c for c in chapters if c.options]
-    at = next((i + 1 for i, c in enumerate(out) if "appearance" in c.sections), 0)
-    shown.numbered = f"{out[at - 1].number}.1" if at else ""
-    return out[:at] + [shown] + out[at:]
+    home.options += [found[p] for p in SHOWN if p in found]
+    return [c for c in chapters if c.options]
 
 
 def find(chapters, query):
