@@ -263,9 +263,11 @@ jobs:
             /tmp/venv/bin/python packaging/build.py &&
             ./dist/fedtail --version
           } 2>&1 | tee build.log
-          # fonts and keyboard come from the system it runs on, never from this one
+          # fonts and keyboard come from the system it runs on, never from this one; a
+          # wheel's own copy under a hashed name (Pillow's libfreetype-1a2b3c4d.so.6) is
+          # loaded by that wheel alone, Qt never sees it (08.12: Pillow a must-have)
           /tmp/venv/bin/pyi-archive_viewer -l dist/fedtail > contents.txt || true
-          if grep -iE 'libfontconfig|libfreetype' contents.txt; then
+          if grep -iE '(libfontconfig|libfreetype)[.]so' contents.txt; then
             echo "::error::fontconfig/freetype got into the one-file build"; exit 1
           fi
           if ! grep -q 'QtMultimedia' contents.txt; then

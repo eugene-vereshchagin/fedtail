@@ -684,15 +684,10 @@ class ActivityRequestsTest(Base):
             self.assertEqual(opened, [req.parts.people[0][1]] * 3)  # no post: the person
             # the real click on its "no" button
             no = req.parts.answers[0][1]
-            # laid out and still: a fixed 0.3 s was short on Windows' runner (08.12), and
-            # the click fell beside the button
-            seen = []
-
-            def still():
-                seen.append(tuple(req.body.region))
-                return req.body.region.width > 0 and seen[-2:] == [seen[-1]] * 2
-
-            await self.wait(pilot, still, what="the request's row laid out")
+            # laid out: a fixed 0.3 s was short on Windows' runner (08.12), and the click
+            # fell beside the button (waiting for it to stand still never ended under tv)
+            await self.wait(pilot, lambda: req.body.region.width > 0, timeout=30,
+                            what="the request's row laid out")
             await pilot.pause(0.2)
             # a loaded runner may still move the row under the first click (08.12, twice):
             # clicked again where it stands now, three times at most
