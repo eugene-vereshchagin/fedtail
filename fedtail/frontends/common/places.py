@@ -964,6 +964,9 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
                                          tip=_("settings_reset_tip",
                                                value=o.default_shown())),)))
         page.form = tuple(self._setting_field(o) for o in options)
+        # what the form shows: a save writes only what is changed from it (changes_of)
+        self._settings_shown = {**getattr(self, "_settings_shown", {}),
+                                **{o.name: o.value for o in options}}
         page.submit = self._btn(_("settings_save"), "settings", "save", query, primary=True)
         return page
 
@@ -985,10 +988,15 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
     def _a_settings_save(self, _query, values, _c, _ans):
         from . import settings
         try:
-            changes = settings.changes_of(settings.model(self.view), values)
+            elsewhere = []
+            changes = settings.changes_of(settings.model(self.view), values,
+                                          getattr(self, "_settings_shown", None), elsewhere)
             if not changes:
                 return Out(refresh=True)
-            return Out(message=settings.save(self.view, changes), refresh=True)
+            words = settings.save(self.view, changes)
+            if elsewhere:  # changed here and, meanwhile, elsewhere: this one written
+                words += " · " + _("settings_also_elsewhere", names=", ".join(elsewhere))
+            return Out(message=words, refresh=True)
         except (ValueError, settings.SaveError) as e:
             return Out(error=str(e))
 

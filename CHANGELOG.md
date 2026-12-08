@@ -26,8 +26,13 @@
   (every interface), right after "Appearance": the buttons and parts of a post, the
   lane's and the window's tools, the status bar and tabs, the editor's buttons and
   counter, the terminal's hints, tv's shadows and desk, the phone's strip — each under
-  the title of the chapter it comes from (the windows). The file keeps them where they
-  were.
+  the title of the chapter it comes from (the windows); numbered "2.1", by the chapter it
+  follows, so the others keep the file's numbers. The file keeps them where they were.
+- **A settings form no longer undoes what was changed elsewhere meanwhile** (the web
+  page, the terminal, tv: their forms send a whole chapter). A field left alone put back
+  the value it was drawn with — over a look pressed since, another chapter or another
+  window. Now only what was changed in the form is written; a field changed both here
+  and elsewhere takes the value from here, and the message says so.
 - **A video with no still frame says where a click takes it** (the windows): "click to
   play" when it plays here (`media.video_player = "internal"`), not "click to open in the
   browser".

@@ -131,6 +131,7 @@ class Chapter:
     title: str
     sections: list = field(default_factory=list)
     options: list = field(default_factory=list)
+    numbered: str = ""  # a chapter not in the file: its number by the one it follows ("2.1")
 
     @property
     def key(self):
@@ -138,9 +139,10 @@ class Chapter:
 
     @property
     def label(self):
-        """"5. Card" as the file's banner numbers it; a chapter not in the file (0): its
-        title alone."""
-        return f"{self.number}. {self.title}" if self.number else self.title
+        """"5. Card" as the file's banner numbers it; a chapter not in the file: "2.1. …",
+        by the one it follows (the file's numbers stay the file's)."""
+        number = self.numbered or (str(self.number) if self.number else "")
+        return f"{number}. {self.title}" if number else self.title
 
 
 _BANNER = re.compile(r"^#\s+(\d+)\.\s+(.+?)\s*$")
@@ -364,8 +366,8 @@ def model(view, lang=None, text=None):
 
 def _gather_shown(chapters):
     """SHOWN's options taken out of their chapters into one of their own, after
-    "Appearance": "What is on the screen" (number 0: no number shown), each under the
-    title of the chapter it came from."""
+    "Appearance": "What is on the screen", numbered by it ("2.1"), each under the title
+    of the chapter it came from."""
     found = {}
     for ch in chapters:
         keep = []
@@ -383,6 +385,7 @@ def _gather_shown(chapters):
                     options=[found[p] for p in SHOWN if p in found])
     out = [c for c in chapters if c.options]
     at = next((i + 1 for i, c in enumerate(out) if "appearance" in c.sections), 0)
+    shown.numbered = f"{out[at - 1].number}.1" if at else ""
     return out[:at] + [shown] + out[at:]
 
 
@@ -480,10 +483,14 @@ def news_button(n):
     return _("settings_update", n=n)
 
 
-def changes_of(chapters, values):
-    """{(section, key): value} of the options whose typed/ticked value differs from
-    the file's: values is {"section.key": what the form holds}. ValueError (with the
-    option's name) for what doesn't read."""
+def changes_of(chapters, values, shown=None, elsewhere=None):
+    """{(section, key): value} of what the person changed in a form: values is
+    {"section.key": what the form holds}. shown: {"section.key": the value the form was
+    drawn with} — then only a field changed from that is written, so a field left alone
+    never puts back what was changed elsewhere since (another chapter, a look, another
+    window: 08.12); without it — each field against the file. elsewhere: a list given
+    gets the names changed by the person here that the file had changed meanwhile (the
+    person's value is written). ValueError (with the option's name) for what doesn't read."""
     out = {}
     for name, raw in values.items():
         o = option(chapters, name)
@@ -493,8 +500,12 @@ def changes_of(chapters, values):
             v = o.parse(raw)
         except ValueError as e:
             raise ValueError(f"{o.title} ({o.name}): {e}") from None
-        if v != o.value:
-            out[(o.section, o.key)] = v
+        base = shown[name] if shown is not None and name in shown else o.value
+        if v == base or v == o.value:
+            continue
+        if base != o.value and elsewhere is not None:
+            elsewhere.append(name)
+        out[(o.section, o.key)] = v
     return out
 
 

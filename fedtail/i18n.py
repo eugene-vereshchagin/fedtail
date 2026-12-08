@@ -1680,6 +1680,8 @@ _STRINGS = {
         "look_label": "Вид:", "look_full": "Полный", "look_minimal": "Минимальный",
         "look_custom": "свой",
         "settings_shown": "Что видно на экране",
+        "settings_also_elsewhere": "{names}: менялось и в другом месте, записано "
+                                   "твоё значение отсюда",
         "look_tip": "Вид — сразу набор настроек показа. Полный: всё на месте, как по умолчанию. "
             "Минимальный: у поста без кнопок и счётчиков, только время; у ленты — только "
             "фильтры (старые посты подгружаются сами); у колонки окна — только числа "
@@ -3688,6 +3690,8 @@ _STRINGS = {
         "look_label": "Look:", "look_full": "Full", "look_minimal": "Minimal",
         "look_custom": "custom",
         "settings_shown": "What is on the screen",
+        "settings_also_elsewhere": "{names}: changed elsewhere too — your value from "
+                                   "here is written",
         "look_tip": "A look sets a group of display settings at once. Full: everything in "
             "place, the defaults. Minimal: a post without buttons or counts, its time only; "
             "a lane with only its filters (older posts load by themselves); the window's "

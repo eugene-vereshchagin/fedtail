@@ -85,7 +85,7 @@ class LayoutTest(unittest.TestCase):
                 at = every.index(shown)  # after "Appearance", each under where it came from
                 self.assertIn("appearance", every[at - 1].sections)
                 self.assertTrue(all(o.group for o in shown.options))
-                self.assertEqual(shown.label, shown.title)  # no "0."
+                self.assertEqual(shown.label, "2.1. " + shown.title)  # by "2. Appearance"
                 for o in shown.options:
                     self.assertIn((o.section, o.key), config.INTERNAL, o.name)
                 window = [c for c in every if c.key != "shown"]

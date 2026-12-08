@@ -261,6 +261,30 @@ class PlaceTest(unittest.TestCase):
         text = self.file.read_text("utf-8")
         self.assertEqual(changed_lines(USER, text), ["-#font_size = 0", "+font_size = 13"])
 
+    def test_a_form_left_alone_doesnt_undo_a_change_made_elsewhere(self):
+        """08.12: a form sends its whole chapter; a field left alone held what it was
+        drawn with and put it back over a change made since — by a look, another chapter,
+        another window. Only what is changed in the form is written; changed here and
+        there — this one, and said so."""
+        import tomllib
+        page = self.pl.page("settings", "", "shown")
+        self.assertEqual(page.tab, "shown")
+        tabs = dict(page.tabs)
+        self.assertTrue(tabs["shown"].startswith("2.1. "), tabs["shown"])
+        stale = {f.name: f.value for f in page.form}
+        self.assertIn("card.post_buttons", stale)
+        out = self.pl.act("settings", "look", "minimal")  # meanwhile: elsewhere
+        self.assertEqual(out.error, "")
+        stale["window.status_bar"] = "off"  # the one thing changed in this form
+        out = self.pl.act("settings", "save", "", stale)
+        self.assertEqual(out.error, "")
+        cfg = tomllib.loads(self.file.read_text("utf-8"))
+        self.assertEqual(cfg["card"]["post_buttons"], [])  # the look's, not put back
+        self.assertEqual(cfg["window"]["status_bar"], "off")  # mine, over the look's
+        self.assertIn("window.status_bar", out.message)  # said: changed there too
+        self.assertIn(i18n._("settings_also_elsewhere", names="window.status_bar"),
+                      out.message)
+
     def test_reset_and_a_bad_number(self):
         page = self.pl.page("settings", "", "appearance")
         self.assertIn("appearance.theme", [r.key for r in page.rows])  # other than default

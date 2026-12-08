@@ -189,7 +189,7 @@ class PlacesUnitTest(unittest.TestCase):
                                                settings.save)
         try:
             settings.model = lambda view: []
-            settings.changes_of = lambda chapters, values: {}
+            settings.changes_of = lambda chapters, values, *_a: {}
             self.assertEqual(pl.act("settings", "save").refresh, True)
             settings.save = lambda view, ch: (_ for _ in ()).throw(settings.SaveError("bad"))
             self.assertEqual(pl.act("settings", "reset", "ui.theme").error, "bad")
