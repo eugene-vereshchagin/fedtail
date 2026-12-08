@@ -22,6 +22,15 @@
   back to the defaults. The label says "Look: custom" once the keys match neither. The
   settings are read at the start, so the words after a press say "takes effect after a
   restart".
+- **"What is on the screen": every switch of what is drawn on one page of the settings**
+  (every interface), right after "Appearance": the buttons and parts of a post, the
+  lane's and the window's tools, the status bar and tabs, the editor's buttons and
+  counter, the terminal's hints, tv's shadows and desk, the phone's strip — each under
+  the title of the chapter it comes from (the windows). The file keeps them where they
+  were.
+- **A video with no still frame says where a click takes it** (the windows): "click to
+  play" when it plays here (`media.video_player = "internal"`), not "click to open in the
+  browser".
 - **`tui.show_context` is gone: `card.show_reply_context` says it for the terminal too.**
   Two switches did the same in the terminal; a config that still has the old one gets a
   warning naming the new one.

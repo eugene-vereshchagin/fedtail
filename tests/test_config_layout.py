@@ -78,7 +78,17 @@ class LayoutTest(unittest.TestCase):
         for lang in config.EXAMPLE_LANGS:
             with self.subTest(lang=lang):
                 book = chapters_of(config.example_text(lang))
-                window = settings.model(view, lang=lang, text="")
+                every = settings.model(view, lang=lang, text="")
+                # "What is on the screen" gathers keys of several chapters: not the file's
+                [shown] = [c for c in every if c.key == "shown"]
+                self.assertEqual(len(shown.options), len(settings.SHOWN))
+                at = every.index(shown)  # after "Appearance", each under where it came from
+                self.assertIn("appearance", every[at - 1].sections)
+                self.assertTrue(all(o.group for o in shown.options))
+                self.assertEqual(shown.label, shown.title)  # no "0."
+                for o in shown.options:
+                    self.assertIn((o.section, o.key), config.INTERNAL, o.name)
+                window = [c for c in every if c.key != "shown"]
                 self.assertEqual([(c.number, c.title) for c in window],
                                  [(n, t) for n, t, _x in book])
                 for ch, (_n, _t, tables) in zip(window, book, strict=True):
@@ -86,7 +96,7 @@ class LayoutTest(unittest.TestCase):
                     for o in ch.options:
                         self.assertIn((o.section, o.key), config.INTERNAL, o.name)
                         self.assertIn(o.section, tables, o.name)
-                shown = {(o.section, o.key) for c in window for o in c.options}
+                shown = {(o.section, o.key) for c in every for o in c.options}
                 left = {(config.FILE_TABLE[st], k) for st in settings.TABLES for k in [st[1]]}
                 self.assertEqual(shown | left, set(config.INTERNAL))
 

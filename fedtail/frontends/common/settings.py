@@ -33,6 +33,22 @@ _ITEMS = {("activity", "types"): config.ACTIVITY_TYPES, ("subs", "auto"): config
           ("ui", "lane_tools"): config.LANE_TOOLS,
           ("post", "editor_parts"): config.EDITOR_PARTS}
 _LANE_CHOICE = {("ui", "start_lane")}
+# what is drawn on the screen, gathered in one place: a chapter of its own, after
+# "Appearance", whichever chapter of the file each key is in (the author, 08.12: "one page of
+# what can be hidden"); the file keeps them where they are. As the program names them,
+# in reading order: a post, a lane and the window, the editor, the terminal, the phone
+SHOWN = (
+    ("ui", "post_buttons"), ("ui", "bookmark_button"), ("ui", "post_counts"),
+    ("ui", "post_parts"), ("ui", "visibility_mark"), ("ui", "hover_tools"),
+    ("ui", "far_mark"),
+    ("ui", "lane_tools"), ("ui", "sidebar_parts"), ("ui", "sidebar_groups"),
+    ("ui", "sidebar_footer"), ("ui", "status_bar"), ("ui", "tab_bar"), ("ui", "tab_close"),
+    ("ui", "command_line"),
+    ("post", "editor_parts"), ("post", "char_counter"), ("post", "format_bar"),
+    ("post", "picture_edit_button"),
+    ("tui", "key_hints"), ("tv", "shadows"), ("tv", "desk"), ("tv", "frames"),
+    ("phone", "lane_strip"), ("phone", "thread_reply_bar"),
+)
 # arrays of tables ([[lanes.custom]], [[lanes.tag_groups]]): no line to type them in — a
 # list's field would show them as text and write them back broken; the file is their place
 TABLES = {("lanes", "custom"), ("lanes", "tag_groups")}
@@ -119,6 +135,12 @@ class Chapter:
     @property
     def key(self):
         return self.sections[0] if self.sections else str(self.number)
+
+    @property
+    def label(self):
+        """"5. Card" as the file's banner numbers it; a chapter not in the file (0): its
+        title alone."""
+        return f"{self.number}. {self.title}" if self.number else self.title
 
 
 _BANNER = re.compile(r"^#\s+(\d+)\.\s+(.+?)\s*$")
@@ -337,7 +359,31 @@ def model(view, lang=None, text=None):
             if len(ch.sections) > 1 and not group:
                 o.group = f"[{table}]"
         ch.options.append(o)
-    return [chapters[n] for n in sorted(chapters)]
+    return _gather_shown([chapters[n] for n in sorted(chapters)])
+
+
+def _gather_shown(chapters):
+    """SHOWN's options taken out of their chapters into one of their own, after
+    "Appearance": "What is on the screen" (number 0: no number shown), each under the
+    title of the chapter it came from."""
+    found = {}
+    for ch in chapters:
+        keep = []
+        for o in ch.options:
+            pair = (config.internal_place(o.section, o.key)[0], o.key)
+            if pair in SHOWN and pair not in found:
+                o.group = ch.title
+                found[pair] = o
+            else:
+                keep.append(o)
+        ch.options = keep
+    if not found:
+        return chapters
+    shown = Chapter(0, _("settings_shown"), sections=["shown"],
+                    options=[found[p] for p in SHOWN if p in found])
+    out = [c for c in chapters if c.options]
+    at = next((i + 1 for i, c in enumerate(out) if "appearance" in c.sections), 0)
+    return out[:at] + [shown] + out[at:]
 
 
 def find(chapters, query):

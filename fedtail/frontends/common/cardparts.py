@@ -47,3 +47,11 @@ def far_note(cfg, m):
     why = m.far.lower()
     big = any(w in why for w in ("size", "too large", "too big", "limit"))
     return _("media_far_big" if big else "media_far")
+
+
+def click_words(cfg):
+    """What a click on a video without a still frame does, under its "▶ video": plays it
+    here (ui.video_player = "internal") or opens it in the browser."""
+    from ...i18n import _
+    internal = (cfg.get("ui") or {}).get("video_player", "internal") == "internal"
+    return _("media_click_play" if internal else "media_click")

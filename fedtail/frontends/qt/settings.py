@@ -148,7 +148,7 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         self.list = QListWidget()
         self.list.setMinimumWidth(190)
         for ch in self.chapters:
-            item = QListWidgetItem(f"{ch.number}. {ch.title}")
+            item = QListWidgetItem(ch.label)
             item.setData(Qt.ItemDataRole.UserRole, ch.key)
             self.list.addItem(item)
         self.list.currentItemChanged.connect(lambda cur, _p: cur and self.show_chapter(
@@ -354,7 +354,7 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
                 none.setObjectName("setMuted")
                 v.addWidget(none)
             for ch, hits in found:
-                self._group(v, f"{ch.number}. {ch.title}")
+                self._group(v, ch.label)
                 for o in hits:
                     v.addWidget(self._card(o))
         else:

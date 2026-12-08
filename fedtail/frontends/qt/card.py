@@ -1472,7 +1472,8 @@ class PostRow(QWidget):
                                      side=_decode_side(lab, tw, th, w, h, self.ctx.cfg),
                                      elsewhere=m.remote_url)
                 elif m.kind != "image":  # a video without a still frame: say what it is
-                    lab.setText("▶ " + _("media_" + m.kind) + "\n" + _("media_click"))
+                    lab.setText("▶ " + _("media_" + m.kind) + "\n"
+                                + cardparts.click_words(self.ctx.cfg))
                 grid.addWidget(lab, *cell)
             elif m.kind == "audio" and self.ctx.audio_bar is not None and \
                     (bar := self.ctx.audio_bar(m)) is not None:
@@ -1658,7 +1659,7 @@ class PostRow(QWidget):
                                  big=True, side=side, elsewhere=elsewhere)
             else:
                 lab.setText(_("image_failed") if kind == "image" else
-                            "▶ " + _("media_" + kind) + "\n" + _("media_click"))
+                            "▶ " + _("media_" + kind) + "\n" + cardparts.click_words(self.ctx.cfg))
                 lab.setWordWrap(True)
         # the original named: once it comes (opened in the viewer), a preview that gave up
         # is asked again instead of staying broken

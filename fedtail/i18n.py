@@ -1679,6 +1679,7 @@ _STRINGS = {
             "двойной щелчок — снова в середину. Отдельным окном: post.compose = \"window\"",
         "look_label": "Вид:", "look_full": "Полный", "look_minimal": "Минимальный",
         "look_custom": "свой",
+        "settings_shown": "Что видно на экране",
         "look_tip": "Вид — сразу набор настроек показа. Полный: всё на месте, как по умолчанию. "
             "Минимальный: у поста без кнопок и счётчиков, только время; у ленты — только "
             "фильтры (старые посты подгружаются сами); у колонки окна — только числа "
@@ -2024,6 +2025,7 @@ _STRINGS = {
         "no_header": "шапки нет", "image_loading": "картинка грузится…",
         "image_failed": "картинка не загрузилась — клик откроет",
         "media_click": "клик — открыть в браузере",
+        "media_click_play": "клик — смотреть",
         "change_avatar": "Сменить аватар…", "change_header": "Сменить шапку…",
         "cancel": "Отмена", "save": "Сохранить", "saving": "сохраняю…",
         "profile_saved": "Профиль сохранён",
@@ -3685,6 +3687,7 @@ _STRINGS = {
             "post.compose = \"window\"",
         "look_label": "Look:", "look_full": "Full", "look_minimal": "Minimal",
         "look_custom": "custom",
+        "settings_shown": "What is on the screen",
         "look_tip": "A look sets a group of display settings at once. Full: everything in "
             "place, the defaults. Minimal: a post without buttons or counts, its time only; "
             "a lane with only its filters (older posts load by themselves); the window's "
@@ -4027,6 +4030,7 @@ _STRINGS = {
         "no_header": "no header", "image_loading": "loading picture…",
         "image_failed": "picture didn't load — click to open",
         "media_click": "click to open in the browser",
+        "media_click_play": "click to play",
         "change_avatar": "Change avatar…", "change_header": "Change header…",
         "cancel": "Cancel", "save": "Save", "saving": "saving…",
         "profile_saved": "Profile saved",

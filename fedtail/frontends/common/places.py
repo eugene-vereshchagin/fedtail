@@ -930,7 +930,7 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
         name = settings.config_file(self.view).name
         page = Page("settings", _("settings_title"), arg=query,
                     hint=_("settings_hint", file=name),
-                    tabs=tuple((c.key, f"{c.number}. {c.title}") for c in chapters))
+                    tabs=tuple((c.key, c.label) for c in chapters))
         # the windows' search box and "Open the file", as buttons
         # a new version's options the file doesn't have yet: "Add the new options (N)",
         # as the windows' button and --update-config (01.12)

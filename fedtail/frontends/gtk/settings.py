@@ -111,7 +111,7 @@ class SettingsWindow(Gtk.Window):
         self.list.add_css_class("navigation-sidebar")
         for ch in self.chapters:
             row = Gtk.ListBoxRow()
-            row.set_child(_label(f"{ch.number}. {ch.title}"))
+            row.set_child(_label(ch.label))
             row.key = ch.key
             self.list.append(row)
         self.list.connect("row-selected", self._chosen)
@@ -305,7 +305,7 @@ class SettingsWindow(Gtk.Window):
             if not found:
                 page.append(_label(_("settings_none"), "ft-muted"))
             for ch, hits in found:
-                page.append(_label(f"{ch.number}. {ch.title}", "ft-set-group", "ft-active"))
+                page.append(_label(ch.label, "ft-set-group", "ft-active"))
                 for o in hits:
                     page.append(self._card(o))
         else:

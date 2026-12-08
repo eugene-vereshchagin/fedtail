@@ -197,3 +197,12 @@ class NotDownloadedNoteTest(unittest.TestCase):
         self.assertEqual(far_note(cfg, m), "")
         self.assertNotIn("far", web.media_json(m, cfg))
         self.assertEqual(far_note(cfg, adapter.media({"id": "1", "type": "video"})), "")
+
+    def test_a_video_without_a_frame_says_where_a_click_goes(self):
+        """08.12: "click to open in the browser" stood under a video that plays here."""
+        from fedtail import i18n
+        from fedtail.frontends.common.cardparts import click_words
+        i18n.setup("en")
+        self.assertEqual(click_words({"ui": {"video_player": "internal"}}), "click to play")
+        self.assertEqual(click_words({"ui": {"video_player": "browser"}}),
+                         "click to open in the browser")

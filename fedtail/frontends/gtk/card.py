@@ -790,7 +790,8 @@ class Card(Gtk.Box):
 
         def failed():
             state.set_text(_("image_failed") if m.kind == "image" else
-                           "▶ " + _("media_" + m.kind) + "\n" + _("media_click"))
+                           "▶ " + _("media_" + m.kind) + "\n"
+                           + cardparts.click_words(self.ctx.cfg))
         if src:
             # gone from my server (404): its author's server's copy, once (as Qt's)
             self.ctx.images.get(src, came, max_side=side, failed=failed, original=full,
