@@ -278,7 +278,9 @@ class FolderSyncTest(Devices):
         self.desk.sync_now()
         store = self.tmp / "meet" / "media"
         self.assertEqual(len(list(store.iterdir())), 1)  # the cat, once; sealed
-        self.assertNotIn(b"cat", next(store.iterdir()).read_bytes())
+        # sealed: none of the picture's words (not "cat": three bytes turn up by chance in
+        # a kilobyte of ciphertext now and then — CI, 08.12)
+        self.assertNotIn(b"picture of a cat", next(store.iterdir()).read_bytes())
         self.phone.sync_join(self.desk.sync_key())
         self.phone.sync_now()
         got = self.phone.get_draft("new")

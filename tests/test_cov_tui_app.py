@@ -694,7 +694,16 @@ class ActivityRequestsTest(Base):
 
             await self.wait(pilot, still, what="the request's row laid out")
             await pilot.pause(0.2)
-            await pilot.click(req.body, offset=(len(i18n._("ok_interaction")) + 4, 1))
+            # a loaded runner may still move the row under the first click (08.12, twice):
+            # clicked again where it stands now, three times at most
+            for _try in range(3):
+                await pilot.click(req.body, offset=(len(i18n._("ok_interaction")) + 4, 1))
+                for _i in range(60):
+                    await pilot.pause(0.05)
+                    if not w.requests:
+                        break
+                if not w.requests:
+                    break
             await self.wait(pilot, lambda: not w.requests, what="rejected by a click")
             self.assertTrue(no.startswith("fedtail:eventno/"))
             await self.wait(pilot, lambda: i18n._("rejected") in self.notes)
