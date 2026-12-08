@@ -166,6 +166,8 @@ AV_EXT = (".webm", ".mp4", ".m4v", ".mov", ".mkv", ".ogv", ".ogg", ".oga", ".opu
 
 
 def _is_av_file(link):
+    if link.endswith("#fedtail-frame"):  # a frame fedtail took itself (core/videoframe.py)
+        return False
     path = link.split("?", 1)[0].split("#", 1)[0].lower()
     return path.endswith(AV_EXT)
 
@@ -205,6 +207,7 @@ def media(raw, profile=""):
         focus=point,
         blurhash=_str(raw.get("blurhash")),
         far=_str(raw.get("_fedtail_far")),
+        bytes=_int(raw.get("_fedtail_bytes")),
     )
 
 

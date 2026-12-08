@@ -445,7 +445,8 @@ async function mediaMenu(p, i, anchor) {
 }
 
 function broken(m) {  // nothing to show here: still a way to the file
-  const box = el("div", "broken", "▣ " + (m.kind === "image" ? w("image_failed") : w("web_media")));
+  const box = el("div", "broken", m.stand_in ? m.stand_in : "▣ " + (m.kind === "image" ? w("image_failed") : w("web_media")));
+  if (m.stand_in) box.style.whiteSpace = "pre-line";
   if (m.url) box.append(" ", link(w("web_original") + " ↗", m.url));
   return box;
 }

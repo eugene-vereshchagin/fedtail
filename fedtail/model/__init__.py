@@ -143,6 +143,7 @@ class Media:
     blurhash: str = ""
     far: str = ""                  # not on my server: why it wasn't fetched (GoToSocial);
     #                                plays from the author's
+    bytes: int = 0                 # the file's size, when the author's server told (0: not)
 
 
 @dataclass(frozen=True, slots=True)

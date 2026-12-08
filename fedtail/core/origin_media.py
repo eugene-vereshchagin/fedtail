@@ -10,14 +10,21 @@ public API when the address looks like a Mastodon post's. The answer is kept (a 
 nothing — a day) and the post comes out of `media_filled` with the attachment drawn as a
 video, in every interface (view.entry asks it, as it asks emoji_filled); played from the
 author's server on a click. The lanes are drawn anew when an answer comes.
+
+A video with no picture anywhere gets one taken from the video itself
+(`feed.frame_from_video`, core/videoframe.py: ffmpeg, or the phone's own decoder in
+`Core.frame_grabber`), put in the pictures' disk cache; and its size is asked of the file's
+server (a HEAD): the stand-in says "video · 12 MB".
 """
 
+import hashlib
 import logging
+import os
 import re
 import time
 from urllib.parse import urlsplit
 
-from . import proto, remote
+from . import proto, remote, videoframe
 from .proto import raw
 from .state import CoreState
 
@@ -26,6 +33,7 @@ log = logging.getLogger(__name__)
 KEEP_S = 30 * 86400    # what was found, kept this long
 RETRY_S = 86400        # nothing found: asked again after this
 MEMORY = 500           # posts' answers in memory at once
+MARKS = {"bytes", "sized_at", "frame_failed"}  # what _take_frame adds: no answer of the author's
 WIDE = 480             # a picture at least this wide is wide enough: the smallest of those
 
 
@@ -147,6 +155,9 @@ class OriginMediaMixin(CoreState):
         out, changed = list(media), False
         for i, want in todo:
             info = dict(known.get(want) or {})
+            if info.get("preview") == videoframe.frame_key(want) and \
+                    not self._frame_path(want).exists():
+                del info["preview"]  # the cache was cleaned: taken again (_frames_wanted)
             if not info.get("kind") and raw.video_name(want):
                 info["kind"] = "video"  # the file's name says so: no need to ask for that
             if info:
@@ -173,7 +184,8 @@ class OriginMediaMixin(CoreState):
                 while len(state["got"]) > MEMORY:
                     state["got"].popitem(last=False)
         items = got.get("items") or {}
-        fresh = time.time() - float(got.get("at") or 0) < (KEEP_S if items else RETRY_S)
+        told = any(set(i) - MARKS for i in items.values())  # the marks of _take_frame aren't
+        fresh = time.time() - float(got.get("at") or 0) < (KEEP_S if told else RETRY_S)
         if not fresh:
             with state["lock"]:
                 ask = uri not in state["asked"]
@@ -182,7 +194,101 @@ class OriginMediaMixin(CoreState):
                 self.bg.submit(self._ask_origin_media, uri, [w for _i, w in todo])
             with state["lock"]:
                 got = state["got"].get(uri) or got  # a job done at once (a test) is seen
+        else:
+            self._frames_wanted(uri, got, [w for _i, w in todo])
         return got.get("items") or {}
+
+    def _frame_path(self, url):
+        """Where the still frame of the video at url lives in the pictures' cache."""
+        name = hashlib.sha1(videoframe.frame_key(url).encode()).hexdigest()
+        return self.paths.cache_dir / name
+
+    def _frames_wanted(self, uri, got, wanted):
+        """Videos of the post with no picture (or whose taken frame is gone from the cache)
+        get their frame taken and their size asked, in the background, one job at a time
+        for each; a failure is not tried again for RETRY_S."""
+        if not self.cfg["feed"].get("media_from_origin", True):
+            return
+        grab = bool(self.cfg["feed"].get("frame_from_video", True) and self.frame_grabber)
+        state, items, now = self._origin_media, got.get("items") or {}, time.time()
+        for w in wanted:
+            info = items.get(w) or {}
+            if info.get("kind") != "video" and not raw.video_name(w):
+                continue
+            pic = info.get("preview")
+            if pic and (pic != videoframe.frame_key(w) or self._frame_path(w).exists()):
+                continue  # a picture, the author's server's or ours
+            frame = grab and now - float(info.get("frame_failed") or 0) >= RETRY_S
+            size = not info.get("bytes") and now - float(info.get("sized_at") or 0) >= RETRY_S
+            if not (frame or size):
+                continue
+            with state["lock"]:
+                if (uri, w) in state["framing"]:
+                    continue
+                state["framing"].add((uri, w))
+            self.frames.submit(self._take_frame, uri, w, frame, size)
+
+    def _take_frame(self, uri, url, frame, size):
+        """The still frame of the video at url taken (frame), its size asked (size); kept
+        with the post's answer, the lanes drawn anew."""
+        state = self._origin_media
+        own = self._own_hosts()
+        new = {}
+        try:
+            if not videoframe.check_url(url, own):  # never to a private network, nor ours
+                new = {"frame_failed": time.time(), "sized_at": time.time()}
+            else:
+                if size:
+                    new["sized_at"] = time.time()
+                    try:
+                        new["bytes"] = videoframe.head_size(url, own)
+                    except Exception as e:  # noqa: BLE001 — a server that won't tell
+                        log.info("video size %s: %s", urlsplit(url).hostname,
+                                 e.__class__.__name__)
+                if frame:
+                    if self._grab_frame(url):
+                        new["preview"] = videoframe.frame_key(url)
+                    else:
+                        new["frame_failed"] = time.time()
+        finally:
+            with state["lock"]:
+                state["framing"].discard((uri, url))
+        new = {k: v for k, v in new.items() if v}
+        if not new:
+            return
+        with state["lock"]:
+            got = state["got"].get(uri)
+            if got is None:
+                return
+            items = dict(got.get("items") or {})
+            items[url] = {**(items.get(url) or {}), **new}
+            got = {**got, "items": items}
+            state["got"][uri] = got
+        if self.store:
+            self.store.kv_set(f"origin_media:{uri}", got)
+        if new.get("preview") or new.get("bytes"):
+            self.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
+
+    def _grab_frame(self, url):
+        """True when the frame of the video at url is in the cache now."""
+        path = self._frame_path(url)
+        if path.exists():
+            return True
+        part = path.with_name(path.name + ".grab")
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if not (self.frame_grabber(url, part) and part.stat().st_size > 0):
+                return False
+            from . import imagesniff
+            if imagesniff.readable(part.read_bytes())[0] is None:
+                return False
+            os.replace(part, path)
+            return True
+        except Exception as e:  # noqa: BLE001 — whatever a decoder does: no frame
+            log.info("video frame %s: %s", urlsplit(url).hostname, e.__class__.__name__)
+            return False
+        finally:
+            part.unlink(missing_ok=True)
 
     def _origin_api_json(self, url):
         """A stranger's public API: no token, short timeout, public https addresses only,
@@ -214,3 +320,4 @@ class OriginMediaMixin(CoreState):
         log.info("origin media %s: %d", urlsplit(uri).hostname, len(found))
         if found:
             self.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
+        self._frames_wanted(uri, got, wanted)

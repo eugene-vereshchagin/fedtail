@@ -75,10 +75,13 @@ class PickerTest(FreeBase):
         self.assertEqual(om.seconds(None), 0)
 
 
-class OriginMediaTest(FreeBase):
+class OriginFixture(FreeBase):
+    """A core whose author's servers answer from self.docs / self.api_docs."""
+
     def make(self, rules=()):
         core, w = super().make(list(rules))
         self.enterContext(mock.patch.object(core.bg, "submit", lambda f, *a: f(*a)))
+        self.enterContext(mock.patch.object(core.frames, "submit", lambda f, *a: None))
         self.asked = []
         self.api = []
         self.docs = {PT_URI: PEERTUBE, MA_URI: MASTODON}
@@ -95,6 +98,9 @@ class OriginMediaTest(FreeBase):
         core._origin_json = origin_json
         core._origin_api_json = api_json
         return core, w
+
+
+class OriginMediaTest(OriginFixture):
 
     def test_a_peertube_video_is_itself_the_answer(self):
         core, _w = self.make()

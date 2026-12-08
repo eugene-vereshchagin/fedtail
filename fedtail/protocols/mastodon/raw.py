@@ -105,6 +105,8 @@ def media_with(m, info):
         out["preview_url"] = info["preview"]
     if info.get("blurhash") and not out.get("blurhash"):
         out["blurhash"] = info["blurhash"]
+    if info.get("bytes") and not out.get("_fedtail_bytes"):
+        out["_fedtail_bytes"] = info["bytes"]  # the file's size, for the stand-in's words
     meta = dict(out.get("meta") or {})
     size = dict(meta.get("original") or {})
     for key in ("duration", "width", "height"):

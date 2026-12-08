@@ -8,6 +8,7 @@
 - What a post's card is made of, each part apart
 - The mark of who sees a post: always, only on non-public ones, or never
 - A video your server wouldn't take: its picture from the author's server
+- A video with no picture anywhere: a frame taken from the video itself, and the file's size
 - A mark on an attachment the server didn't fetch
 - The editor by one idea: what is in the post by the text, how it goes at the bottom
 - Which buttons and strips stand in the post editor

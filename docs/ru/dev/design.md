@@ -93,7 +93,8 @@
    apt-репозиторий. `fedtail-common` — сама программа (весь код, веб-страница, пункт меню):
    `python3 (>= 3.11)`, `python3-requests`, `python3-pil` (Pillow: правка картинки, подгонка фото под сервер,
    webp/avif в GTK, картинки в терминале); Recommends `python3-cryptography`
-   (синхронизация, docs/ru/sync.md), `python3-langdetect` (`lanes.detect_language`);
+   (синхронизация, docs/ru/sync.md), `python3-langdetect` (`lanes.detect_language`), `ffmpeg` (кадр из видео, у которого нигде
+   нет картинки, `feed.frame_from_video`; во Flatpak и AppImage не кладётся);
    остальное необязательное — Suggests. `fedtail-qt` — `python3-pyside6.qtwidgets`;
    Recommends QtSvg, QtMultimedia, QtDBus (число на кнопке в панели задач),
    `qt6-image-formats-plugins` (webp/avif/tiff в просмотрщике). `fedtail-gtk` —

@@ -182,6 +182,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "custom_emoji": True,
         "emoji_from_origin": True,  # an emoji with no picture: from the author's server
         "media_from_origin": True,  # a video my server won't carry: its picture, from theirs
+        "frame_from_video": True,   # …none anywhere: a frame taken from the video itself
         "emoji": True,
         "quotes": 'card',
         "remote_profiles": True,
@@ -727,6 +728,7 @@ FILE_LAYOUT = (
                                "max_width faces icons app_icon themed_icon adwaita gtk_headerbar "
                                "accessibility")
      + _keys("feed", "emoji custom_emoji emoji_from_origin media_from_origin "
+                    "frame_from_video "
                     "text_markup")),
     ("window", _keys("ui", "frontend hung_copy_seconds ctrl_c_force "
                            "layout open_columns columns column_width default_columns "

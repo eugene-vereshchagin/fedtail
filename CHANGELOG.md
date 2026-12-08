@@ -7,6 +7,14 @@
 
 ## 0.25.3 — 2026-12-08
 
+- **A video with no picture anywhere gets a frame taken from the video itself.** Akkoma and
+  Pleroma make no picture for a video, and when your server wouldn't fetch it either (and
+  the author's server gave none), the card was a grey tile. Now a frame from the first
+  second is taken in the background from the video on the author's server — `ffmpeg` on a
+  computer (a recommended package; without it the tile stays), the system's own decoder on
+  the phone — and drawn as the video's picture; only public https addresses, never your
+  own server, no token. The tile says the file's size too ("▶ video · 12 MB", from a
+  `HEAD`). `feed.frame_from_video = false` — the tile only.
 - **A look — "Full" or "Minimal" — in one press, in every interface.** The settings
   (the Qt and GTK windows, the terminal, tv, the page and the phone) start with "Look:
   Full · Minimal", and `fedtail --look full|minimal` does the same from a terminal

@@ -96,8 +96,9 @@ find. Next, roughly in order:
    repository. `fedtail-common` — the program (all the code, the web page, the menu
    entry): `python3 (>= 3.11)`, `python3-requests`, `python3-pil` (Pillow: the picture editor, fitting a photo to
    the server, webp/avif in GTK, pictures in the terminal); Recommends `python3-cryptography`
-   (sync, docs/en/sync.md), `python3-langdetect` (`lanes.detect_language`); the other
-   extras Suggested. `fedtail-qt` — `python3-pyside6.qtwidgets`; Recommends QtSvg,
+   (sync, docs/en/sync.md), `python3-langdetect` (`lanes.detect_language`), `ffmpeg` (a still frame of a video that has
+   no picture anywhere, `feed.frame_from_video`; not bundled in Flatpak or AppImage); the
+   other extras Suggested. `fedtail-qt` — `python3-pyside6.qtwidgets`; Recommends QtSvg,
    QtMultimedia, QtDBus (the number on the taskbar button), `qt6-image-formats-plugins`
    (webp/avif/tiff in the viewer). `fedtail-gtk` — `python3-gi`, `gir1.2-gtk-4.0`;
    Recommends `gir1.2-adw-1`. `fedtail-tui` — `python3-textual`; Recommends mpv,

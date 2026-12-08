@@ -227,6 +227,8 @@ NEEDS = (
          arch="libnotify", rpm="libnotify"),
     Need("xdg-open", "extra", "deps_xdg", _tool("xdg-open"), "xdg-utils", "", "want",
          arch="xdg-utils", rpm="xdg-utils"),
+    Need("ffmpeg", "extra", "deps_ffmpeg", _tool("ffmpeg"), "ffmpeg", "", "want",
+         arch="ffmpeg", rpm="ffmpeg-free"),
     Need("git", "extra", "deps_git", _tool("git"), "git", "", "want",
          arch="git", rpm="git"),
 )
@@ -400,7 +402,7 @@ def _say_soft_once(soft):
 # must-haves, Recommends: its nice-to-haves)
 DEB_PACKAGES = {"common": "fedtail-common", "qt": "fedtail-qt", "gtk": "fedtail-gtk",
                 "tui": "fedtail-tui"}
-DEB_RECOMMENDED = ("cryptography", "langdetect")  # of the extras: the common package's
+DEB_RECOMMENDED = ("cryptography", "langdetect", "ffmpeg")  # of the extras: the common package's
 
 
 def deb_fields(package="common"):

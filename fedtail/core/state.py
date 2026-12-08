@@ -112,4 +112,5 @@ class CoreState:
         self._origin_media: dict[str, Any] = {
             "got": OrderedDict(),  # a post's uri → {"at", "items": {address: what is known}}
             "asked": set(),        # posts being asked now
+            "framing": set(),      # (uri, address) whose frame or size is being taken now
             "lock": threading.Lock()}

@@ -1257,6 +1257,13 @@ emoji_from_origin = true
 # false — such a video stays a file link.
 media_from_origin = true
 
+# A video with no picture anywhere (the author's server makes none either): a frame taken
+# from the video itself, on the author's server — ffmpeg on a computer (install it; the
+# phone uses the system's own decoder), kept in the picture cache; the file's size is asked
+# of its server (a HEAD, no token). Only public https addresses, never your own server.
+# false — the stand-in: "video · 12 MB, click to play".
+frame_from_video = true
+
 # Markdown typed in a post drawn as the author meant: their client or server (Mastodon)
 # knows none, and it came as typed — **bold**, *italic*, `code`, ~~struck~~, lists of two
 # lines and more ("- ", "1. "), quotes ("> "), ```code```. Not in links and not in code; a

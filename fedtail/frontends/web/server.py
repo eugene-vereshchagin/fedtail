@@ -263,6 +263,8 @@ def media_json(m, cfg=None):
     far = cardparts.far_note(cfg or {}, m) if m.far else ""
     if far:  # my server didn't fetch it (too big): plays from the author's (media.far_mark)
         out["far"] = far
+    if m.kind in ("video", "gifv"):  # no picture: the grey tile's words, as the windows' say
+        out["stand_in"] = cardparts.stand_in_words(cfg or {}, m)
     if m.kind == "unknown":  # a file: its name, and whether it is read here (/api/text_file)
         from ...model.text import is_text_attachment
         from ..common.links import file_link

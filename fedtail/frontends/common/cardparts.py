@@ -49,6 +49,28 @@ def far_note(cfg, m):
     return _("media_far_big" if big else "media_far")
 
 
+def size_words(n):
+    """A file's size in words: "340 KB", "12 MB", "1.4 GB"; "" - not known."""
+    from ...i18n import _
+    if not n or n < 0:
+        return ""
+    if n < 1 << 20:
+        return f"{max(round(n / 1024), 1)} {_('size_kb')}"
+    if n < 1 << 30:
+        mb = n / (1 << 20)
+        return f"{mb:.1f} {_('size_mb')}" if mb < 10 else f"{round(mb)} {_('size_mb')}"
+    return f"{n / (1 << 30):.1f} {_('size_gb')}"
+
+
+def stand_in_words(cfg, m):
+    """The words of the grey stand-in of a video with no picture: "▶ video · 12 MB" and
+    what a click does under it; every interface says the same."""
+    from ...i18n import _
+    size = size_words(getattr(m, "bytes", 0))
+    return ("▶ " + _("media_" + m.kind) + (" · " + size if size else "") + "\n"
+            + click_words(cfg))
+
+
 def click_words(cfg):
     """What a click on a video without a still frame does, under its "▶ video": plays it
     here (ui.video_player = "internal") or opens it in the browser."""

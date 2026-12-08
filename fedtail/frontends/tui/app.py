@@ -393,7 +393,10 @@ class PictureScreen(Screen):
         # a picture whole; a video's still frame (never the video fetched as a picture)
         url = (m.url or m.preview) if m.kind == "image" else m.preview
         if not url:
-            pic.update("▶ " + _("media_" + m.kind) + " — " + _("tui_play_hint"))
+            from ..common.cardparts import size_words
+            size = size_words(m.bytes)
+            pic.update("▶ " + _("media_" + m.kind) + (" · " + size if size else "")
+                       + " — " + _("tui_play_hint"))
             return
         at = self.at
         real_ones = pictures.graphics() is not None

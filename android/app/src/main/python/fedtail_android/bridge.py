@@ -181,6 +181,53 @@ def _device_on():
     backends.CONTENT_TREE = _SafTree  # sync.folder chosen by the system's picker
 
 
+def _grab_frame(url, out_path):
+    """core/videoframe's grabber on the phone: the system's own decoder takes a frame of
+    the video at url (a second in), scaled to 640 px across, into out_path as a JPEG. The
+    core has checked the address (https, public) before it calls; False on any failure."""
+    r = None
+    try:
+        from java import jclass
+
+        from fedtail.version import USER_AGENT
+        retriever = jclass("android.media.MediaMetadataRetriever")
+        r = retriever()
+        headers = jclass("java.util.HashMap")()
+        headers.put("User-Agent", USER_AGENT)
+        r.setDataSource(url, headers)
+        bmp = r.getFrameAtTime(1_000_000, retriever.OPTION_CLOSEST_SYNC)
+        if bmp is None:
+            return False
+        w, h = bmp.getWidth(), bmp.getHeight()
+        if w > 640:
+            bmp = jclass("android.graphics.Bitmap").createScaledBitmap(
+                bmp, 640, max(round(h * 640 / w), 1), True)
+        out = jclass("java.io.FileOutputStream")(str(out_path))
+        try:
+            return bool(bmp.compress(
+                jclass("android.graphics.Bitmap$CompressFormat").JPEG, 80, out))
+        finally:
+            out.close()
+    except Exception:  # noqa: BLE001 — a Java exception, an unreadable video: no frame
+        return False
+    finally:
+        if r is not None:
+            try:
+                r.release()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+def _frame_grabber():
+    """_grab_frame where Java is (the app), else None (the tests on a desktop keep the
+    core's own: ffmpeg, when there is one)."""
+    try:
+        import java  # noqa: F401
+    except ImportError:
+        return None
+    return _grab_frame
+
+
 def _make(demo):
     from fedtail import i18n
     from fedtail.core import auth, paths
@@ -223,6 +270,8 @@ def _make(demo):
         _s["logging"] = True
         _earlier_crash(diag)
     core = Core(cfg, where, **kw)
+    if (grab := _frame_grabber()) is not None:  # no ffmpeg on a phone: the system's decoder
+        core.frame_grabber = grab
     core.check_updates_at_start()  # the first run after an install too, before the login
     held = []
     if not demo:  # "all accounts in one window" (ui.merge or the menu): the desktop's way

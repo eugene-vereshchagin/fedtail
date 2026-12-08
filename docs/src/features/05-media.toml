@@ -92,6 +92,21 @@ details.ru = "Большое видео или неизвестного серв
 details.en = "A video that is too big for your server, or of a type it doesn't take, arrives as a file line (`unknown`, no picture). fedtail asks the author's server — once per post, in the background, without your token (it sees only the IP), the answer kept: first the post's ActivityPub object (PeerTube: the video itself, its `icon` in several sizes — the smallest one at least 480 px wide is taken; Mastodon: the attachment's `icon`, when the author set a cover), then, with no picture, the author's server's public API (Mastodon). The length, the size and the blurhash are taken too. The attachment is drawn as a video with the picture and ▶ and plays from the author's server on a click, as any video; no picture found — a video tile with ▶ (by the file's name, or the type the author's server names). `appearance.media_from_origin = false` — a file line, as before. Every interface and the phone."
 
 [[feature]]
+id = "video-frame"
+status = "has"
+android = "has"
+since = "0.25.3"
+name.ru = "Видео без картинки нигде: кадр, снятый с самого видео, и размер файла"
+name.en = "A video with no picture anywhere: a frame taken from the video itself, and the file's size"
+config = "`appearance.frame_from_video`"
+api.ru = "`ffmpeg` на компьютере, `MediaMetadataRetriever` на телефоне; `HEAD` файла (`Content-Length`)"
+api.en = "`ffmpeg` on a computer, `MediaMetadataRetriever` on the phone; a `HEAD` of the file (`Content-Length`)"
+others.ru = "—"
+others.en = "—"
+details.ru = "Akkoma и Pleroma не делают картинку для видео, сервер автора тоже её не отдаёт, и видео было серой плиткой. Теперь, если картинки нет нигде, в фоне (по одному видео за раз) берётся кадр с первой секунды самого видео на сервере автора: `ffmpeg` на компьютере (рекомендуемый пакет; без него остаётся плитка), штатный декодер системы на телефоне. Кадр до 640 px шириной ложится в общий кэш картинок и рисуется как обычная картинка видео. Адрес проверяется до этого: только https, только публичные адреса, никогда твой сервер, твой токен не уходит. Не получилось — не пробуем снова сутки. Кроме того, у сервера файла спрашивается `HEAD` (без токена): размер попадает в плитку — «▶ видео · 12 МБ». `appearance.frame_from_video = false` — только плитка (размер всё равно спрашивается). Во всех интерфейсах и на телефоне."
+details.en = "Akkoma and Pleroma make no picture for a video, the author's server hands none either, and the video was a grey tile. Now, with no picture anywhere, a frame from the video's first second is taken from the video itself on the author's server, in the background (one video at a time): `ffmpeg` on a computer (a recommended package; without it the tile stays), the system's own decoder on the phone. The frame, up to 640 px wide, goes into the shared picture cache and is drawn as the video's ordinary picture. The address is checked first: https only, public addresses only, never your own server, your token goes nowhere. A failure is not tried again for a day. The file's server is also asked a `HEAD` (no token): the size goes into the tile, \"▶ video · 12 MB\". `appearance.frame_from_video = false` — the tile only (the size is still asked). Every interface and the phone."
+
+[[feature]]
 id = "save-media"
 status = "has"
 android = "has"

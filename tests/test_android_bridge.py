@@ -442,6 +442,16 @@ class BridgeTest(_Base):
         self.assertIn("look at this", p["text"])
         self.assertEqual(p["words"]["quote_inner"]["link"], "fedtail:thread/100")
 
+    def test_the_phones_frame_grabber_is_only_where_java_is(self):
+        """core/videoframe on the phone: the system's decoder (MediaMetadataRetriever) —
+        installed only where Java is; here (no Java) the core keeps its own, and the
+        function itself says False, never throws."""
+        self.assertIsNone(self.bridge._frame_grabber())
+        self.assertFalse(self.bridge._grab_frame("https://v.example/a.mp4", self.files / "x"))
+        self.assertFalse((self.files / "x").exists())
+        with mock.patch.dict("sys.modules", {"java": mock.Mock()}):
+            self.assertIs(self.bridge._frame_grabber(), self.bridge._grab_frame)
+
     def test_a_video_my_server_wouldnt_take_is_a_video_for_the_phone(self):
         """feed.media_from_origin: the phone draws from the page's JSON — a video with the
         picture from its author's server and its own address to play, not a file line;
