@@ -160,7 +160,8 @@
 - **No more "ℹ️ Note from …: 1 attachment in this status was not downloaded" in the
   text.** A GoToSocial server that won't fetch a big attachment drops it from the post
   and writes a note with its link at the end of the text. The note is taken out and the
-  link becomes the post's attachment again: a clip plays in the player like any other.
+  link becomes the post's attachment again: a clip plays in the player like any other,
+  a picture is shown.
   Posts kept from before are read the same way, in every interface. Under such an attachment a
   muted line says it is too big for your server and plays from the author's
   (`media.far_mark`, on by default).

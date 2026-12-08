@@ -328,14 +328,19 @@ MY_MARKS = {"bookmarked": "bookmarked", "liked": "favourited", "boosted": "reblo
 # comes back as a note at the end of the text — "<hr><p><i>ℹ️ Note from host: 1 attachment
 # in this status was not downloaded. Treat the following external link with care:</i></p>
 # <ul><li><a href="…/x.mp4">x.mp4</a> (error: file size limit reached)</li></ul>"
-_NOTE = re.compile(r"(?:<hr\s*/?>\s*)*<p>\s*(?:<i[^>]*>)?\s*\u2139\ufe0f?\s*Note from "
-                   r"[^<]*not downloaded[^<]*(?:</i>)?\s*</p>\s*(<ul>.*?</ul>)?\s*$",
+# — GoToSocial 0.22 wraps it all in <div class="gts-system-message
+# gts-placeholder-attachments">…</div> (seen 08.12: the first rule, made from a guess, never
+# matched the real thing)
+_NOTE = re.compile(r"(?:<div[^>]*gts-placeholder-attachments[^>]*>\s*)?(?:<hr\s*/?>\s*)*"
+                   r"<p>\s*(?:<i[^>]*>)?\s*\u2139\ufe0f?\s*Note from [^<]*not downloaded"
+                   r"[^<]*(?:</i>)?\s*</p>\s*(<ul>.*?</ul>)?\s*(?:</div>\s*)?$",
                    re.S | re.I)
 _HREF = re.compile(r"""<a\s[^>]*href=["']([^"']+)["']""", re.I)
 _ITEM = re.compile(r"<li[^>]*>(.*?)</li>", re.S | re.I)
 _REASON = re.compile(r"\(\s*error:\s*([^)]*?)\s*\)", re.I)
 _AUDIO = (".ogg", ".oga", ".opus", ".mp3", ".m4a", ".flac", ".wav", ".aac")
 _VIDEO = (".webm", ".mp4", ".m4v", ".mov", ".mkv", ".ogv")
+_IMAGE = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp")
 
 
 def _not_downloaded(st):
@@ -362,7 +367,7 @@ def _not_downloaded(st):
         have.add(link)
         path = link.split("?", 1)[0].split("#", 1)[0].lower()
         kind = "audio" if path.endswith(_AUDIO) else "video" if path.endswith(_VIDEO) \
-            else "unknown"
+            else "image" if path.endswith(_IMAGE) else "unknown"
         media.append({"id": f"{st.get('id')}~note{i}", "type": kind, "url": link,
                       "remote_url": link, "preview_url": None, "description": None,
                       "meta": {}, "_fedtail_far": why or "not downloaded"})

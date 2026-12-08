@@ -107,11 +107,26 @@ class NotDownloadedNoteTest(unittest.TestCase):
     stood at the end of the post's text in the lane. The note goes; its link comes back as
     the post's attachment (a clip, played like any other)."""
 
-    NOTE = ('<p>A song</p><hr><p><i lang="en">ℹ️ Note from g.example: 1 attachment in this '
-            'status was not downloaded. Treat the following external link with care:</i>'
-            '</p><ul><li><a href="https://f.example/a/ce22.mp4" rel="nofollow noreferrer '
-            'noopener" target="_blank">ce22.mp4</a> (error: file size limit reached)</li>'
-            '</ul>')
+    # as GoToSocial 0.22 writes it (taken from a real post, 08.12): in a <div> of its own —
+    # the first fixture, without it, was a guess, and the real note stayed in the lane
+    NOTE = ('<p>A song</p><div class="gts-system-message gts-placeholder-attachments"><hr>'
+            '<p><i lang="en">ℹ️ Note from g.example: 1 attachment in this status was not '
+            'downloaded. Treat the following external link with care:</i></p><ul><li><a '
+            'href="https://f.example/a/ce22.mp4" rel="nofollow noreferrer noopener" '
+            'target="_blank">ce22.mp4</a> (error: file size limit reached)</li></ul></div>')
+    BARE = NOTE.replace('<div class="gts-system-message gts-placeholder-attachments">',
+                        '').replace('</div>', '')  # without the wrapper: taken out too
+
+    def test_the_kinds_and_the_bare_note(self):
+        from fedtail.protocols.mastodon.raw import cleaned
+        st = cleaned({"id": "1", "account": BOB, "content": self.BARE})
+        self.assertEqual(st["content"], "<p>A song</p>")
+        for name, kind in (("p.PNG", "image"), ("a.gif", "image"), ("s.opus", "audio"),
+                           ("f48d0620-2364", "unknown")):
+            text = self.NOTE.replace("ce22.mp4", name)
+            got = cleaned({"id": "2", "account": BOB, "content": text})
+            self.assertEqual(got["media_attachments"][0]["type"], kind, name)
+            self.assertNotIn("Note from", got["content"])
 
     def test_the_note_becomes_an_attachment(self):
         import json
