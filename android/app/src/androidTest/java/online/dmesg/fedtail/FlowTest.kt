@@ -423,28 +423,32 @@ class FlowTest {
                 a.getJSONObject(it).let { o -> o.optString("name") to o.optInt("unread") } }
         }
         fun markAllRead() {
-            // pressed again when the press was lost: right after the app is brought up by
-            // a notification's intent the screen is still being made anew, and the tap on
-            // ⋮ went nowhere — no menu at all (1 run in 8 on a local emulator, 13.12)
-            for (attempt in 1..3) {
+            // pressed again when the press was lost: right after a notification's intent
+            // brings the app up, the screen being made anew — and for a moment two of
+            // them, the one going too: onFirst() took its ⋮ and nothing opened (1 run in 8
+            // on a local emulator, 13.12). Each try takes the next ⋮ found.
+            var found = 0
+            for (attempt in 0 until 4) {
                 waitDescription("More: find", substring = true)
                 compose.waitForIdle()
-                compose.onAllNodesWithContentDescription("More: find", substring = true)
-                    .onFirst().performClick()
+                val more = compose.onAllNodesWithContentDescription("More: find", substring = true)
+                found = more.fetchSemanticsNodes().size
+                more[attempt % found].performClick()
                 try {
-                    waitText("Mark all read", 10_000)
-                    break
+                    waitText("Mark all read", 8_000)
+                    compose.onAllNodesWithText("Mark all read").onFirst().performClick()
+                    return
                 } catch (e: AssertionError) {
-                    if (attempt == 3) throw e
-                    // a menu open without the item (the lane's posts not come yet): its
-                    // "Refresh" shuts it (no scenario here to press Back in: the app was
-                    // brought up by an intent)
-                    val refresh = compose.onAllNodesWithText("Refresh")
-                    if (refresh.fetchSemanticsNodes().isNotEmpty()) refresh.onFirst().performClick()
-                    compose.waitForIdle()
+                    // the menu open, the item not yet (the lane's posts still coming): it
+                    // comes into the open menu — wait on, don't press again
+                    if (compose.onAllNodesWithText("Find").fetchSemanticsNodes().isNotEmpty()) {
+                        waitText("Mark all read", 20_000)
+                        compose.onAllNodesWithText("Mark all read").onFirst().performClick()
+                        return
+                    }
                 }
             }
-            compose.onAllNodesWithText("Mark all read").onFirst().performClick()
+            throw AssertionError("no \"Mark all read\" after 4 presses on ⋮ ($found found)")
         }
         launch()
         overview()
