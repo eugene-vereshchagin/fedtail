@@ -38,6 +38,8 @@ _ITEMS = {("activity", "types"): config.ACTIVITY_TYPES, ("subs", "auto"): config
           ("ui", "post_parts"): config.POST_PARTS,
           ("ui", "sidebar_parts"): config.SIDEBAR_PARTS,
           ("ui", "lane_tools"): config.LANE_TOOLS,
+          ("ui", "thread_tools"): config.THREAD_TOOLS,
+          ("ui", "profile_tools"): config.PROFILE_TOOLS,
           ("post", "editor_parts"): config.EDITOR_PARTS}
 _LANE_CHOICE = {("ui", "start_lane")}
 # what is drawn on the screen, gathered in one place: a chapter of its own, after
@@ -50,7 +52,8 @@ SHOWN = (
     ("ui", "far_mark"), ("feed", "older_ahead"),
     ("ui", "lane_tools"), ("ui", "sidebar_parts"), ("ui", "sidebar_groups"),
     ("ui", "sidebar_footer"), ("ui", "status_bar"), ("ui", "tab_bar"), ("ui", "tab_close"),
-    ("ui", "command_line"),
+    ("ui", "command_line"), ("ui", "thread_tools"), ("ui", "profile_tools"),
+    ("ui", "poll_state"), ("ui", "fresh_counts"), ("ui", "dm_newcomer"), ("ui", "explain_empty"),
     ("post", "editor_parts"), ("post", "char_counter"), ("post", "format_bar"),
     ("post", "picture_edit_button"),
     ("tui", "key_hints"), ("tv", "shadows"), ("tv", "desk"), ("tv", "frames"),

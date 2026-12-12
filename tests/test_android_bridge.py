@@ -931,7 +931,8 @@ class BridgePlacesTest(_Base):
         cfg, errors = config.validate({"phone": {"lane_strip": "off", "thread_reply_bar": False}})
         self.assertEqual(errors, [])
         self.assertEqual(cfg["phone"]["lane_strip"], "off")
-        keys = {(o["section"], o["key"]) for ch in (lambda g: g["main"] + g["advanced"])(self.call("settings"))
+        got = self.call("settings")
+        keys = {(o["section"], o["key"]) for ch in got["main"] + got["advanced"]
                 for o in ch["options"]}
         self.assertIn(("phone", "lane_strip"), keys)
         self.assertIn(("phone", "thread_reply_bar"), keys)
@@ -1056,8 +1057,9 @@ class BridgeAccountsTest(_Base):
         """The settings page's explanations are the config file's — the desktop's: none
         shown on the phone sends the reader to ~/.config, the tray or a command."""
         self.demo()
+        got = self.call("settings")
         abouts = {(o["section"], o["key"]): o["about"]
-                  for ch in (lambda g: g["main"] + g["advanced"])(self.call("settings")) for o in ch["options"]}
+                  for ch in got["main"] + got["advanced"] for o in ch["options"]}
         for place in self.bridge.PHONE_ABOUT:
             self.assertIn(place, abouts)  # (renamed in the file: the table goes stale)
         for place, about in abouts.items():
