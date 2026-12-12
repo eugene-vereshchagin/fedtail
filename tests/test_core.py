@@ -1768,7 +1768,7 @@ class CoreTest(TmpDir):
         tag = lambda t: f'<a href="/tags/{t}">#<span>{t}</span></a>'
         html = "<p>текст #внутри</p><p>" + " ".join(tag(t) for t in "abcde") + "</p>"
         out = collapse_tag_stuffing(html)
-        self.assertIn("… +2", out)
+        self.assertIn("… <a href=\"fedtail:tagsrest/d%20e\">+2</a>", out)  # the rest, a link
         self.assertIn("<p>текст #внутри</p>", out)  # tags in the text: untouched
         self.assertNotIn("…", collapse_tag_stuffing("<p>" + tag("a") + " " + tag("b") + "</p>"))
         self.assertNotIn("…", collapse_tag_stuffing(html, full=True))  # in a thread: all

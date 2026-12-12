@@ -3,6 +3,7 @@ reply starts with, a quote to answer piece by piece. Nothing here knows a protoc
 
 import html
 import re
+from urllib.parse import quote
 
 _H2T_BR = re.compile(r"<br\s*/?>", re.I)
 _H2T_PARA = re.compile(r"</p>\s*<p[^>]*>", re.I)
@@ -143,8 +144,8 @@ _ANCHOR = re.compile(r"<a\b[^>]*>.*?</a>", re.S)
 
 def collapse_tag_stuffing(content, keep=3, full=False):
     """A paragraph of nothing but hashtags (more than keep): in a lane the first few and
-    "… +N", small (feed.collapse_tags); in a thread (full) all of them, small. Tags
-    inside the text are left alone."""
+    "… +N", small (feed.collapse_tags), the "+N" a link that lists the rest; in a thread (full)
+    all of them, small. Tags inside the text are left alone."""
     def one(m):
         inner = m.group(1)
         words = html_to_text(inner).split()
@@ -155,7 +156,9 @@ def collapse_tag_stuffing(content, keep=3, full=False):
             return m.group(0)  # some written without a link: not touched
         if full:
             return f"<p><small>{' '.join(tags)}</small></p>"
-        return f"<p><small>{' '.join(tags[:keep])} … +{len(tags) - keep}</small></p>"
+        rest = quote(" ".join(w.lstrip("#") for w in words[keep:]), safe="")
+        return (f"<p><small>{' '.join(tags[:keep])} … "
+                f'<a href="fedtail:tagsrest/{rest}">+{len(tags) - keep}</a></small></p>')
     return _PARA.sub(one, content or "")
 
 

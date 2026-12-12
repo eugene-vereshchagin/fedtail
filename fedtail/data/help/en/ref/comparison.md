@@ -124,6 +124,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Sending emoji reactions | ✓ |   |   |   | ✓ | ✓ |   |   | ✓ |   |   |   |   |   |
 | A post's character count | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | A long post folded | ✓ |   | ✓ |   | ✓ |   |   |   |   |   |   |   |   |   |
+| Copying the author's name and the post's time | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## Pictures and video
 
@@ -286,4 +287,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **81** features of the 222 compared.
+Only in fedtail — **82** features of the 223 compared.

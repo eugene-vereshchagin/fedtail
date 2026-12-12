@@ -12,6 +12,12 @@
   window showed the main account's posts only; now the other accounts' lanes follow the
   window's (the main profile's), their config files untouched.
 - **`net.proxy` takes `socks4a://host:port` too** (beside socks5, socks5h and socks4; PySocks).
+- **A post's author name and time can be selected and copied; the "+N" of folded tags opens
+  the rest.** The display name, handle and time of a card's head are selected with the mouse in
+  the Qt and GTK windows and on the page (a click on the link still acts), and the ⋯ menu has
+  "Copy the name" and "Copy the time" (every interface). In a paragraph of hashtags folded
+  to "… +3" the "+3" is a link: it lists the other tags, each with its usual menu; the ⋯
+  menu has "The other tags (+N)…" for the tags past `feed.mute_tags_shown` (the terminal too).
 
 ## 0.25.3 — 2026-12-08
 

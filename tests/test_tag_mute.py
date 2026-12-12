@@ -71,6 +71,20 @@ class TagMuteTest(unittest.TestCase):
         f = next(f for f in self.w.filters.values() if f["title"] == "noise")
         self.assertEqual([k["keyword"] for k in f["keywords"]], ["crypto"])
 
+    def test_copy_name_and_time_and_the_rest_of_tags(self):
+        view = View(self.core)
+        post = view.by_id("010")
+        ctx = actions.Ctx(cfg=self.core.cfg, me_id="ME", supports=lambda _f: True)
+        copies = [i.text for i in actions.menu(post, ctx) if i.kind == "copy"]
+        self.assertIn(post.author.name or post.author.username or post.author.handle, copies)
+        self.assertTrue(any(len(t) == 19 and t[4] == "-" for t in copies))  # the time
+        host = Host()
+        host.chosen = []
+        host.choose = lambda title, text, options, done: host.chosen.append(options)
+        links.Links(view, host).open("fedtail:tagsrest/art%20cats")
+        self.assertEqual([w for _k, w in host.chosen[0]], ["#art", "#cats"])
+        self.assertEqual(host.chosen[0][0][0], "fedtail:tag/art")
+
     def test_from_the_menu_the_link_and_the_tags_page(self):
         view = View(self.core)
         post = view.by_id("010")
@@ -82,7 +96,10 @@ class TagMuteTest(unittest.TestCase):
         self.assertEqual([i.label for i in actions.menu(post, ctx)
                           if i.kind == "link" and i.url.startswith("fedtail:mutetag/")],
                          ["Mute #nft"])
+        rest = [i for i in actions.menu(post, ctx) if i.url.startswith("fedtail:tagsrest/")]
+        self.assertEqual([i.label for i in rest], ["The other tags (+1)…"])  # nft, art past 1
         self.core.cfg["feed"]["mute_tags_shown"] = 3
+        self.assertFalse([i for i in actions.menu(post, ctx) if "tagsrest" in i.url])
         host = Host()
         links.Links(view, host).open(mute[0].url)
         self.assertEqual(host.errors, [])

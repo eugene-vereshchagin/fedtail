@@ -1,3 +1,7 @@
+**What's next:**
+
+- Copying the author's name and the post's time
+
 **0.25.3:**
 
 - The tools over a lane, each apart

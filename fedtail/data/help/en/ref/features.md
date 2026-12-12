@@ -407,6 +407,7 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 | A post's character count | has | 0.23.1 | `card.char_count` | own | none: clients show the count only while writing |
 | A long post folded | has | 0.23.1 | `card.fold_chars` | own | Tusky and Phanpy fold long posts too; Mastodon's web doesn't |
 | The buttons under a post follow the lane and what the item is | has | 0.24.0 | `buttons` of a lane of rules; `card.bookmark_button`, `reading.read_button` | own | none |
+| Copying the author's name and the post's time | has | next | — | own | — |
 
 <details><summary>In detail</summary>
 
@@ -465,7 +466,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 
 **Who quoted my post.** The list of quotes of my post and “take my post out of this quote”.
 
-**Folding hashtag padding.** A paragraph of nothing but hashtags (more than three) in a lane folds into the first three and “… +N” in small type; in an open thread it's whole, but small too. Hashtags inside the text aren't touched.
+**Folding hashtag padding.** A paragraph of nothing but hashtags (more than three) in a lane folds into the first three and “… +N” in small type (press the “+N” for a list of the other tags; in the terminal ⋯ → “The other tags”); in an open thread it's whole, but small too. Hashtags inside the text aren't touched.
 
 **Markdown in posts when the server knows none: **bold**, *italic*, `code`, ~~struck~~, lists, quotes.** Mastodon knows no Markdown, and what was typed comes as it is. fedtail draws it as the author meant: **bold**, *italic*, `code`, ~~struck~~, lists of two lines and more ("- ", "* ", "1. "), quotes ("> "), ```code``` blocks. Not in links and not in code; one line with a hyphen is no list; a post its server marked up itself (Akkoma, Misskey) as it came. The windows, the page, the phone (there lists and quotes as lines); the terminal shows the text as typed.
 
@@ -480,6 +481,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 **A long post folded.** A post longer than `fold_chars` characters (2000; a text of fifteen hundred reads whole in a lane) shows its beginning in a lane — whole paragraphs or lines, about half — and "Show all · N chars", which opens the rest in place. An open thread always shows it whole. In the terminal the beginning ends in "▾ Show all… — Enter": Enter opens the thread. `0` — never folded.
 
 **The buttons under a post follow the lane and what the item is.** Which buttons stand under a post and in which order is one rule for every interface. A lane of rules names its own: `buttons = ["reply", "like"]` (the words: reply, like, boost, thread, bookmark, read, open; `[]` — none) — in the file or in the lane editor. Without the key they follow what the item is: a server's post gets reply, like, boost, thread, bookmark; an RSS item, which no server knows, gets “open in the browser” and bookmark. A button the post cannot take is not drawn; what a lane took off the row stays in the ⋯ menu. The phone has no “thread” button: a tap on the card opens the thread.
+
+**Copying the author's name and the post's time.** The author's name, handle and time in a card's head are selected with the mouse (the windows and the web page; a click on the link acts as before), and a post's ⋯ has “Copy the name “…”” and “Copy the time …”; in the terminal the same two are in the menu. ⋯ → “The other tags (+N)…” picks from the post's tags that didn't fit `card.mute_tags_shown`.
 
 </details>
 

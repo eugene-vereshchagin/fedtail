@@ -36,7 +36,7 @@ log = logging.getLogger(__name__)
 
 PREFIX = "fedtail:"
 # actions whose argument is not a post id
-NOT_A_POST = ("account", "tag", "resolve", "alias", "copyhandle", "eventyes", "eventno",
+NOT_A_POST = ("account", "tag", "resolve", "alias", "copyhandle", "tagsrest", "eventyes", "eventno",
               "eventhide", "textfile")
 
 
@@ -184,6 +184,11 @@ class Links:
                 self._ask(h, "open_tag", f"{name} by:{by}")
             else:
                 self._ask(h, "open_tag", name)
+        elif action == "tagsrest":  # a post's tags that were cut ("… +3"): choose one
+            names = unquote(arg).split()
+            h.choose(_("tags_rest_title"), "",
+                     [(make("tag", quote(n, safe="")), "#" + n) for n in names],
+                     lambda key, _ticked: self.open(key))
         elif action == "tagall":  # the tag's menu: everywhere, whatever tag_click says
             self._ask(h, "open_tag", unquote(arg).partition(" by:")[0])
         elif action == "tagby":  # …and as the post's author writes it

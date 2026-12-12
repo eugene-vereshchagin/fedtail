@@ -577,6 +577,8 @@ _STRINGS = {
         "char_count": "{n} симв.", "fold_more": "Показать полностью · {n} симв.",
         "text_file_failed": "Не удалось прочитать файл: {why}",
         "char_count_tip": "Символов в тексте поста",
+        "copy_name_of": "Скопировать имя «{name}»", "copy_time_of": "Скопировать время {time}",
+        "tags_rest": "Остальные теги (+{n})…", "tags_rest_title": "Остальные теги поста",
         "copy_handle": "Скопировать ник", "copy_handle_of": "Скопировать ник {acct}",
         "copy_handle_tip": "@ник@сервер — по нему человека найдёт и упомянет любой клиент и "
                            "любой сервер, как по адресу почты",
@@ -2595,6 +2597,8 @@ _STRINGS = {
         "char_count": "{n} chars", "fold_more": "Show all · {n} chars",
         "text_file_failed": "Couldn't read the file: {why}",
         "char_count_tip": "Characters in the post's text",
+        "copy_name_of": "Copy the name “{name}”", "copy_time_of": "Copy the time {time}",
+        "tags_rest": "The other tags (+{n})…", "tags_rest_title": "The post's other tags",
         "copy_handle": "Copy handle", "copy_handle_of": "Copy handle {acct}",
         "copy_handle_tip": "@name@server — any client on any server finds and mentions them "
                            "by it, like an email address",

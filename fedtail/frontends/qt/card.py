@@ -896,6 +896,15 @@ class PostRow(QWidget):
             return f'<span style="color:{color};{weight}">{label}</span>'
         return link("account", acc.id, label, color, bold=bold)
 
+    def _head_text(self, lab):
+        """A header's name or time label: its words are selected with the mouse (to copy
+        the display name, the time) while a click on its link still acts, and a right
+        click is the card's own menu, not the label's Copy / Select all."""
+        lab.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        lab.customContextMenuRequested.connect(
+            lambda pos, w=lab: self._card_menu(w.mapTo(self.card, pos)))
+        return lab
+
     def _face_click(self, avatar, acc):
         if self._here(acc):
             return
@@ -930,17 +939,17 @@ class PostRow(QWidget):
             num.setObjectName("num")
             top.addWidget(num)
         named = acc.color or self.theme.css("name")  # people.nick_colors: mine for them
-        top.addWidget(self._emoji_label(self._who(acc, display_name(acc), named),
-                                        acc.emojis, "name", wrap=False,
-                                        fallback=self._who(acc,
-                                                           esc(acc.username or acc.handle),
-                                                           named)))
+        top.addWidget(self._head_text(self._emoji_label(
+            self._who(acc, display_name(acc), named), acc.emojis, "name", wrap=False,
+            selectable=True,
+            fallback=self._who(acc, esc(acc.username or acc.handle), named))))
         bot = f" [{_('bot')}]" if is_bot(acc, self.ctx.cfg["lanes"]["extra_bots"]) else ""
         facts = ([f'@{esc(acc.handle)}{esc(bot)}'] if self._part("handle") else []) + (
             [link(self._thread_at(), p.id, self.theme.date(p.created),
                   self.theme.css("muted"))] if self._part("time") else [])
         if facts:
-            line.addWidget(self._label(" · ".join(facts), "meta", wrap=False))
+            line.addWidget(self._head_text(
+                self._label(" · ".join(facts), "meta", wrap=False, selectable=True)))
         vis = p.visibility
         if self._vis_shown(p):
             from . import icons as pictures
@@ -1050,9 +1059,9 @@ class PostRow(QWidget):
                                  lambda pm, w=avatar, s=size: w.setPixmap(_round(pm, s)),
                                  owner=avatar)
         user, _sep, host = acc.handle.partition("@")
-        h.addWidget(self._label(self._who(acc, "@" + esc(user),
-                                          acc.color or self.theme.css("text")),
-                                "name", wrap=False))
+        h.addWidget(self._head_text(self._label(
+            self._who(acc, "@" + esc(user), acc.color or self.theme.css("text")),
+            "name", wrap=False, selectable=True)))
         vis = p.visibility
         bot = f" [{_('bot')}]" if is_bot(acc, self.ctx.cfg["lanes"]["extra_bots"]) else ""
         days = _age_days(p, self.ctx.cfg)
@@ -1064,7 +1073,7 @@ class PostRow(QWidget):
                                       VIS_WORD.get(vis, vis) if self._vis_shown(p) else "",
                                       _("old_post", n=days) if days else "") if x)
         if meta:
-            h.addWidget(self._label(meta, "meta", wrap=False))
+            h.addWidget(self._head_text(self._label(meta, "meta", wrap=False, selectable=True)))
         if p.edited:
             h.addWidget(self._edited_mark(p))
         self._via_mark(h)

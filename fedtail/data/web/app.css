@@ -175,6 +175,7 @@ button.bar-ico { display: inline-flex; align-items: center; justify-content: cen
 .ava.small { width: 24px; height: 24px; }
 .ava.big { width: 64px; height: 64px; }
 .post .names { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+.post .who, .post .acct, .post .meta .time { user-select: text; }
 .post .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
              color: var(--text); }
 .acct { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis;

@@ -449,8 +449,8 @@ api.ru = "своё"
 api.en = "own"
 others = "Phanpy"
 clients = ["Phanpy"]
-details.ru = "Абзац из одних хэштегов (больше трёх) в ленте сворачивается в первые три и «… +N» мелким шрифтом, в открытом треде показан целиком, но тоже мелко. Хэштеги внутри текста не трогаются."
-details.en = "A paragraph of nothing but hashtags (more than three) in a lane folds into the first three and “… +N” in small type; in an open thread it's whole, but small too. Hashtags inside the text aren't touched."
+details.ru = "Абзац из одних хэштегов (больше трёх) в ленте сворачивается в первые три и «… +N» мелким шрифтом (на «+N» нажать — список остальных тегов; в терминале — ⋯ → «Остальные теги»), в открытом треде показан целиком, но тоже мелко. Хэштеги внутри текста не трогаются."
+details.en = "A paragraph of nothing but hashtags (more than three) in a lane folds into the first three and “… +N” in small type (press the “+N” for a list of the other tags; in the terminal ⋯ → “The other tags”); in an open thread it's whole, but small too. Hashtags inside the text aren't touched."
 
 [[feature]]
 id = "strike-markup"
@@ -566,3 +566,17 @@ others.ru = "нет"
 others.en = "none"
 details.ru = "Какие кнопки стоят под постом и в каком порядке, решает одно правило для всех интерфейсов. Лента из правил называет свои: `buttons = [\"reply\", \"like\"]` (слова: reply, like, boost, thread, bookmark, read, open; `[]` — никаких) — в файле или в редакторе лент. Без ключа — по тому, что за запись: у поста с сервера ответ, лайк, буст, тред, закладка; у записи RSS, которой нет ни на одном сервере, — «открыть в браузере» и закладка. Кнопка, которую пост принять не может, не рисуется; то, что лента убрала с ряда, остаётся в меню ⋯. На телефоне кнопки «тред» нет: тред открывает касание карточки."
 details.en = "Which buttons stand under a post and in which order is one rule for every interface. A lane of rules names its own: `buttons = [\"reply\", \"like\"]` (the words: reply, like, boost, thread, bookmark, read, open; `[]` — none) — in the file or in the lane editor. Without the key they follow what the item is: a server's post gets reply, like, boost, thread, bookmark; an RSS item, which no server knows, gets “open in the browser” and bookmark. A button the post cannot take is not drawn; what a lane took off the row stays in the ⋯ menu. The phone has no “thread” button: a tap on the card opens the thread."
+
+[[feature]]
+id = "copy-name-time"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Скопировать имя автора и время поста"
+name.en = "Copying the author's name and the post's time"
+api.ru = "своё"
+api.en = "own"
+others = ""
+clients = []
+details.ru = "Имя автора, ник и время в шапке карточки выделяются мышью (в окнах и на веб-странице; щелчок по ссылке работает, как раньше), а в ⋯ поста есть «Скопировать имя «…»» и «Скопировать время …»; в терминале — они же в меню. ⋯ → «Остальные теги (+N)…» выбирает из тегов поста, не влезших в `card.mute_tags_shown`."
+details.en = "The author's name, handle and time in a card's head are selected with the mouse (the windows and the web page; a click on the link acts as before), and a post's ⋯ has “Copy the name “…”” and “Copy the time …”; in the terminal the same two are in the menu. ⋯ → “The other tags (+N)…” picks from the post's tags that didn't fit `card.mute_tags_shown`."

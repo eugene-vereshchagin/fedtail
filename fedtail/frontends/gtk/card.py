@@ -405,6 +405,7 @@ class Card(Gtk.Box):
             name = rich_line(ctx, shown, p.author.emojis, ("ft-name",))  # :blob: drawn
             if isinstance(name, Gtk.Label):
                 name.set_ellipsize(Pango.EllipsizeMode.END)
+                name.set_selectable(True)  # the display name, to copy with the mouse
             head.append(name)
             self.who = [name]  # who wrote it, as drawn: the tools stay off it (tests)
             at = "@" + p.author.handle
@@ -416,6 +417,7 @@ class Card(Gtk.Box):
                                 ("ft-muted",), markup=True)
                 handle.connect("activate-link", self._link)
                 handle.set_ellipsize(Pango.EllipsizeMode.END)
+                handle.set_selectable(True)  # …and the handle
                 handle.set_hexpand(True)
                 head.append(handle)
                 self.who.append(handle)
@@ -459,7 +461,7 @@ class Card(Gtk.Box):
             days = age_days(p, ctx.cfg)
             if days:
                 meta.append(GLib.markup_escape_text(_("old_post", n=days)))
-            info = _label(" · ".join(meta), ("ft-muted",), markup=True)
+            info = _label(" · ".join(meta), ("ft-muted",), markup=True, selectable=True)
             tips = [actions.vis_word(p.visibility)] if vis_on else []
             if p.edited:
                 tips.append(_("edited_tip", when=ctx.theme.date(p.edited)))

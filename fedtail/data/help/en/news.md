@@ -5,6 +5,10 @@ What's new in the latest versions, and the plans.
 ## What's new
 
 <!-- include: parts/whats-new -->
+**What's next:**
+
+- Copying the author's name and the post's time
+
 **0.25.3:**
 
 - The tools over a lane, each apart

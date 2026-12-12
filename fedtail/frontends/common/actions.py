@@ -397,6 +397,13 @@ def _menu(entry, ctx, short_id=None, unread=False):
         out.append(Item("link", _("copy_handle_of", acct="@" + acc.handle),
                         url="fedtail:copyhandle/" + urlquote(acc.handle, safe=""),
                         group="author"))
+    # the author's display name and the time it was delivered: to paste anywhere (06.12)
+    from .cardtext import name_of
+    out.append(Item("copy", _("copy_name_of", name=name_of(author)), text=name_of(author),
+                    group="author"))
+    if p.created:
+        stamp = p.created.astimezone().strftime("%Y-%m-%d %H:%M:%S")
+        out.append(Item("copy", _("copy_time_of", time=stamp), text=stamp, group="more"))
     if ctx.lists and (ctx.cfg.get("lists") or {}).get("enabled", True):  # lists.enabled
         # a boost has two people: the one who wrote it and the one who boosted it (a
         # relay bot, say) — each by name, so it's clear who goes into the list
@@ -498,8 +505,13 @@ def _menu(entry, ctx, short_id=None, unread=False):
                         group="author"))
         # its hashtags, each muted in one click (into the filter of muted hashtags)
         most = int((ctx.cfg.get("feed") or {}).get("mute_tags_shown", MUTE_TAGS_SHOWN))
-        for tag in list(dict.fromkeys(t.lower() for t in p.tags or ()))[:most]:
+        tags = list(dict.fromkeys(t.lower() for t in p.tags or ()))
+        for tag in tags[:most]:
             out.append(Item("link", _("tag_mute", tag=tag), url=make("mutetag", urlquote(tag)),
+                            group="author"))
+        if tags[most:]:  # the rest: a list to choose from (links.py "tagsrest")
+            out.append(Item("link", _("tags_rest", n=len(tags) - most),
+                            url=make("tagsrest", urlquote(" ".join(tags[most:]), safe="")),
                             group="author"))
         out.append(Item("link", _("block_acct", acct=author.handle), url=make("block", sid),
                         group="author"))
