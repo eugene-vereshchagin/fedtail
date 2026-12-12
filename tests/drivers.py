@@ -749,9 +749,13 @@ class Tui(Driver):
                 else:
                     yield x[1]
         got = list(every(screen.items))
-        flat = [(it.kind, it.url) for it in self._flat]
-        return sorted(got, key=lambda v: flat.index((v.kind, v.url))
-                      if (v.kind, v.url) in flat else len(flat))
+        # an item is told by its words too: several "copy" items have no url
+        flat = [(it.kind, it.url, it.label, it.text) for it in self._flat]
+
+        def where(v):
+            key = (v.kind, v.url, v.label, v.text)
+            return flat.index(key) if key in flat else len(flat)
+        return sorted(got, key=where)
 
     def menu(self, sid):
         from fedtail.frontends.common import actions
