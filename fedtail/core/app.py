@@ -45,6 +45,7 @@ from . import (
     sources,
 )
 from .activity import ActivityMixin
+from .backup import BackupMixin
 from .counts import CountsMixin
 from .events import Events
 from .lists import ListsMixin
@@ -224,8 +225,8 @@ def _counted(before, got, what, on):
 
 class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, PushMixin,
            CountsMixin, ThreadSizeMixin, OriginMixin, OriginEmojiMixin, OriginMediaMixin,
-           SyncMixin, UpdatesMixin, ActivityMixin, ListsMixin, SilenceMixin, TranslateMixin,
-           SocialMixin, CoreState):
+           SyncMixin, UpdatesMixin, BackupMixin, ActivityMixin, ListsMixin, SilenceMixin,
+           TranslateMixin, SocialMixin, CoreState):
     """The core the frontends talk to: one account, its store, its rounds. Its parts
     live in modules of their own, mixed in here — poll.py (the rounds, the stream),
     people.py, thread_ops.py, writing.py, silence.py, lists.py, activity.py, syncing.py,

@@ -22,6 +22,8 @@ class CoreState:
     _fails_in_row = 0  # rounds failed in a row: the next waits longer (backoff)
     _last_poll_ok: float | None = None  # when the last round came through (unix time)
     _offline_since: float | None = None  # when the server went out of reach; None — it answers
+    _backup_running = False  # a backup of the lists is going on (core/backup.py)
+    _backup_step = ""  # …and the file it reads now
     _paused = False  # out of sight (a phone in the background): no rounds
     _polling = False  # a round is going on
     _starting = False  # from the making until the first round is over

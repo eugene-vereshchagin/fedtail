@@ -320,6 +320,17 @@ class FakeApi:
     def get_page(self, path, params=None):
         return [], None
 
+    def export_page(self, kind, cursor=None, owner=None):
+        """The backup's pages (core/backup.py): the whole list at once, nothing after."""
+        if cursor:
+            return [], None
+        got = {"following": lambda: self.following(owner)[0],
+               "followers": lambda: self.followers(owner)[0],
+               "mutes": self.mutes, "blocks": self.blocks, "domain_blocks": self.domain_blocks,
+               "bookmarks": self.bookmarks, "followed_tags": self.followed_tags,
+               "list_members": lambda: self.list_accounts(owner)}[kind]()
+        return got, None
+
     def following(self, acc_id, max_id=None):
         return [a for a in self.w.accounts() if a["id"] in self.w.following], None
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 
 from ...i18n import _
+from ..common import backup
 from .gi_setup import Gio, GLib, Gtk, tip
 
 log = logging.getLogger(__name__)
@@ -56,6 +57,7 @@ class MainMenu:
         a("drafts", lambda: win.open_place("drafts"))
         a("stats", lambda: win.open_place("stats"))
         a("sync", lambda: win.open_place("sync"))
+        a("backup", win.backup_lists)
         a("log", lambda: win.open_place("log"))
         a("remote_lane", win.ask_remote_lane)
         a("profile", win.my_profile)
@@ -168,6 +170,7 @@ class MainMenu:
         # the config edited in a text editor: put to work without a terminal (01.12)
         _item(files, _("restart_apply"), "restart")
         _item(files, _("sync_title") + "…", "sync")
+        _item(files, backup.title(), "backup", hint=_("backup_menu_tip"))
         _item(files, _("le_title") + "…", "lanes")
         sub = Gio.MenuItem.new_submenu(_("try_theme"), self._themes())
         sub.set_attribute_value("tooltip", GLib.Variant("s", _("try_theme_tip")))

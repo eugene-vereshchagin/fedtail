@@ -688,6 +688,25 @@ class WebTest(TmpDir):
         self.assertIn('"/api/bug_report"', js)
         self.assertIn('"/api/sound_test"', js)
 
+    def test_back_up_my_lists_runs_and_is_asked_again_until_done(self):
+        """≡ → Back up my lists… on the page: started in the background, the page asks
+        again with poll until the folder is made (core/backup.py)."""
+        import time
+        self.core.cfg["backup"]["dir"] = str(self.tmp / "lists")
+        self.core.cfg["backup"]["pause_ms"] = 0
+        first = json.loads(self.req("/api/backup", {})[2])
+        self.assertFalse(first["done"])
+        self.assertTrue(first["message"])
+        for _ in range(100):
+            got = json.loads(self.req("/api/backup", {"poll": True})[2])
+            if got["done"]:
+                break
+            time.sleep(0.1)
+        self.assertTrue(got["done"])
+        self.assertIn(str(self.tmp / "lists"), got["message"])
+        self.assertEqual(len(list((self.tmp / "lists").iterdir())), 1)
+        self.assertIn('"/api/backup"', web.static_text("app.js"))
+
     def test_a_theme_as_a_file_down_and_up(self):
         """The windows' "Save the theme to a file" / "Add a theme from a file" on the
         page: a download and an upload through the one rule (themepack) — it was "not

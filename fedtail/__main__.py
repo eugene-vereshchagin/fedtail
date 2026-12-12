@@ -91,6 +91,10 @@ def parse_args(argv):
                         "keys it stands for (what each controls: the settings window; a "
                         ".bak copy is kept) and exit; without NAME: which look the config "
                         "makes now, and the looks there are")
+    p.add_argument("--backup", nargs="?", const="", metavar="DIR",
+                   help="back up your lists from the server (follows, followers, mutes, "
+                        "blocks, bookmarks, lists, tags, filters) into a dated folder of DIR "
+                        "(backup.dir; without DIR: the config's) and exit")
     p.add_argument("--explain-lane", metavar="NAME",
                    help="a lane of rules: its warnings, its sources and, for the newest "
                         "stored posts, whether it takes each and by which condition — "
@@ -333,6 +337,9 @@ def main(argv=None):
         print(f"fedtail: {bad}", file=sys.stderr)
         return 2
 
+    if args.backup is not None:
+        return _backup(cfg, where, args.backup)
+
     open_url = None
     if args.command == "open":  # `fedtail open URL`: in the window, running or not
         if not args.rest:
@@ -422,6 +429,33 @@ def _keys(cfg):
         now = over.get(name)
         print(f"  {name:<22} {now.replace(',', ' ') if now else default}")
     return 0
+
+
+def _backup(cfg, where, dest):
+    """--backup [DIR]: the lists copied from the server into a dated folder (core/backup.py),
+    no window; the same as ≡ → "Back up my lists…"."""
+    from .core.app import Core
+    from .frontends.common import backup
+    core = Core(cfg, where)
+    try:
+        if not core.logged_in:
+            print("fedtail: not logged in: start fedtail once and log in", file=sys.stderr)
+            return 1
+        try:
+            core.connect().result(timeout=60)
+        except Exception as e:  # noqa: BLE001 — said, whatever the reason
+            print(f"fedtail: no connection to the server: {e}", file=sys.stderr)
+            return 1
+        print("fedtail: " + i18n._("backup_started"), file=sys.stderr)
+        got = core.backup_run(dest or None)
+        text = backup.message(got)
+        print(f"fedtail: {text}", file=sys.stderr if not got["ok"] else sys.stdout)
+        if got["ok"]:
+            for name, n in got["files"].items():
+                print(f"    {name:<24} {n}")
+        return 0 if got["ok"] else 1
+    finally:
+        core.shutdown()
 
 
 def _explain_lane(cfg, where, name):

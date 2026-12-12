@@ -3980,6 +3980,13 @@ class QtSmokeTest(unittest.TestCase):
         top.deleteLater()
         m.deleteLater()
 
+    def test_back_up_my_lists_is_in_the_menu(self):
+        """≡ → "Back up my lists…" (core/backup.py): the item is there, with its tip."""
+        top = self.win._app_menu()
+        item = next(a for a in top.actions() if a.text() == i18n._("backup_menu") + " …")
+        self.assertEqual(item.toolTip(), i18n._("backup_menu_tip"))
+        top.deleteLater()
+
     def test_report_a_bug_on_github(self):
         """≡ → "Report a bug on GitHub…": the draft to read, scrubbed of the server;
         "Open GitHub" opens the new-issue page and nothing else leaves."""

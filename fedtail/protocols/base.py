@@ -79,7 +79,7 @@ CLIENT = frozenset("""
     featured_tag_suggestions instance_domain_blocks terms_of_service translation_languages
     push_subscription push_subscribe push_unsubscribe
     dismiss_announcement dismiss_notification dismiss_notification_group
-    dismiss_suggestion domain_blocks
+    dismiss_suggestion domain_blocks export_page
     edit_status endorse endorsements familiar_followers favourite favourited_by
     favourites feature_tag featured_tags federated filters follow follow_options
     follow_requests follow_tag followed_tags followers following get_token home

@@ -401,6 +401,13 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "url": "https://fedtail.dmesg.online/update",
         "every_hours": 24,
     },
+    "backup": {
+        "dir": "",           # where the dated folders of the lists' backup go; "" — the
+        #                     profile's data folder, backups/ (core/backup.py)
+        "days": 0,           # by itself once in so many days (0 — by hand only)
+        "keep": 10,          # how many of its own dated folders stay (0 — all of them)
+        "pause_ms": 500,     # between the server's pages and files, milliseconds
+    },
     "net": {
         "proxy": "",               # http://host:port, socks5h://host:port, socks4a://…; "" — none
         "proxy_at_login": False,   # a proxy field in the login window
@@ -616,6 +623,7 @@ SYNC_WHAT = ("read", "threads", "lanes", "drafts", "activity", "tiles",
 MINIMUM = {
     ("net", "retry_seconds"): 5,
     ("net", "idle_seconds"): 0,
+    ("backup", "days"): 0, ("backup", "keep"): 0, ("backup", "pause_ms"): 0,
     ("post", "photo_quality"): 1, ("post", "png_quality"): 1,  # (over 100: 100)
     ("post", "photo_max_side"): 0, ("post", "png_max_side"): 0,
     ("ui", "video_max_mb"): 1,
@@ -817,6 +825,7 @@ FILE_LAYOUT = (
                              "announcements_minutes")
      + _keys("net", "proxy proxy_at_login signup_url retry_seconds idle_seconds")),
     ("updates", _keys("updates", "check url every_hours")),
+    ("backup", _keys("backup", "dir days keep pause_ms")),
     ("storage", _keys("storage", "max_mb keep_per_lane keep_activity gc_hours grace_hours")),
     ("debug", _keys("debug", "level mode log_dir log_mb keep_mb stats_minutes trim_memory "
                              "watchdog_seconds stall_ms slow_request_seconds rss_warn_mb "

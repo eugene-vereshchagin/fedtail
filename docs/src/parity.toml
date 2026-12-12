@@ -780,6 +780,19 @@ note.en = "In the Qt and GTK windows — two items in \"Try a theme\" (a file di
 keys = ["theme_add", "theme_save"]
 
 [[capability]]
+id = "lists-backup"
+area = "app"
+android = "no"
+android_note.ru = "пока нет: папка приложения на телефоне недоступна пользователю (нужен выбор папки или «Поделиться»)"
+android_note.en = "not yet: the app's folder on a phone isn't reachable by the user (it needs a folder picker or \"Share\")"
+name.ru = "Копия списков с сервера в папку"
+name.en = "Back up the lists from the server into a folder"
+note.ru = "Один пункт «Сохранить мои списки…» в ≡ каждого интерфейса и команда `fedtail --backup`; копия пишется на тот компьютер, где работает fedtail, — и веб-страница тоже: сервер страницы кладёт её в `backup.dir`, браузер файлов не скачивает."
+note.en = "One \"Back up my lists…\" item in the ≡ menu of every interface and the `fedtail --backup` command; the copy is written on the computer fedtail runs on — the web page too: the page's server puts it into `backup.dir`, the browser downloads no files."
+keys = ["backup_menu", "backup_menu_tip", "backup_started", "backup_done", "backup_skipped",
+        "backup_busy", "backup_failed"]
+
+[[capability]]
 id = "help-browse"
 area = "app"
 android = "has"

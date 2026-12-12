@@ -80,7 +80,7 @@ cache_dir = "tmp/.mypy_cache"
 # declare. Until they do, "no such attribute" is not asked of these modules.
 [[tool.mypy.overrides]]
 module = [
-    "fedtail.core.activity", "fedtail.core.counts", "fedtail.core.lists",
+    "fedtail.core.activity", "fedtail.core.backup", "fedtail.core.counts", "fedtail.core.lists",
     "fedtail.core.markers", "fedtail.core.origin", "fedtail.core.origin_emoji",
     "fedtail.core.origin_media", "fedtail.core.people",
     "fedtail.core.poll", "fedtail.core.push", "fedtail.core.silence",

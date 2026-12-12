@@ -888,7 +888,7 @@ const MENU_GROUPS = [
   ["web_menu_lanes", ["search", "lists", "tags", "scheduled", "drafts", "slow", "stats"]],
   ["tender_menu", ["silence", "filtered"]],
   ["menu_people", ["trends", "suggestions", "directory", "collections", "remote"]],
-  ["accounts", ["accounts", "sync", "profile_edit", "server", "probe", "announcements", "merge"]],
+  ["accounts", ["accounts", "sync", "backup", "profile_edit", "server", "probe", "announcements", "merge"]],
   ["web_menu_look", ["settings", "theme", "notify", "push"]],
   ["debug_menu", ["report", "log", "federation", "notify_test", "sound_test", "issue"]],
   ["help_title", ["help", "news", "keys", "about"]],
@@ -908,6 +908,18 @@ function menuItems() {  // every item of the menu by its key: [label, do, tip]
   items.notify_test = [w("debug_notify"), testNotify];
   // the windows' two: the full snapshot (the server packs it, the browser saves it) and
   // the theme's sound played now, whatever is in front
+  // the lists copied into a folder of the machine fedtail runs on; asked until it is done
+  items.backup = [w("backup_menu") + " …", async () => {
+    try {
+      let r = await api("/api/backup", {});
+      toast(r.message);
+      while (!r.done) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        r = await api("/api/backup", { poll: true });
+      }
+      toast(r.message);
+    } catch (e) { toast(e.message); }
+  }, w("backup_menu_tip")];
   items.report = [w("debug_report"), () => {
     const a = el("a");
     a.href = "/api/bug_report";

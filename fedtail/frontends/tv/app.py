@@ -17,6 +17,7 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import Footer, ListView, Static
 
 from ...i18n import _
+from ..common import backup
 from ..common import chrome as look
 from ..common.commands import line_always
 from ..tui import themes
@@ -74,6 +75,7 @@ def menus(app):
             (_("my_profile"), ("do", "my_profile"), ""),
             act(_("refresh"), "refresh"),
             ("-"),
+            (backup.title(), ("do", "backup"), ""),
             (_("debug_menu") + " …", ("do", "debug"), ""),
             ("-"),
             act(_("quit"), "quit"),

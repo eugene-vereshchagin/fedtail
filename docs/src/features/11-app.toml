@@ -283,6 +283,22 @@ details.ru = "При запуске (и при самом первом, ещё �
 details.en = "At start (the very first run too, before any login) and then once a day fedtail asks the project's website whether a newer version is out. All that goes there is this version's number, the interface and the system — no account, no token, no id of any kind. One is out — a row in Activity, \"FedTail 0.22.4 — a new version is out\", its name leading to the release's page (what's in it, the files). One version, one row. About has an \"Updates\" row in every interface: what the website said last and when (\"you have the latest version · checked 10:15\", a newer one with its release's page, \"couldn't check\") and \"Check now\", which asks at once, even with the check off. `updates.check = false` — never asks by itself; a lane of rules takes it as `event = \"release\"`."
 
 [[feature]]
+id = "lists-backup"
+status = "has"
+android = "no"
+android_note.ru = "пока нет: папка приложения на телефоне недоступна пользователю"
+android_note.en = "not yet: the app's folder on a phone isn't reachable by the user"
+since = "next"
+name.ru = "Копия списков: подписки, заглушённые, закладки, списки… — с сервера в папку"
+name.en = "Back up your lists: follows, mutes, bookmarks, lists… from the server into a folder"
+config = "`backup.dir`, `backup.days`, `backup.keep`, `backup.pause_ms`; `fedtail --backup [DIR]`"
+api.ru = "Mastodon: `/accounts/:id/following`, `/followers`, `/mutes`, `/blocks`, `/domain_blocks`, `/bookmarks`, `/lists`, `/followed_tags`, `/api/v2/filters`"
+api.en = "Mastodon: `/accounts/:id/following`, `/followers`, `/mutes`, `/blocks`, `/domain_blocks`, `/bookmarks`, `/lists`, `/followed_tags`, `/api/v2/filters`"
+others = "—"
+details.ru = "≡ → «Сохранить мои списки…» (в каждом интерфейсе) или `fedtail --backup [ПАПКА]` читает с сервера страница за страницей, бережно (пауза `backup.pause_ms`, ожидание при «слишком часто») и кладёт в папку `имя@сервер_дата_время` внутри `backup.dir` (по умолчанию `backups/` в папке данных профиля): `following_accounts.csv` (с «показывать репосты», «уведомлять», языками), `followers_accounts.csv`, `mutes_accounts.csv`, `blocked_accounts.csv`, `domain_blocks.csv`, `bookmarks.csv`, lists.csv — в форматах собственной выгрузки Mastodon, так что «Импорт и экспорт» любого сервера Mastodon принимает их обратно, — и `followed_tags.json`, `filters.json` (то, что Mastodon в CSV не выгружает), и backup.json с итогами. Папка пишется как `….part` и переименовывается целиком, поэтому готовая папка всегда целая. `backup.days` — само раз в столько дней (0 — только вручную), `backup.keep` — сколько своих папок оставлять (чужого не трогает). Чего нет на сервере — файл пропускается, это сказано в итоге. На телефоне пока нет: папка приложения недоступна пользователю."
+details.en = "≡ → \"Back up my lists…\" (in every interface) or `fedtail --backup [DIR]` reads from the server page by page, gently (a pause, `backup.pause_ms`, and a wait when it says \"too many requests\") and puts into a folder `name@server_date_time` inside `backup.dir` (by default `backups/` in the profile's data folder): `following_accounts.csv` (with \"show boosts\", \"notify\" and languages), `followers_accounts.csv`, `mutes_accounts.csv`, `blocked_accounts.csv`, `domain_blocks.csv`, `bookmarks.csv`, lists.csv — in the formats of Mastodon's own data export, so Settings → Import and export on any Mastodon server takes them back — and `followed_tags.json`, `filters.json` (what Mastodon doesn't export as CSV), and backup.json with the totals. The folder is written as `….part` and renamed whole, so a finished folder is always whole. `backup.days` — by itself once in so many days (0 — by hand only), `backup.keep` — how many of its own folders stay (nothing else is touched). What the server hasn't is left out and said in the result. Not on the phone yet: the app's folder isn't reachable by the user."
+
+[[feature]]
 id = "debug-log"
 status = "has"
 android = "has"

@@ -60,7 +60,7 @@ from ...model import Account, Post, Relationship, Share
 from ...model import real as real_entry
 from ...model.text import snippet
 from .. import iconpack, themefile
-from ..common import chrome, lanetools, results, sidebar
+from ..common import backup, chrome, lanetools, results, sidebar
 
 # at the start, not at the first click on a lane: a cold disk read it in 460 ms (30.10)
 from ..common.commands import line_always
@@ -1193,6 +1193,8 @@ class MainWindow(QMainWindow):
         # the config edited in a text editor: put to work without a terminal (01.12)
         m.addAction(_("restart_apply"), self.restart)
         m.addAction(_("sync_title") + "…", lambda: self.open_place("sync"))
+        save = m.addAction(backup.title(), self.backup_lists)  # the lists into a folder
+        save.setToolTip(_("backup_menu_tip"))
         m.addAction(_("le_title") + "…", lambda: self.open_place("lanes"))
         m.addMenu(self._try_theme_menu(m))
         m.addSeparator()
@@ -2692,6 +2694,13 @@ class MainWindow(QMainWindow):
         self._fed_dlg = dlg
         log.info("federation status: opened")
         dlg.show()
+
+    def backup_lists(self):
+        """≡ → Back up my lists…: in the background (the pages are read gently, it takes
+        a while); the status bar says where it went (core/backup.py)."""
+        self.statusBar().showMessage(_("backup_started"), 10000)
+        self.bridge.call(self.core.backup_start(),
+                         ok=lambda got: self.statusBar().showMessage(backup.message(got), 30000))
 
     def bug_report(self):
         try:

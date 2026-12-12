@@ -36,7 +36,7 @@ from ...i18n import _
 from ...model import Share, only_private, real
 from ...model.text import html_to_text, snippet
 from ...version import NAME
-from ..common import lanetools, sidebar, timed
+from ..common import backup, lanetools, sidebar, timed
 from ..common.cardtext import direct_mark, indent_of
 from ..common.commands import History, line_always
 from ..common.lane import redraw_wait
@@ -2603,6 +2603,7 @@ class FedtailApp(App, PostsMixin):
                  (_("refresh"), ("do", "refresh")),
                  (_("tui_all_read"), ("do", "all_read")), "-"]
                 + places + ["-",
+                            (backup.title(), ("do", "backup"), _("backup_menu_tip")), "-",
                             (_("help_title") + " …", ("place", "help")),
                             (_("help_news") + " …", ("place", "news")),
                             (_("about") + " …", ("place", "about")),
@@ -2632,6 +2633,12 @@ class FedtailApp(App, PostsMixin):
             self.action_refresh()
         elif what == "all_read":
             self.action_all_read()
+        elif what == "backup":  # the lists into a folder, in the background
+            self.notify(_("backup_started"))
+            self.later(self.core.backup_start(),
+                       lambda got: self.notify(backup.message(got), timeout=30,
+                                               **({} if got.get("ok") else
+                                                  {"severity": "error"})))
         elif what == "bug_report":
             try:
                 out = diag.full_snapshot(self.core.paths, self.core.cfg)

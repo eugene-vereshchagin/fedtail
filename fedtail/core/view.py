@@ -91,6 +91,7 @@ PASS = {
     "push_lane_rules", "sync_lane_rules_on", "sync_devices",
     "update_out",  # a plain version string: a newer fedtail out (core/updates.py)
     "update_status", "check_updates_now",  # plain dicts: About's "Updates" row
+    "backup_start", "backup_status", "backup_run",  # plain dicts / a future of one (core/backup.py)
     "pause_polling",  # the phone's app out of sight
     "poll_state",  # plain {"busy", "ok_at", "failing"}: "updating…", "updated at 14:32"
     # the phone's tiles: plain lane names (sync.tiles carries them)

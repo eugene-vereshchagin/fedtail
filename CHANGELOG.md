@@ -18,6 +18,16 @@
   "Copy the name" and "Copy the time" (every interface). In a paragraph of hashtags folded
   to "… +3" the "+3" is a link: it lists the other tags, each with its usual menu; the ⋯
   menu has "The other tags (+N)…" for the tags past `feed.mute_tags_shown` (the terminal too).
+- **Back up your lists from the server into a folder** (a tester's wish). ≡ → "Back up my
+  lists…" in every interface but the phone, or `fedtail --backup [DIR]`, reads whom you
+  follow, your followers, mutes, blocks, blocked servers, bookmarks, lists with their
+  people, followed hashtags and filters, page by page and gently, and writes a dated folder
+  (`name@server_date_time`, finished whole or not there at all): the people, servers and
+  bookmarks as CSV in Mastodon's own export formats (Settings → Import and export on any
+  Mastodon server takes them back), the tags and filters as JSON, `backup.json` with the
+  totals. `backup.dir` (default: `backups/` in the profile's data folder), `backup.days`
+  (by itself once in so many days, 0 — by hand only), `backup.keep` (how many of its own
+  folders stay, default 10), `backup.pause_ms`.
 
 ## 0.25.3 — 2026-12-08
 

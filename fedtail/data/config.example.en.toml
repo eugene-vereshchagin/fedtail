@@ -35,6 +35,7 @@
 #   --rebuild-config     rebuild this file by chapters, with your values — and exit
 #   --lanes-to-config    write the set's lanes (lanes.preset) here as [[lanes.custom]] — and exit
 #   --look [NAME]        write a look (full, minimal: which controls are drawn) here — and exit; alone: which one is now
+#   --backup [DIR]       back up your lists from the server into a dated folder (follows, mutes, bookmarks, lists…) — and exit
 #   --explain-lane NAME  a lane of rules: what it takes of what is stored, by which condition — and exit
 #   --install-desktop    add fedtail (this profile) to the menu with its icon — and exit
 #   --debug              a detailed log for this run, into the terminal too
@@ -58,7 +59,7 @@
 #  11. Activity .................... [activity]
 #  12. Several accounts ............ [accounts]
 #  13. Sync ........................ [sync]
-#  14. The server .................. [server] [updates]
+#  14. The server .................. [server] [updates] [backup]
 #  15. Database and logs ........... [storage] [debug]
 #  16. In a terminal ........... [cli] [tui] [tv]
 #  17. In a browser ................ [web]
@@ -2838,6 +2839,25 @@ url = "https://fedtail.dmesg.online/update"
 
 # How often, hours.
 every_hours = 24
+
+[backup]
+# Back up the account's lists from the server into a folder of this machine: whom you
+# follow, your followers, mutes, blocks, blocked servers, bookmarks, lists with their
+# people (CSV in Mastodon's own export formats — Settings → Import and export on any
+# Mastodon server takes them back) and the followed hashtags and filters (JSON). By hand:
+# ≡ → "Back up my lists…" or `fedtail --backup [FOLDER]`. Each run makes one dated folder.
+# Where the dated folders go; "" — the profile's data folder, backups/.
+dir = ""
+
+# By itself once in so many days (0 — by hand only).
+days = 0
+
+# How many of its own dated folders stay (older ones of this account are removed after a
+# new one is made; folders of anything else never); 0 — keep all.
+keep = 10
+
+# A pause between the server's pages and files, milliseconds: a big list is read gently.
+pause_ms = 500
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════

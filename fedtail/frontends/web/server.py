@@ -861,6 +861,24 @@ class Web:
             out.append({"event": e, "kind": kind})
         return out, last
 
+    def backup_lists(self, poll=False):
+        """≡ → Back up my lists…, the windows' item: the lists are copied on the machine
+        fedtail runs on (backup.dir), in the background (core/backup.py); the page asks
+        again with poll until it is done → {"done", "message"}."""
+        from ..common import backup
+        fut = getattr(self, "_backup_future", None)
+        if not poll and (fut is None or fut.done()):
+            self._backup_future = fut = self.core.backup_start()
+            return {"done": False, "message": _("backup_started")}
+        if fut is None:
+            return {"done": True, "message": ""}
+        if not fut.done():
+            return {"done": False, "message": _("backup_started")}
+        try:
+            return {"done": True, "message": backup.message(fut.result())}
+        except Exception as e:  # noqa: BLE001 — said on the page
+            return {"done": True, "message": backup.message({"ok": False, "error": str(e)})}
+
     def sound_test(self, event="reply"):
         """≡ → Debug → Test the sound, the windows' item: the page plays the theme's
         sound for the event whatever is in front, and says what it was (the words of
@@ -2806,6 +2824,7 @@ WORDS = ("direct_badge", "direct_badge_tip", "mark_one_read", "gif_click_play",
          # ≡ as a window: its groups, as the windows' submenus
          "web_menu_lanes", "web_menu_look", "tender_menu", "menu_people", "accounts",
          "debug_menu", "debug_report", "debug_report_done", "debug_sound",
+         "backup_menu", "backup_menu_tip",
          "web_downloads", "web_thread_fold_tip")
 
 
@@ -3106,6 +3125,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/place": lambda: web.place_act(body),
             "/api/theme": lambda: web.try_theme(body.get("name")),
             "/api/sound_test": lambda: web.sound_test(),
+            "/api/backup": lambda: web.backup_lists(bool(body.get("poll"))),
             "/api/merge": lambda: web.toggle_merge(),
             "/api/push_on": lambda: web.push_on(body),
             "/api/push_off": lambda: web.push_off(),

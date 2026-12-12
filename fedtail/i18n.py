@@ -1208,6 +1208,15 @@ _STRINGS = {
         "act_device": "подключилось к синхронизации",
         "act_release": "вышла новая версия — что в ней и как обновиться",
         "about_update": "Вышла новая версия: {v}",
+        "backup_menu": "Сохранить мои списки",
+        "backup_menu_tip": "Подписки, подписчики, заглушённые, заблокированные, закладки, "
+                           "списки, хештеги и фильтры — с сервера в папку на этом компьютере "
+                           "(CSV как у выгрузки Mastodon, их принимает «Импорт»)",
+        "backup_started": "Сохраняю списки с сервера…",
+        "backup_done": "Списки сохранены в {path}: файлов {files}, записей {entries}.",
+        "backup_skipped": "Этого нет на сервере: {names}.",
+        "backup_busy": "Копия списков уже делается.",
+        "backup_failed": "Списки не сохранились: {error}",
         "about_updates": "Обновления", "about_check": "Проверить сейчас",
         "about_upd_never": "ещё не проверялось",
         "about_upd_at": "проверено {time}",
@@ -3225,6 +3234,15 @@ _STRINGS = {
         "act_device": "joined sync",
         "act_release": "a new version is out — what's in it and how to update",
         "about_update": "A new version is out: {v}",
+        "backup_menu": "Back up my lists",
+        "backup_menu_tip": "Follows, followers, mutes, blocks, bookmarks, lists, hashtags "
+                           "and filters — from the server into a folder on this computer "
+                           "(CSV as Mastodon's own export, its Import takes them back)",
+        "backup_started": "Backing up your lists from the server…",
+        "backup_done": "Lists backed up to {path}: {files} files, {entries} entries.",
+        "backup_skipped": "Not on this server: {names}.",
+        "backup_busy": "A backup of the lists is going on already.",
+        "backup_failed": "The lists were not backed up: {error}",
         "about_updates": "Updates", "about_check": "Check now",
         "about_upd_never": "not checked yet",
         "about_upd_at": "checked {time}",

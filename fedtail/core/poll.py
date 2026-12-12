@@ -751,6 +751,8 @@ class PollMixin(CoreState):
                 self.bg.submit(self.derived.run_likes)
             if self.updates_due():  # a newer fedtail out? (updates.check, once a day)
                 self.bg.submit(self.check_updates)
+            if self.backup_due():  # the lists copied into a folder (backup.days)
+                self.bg.submit(self.backup_run)
             self._step("requests+activity")
             self._warm_lanes()  # before the window hears: it finds them made
             new_statuses = self._new_statuses(new_by_source)

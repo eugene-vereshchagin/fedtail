@@ -303,6 +303,11 @@ help = "search.md#in-a-lane-ctrlf"
 text = "Search every lane at once: the next match opens its lane by itself."
 help = "search.md#in-every-lane"
 
+[backup_menu_tip]
+text = "Follows, followers, mutes, blocks, bookmarks, lists, hashtags and filters into a dated folder on this computer — CSV as Mastodon's own export. By itself: backup.days."
+config = "backup.dir"
+help = "people.md#back-up-your-lists"
+
 [try_theme_tip]
 text = "Any theme at once, until a restart. For good — ui.theme in the config."
 config = "ui.theme"

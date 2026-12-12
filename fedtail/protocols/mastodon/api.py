@@ -785,6 +785,20 @@ class Api:
         data = {f"{tl}[last_read_id]": last for tl, last in positions.items()}
         return self.post("/api/v1/markers", data=data)
 
+    EXPORT_PATHS = {
+        "following": "/api/v1/accounts/{}/following", "followers": "/api/v1/accounts/{}/followers",
+        "mutes": "/api/v1/mutes", "blocks": "/api/v1/blocks",
+        "domain_blocks": "/api/v1/domain_blocks", "bookmarks": "/api/v1/bookmarks",
+        "followed_tags": "/api/v1/followed_tags", "list_members": "/api/v1/lists/{}/accounts",
+    }
+
+    def export_page(self, kind, cursor=None, owner=None):
+        """One page (80) of a list for the backup (core/backup.py): kind is one of
+        EXPORT_PATHS, owner the account's (following, followers) or the list's
+        (list_members) id; cursor the previous answer's → (items, the next cursor or None)."""
+        path = self.EXPORT_PATHS[kind].format(seg(owner) if owner else "")
+        return self.get_page(path, self._page(80, cursor))
+
     def followed_tags(self):
         return self.get("/api/v1/followed_tags", {"limit": 200}) or []
 

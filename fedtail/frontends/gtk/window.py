@@ -1166,6 +1166,12 @@ class MainWindow(Gtk.ApplicationWindow):
     def test_notification(self):
         self.status(_("debug_notify_sent", backend=self.notifier.test()))
 
+    def backup_lists(self):
+        """≡ → Back up my lists…: in the background; the status line says where it went."""
+        from ..common import backup
+        self.status(_("backup_started"))
+        self.call(self.view.backup_start(), lambda got: self.status(backup.message(got), 30))
+
     def bug_report(self):
         from ... import diag
         try:

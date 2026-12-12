@@ -23,4 +23,13 @@ someone: servers don't keep that.
 notifications. Mute or block someone — the ⋯ menu of a post or their profile. Report to the
 moderators — there too (arts mode has no such item).
 
+## Back up your lists
+
+≡ → "Back up my lists…" (or `fedtail --backup [FOLDER]` in a terminal) copies from the server
+into a dated folder of this computer: whom you follow, your followers, mutes, blocks, blocked
+servers, bookmarks, lists with their people, followed hashtags and filters. The people and
+bookmarks are CSV files like Mastodon's own export — Settings → Import and export on any
+Mastodon server takes them back. The folder is `backup.dir` (by default `backups/` in the
+profile's data folder); `backup.days` makes it by itself, `backup.keep` says how many to keep.
+
 In detail → [Profiles](ref/features.md#profiles) · [People and order](ref/features.md#people-and-order)

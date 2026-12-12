@@ -1,6 +1,7 @@
 **What's next:**
 
 - Copying the author's name and the post's time
+- Back up your lists: follows, mutes, bookmarks, lists… from the server into a folder
 
 **0.25.3:**
 

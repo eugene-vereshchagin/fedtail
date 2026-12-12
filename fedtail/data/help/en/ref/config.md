@@ -37,6 +37,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `--rebuild-config` | rebuild this file by chapters, with your values — and exit |
 | `--lanes-to-config` | write the set's lanes (lanes.preset) here as [[lanes.custom]] — and exit |
 | `--look [NAME]` | write a look (full, minimal: which controls are drawn) here — and exit; alone: which one is now |
+| `--backup [DIR]` | back up your lists from the server into a dated folder (follows, mutes, bookmarks, lists…) — and exit |
 | `--explain-lane NAME` | a lane of rules: what it takes of what is stored, by which condition — and exit |
 | `--install-desktop` | add fedtail (this profile) to the menu with its icon — and exit |
 | `--debug` | a detailed log for this run, into the terminal too |
@@ -60,7 +61,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 - [11. Activity](#11-activity) — `[activity]`
 - [12. Several accounts](#12-several-accounts) — `[accounts]`
 - [13. Sync](#13-sync) — `[sync]`
-- [14. The server](#14-the-server) — `[server]`, `[updates]`
+- [14. The server](#14-the-server) — `[server]`, `[updates]`, `[backup]`
 - [15. Database and logs](#15-database-and-logs) — `[storage]`, `[debug]`
 - [16. In a terminal](#16-in-a-terminal) — `[cli]`, `[tui]`, `[tv]`
 - [17. In a browser](#17-in-a-browser) — `[web]`
@@ -541,6 +542,15 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `updates.check` | `true` | At start and then once a day fedtail asks the project's website whether a newer version is out; if so, Activity says it ("FedTail 0.22.4 — a new version is out"), its name leading to the release's page, and About too. What goes there: this version, the interface and the system, nothing else — no account, no token, no id. false — never asks by itself (About's "Check now" still works). |
 | `updates.url` | `"https://fedtail.dmesg.online/update"` | Where to ask (the answer: {"version": "X.Y.Z"}). |
 | `updates.every_hours` | `24` | How often, hours. |
+
+### `[backup]`
+
+| Key | Default | What it does |
+|---|---|---|
+| `backup.dir` | `""` | Back up the account's lists from the server into a folder of this machine: whom you follow, your followers, mutes, blocks, blocked servers, bookmarks, lists with their people (CSV in Mastodon's own export formats — Settings → Import and export on any Mastodon server takes them back) and the followed hashtags and filters (JSON). By hand: ≡ → "Back up my lists…" or `fedtail --backup [FOLDER]`. Each run makes one dated folder. Where the dated folders go; "" — the profile's data folder, backups/. |
+| `backup.days` | `0` | By itself once in so many days (0 — by hand only). |
+| `backup.keep` | `10` | How many of its own dated folders stay (older ones of this account are removed after a new one is made; folders of anything else never); 0 — keep all. |
+| `backup.pause_ms` | `500` | A pause between the server's pages and files, milliseconds: a big list is read gently. |
 
 ## 15. Database and logs
 
