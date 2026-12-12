@@ -33,7 +33,7 @@ from ...core import keys as keymap
 from ...core.view import View
 from ...i18n import _
 from ...model import Account, Share, only_private, real
-from ...model.text import reply_prefix, snippet
+from ...model.text import snippet
 from .. import notifytext
 from ..common import actions, cardparts, editorparts, lanetools, timed
 from ..common.cardtext import (
@@ -48,6 +48,7 @@ from ..common.cardtext import (
     shown_text,
 )
 from ..common.commands import Commands, History
+from ..common.compose import reply_prefix
 from ..common.markup import utf16
 from ..richtext import clean
 from ..richtext import link_chars as richtext_link_chars

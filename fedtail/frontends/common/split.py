@@ -10,8 +10,9 @@ from dataclasses import dataclass
 
 from ...i18n import _
 from ...model import real
-from ...model.text import norm_handle, reply_prefix
+from ...model.text import norm_handle
 from .actions import VIS_KEY
+from .compose import reply_prefix
 
 # a Point-style command in the input line: "#a3f", "#a3f text", "! #a3f", "S #a3f", "?"
 COMMAND = re.compile(r"^(#[a-z][0-9a-z]{2,}|[!~?]|[SUD]\s+[#@])")

@@ -4,8 +4,9 @@ page, the Qt and the GTK windows."""
 
 from ...core.commands import parse
 from ...i18n import _
-from ...model.text import reply_prefix, snippet
+from ...model.text import snippet
 from .actions import vis_word
+from .compose import reply_prefix
 
 
 def line_always(cfg):

@@ -4,7 +4,8 @@ private message, with me left out, and as every interface asks it (reply_prefix)
 import types
 import unittest
 
-from fedtail.model.text import reply_mentions, reply_prefix
+from fedtail.frontends.common.compose import reply_prefix
+from fedtail.model.text import reply_mentions
 
 
 def acc(h):

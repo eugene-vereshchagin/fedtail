@@ -87,17 +87,6 @@ def reply_mentions(parent, my_handle, mode="all", visibility=None):
     return (" ".join(both) + " " if both else ""), ""
 
 
-def reply_prefix(view, post):
-    """(head, tail) of a reply to post, by post.reply_mentions: the one place that reads
-    the option and the reply's visibility — every interface (and the phone, through the
-    web page's draft) gets its start here. The editor holds head + tail, the cursor
-    after head; a line sends head + what was typed + tail."""
-    me = view.me
-    return reply_mentions(post, me.handle if me else "",
-                          view.cfg["post"].get("reply_mentions", "cc"),
-                          view.reply_visibility(post))
-
-
 _LEADING_MENTIONS = re.compile(r"^(?:@[\w.-]+(?:@[\w.-]+)?[\s,]*)+")
 
 

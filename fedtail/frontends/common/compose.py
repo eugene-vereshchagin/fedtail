@@ -13,12 +13,23 @@ from urllib.parse import urlsplit
 
 from ...core.hashtags import flat_tags
 from ...model import VISIBILITIES
-from ...model.text import chain_parts, reply_prefix
+from ...model.text import chain_parts, reply_mentions
 
 OLD_VIS = {"private": "followers"}  # drafts saved before the model's words
 POLL_TIMES = [(300, "poll_5m"), (1800, "poll_30m"), (3600, "poll_1h"), (21600, "poll_6h"),
               (86400, "poll_1d"), (259200, "poll_3d"), (604800, "poll_7d")]
 DEFAULT_VIS = VISIBILITIES[2]  # followers: private by default
+
+
+def reply_prefix(view, post):
+    """(head, tail) of a reply to post, by post.reply_mentions: the one place that reads
+    the option and the reply's visibility — every interface (and the phone, through the
+    web page's draft) gets its start here. The editor holds head + tail, the cursor
+    after head; a line sends head + what was typed + tail."""
+    me = view.me
+    return reply_mentions(post, me.handle if me else "",
+                          view.cfg["post"].get("reply_mentions", "cc"),
+                          view.reply_visibility(post))
 
 
 def autosave_ms(cfg):
