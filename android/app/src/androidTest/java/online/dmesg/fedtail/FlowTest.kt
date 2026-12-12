@@ -38,6 +38,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -67,6 +68,16 @@ class FlowTest {
             }
         }
         scenario = ActivityScenario.launch(intent)
+    }
+
+    /** No background round left scheduled from an earlier run on this device: the system
+     *  woke it with the test's process, and its core — made without the demo, for the
+     *  main profile — came before the screen's and asked example.test itself (13.12, an
+     *  API 30 emulator used before: every run). */
+    @Before
+    fun noRounds() {
+        androidx.work.WorkManager.getInstance(ApplicationProvider.getApplicationContext())
+            .cancelAllWork().result.get()
     }
 
     @After

@@ -7,6 +7,9 @@
 
 ## What's next
 
+- **The phone starts its core once.** A background round the system woke together with the
+  app could see no core yet while the screen was making one, and made a second one over
+  it — the first thrown away, its requests made twice; the round now waits for that start.
 - **The web page and the phone open a lane of events on its first unread event.** Activity (likes, follows, boosts and no posts) opened at the newest end; the core's start now names the event row, and the page and the phone stand on it, as on a post.
 - **A field's frame stands out at the foot of a gradient bar too.** In the themes with
   glossy bars (MRA blue and the like) the input line under a lane sat on the bar's darker

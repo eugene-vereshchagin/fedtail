@@ -52,6 +52,29 @@ class _Base(TmpDir):
 
 
 class BridgeTest(_Base):
+    def test_a_background_round_never_makes_a_core_over_the_screens(self):
+        """13.12, an API 30 emulator: a background round woken with the process asked
+        ready() while the screen's start was making the demo's core — it saw none and made
+        its own after it, without the demo (the tests then asked example.test itself; on a
+        phone: two starts, the screen's core thrown away). ready() waits for that start."""
+        import threading
+        import time
+        make, begun = self.bridge._make, threading.Event()
+
+        def slow(demo):
+            begun.set()
+            time.sleep(0.3)
+            return make(demo)
+        self.bridge._make = slow
+        screen = threading.Thread(target=self.bridge.start,
+                                  args=(str(self.files), str(self.cache), "en", True))
+        screen.start()
+        begun.wait(5)
+        got = self.call("ready", str(self.files), str(self.cache), "en")
+        screen.join(10)
+        self.assertTrue(got["logged_in"])
+        self.assertTrue(self.bridge._s["demo"], "the round's core replaced the screen's")
+
     def test_the_formatting_buttons(self):
         """The phone's editor: the buttons with editor(), a button's work through
         format_text with Kotlin's UTF-16 positions — the desktop's rules."""

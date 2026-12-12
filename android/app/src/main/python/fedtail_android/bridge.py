@@ -55,6 +55,11 @@ DEMO_SERVER = "https://example.test"
 
 _started = None
 _lock = threading.Lock()
+# held through a whole start(): ready() asks "no core yet?" under it — a background round
+# woken with the process saw none while the screen's start was making one, and made its
+# own after it, without the demo (13.12: the demo's core replaced on an API 30 emulator;
+# on a phone: two starts, the screen's core thrown away)
+_starting = threading.RLock()
 _s = {"core": None, "web": None, "demo": False, "profile": None}
 
 
@@ -76,6 +81,11 @@ def start(files_dir, cache_dir, lang="", demo=False, logs=False, device_json=Non
     asks for them; the tests on a desktop don't. device_json: the phone's facts
     (SelfCheck.kt's deviceFacts) — the log's header, the bug report and the issue's
     draft say the phone and its Android, not "Linux" and a kernel."""
+    with _starting:
+        return _start(files_dir, cache_dir, lang, demo, logs, device_json)
+
+
+def _start(files_dir, cache_dir, lang, demo, logs, device_json):
     global _started
     from fedtail import diag
     t = time.monotonic()
@@ -1401,8 +1411,9 @@ def ready(files_dir, cache_dir, lang=""):
     """The core for a background round: made if this process has none yet (the app
     closed, the system woke it for the round); → {"logged_in"}."""
     def go():
-        if _s["core"] is None:
-            start(files_dir, cache_dir, lang, False, True)
+        with _starting:
+            if _s["core"] is None:
+                start(files_dir, cache_dir, lang, False, True)
         return {"logged_in": bool(_core().auth)}
     return _answer(go)
 
