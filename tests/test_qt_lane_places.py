@@ -492,3 +492,52 @@ class QuietFfmpegTest(unittest.TestCase):
         self.assertEqual(said, [player.AV_LOG_FATAL])
         with mock.patch.dict("os.environ", {"FEDTAIL_FFMPEG_LOG": "1"}):
             self.assertFalse(player.quiet_ffmpeg())
+
+
+@unittest.skipUnless(HAVE_QT, "PySide6 not installed")
+class LaneEventHeightsTest(unittest.TestCase):
+    setUpClass = smoke.QtSmokeTest.__dict__["setUpClass"]
+    setUp = smoke.QtSmokeTest.setUp
+    tearDown = smoke.QtSmokeTest.tearDown
+    pump = smoke.QtSmokeTest.pump
+
+    def test_a_lane_drawn_again_keeps_the_event_rows_heights(self):
+        """The author's logs, 10-12.12: "the screen moved +486 px by itself", held by an
+        event row. A lane drawn again made its event rows anew and measured them at once —
+        4 px, the new card not shown yet (Qt shows it at the next turn): every place of the
+        lane shrank by 76 px a row, the screen went with them, and back a moment later."""
+        import dataclasses
+
+        from PySide6.QtCore import QTimer
+
+        from .fakes import ME, NEWS
+        self.win.start()
+        self.pump(until=lambda: self.core.me is not None)
+        for i in range(60):
+            n = self.world.act(f"f{i:02d}", "favourite", NEWS,
+                               status(f"3{i:02d}", ME, minute=i % 50, vis="public"))
+            n["created_at"] = f"2026-12-01T10:{i:02d}:00.000Z"
+        self.core.poll_once()
+        self.pump(0.2)
+        self.win.select_lane("activity")
+        view = self.win.lane_widgets["activity"].view
+        self.pump(until=lambda: len(view.keys()) > 30)
+        self.pump(0.5)
+        view.scroll_to(view.keys()[-30], "top")
+        self.pump(0.5)
+        view._touched()
+        sb = view.verticalScrollBar()
+        sb.setValue(sb.value() + 10)
+        self.pump(0.5)
+        before = {k: v[1] for k, v in view.strip.h.items()}
+        held, value = view._anchor(), sb.value()
+        self.assertGreater(len(view.rows), 10)
+        QTimer.singleShot(0, lambda: None)
+        view.set_specs([dataclasses.replace(sp) for sp in view.model], keep_position=True)
+        # at once, before the event loop turns: the heights the rows will have, the screen
+        # where it was
+        after = {k: v[1] for k, v in view.strip.h.items()}
+        self.assertEqual([(k, before[k], after[k]) for k in before if before[k] != after.get(k)],
+                         [])
+        self.assertEqual((view._anchor(), sb.value()), (held, value))
+

@@ -7,6 +7,11 @@
 
 ## What's next
 
+- **A lane with events (Activity, To me, Requests) no longer throws the screen dozens of
+  posts down when it is drawn again.** The event rows made anew were measured before their
+  card was shown (4 px), so every place of the lane shrank for a moment and the screen
+  went with it; the log's "the screen moved … by itself" also says now when the card it
+  names is not yet put at its new place.
 - **All accounts in one window: "My posts", "To me" and the rest merge whatever lane set
   the other profiles have.** A profile of its own preset had no lane of that name, and the
   window showed the main account's posts only; now the other accounts' lanes follow the

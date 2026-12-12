@@ -279,6 +279,11 @@ class EventRow(QWidget):
             post.linkActivated.connect(link)
             v.addWidget(post)
         self.lay.addWidget(card)
+        # a card added to a row on screen is shown at the next turn of the event loop (Qt
+        # queues it): till then the row measured 4 px, the places of the whole lane
+        # shrank by 76 px a row and the screen went with them, then back (the author's
+        # logs, 10.12–12.12: "moved +486 px by itself", held by an event row)
+        card.show()
         self.set_unread(spec.unread)
 
     def set_unread(self, unread):

@@ -207,7 +207,11 @@ class FeedView(QScrollArea):
         guess = self._guess()
         self._layouts = getattr(self, "_layouts", 0) + 1
         mine = self._layouts
-        self.body.setFixedSize(self.viewport().width(), self._total)
+        self._placing = True  # the cards stand at the old places till the loop below
+        try:
+            self.body.setFixedSize(self.viewport().width(), self._total)
+        finally:
+            self._placing = False
         if self._layouts != mine:
             # the body's new size moved the scroll, the scroll built cards, and they laid
             # the lane out again inside this call — with places of their own: this one's
@@ -224,6 +228,7 @@ class FeedView(QScrollArea):
         self._apply_target()
         self._realize(depth)
 
+    _placing = False  # inside _lay_out, the body resized, the cards not yet at their places
     _chrome = (0, 0)  # the header's and the footer's heights as laid out
 
     def _remeasure(self, obj):
@@ -501,11 +506,14 @@ class FeedView(QScrollArea):
             after = self._drawn_at(row)
             calls = " <- ".join(f"{f.name}:{f.lineno}" for f in
                                 reversed(traceback.extract_stack()[-9:-1]))
+            # (inside a layout the card is drawn where it stood: its new place is set a
+            # moment later — "drawn" then says nothing; the next line of the log does)
             log.info("lane: the screen moved %+d px by itself while scrolled (%s, %s; "
                      "%d → %d of %d, %d cards built, %d waiting; the card drawn at %s → %s "
-                     "on screen, guess %d, layouts %d) %s", moved, why, what, old,
+                     "on screen%s, guess %d, layouts %d) %s", moved, why, what, old,
                      sb.value(), sb.maximum(), len(self.rows), len(self._pending), seen,
-                     after, self._guess(), getattr(self, "_layouts", 0), calls)
+                     after, " (mid-layout: not put at its new place yet)" if self._placing
+                     else "", self._guess(), getattr(self, "_layouts", 0), calls)
 
     def _drawn_at(self, row):
         """Where a built card stands on the screen as drawn (its widget), or None."""
