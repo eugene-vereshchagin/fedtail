@@ -60,6 +60,33 @@ class LooksTest(unittest.TestCase):
                          {(s, k): config.DEFAULTS[s][k] for s, k in MINIMAL})
         self.assertEqual(looks.current(config.DEFAULTS), "full")
 
+    def test_standard_is_the_keys_of_the_same_set_in_between(self):
+        """What Mastodon's web page and Tusky show: reply, boost, like and ⋯, no thread
+        button, no hover tools; every value one the config accepts."""
+        std = looks.keys_of("standard")
+        self.assertEqual(set(std), set(MINIMAL))
+        self.assertEqual(std[("ui", "post_buttons")], ["reply", "boost", "like", "more"])
+        self.assertEqual(std[("ui", "hover_tools")], [])
+        self.assertTrue(std[("ui", "bookmark_button")] and std[("ui", "post_counts")])
+        self.assertEqual(looks.NAMES, ("full", "standard", "minimal"))
+        for (s, k), v in std.items():
+            self.assertEqual(type(v), type(config.DEFAULTS[s][k]), f"{s}.{k}")
+            if (s, k) in config.CHOICES:
+                self.assertIn(v, config.CHOICES[(s, k)], f"{s}.{k}")
+        self.assertNotEqual(std, looks.keys_of("full"))
+        self.assertNotEqual(std, looks.keys_of("minimal"))
+
+    def test_standard_is_written_and_read_back(self):
+        changed = looks.apply(self.path, "standard")
+        cfg = read(self.path)
+        self.assertEqual(looks.current(cfg), "standard")
+        self.assertIn("ui.hover_tools", changed)
+        self.assertEqual(cfg["ui"]["post_buttons"], ["reply", "boost", "like", "more"])
+        self.assertNotEqual(cfg["ui"]["post_buttons"], config.DEFAULTS["ui"]["post_buttons"])
+        self.assertIn("# my own notes up here", self.path.read_text("utf-8"))
+        looks.apply(self.path, "full")
+        self.assertEqual(looks.current(read(self.path)), "full")
+
     def test_minimal_writes_the_keys_and_keeps_the_comments(self):
         changed = looks.apply(self.path, "minimal")
         cfg = read(self.path)
@@ -130,12 +157,12 @@ class LooksSettingsTest(unittest.TestCase):
                          [w for _n, w in settings.look_names()])
         self.assertTrue(all(b.tip for b in row.buttons))
         self.assertTrue(row.buttons[0].label.startswith("✓"))  # Full: the file's keys
-        out = places.act(*row.buttons[1].act)
+        out = places.act(*row.buttons[2].act)
         self.assertEqual(settings.look_now(self.view), "minimal")
         self.assertTrue(out.message and out.refresh)
         page = places.page("settings")
         row = next(r for r in page.rows if r.key == "_look")
-        self.assertTrue(row.buttons[1].label.startswith("✓"))
+        self.assertTrue(row.buttons[2].label.startswith("✓"))
 
 
 if __name__ == "__main__":

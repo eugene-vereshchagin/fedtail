@@ -133,7 +133,7 @@ class CliTest(unittest.TestCase):
             out = subprocess.run(run, cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(out.returncode, 0, out.stderr)
             self.assertIn("the look now: full", out.stdout)
-            self.assertIn("--look full|minimal", out.stdout)
+            self.assertIn("--look full|standard|minimal", out.stdout)
             self.assertEqual(cfg.read_text("utf-8"), '[ui]\ntheme = "terminal"\n')
             subprocess.run(run + ["minimal"], cwd=ROOT, capture_output=True, check=True)
             out = subprocess.run(run, cwd=ROOT, capture_output=True, text=True)

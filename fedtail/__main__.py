@@ -87,7 +87,7 @@ def parse_args(argv):
                         "and exit")
     p.add_argument("--look", nargs="?", const="", choices=("",) + looks.NAMES,
                    metavar="NAME",
-                   help="a look (full, minimal) written into your config as the ordinary "
+                   help="a look (full, standard, minimal) written into your config as the ordinary "
                         "keys it stands for (what each controls: the settings window; a "
                         ".bak copy is kept) and exit; without NAME: which look the config "
                         "makes now, and the looks there are")
@@ -277,7 +277,7 @@ def main(argv=None):
             now = looks.current_of_text(where.config_file.read_text(encoding="utf-8"))
         except OSError:
             now = "full"  # no config yet: the defaults
-        print(f"fedtail: the look now: {now or 'your own (neither full nor minimal)'}\n"
+        print(f"fedtail: the look now: {now or 'your own (none of full, standard, minimal)'}\n"
               f"    fedtail --look {'|'.join(looks.NAMES)} — to write one into "
               f"{where.config_file}")
         return 0

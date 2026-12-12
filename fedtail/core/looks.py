@@ -1,12 +1,14 @@
 """The looks: a name for a set of the config's keys that say how much of the window is
-drawn. "full" is every key at its default (what the author likes); "minimal" hides what
+drawn. "full" is every key at its default (what the author likes); "standard" is what
+Mastodon's web page and Tusky show (a post's reply, boost, like and ⋯, no thread button, no
+hover tools, a plain editor); "minimal" hides what
 can be hidden by the keys of principles item 5 and leaves the cards, the lanes and the
 editor with the least. A look is nothing of its own: choosing one writes ordinary keys
 into the user's config.toml (core/config_edit.py), each of which can be changed after,
 and the look is read back from the keys — there is no key for "the look".
 
     looks.apply(path, "minimal")      # → the keys that changed ("ui.post_buttons"…)
-    looks.current(cfg)                # "full", "minimal", or "" (a custom mix)
+    looks.current(cfg)                # "full", "standard", "minimal", or "" (a custom mix)
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ import tomllib
 
 from . import config, config_edit
 
-NAMES = ("full", "minimal")
+NAMES = ("full", "standard", "minimal")
 
 # the keys a look sets, as the program names them (section, key); "full" is these at
 # their defaults, read from config.DEFAULTS, not copied
@@ -28,6 +30,30 @@ KEYS = (
     ("tui", "key_hints"), ("tv", "shadows"), ("tv", "desk"),
     ("feed", "older_ahead"),
 )
+
+# What Mastodon's web page and Tusky draw: under a post reply, boost, favourite and ⋯ with
+# the bookmark beside, the counters, the avatar, name and time; a mark of who sees the post
+# only where it is not public; no hover tools; the lane's refresh and filters; the editor
+# with attach, emoji, poll, warning, visibility and language and a character counter.
+STANDARD = {
+    ("ui", "post_buttons"): ["reply", "boost", "like", "more"],
+    ("ui", "post_counts"): True,
+    ("ui", "post_parts"): ["avatar", "handle", "time", "reactions"],
+    ("ui", "visibility_mark"): "private",
+    ("ui", "hover_tools"): [],
+    ("ui", "bookmark_button"): True,
+    ("ui", "lane_tools"): ["filters", "refresh"],
+    ("ui", "sidebar_parts"): ["account", "write", "search", "counts"],
+    ("ui", "status_bar"): "messages",
+    ("ui", "tab_close"): True,
+    ("post", "editor_parts"): ["attach", "emoji", "poll", "cw", "visibility", "language"],
+    ("post", "char_counter"): "always",
+    ("post", "format_bar"): "off",
+    ("tui", "key_hints"): config.DEFAULTS["tui"]["key_hints"],
+    ("tv", "shadows"): config.DEFAULTS["tv"]["shadows"],
+    ("tv", "desk"): config.DEFAULTS["tv"]["desk"],
+    ("feed", "older_ahead"): True,
+}
 
 MINIMAL = {
     ("ui", "post_buttons"): [],
@@ -55,6 +81,8 @@ def keys_of(name):
     """{(section, key): value} the look sets; KeyError for a name that isn't a look."""
     if name == "full":
         return {(s, k): config.DEFAULTS[s][k] for s, k in KEYS}
+    if name == "standard":
+        return dict(STANDARD)
     if name == "minimal":
         return dict(MINIMAL)
     raise KeyError(name)
