@@ -46,6 +46,15 @@
   request, with the new like far below, out of sight ("the third time"). Now with news
   in it (a request waiting is none) it is drawn as opened: the divider over the first new,
   the screen there; without news the place stays. One rule for both, in `LaneModel`.
+- **A reply puts the author you answer first and the others after your words**
+  (`post.reply_mentions`, the author's wish). The reply box used to fill with a whole
+  bunch of addresses before the cursor, to be cut down by hand. Now (`"cc"`, the default; a
+  config written before is moved to it) it starts with the post's author and the cursor
+  right after, and everyone else the post mentions stands as a copy on a line of its own
+  after your text: the same people as before, so the thread stays compatible with Mastodon
+  and other clients. `"all"` — all of them in front as before; `"author"` — the author only;
+  `"none"` — nobody (the reply still goes in reply to the post). Never yourself, no one
+  twice; a private message always keeps everyone. In every interface and on the phone.
 - **All accounts in one window: "My posts", "To me" and the rest merge whatever lane set
   the other profiles have.** A profile of its own preset had no lane of that name, and the
   window showed the main account's posts only; now the other accounts' lanes follow the

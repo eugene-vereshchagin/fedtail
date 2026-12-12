@@ -587,9 +587,11 @@ class InputDock(Gtk.Box):
         return self.buffer.get_text(self.buffer.get_start_iter(), self.buffer.get_end_iter(),
                                     False)
 
-    def _set_text(self, text):
+    def _set_text(self, text, cursor=None):
+        """cursor: a str index (a reply's, after the mention and before the copy)."""
         self.buffer.set_text(text)
-        self.buffer.place_cursor(self.buffer.get_end_iter())
+        self.buffer.place_cursor(self.buffer.get_end_iter() if cursor is None
+                                 else self.buffer.get_iter_at_offset(cursor))
 
     def _keep_soon(self):
         if self._keeper:
@@ -692,7 +694,7 @@ class InputDock(Gtk.Box):
         start = split.reply_start(self.win.view, post)
         if fresh:
             self._prefill = start.prefill
-            self._set_text(self._prefill)
+            self._set_text(self._prefill, start.cursor)
             self.visibility = start.visibility
             self._show_visibility()
             if restore:  # (not for words put in from outside: a mention, a talk)

@@ -47,17 +47,55 @@ def norm_handle(handle):
     return (handle or "").lower().lstrip("@")
 
 
-def reply_mentions(parent, my_handle):
-    """'@author @others ' for the start of a reply: not me, no one twice."""
+REPLY_MENTIONS = ("author", "all", "none", "cc")
+
+
+def reply_mentions(parent, my_handle, mode="all", visibility=None):
+    """(head, tail) of a reply: head is '@author ' (or all of them), what stands before
+    the cursor; tail is what stands after the typed text — "" but in "cc", where it is
+    '\n\n@a @b ' (the others, as a copy on a line of its own). Not me, no one twice.
+
+    mode (post.reply_mentions): "author" — the post's author only; "all" — the author
+    and everyone the post mentions, in front (Mastodon's way); "none" — nobody; "cc" —
+    the author in front, the rest as the copy after the text. A private message
+    ("direct": the post or the reply) keeps everyone: "author" and "none" become "all".
+    """
+    if mode not in REPLY_MENTIONS:
+        mode = "all"
+    if "direct" in (visibility, getattr(parent, "visibility", None)) and mode != "cc":
+        mode = "all"
+    if mode == "none":
+        return "", ""
     me = norm_handle(my_handle)
-    seen, out = set(), []
-    for h in [parent.author.handle] + [m.handle for m in parent.mentions]:
-        k = norm_handle(h)
-        if not k or k == me or k in seen:
-            continue
-        seen.add(k)
-        out.append("@" + h)
-    return " ".join(out) + " " if out else ""
+    seen = set()
+
+    def fresh(handles):
+        out = []
+        for h in handles:
+            k = norm_handle(h)
+            if not k or k == me or k in seen:
+                continue
+            seen.add(k)
+            out.append("@" + h)
+        return out
+
+    author = fresh([parent.author.handle])
+    others = fresh([m.handle for m in parent.mentions]) if mode in ("all", "cc") else []
+    if mode == "cc":
+        return (author[0] + " " if author else ""), ("\n\n" + " ".join(others) if others else "")
+    both = author + others
+    return (" ".join(both) + " " if both else ""), ""
+
+
+def reply_prefix(view, post):
+    """(head, tail) of a reply to post, by post.reply_mentions: the one place that reads
+    the option and the reply's visibility — every interface (and the phone, through the
+    web page's draft) gets its start here. The editor holds head + tail, the cursor
+    after head; a line sends head + what was typed + tail."""
+    me = view.me
+    return reply_mentions(post, me.handle if me else "",
+                          view.cfg["post"].get("reply_mentions", "cc"),
+                          view.reply_visibility(post))
 
 
 _LEADING_MENTIONS = re.compile(r"^(?:@[\w.-]+(?:@[\w.-]+)?[\s,]*)+")

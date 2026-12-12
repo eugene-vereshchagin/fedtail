@@ -1086,7 +1086,12 @@ class ComposeScreen(Screen):
         self.show_extras()
         self.show_count()
         ta.focus()
-        ta.move_cursor(ta.document.end)
+        at = self.start.cursor
+        if at is None:
+            ta.move_cursor(ta.document.end)
+        else:  # a reply: after the mention, before the copy (post.reply_mentions = "cc")
+            before = ta.text[:at]
+            ta.move_cursor((before.count("\n"), at - (before.rfind("\n") + 1)))
         self.initial = self._snapshot()
         self.app.core.prepare_completion()  # what #tags and @names complete from
         self.show_suggest()

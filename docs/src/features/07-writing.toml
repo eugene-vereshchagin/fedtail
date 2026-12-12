@@ -156,6 +156,21 @@ details.ru = "Поле CW открыто сразу или прячется за
 details.en = "The CW field is open at once or hidden behind the “⚠ Warning” button. In a reply, the original post's CW is filled in by itself, as Mastodon does — or not (`post.reply_warning = \"none\"`, since 0.22.0)."
 
 [[feature]]
+id = "compose-reply-mentions"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Кого упоминает ответ"
+name.en = "Whom a reply mentions"
+config = "`post.reply_mentions`"
+api = "`status`, `in_reply_to_id`"
+others.ru = "Mastodon подставляет всех упомянутых"
+others.en = "Mastodon fills in everyone mentioned"
+clients = []
+details.ru = "Ответ начинается с автора поста, курсор сразу после него, а остальные упомянутые стоят копией отдельной строкой после текста (`\"cc\"`, по умолчанию): те же люди, что у Mastodon, — разговор совместим. Или все впереди, как у Mastodon (`\"all\"`), только автор (`\"author\"`), или никто (`\"none\"`; ответ всё равно идёт на этот пост). Себя нет, повторов нет. Личное сообщение всегда берёт всех — иначе кто-то выпал бы из переписки."
+details.en = "A reply starts with the post's author, the cursor right after, and everyone else the post mentions stands as a copy on a line of its own after the text (`\"cc\"`, the default): the same people Mastodon mentions, so the thread stays compatible. Or all of them in front, as Mastodon does (`\"all\"`), the author only (`\"author\"`), or nobody (`\"none\"`; the reply still goes in reply to that post). Never yourself, no one twice. A private message always takes everyone, so nobody falls out of the conversation."
+
+[[feature]]
 id = "compose-media"
 status = "has"
 android = "has"

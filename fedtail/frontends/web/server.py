@@ -33,7 +33,7 @@ from ...core import keys as keymap
 from ...core.view import View
 from ...i18n import _
 from ...model import Account, Share, only_private, real
-from ...model.text import reply_mentions, snippet
+from ...model.text import reply_prefix, snippet
 from .. import notifytext
 from ..common import actions, cardparts, editorparts, lanetools, timed
 from ..common.cardtext import (
@@ -48,6 +48,7 @@ from ..common.cardtext import (
     shown_text,
 )
 from ..common.commands import Commands, History
+from ..common.markup import utf16
 from ..richtext import clean
 from ..richtext import link_chars as richtext_link_chars
 
@@ -188,6 +189,13 @@ def _pic(url):
 def _picture_later():
     from ..common.images import Cache
     return Cache.LATER_TRIES
+
+
+def _reply_start(view, p):
+    """What a reply to p starts with (post.reply_mentions): the text before and after
+    the cursor held together, and the cursor in UTF-16 units, as the page counts."""
+    head, tail = reply_prefix(view, p)
+    return {"reply_prefix": head + tail, "reply_cursor": utf16(head, len(head))}
 
 
 def _iso(t):
@@ -433,7 +441,7 @@ def post_json(view, entry, alias=None, unread=False, parent=None, number=None, d
         "quote": quote_json(view, p.quote),
         "unread": bool(unread), "own": bool(me and p.author.id == me.id),
         "reply_to": p.reply_to, "lang": p.lang,
-        "reply_prefix": reply_mentions(p, me.handle if me else ""),
+        **_reply_start(view, p),
     }
     if isinstance(entry, Share):
         out["shared_by"] = account_json(entry.by, view.cfg)
@@ -2351,6 +2359,7 @@ class Web:
         accounts, first = core.post_accounts(parent)
         return {"key": key, "text": st.text, "cw": st.cw, "visibility": st.visibility,
                 "language": st.language, "sensitive": st.sensitive, "poll": st.poll,
+                "cursor": None if st.cursor is None else utf16(st.text, st.cursor),
                 "pictures": st.pictures,
                 "pictures_label": cc.picture_label(core.cfg, st.pictures),
                 "restored": st.restored, "hint": _(st.hint) if st.hint else "",

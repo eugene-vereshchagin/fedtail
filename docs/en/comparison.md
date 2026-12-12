@@ -167,6 +167,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Formatting buttons | ✓ |   |   |   | ✓ |   |   |   | ✓ |   |   |   |   |   |
 | The character counter: always, near the limit or never | ✓ |   | ✓ | ✓ |   |   |   |   |   |   |   |   |   |   |
 | Content warning (CW) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Whom a reply mentions | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Pictures: drag, paste, description, focus | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Shrinking pictures to the server's limit | ✓ |   |   |   |   |   |   |   | ✓ |   |   |   |   |   |
 | Lighter pictures before the upload: WebP, size, no EXIF | ✓ |   |   |   |   |   |   |   | ✓ |   |   |   |   |   |
@@ -287,4 +288,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **82** features of the 223 compared.
+Only in fedtail — **83** features of the 224 compared.

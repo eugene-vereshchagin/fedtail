@@ -567,7 +567,9 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
             var field by remember { mutableStateOf(TextFieldValue(model.composeText,
                 TextRange(model.composeText.length))) }
             if (field.text != model.composeText) {  // set from outside (a quote, a redraft)
-                field = TextFieldValue(model.composeText, TextRange(model.composeText.length))
+                val at = model.composeCursor.takeIf { it in 0..model.composeText.length }
+                    ?: model.composeText.length
+                field = TextFieldValue(model.composeText, TextRange(at))
             }
             val quoteScope = rememberCoroutineScope()
             place.replyTo?.let { answered ->

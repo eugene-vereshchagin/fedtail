@@ -66,3 +66,18 @@ class BroughtDefaultsTest(TmpDir):
             self.assertIn(key, config.DEFAULTS[section], f"{section}.{key}")
             self.assertNotIn(config.DEFAULTS[section][key], old, f"{section}.{key}")
             self.assertRegex(since, r"^\d+\.\d+\.\d+$")
+
+
+class ReplyMentionsDefaultTest(TmpDir):
+    def test_the_default_and_an_old_config(self):
+        """post.reply_mentions: "cc" now; a config written with "all" (the old way of
+        every reply) is moved to it once, and a later choice of "all" stays."""
+        self.assertEqual(config.DEFAULTS["post"]["reply_mentions"], "cc")
+        path = self.tmp / "config.toml"
+        path.write_text(config.example_text("en"), "utf-8")
+        config_edit.save(path, {("post", "reply_mentions"): "all"})
+        cfg, _w = config.load(path)
+        self.assertEqual(cfg["post"]["reply_mentions"], "cc")
+        config_edit.save(path, {("post", "reply_mentions"): "all"})
+        cfg, _w = config.load(path)
+        self.assertEqual(cfg["post"]["reply_mentions"], "all")

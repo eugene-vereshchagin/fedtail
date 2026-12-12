@@ -597,6 +597,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Which buttons and strips stand in the post editor | has | 0.25.3 | `post.editor_parts` | own | none |
 | The character counter: always, near the limit or never | has | 0.25.3 | `post.char_counter` | the server's limit (`max_characters`) | Tusky, Ivory: always shown |
 | Content warning (CW) | has | 0.2.0 | `post.cw_field`, `post.reply_warning` | `spoiler_text` | everyone |
+| Whom a reply mentions | has | next | `post.reply_mentions` | `status`, `in_reply_to_id` | Mastodon fills in everyone mentioned |
 | Pictures: drag, paste, description, focus | has | 0.2.0 | `post.alt_reminder`, `post.focus_point` | `/api/v2/media`, `focus` | everyone (focus — Mastodon web, Ivory) |
 | Shrinking pictures to the server's limit | has | 0.14.0 | `post.resize_images` | `instance.configuration.media_attachments` | Fedilab |
 | Lighter pictures before the upload: WebP, size, no EXIF | has | 0.24.1 | `post.photo_format`, `post.photo_quality`, `post.photo_max_side`, `post.png_format`, `post.png_quality`, `post.png_max_side` | `instance.configuration.media_attachments.supported_mime_types` | Fedilab (compression, on or off), Tusky (to the server's limit) |
@@ -646,6 +647,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 **The character counter: always, near the limit or never.** The number of characters by a post's text: "always" (the default), "near" — from 80 % of the limit, over it and when the text splits into a chain's parts, "off" — never. Over the limit it is told all the same — a line "Over the limit by N" (when the number itself is not there); the server will not take such a post, as before. In every interface and on the phone. The number under a post in a lane has its own key, `card.char_count`.
 
 **Content warning (CW).** The CW field is open at once or hidden behind the “⚠ Warning” button. In a reply, the original post's CW is filled in by itself, as Mastodon does — or not (`post.reply_warning = "none"`, since 0.22.0).
+
+**Whom a reply mentions.** A reply starts with the post's author, the cursor right after, and everyone else the post mentions stands as a copy on a line of its own after the text (`"cc"`, the default): the same people Mastodon mentions, so the thread stays compatible. Or all of them in front, as Mastodon does (`"all"`), the author only (`"author"`), or nobody (`"none"`; the reply still goes in reply to that post). Never yourself, no one twice. A private message always takes everyone, so nobody falls out of the conversation.
 
 **Pictures: drag, paste, description, focus.** Drag a file in or paste from the clipboard. A double click on a picture — the description and the focus point. A picture without a description — before sending, ask “Describe” or “Send as is”. Marking pictures sensitive — with a tick.
 

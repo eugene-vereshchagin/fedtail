@@ -3029,6 +3029,9 @@ async function flushDraft() {  // what waits to be kept, kept now (Esc, Drafts �
 
 function startFrom(st) {  // the core's start: the draft kept, or a reply's names
   if (st.text !== undefined) $("#text").value = st.text;
+  // a reply's cursor stands after the mention, before the copy (post.reply_mentions = "cc")
+  if (st.text !== undefined && typeof st.cursor === "number")
+    $("#text").setSelectionRange(st.cursor, st.cursor);
   if (st.cw) { $("#cw").value = st.cw; showCw(true); }
   if (st.language) { $("#lang").value = st.language; spellLang(); }
   setPics(st.pictures || "", st.pictures_label);
@@ -3060,6 +3063,7 @@ function compose(replyTo) {
   setPics("");
   fillFrom(replyTo);
   const t = $("#text");
+  let at = null;  // where the cursor starts: the end, but a reply's copy (cc) stands after it
   $("#compose-title").textContent = replyTo ? w("reply") : w("web_new_post");
   const line = $("#reply-line");
   line.hidden = !replyTo;
@@ -3070,6 +3074,7 @@ function compose(replyTo) {
     // the whole post, to select a piece of it and quote it with ❝ (post.quote_prefix)
     if (replyTo.html) line.append(el("div", "whole", plainOf(replyTo)));
     t.value = replyTo.reply_prefix || "";
+    at = typeof replyTo.reply_cursor === "number" ? replyTo.reply_cursor : t.value.length;
     const opened = t.value;
     // who sees it and its warning: the core's (post.reply_never_wider, reply_warning),
     // as the windows and the phone start a reply — not a rule of the page's own
@@ -3114,7 +3119,8 @@ function compose(replyTo) {
   if (!d.open) d.showModal();
   balanceBar();
   t.focus();
-  t.setSelectionRange(t.value.length, t.value.length);
+  if (at === null) at = t.value.length;
+  t.setSelectionRange(at, at);
 }
 
 // "Drafts (N)": the ones set aside, right in the editor (they were in ≡ only); the core

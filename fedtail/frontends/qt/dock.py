@@ -363,6 +363,17 @@ class InputDock(QWidget):
         self.set_target(post, fresh=not self._typed())
         self.text.setFocus()
 
+    def _cursor_to(self, at):
+        """The cursor in the prefill at a str index (None: the end): after a reply's
+        mention, before the copy (post.reply_mentions = "cc")."""
+        c = self.text.textCursor()
+        if at is None:
+            c.movePosition(QTextCursor.MoveOperation.End)
+        else:
+            from ..common import markup
+            c.setPosition(markup.utf16(self._prefill, at))
+        self.text.setTextCursor(c)
+
     def write_to(self, account, focus=True):
         """A private message to someone (a person in the roster): "@them ", direct."""
         self.target = None
@@ -403,7 +414,7 @@ class InputDock(QWidget):
         if fresh:  # nothing of mine yet: start anew
             self._prefill = start.prefill
             self.text.setPlainText(self._prefill)
-            self.text.moveCursor(QTextCursor.MoveOperation.End)
+            self._cursor_to(start.cursor)
             self.visibility = start.visibility
             self._show_visibility()
             if restore:  # (not for words put in from outside: a mention, a talk)

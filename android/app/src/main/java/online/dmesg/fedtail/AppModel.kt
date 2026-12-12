@@ -366,6 +366,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var threadAimAt: String? = null        // where to stand then: a reply just sent
 
     var composeText by mutableStateOf("")
+    // where the cursor starts in it (a reply's: after the mention, before the copy); -1: the end
+    var composeCursor by mutableStateOf(-1)
     var composeVisibility by mutableStateOf<String?>(null) // null: the core decides (a reply)
     var sending by mutableStateOf(false)
 
@@ -1561,7 +1563,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             if (composeFrom == null && !d.isNull("account")) composeFrom = str(d, "account")
             if (place !is Place.Compose || (composeText != opened && composeText != str(d, "text")))
                 return@launch // typed meanwhile (a draft opened from Drafts is what came)
-            composeText = str(d, "text").ifBlank { composeText }
+            // (blank is an answer too: post.reply_mentions = "none" starts a reply with nobody)
+            composeText = str(d, "text")
+            composeCursor = if (d.isNull("cursor")) -1 else d.optInt("cursor", -1)
             // who sees a reply: the core's word (post.reply_never_wider), shown chosen —
             // none lit looked like nothing was decided (31.10)
             if (composeVisibility == null) str(d, "visibility").takeIf { it.isNotBlank() }
@@ -2412,6 +2416,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     private fun clearEditor() {
         composeText = ""
+        composeCursor = -1
         composeCw = ""
         composeCwOn = cwAtStart()  // post.cw_field: the warning's field open from the start
         composeLang = editorFacts?.optString("language") ?: ""
@@ -2656,6 +2661,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             val got = Core.quoteLines(p.text.trim())
             val quoted = if (Core.failed(got) == null) got.optString("text")
                          else p.text.trim().lines().joinToString("\n") { "> $it" } + "\n\n"
+            composeCursor = -1
             composeText = composeText.trimEnd() + "\n" + quoted
         }
     }

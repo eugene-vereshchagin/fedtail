@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 from ...core.hashtags import flat_tags
 from ...model import VISIBILITIES
-from ...model.text import chain_parts, reply_mentions
+from ...model.text import chain_parts, reply_prefix
 
 OLD_VIS = {"private": "followers"}  # drafts saved before the model's words
 POLL_TIMES = [(300, "poll_5m"), (1800, "poll_30m"), (3600, "poll_1h"), (21600, "poll_6h"),
@@ -51,6 +51,7 @@ class Start:
     pictures: str = ""   # this post's pictures: a preset's name, one's own, "" — as set
     hint: str = ""
     restored: bool = False
+    cursor: int | None = None   # where the cursor starts in text (a str index); None: the end
 
 
 def start(view, key, reply_to=None, start_text="", invite=False):
@@ -80,8 +81,8 @@ def start(view, key, reply_to=None, start_text="", invite=False):
             s.text, s.hint = "@", "invite_hint"
             s.cw = (reply_to.warning or "") if keep_cw else ""
         elif reply_to is not None:
-            me = view.me
-            s.text = reply_mentions(reply_to, me.handle if me else "")
+            head, tail = reply_prefix(view, reply_to)
+            s.text, s.cursor = head + tail, len(head)
             s.cw = (reply_to.warning or "") if keep_cw else ""
     s.visibility = vis if vis in VISIBILITIES else DEFAULT_VIS
     return s

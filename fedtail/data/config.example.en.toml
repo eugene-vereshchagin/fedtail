@@ -2286,6 +2286,19 @@ cw_field = false
 # first post's topic, kept going whether it fits or not).
 reply_warning = "copy"
 
+# Whom a reply mentions. Say you answer Bob's post, which also mentions Ann and Cy:
+#   "author" — only the one you answer:      "@bob |"
+#   "all"    — all of them in front, as Mastodon's own page does:  "@bob @ann @cy |"
+#   "cc"     — (the default) Bob in front, the rest as a copy on a line of its own after
+#              your words, the cursor stays after "@bob ":  "@bob |" + blank line +
+#              "@ann @cy". The same people as "all" are mentioned, so the thread stays
+#              compatible with Mastodon and the other clients; only their place differs.
+#   "none"   — nobody: "|" (the reply still goes in reply to that post)
+# Never yourself, no one twice. A private message ("direct": the post or your reply)
+# never drops anyone out: "author" and "none" act as "all" there, since its mentions are
+# the people who can read it ("cc" keeps its layout; everyone is still mentioned).
+reply_mentions = "cc"
+
 # A hint under the text if a hashtag is written in one case (#georgianews):
 # screen readers read #GeorgiaNews word by word. false — no hint.
 camelcase_hint = true

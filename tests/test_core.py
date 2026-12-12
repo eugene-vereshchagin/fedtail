@@ -606,7 +606,7 @@ class ModelTest(unittest.TestCase):
         p = status("1", BOB)
         p["mentions"] = [{"acct": "mira"}, {"acct": "alice@x.y"}, {"acct": "BOB@social.example"}]
         self.assertEqual(model.reply_mentions(p, "mira"), "@bob@social.example @alice@x.y ")
-        self.assertTrue(model.is_bot(NEWS))
+        self.assertTrue(model.is_bot(NEWS))  # (reply_mentions: tests/test_reply_mentions.py)
         self.assertTrue(model.is_bot(BOB, ["@Bob@Social.example"]))
 
     def test_capabilities(self):

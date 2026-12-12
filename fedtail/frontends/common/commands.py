@@ -4,7 +4,7 @@ page, the Qt and the GTK windows."""
 
 from ...core.commands import parse
 from ...i18n import _
-from ...model.text import reply_mentions, snippet
+from ...model.text import reply_prefix, snippet
 from .actions import vis_word
 
 
@@ -126,8 +126,8 @@ class Commands:
             if c.kind == "open":
                 return ("thread", p.id)
             if c.kind == "reply":
-                me = core.me
-                text = reply_mentions(p, me.handle if me else "") + c.text
+                head, tail = reply_prefix(core, p)
+                text = head + c.text + tail
                 core.post(text, core.reply_visibility(p), p).result()
                 return _("sent")
             if c.kind in ("sub", "unsub"):

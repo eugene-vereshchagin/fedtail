@@ -767,6 +767,8 @@ class ComposeWindow(Gtk.Box):
             return
         st = rules.start(self.view, self.key, self.reply_to, start_text, self.invite)
         self.buffer.set_text(st.text)
+        if st.cursor is not None:  # a reply: after the mention, before the copy
+            self.buffer.place_cursor(self.buffer.get_iter_at_offset(st.cursor))
         self._set_cw(st.cw)
         self._set_vis(st.visibility)
         self._kept = {}

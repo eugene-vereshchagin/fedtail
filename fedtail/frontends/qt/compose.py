@@ -747,11 +747,18 @@ class Compose(QDialog):
 
     # ---- drafts -------------------------------------------------------------------
     def _load(self):
+        self._at = None  # where the cursor starts (a reply's, past its mention), else the end
         if self.edit:
             self._load_edit()
             return
         st = rules.start(self.core, self.key, self.reply_to, self.start_text, self.invite)
         self.text.setPlainText(st.text)
+        self._at = st.cursor
+        if st.cursor is not None:  # a reply: after the mention, before the copy
+            from ..common import markup as cmarkup
+            c = self.text.textCursor()
+            c.setPosition(cmarkup.utf16(st.text, st.cursor))
+            self.text.setTextCursor(c)
         self.cw.setText(st.cw)
         if st.language is not None:
             self.set_language(st.language)
@@ -804,7 +811,8 @@ class Compose(QDialog):
         if self.cw.text():
             self.cw_btn.setChecked(True)
         self._autosave.stop()
-        self.text.moveCursor(QTextCursor.MoveOperation.End)
+        if self._at is None:
+            self.text.moveCursor(QTextCursor.MoveOperation.End)
         self.text.setFocus()
 
     def shelve(self):

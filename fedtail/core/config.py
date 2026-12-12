@@ -283,6 +283,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "autosave_ms": 700,
         "cw_field": False,
         "reply_warning": "copy",   # a reply starts with the post's warning, or none
+        "reply_mentions": "cc",  # a reply mentions: author | all | cc | none
         "camelcase_hint": True,
         "plain_posts": True,
         "language": "",
@@ -568,6 +569,7 @@ CHOICES = {
     ("post", "photo_format"): {"", "webp", "jpeg", "png"},
     ("post", "png_format"): {"", "webp", "jpeg", "png"},
     ("post", "reply_warning"): {"copy", "none"},
+    ("post", "reply_mentions"): {"author", "all", "none", "cc"},
     ("feed", "sensitive_media"): {'show', 'hide'},
     ("feed", "quotes"): {'card', 'link', 'off'},
     ("feed", "link_cards"): {'text', 'off', 'full'},
@@ -811,7 +813,8 @@ FILE_LAYOUT = (
                          "video_max_mb "
                    "unload_hidden_minutes keep_hidden_lanes")),
     ("post", _keys("post", "default_visibility send_timeout reply_never_wider drafts_autosave "
-                           "autosave_ms cw_field reply_warning camelcase_hint plain_posts language "
+                           "autosave_ms cw_field reply_warning reply_mentions "
+                           "camelcase_hint plain_posts language "
                            "languages spellcheck "
                            "spell_languages complete_mentions complete_tags complete_emoji "
                            "emoji_standard "

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from ...i18n import _
 from ...model import real
-from ...model.text import norm_handle, reply_mentions
+from ...model.text import norm_handle, reply_prefix
 from .actions import VIS_KEY
 
 # a Point-style command in the input line: "#a3f", "#a3f text", "! #a3f", "S #a3f", "?"
@@ -26,15 +26,16 @@ class Start:
     visibility: str | None
     about: str
     whom: object = None
+    cursor: int | None = None   # where the cursor starts in prefill; None: the end
 
 
 def reply_start(view, post):
     """Answering post (None: a new post of my own)."""
-    me = view.me
     if post is None:
         return Start("", view.reply_visibility(None), _("dock_new"))
-    return Start(reply_mentions(post, me.handle if me else ""), view.reply_visibility(post),
-                 _("dock_reply", name=post.author.username), post.author)
+    head, tail = reply_prefix(view, post)
+    return Start(head + tail, view.reply_visibility(post),
+                 _("dock_reply", name=post.author.username), post.author, len(head))
 
 
 def private_start(account):
