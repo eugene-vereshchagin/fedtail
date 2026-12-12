@@ -314,6 +314,42 @@ class GtkSmokeTest(_GtkBase):
         self.assertTrue(opened[0].startswith("https://github.com/"))
         self.assertNotIn("example.test", opened[0])
 
+    def test_the_settings_have_two_levels(self):
+        """As Qt's: "Main · Advanced" at the top; Main has the Presets and the basic options,
+        Advanced the rest; the search goes through both; ui.settings_advanced opens it."""
+        from fedtail.frontends.gtk.settings import SettingsWindow
+        f = self.core.paths.config_file
+        f.write_text(config.example_text("en"), "utf-8")
+        w = SettingsWindow(self.win)
+        w.present()
+        pump(timeout=0.2)
+        self.assertEqual(list(w.level_buttons), ["main", "advanced"])
+        self.assertTrue(w.level_buttons["main"].get_active())
+        self.assertEqual((w.level, w.current), ("main", "presets"))
+        self.assertIn("lanes.preset", w.controls)
+        self.assertTrue(w.looks_bar.get_visible())
+        w.choose("appearance")
+        self.assertFalse(w.looks_bar.get_visible())
+        self.assertIn("appearance.theme", w.controls)
+        self.assertNotIn("appearance.corners", w.controls)
+        w.level_buttons["advanced"].emit("clicked")
+        self.assertEqual((w.level, w.current), ("advanced", "appearance"))
+        self.assertIn("appearance.corners", w.controls)
+        w.choose("shown")
+        self.assertIn("card.post_buttons", w.controls)
+        w.search.set_text("corners")
+        w._redraw()
+        self.assertIn("appearance.corners", w.controls)
+        w.search.set_text("")
+        w.choose("presets")
+        self.assertEqual(w.level, "main")
+        w.close()
+        self.win.cfg["ui"]["settings_advanced"] = True
+        self.addCleanup(self.win.cfg["ui"].update, {"settings_advanced": False})
+        w = SettingsWindow(self.win)
+        self.assertEqual((w.level, w.current), ("advanced", "lane_sets"))
+        w.close()
+
     def test_settings_window_writes_one_line(self):
         """The settings window as Qt's: a switch goes into config.toml at once, that line
         only; the search finds over every chapter."""
@@ -324,6 +360,8 @@ class GtkSmokeTest(_GtkBase):
         f.write_text(config.example_text("ru"), "utf-8")
         w = SettingsWindow(self.win)
         w.present()
+        w.set_level("advanced")
+        w.choose("lane_sets")
         pump(timeout=0.2)
         o = settings.option(w.chapters, "lanes.unsorted")
         before = f.read_text("utf-8")
@@ -363,7 +401,7 @@ class GtkSmokeTest(_GtkBase):
         w = SettingsWindow(self.win)
         w.present()
         pump(timeout=0.2)
-        self.assertEqual(list(w.look_buttons), ["full", "minimal"])
+        self.assertEqual(list(w.look_buttons), ["full", "standard", "minimal"])
         self.assertTrue(w.look_buttons["minimal"].get_tooltip_text())
         self.assertTrue(w.look_buttons["full"].get_active())
         w.look_buttons["minimal"].emit("clicked")

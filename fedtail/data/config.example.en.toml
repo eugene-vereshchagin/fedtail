@@ -34,7 +34,7 @@
 #   --update-config      add this version's new settings to this file with explanations — and exit
 #   --rebuild-config     rebuild this file by chapters, with your values — and exit
 #   --lanes-to-config    write the set's lanes (lanes.preset) here as [[lanes.custom]] — and exit
-#   --look [NAME]        write a look (full, minimal: which controls are drawn) here — and exit; alone: which one is now
+#   --look [NAME]        write a look (full, standard, minimal: which controls are drawn) here — and exit; alone: which one is now
 #   --backup [DIR]       back up your lists from the server into a dated folder (follows, mutes, bookmarks, lists…) — and exit
 #   --explain-lane NAME  a lane of rules: what it takes of what is stored, by which condition — and exit
 #   --install-desktop    add fedtail (this profile) to the menu with its icon — and exit
@@ -72,7 +72,8 @@
 
 
 [lanes]
-# Every lane is a rule (docs/en/dev/feeds.md); a set of them comes with fedtail — pick one:
+# The set of lanes, as in another client. Every lane is a rule (docs/en/dev/feeds.md); a set
+# of them comes with fedtail — pick one:
 #   "fedtail"  — Point-style: To me (replies and mentions, quick filters for each), followed
 #                threads, Important people, bots apart;
 #   "mastodon" — as Mastodon's web page: Home with everything, Mentions + Activity (follow
@@ -1231,7 +1232,7 @@ adwaita = "auto"
 # the desktop's frame in KDE, XFCE, MATE, Cinnamon.
 gtk_headerbar = "auto"
 
-# The GTK interface: talking to screen readers (Orca) over the accessibility bus. "auto"
+# Screen reader support in the GTK interface: talking to Orca over the accessibility bus. "auto"
 # — only while a screen reader is on: KDE runs the bus always, and with no reader GTK
 # went to it for every widget — a menu took two seconds to open. "on" — always, "off" —
 # never.
@@ -1278,7 +1279,7 @@ text_markup = true
 # ══════════════════════════════════════════════════════════════════════════════════════
 
 [window]
-# The interface: "auto" — the window that is installed: Qt, else GTK, else the terminal
+# Which interface to start: "auto" — the window that is installed: Qt, else GTK, else the terminal
 # (when started in one), else the browser; "qt" — a Qt window; "tui" — in a terminal (needs Textual: python3-textual or
 # pip install textual), the same as `fedtail --ui tui`; "web" — in a browser (`--ui web`);
 # "gtk" — a GTK 4 window for GNOME and other GTK desktops (python3-gi gir1.2-gtk-4.0;
@@ -1435,7 +1436,7 @@ tiles = "none"
 # desktop only (notify-send), the cross closes the program, Esc with window.esc = "tray" minimizes.
 tray = true
 
-# The cross hides the window to the tray instead of closing the program.
+# The cross hides the window to the tray instead of closing it.
 close_to_tray = true
 
 # Esc closes what's on top (a picture, the search), and the last Esc:
@@ -1492,6 +1493,13 @@ whats_this = false
 # it, and written by its Save (Cancel — as it was): scrolling past or a stray click changes
 # nothing; "direct" — every control works at once and writes at once.
 settings_edit = "double_click"
+
+# The level the settings window (and the settings place in the terminal and on the page)
+# opens at: false — "Main" (the ready sets of lanes and looks and the settings most people
+# want); true — "Advanced" (your own sets of lanes, the detailed choice of what is shown,
+# the rare settings). The switch at the top of the window changes it for now; the search
+# looks through both.
+settings_advanced = false
 
 # The unread number on the icon — in the tray and on the task bar button (KDE: needs the
 # menu entry from --install-desktop and the python3-pyside6.qtdbus package). It counts
@@ -1596,7 +1604,7 @@ fold_branch = "-"
 # ══════════════════════════════════════════════════════════════════════════════════════
 
 [reading]
-# The order: "oldest_first" — oldest on top, you read downwards (as in RSS/Point);
+# The order of posts in a lane: "oldest_first" — oldest on top, you read downwards (as in RSS/Point);
 #            "newest_first" — newest on top (as everyone does).
 order = "oldest_first"
 
@@ -1762,7 +1770,7 @@ fold_chars = 2000
 # place. Without your token. false — no such item.
 long_form = true
 
-# Pictures and videos the author marked "sensitive" (without a content warning, CW):
+# Sensitive pictures and videos — the ones the author marked so, without a content warning (CW):
 #   "hide" — under a cover, a click shows them; "show" — seen at once.
 # Under a CW they are hidden together with the text anyway.
 sensitive_media = "hide"
@@ -1875,8 +1883,8 @@ menu_groups = true
 # "thread" — always its thread, at the post; "line" — always into the command line.
 code_click = "auto"
 
-# Open @mentions, #hashtags and links to fediverse posts and profiles inside
-# fedtail (a profile, a tag's lane, a thread), not in the browser. Not found — the browser.
+# Open links to people and posts inside fedtail: @mentions, #hashtags and links to fediverse
+# posts and profiles open in it (a profile, a tag's lane, a thread), not in the browser. Not found — the browser.
 links_in_app = true
 
 # An account moved to another server: its profile has a "moved to @new" banner with the buttons
@@ -1995,7 +2003,8 @@ thread_progress = false
 # every interface of this profile. false — a thread opens whole each time.
 remember_folded = false
 
-# The comments that were new when a thread opened stay lit — a tinted background — until
+# Highlight of new comments in an open thread: the ones that were new when it opened stay
+# lit — a tinted background — until
 # the thread is closed: read on screen at once, their mark of the new would go before you
 # looked. Those that come while it is open are lit too. false — only the mark of the new.
 highlight_new = true
@@ -2055,8 +2064,8 @@ leave_mutes = true
 # ══════════════════════════════════════════════════════════════════════════════════════
 
 [people]
-# The profile of a person from another server your server knows almost nothing about: fedtail
-# reads their latest public posts straight from their server (the ActivityPub outbox) and asks
+# Profiles of people from other servers: for a person your server knows almost nothing
+# about, fedtail reads their latest public posts straight from their server (the ActivityPub outbox) and asks
 # your server to fetch them — how many — remote_posts. These are requests to other servers without your
 # token (they see only the IP); servers that require signed requests simply give nothing.
 remote_profiles = true
@@ -2613,7 +2622,7 @@ sent = true
 # Chime while the fedtail window is active too (notifications keep quiet then — sounds don't).
 when_focused = true
 
-# Whose scheme: "theme" — the theme's; a theme's name ("qip-retro", "mra", "psi") — its
+# The sound scheme: "theme" — the theme's; a theme's name ("qip-retro", "mra", "psi") — its
 # sounds whatever the look; "none" — no sounds (the same as enabled = "off").
 scheme = "theme"
 
@@ -2712,8 +2721,8 @@ merge = []
 # true — this window closes then; false — both stay.
 switch_closes = true
 
-# In the shared window the "→ @nick" mark on posts of other accounts is coloured: each account
-# has its own colour, always the same. false — no colour.
+# The colour of the "→ @nick" mark in the shared window: on posts of other accounts it is
+# coloured: each account has its own colour, always the same. false — no colour.
 account_colors = true
 
 # In the shared window a post's ⋯ menu has "From another account": a like, a boost or a reply
@@ -2870,7 +2879,7 @@ idle_seconds = 30
 error_repeat_minutes = 10
 
 [updates]
-# At start and then once a day fedtail asks the project's website whether a newer
+# Check for a new version: at start and then once a day fedtail asks the project's website whether a newer
 # version is out; if so, Activity says it ("FedTail 0.22.4 — a new version is out"), its
 # name leading to the release's page, and About too. What goes there: this version, the
 # interface and the system, nothing else — no account, no token, no id. false — never
@@ -2884,7 +2893,7 @@ url = "https://fedtail.dmesg.online/update"
 every_hours = 24
 
 [backup]
-# Back up the account's lists from the server into a folder of this machine: whom you
+# Back up the account's lists into a folder of this machine — from the server: whom you
 # follow, your followers, mutes, blocks, blocked servers, bookmarks, lists with their
 # people (CSV in Mastodon's own export formats — Settings → Import and export on any
 # Mastodon server takes them back) and the followed hashtags and filters (JSON). By hand:
@@ -2909,7 +2918,7 @@ pause_ms = 500
 
 
 [storage]
-# How much room the profile's database (state.db) may take, MB. Posts nothing points at
+# The size limit of the profile's database (state.db), MB: it takes no more. Posts nothing points at
 # any more — no lane, followed thread, activity entry or reply draft — are forgotten by
 # themselves (every gc_hours); when needed, they are fetched from the server again. If the
 # database is still bigger than this, lanes get shorter until it fits (never below 300
@@ -3128,7 +3137,7 @@ keys = []
 # F5 — the active window over the whole desk and back.
 
 [tv]
-# Its colours: "turbo" — Borland's blue windows on a grey desk; "amiga" — AmigaOS / AROS,
+# The colours of tv: "turbo" — Borland's blue windows on a grey desk; "amiga" — AmigaOS / AROS,
 # grey windows on a blue desk; or any Textual theme (tui.theme lists them) with the frames
 # of "turbo". Window → turbo / amiga tries one for this run. tui.theme takes "turbo" and
 # "amiga" too.
@@ -3163,13 +3172,13 @@ frames = true
 # delete the file and there'll be a new one (old links stop working).
 
 [web]
-# Which address to wait on. "127.0.0.1" — from this computer only; "0.0.0.0" — from the home
+# The address to listen on. "127.0.0.1" — from this computer only; "0.0.0.0" — from the home
 # network too (from the phone: the one-time link fedtail prints at start, with the
 # computer's address instead of 127.0.0.1; good for 15 minutes). Everything goes unencrypted there, so
 # for your own network only; from outside — through a VPN or a proxy with TLS.
 host = "127.0.0.1"
 
-# The port.
+# The port to listen on.
 port = 8765
 
 # Open the browser at start.
@@ -3202,7 +3211,7 @@ keys = []
 # unread post. Tiles you chose by hand ("change") go first whatever this says.
 overview = "lanes"
 
-# How many columns: "auto" — by the screen's width (a phone — one, a phone on its side and
+# How many columns on a phone and a tablet: "auto" — by the screen's width (a phone — one, a phone on its side and
 # a narrow tablet — the lanes and a lane, a wide tablet — the lanes, a lane and a thread
 # side by side); "one", "two", "three" — always that many, if they fit.
 layout = "auto"

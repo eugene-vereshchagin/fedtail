@@ -250,7 +250,7 @@ class PlaceTest(unittest.TestCase):
         self.pl = Places(_view(self.file))
 
     def test_save_writes_only_what_changed(self):
-        self.assertEqual(self.pl.page("settings").tab, "lanes")  # the first chapter
+        self.assertEqual(self.pl.page("settings").tab, "presets")  # the first chapter
         page = self.pl.page("settings", "", "appearance")
         self.assertEqual(page.tab, "appearance")
         values = {f.name: f.value for f in page.form}
@@ -271,7 +271,12 @@ class PlaceTest(unittest.TestCase):
         self.assertEqual(page.tab, "appearance")
         tabs = dict(page.tabs)
         self.assertTrue(tabs["appearance"].startswith("2. "), tabs["appearance"])
-        self.assertNotIn("shown", tabs)  # no chapter of its own: the end of Appearance
+        self.assertNotIn("shown", tabs)  # the main level: no detailed choice of what is shown
+        out = self.pl.act("settings", "level", "advanced:appearance")
+        self.assertEqual(out.open, {"page": "settings", "tab": "+appearance"})
+        page = self.pl.page("settings", "", "+shown")
+        self.assertEqual(page.tab, "+shown")
+        self.assertIn("+shown", dict(page.tabs))
         stale = {f.name: f.value for f in page.form}
         self.assertIn("card.post_buttons", stale)
         out = self.pl.act("settings", "look", "minimal")  # meanwhile: elsewhere

@@ -107,6 +107,9 @@ FOR = {
     # the settings windows' own (common/settings.by_double_click; settings*.py aren't read
     # here): the web page's and the terminal's settings are a form with its Save anyway
     "ui.settings_edit": (),
+    # the level the settings open at (common/settings.opens_advanced; settings*.py aren't
+    # read here): the windows, the places the terminal and the page draw, the phone's bridge
+    "ui.settings_advanced": (),
 }
 
 ALL_EXEMPT = {

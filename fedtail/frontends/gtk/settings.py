@@ -67,12 +67,15 @@ class SettingsWindow(Gtk.Window):
         self.path = model_of.config_file(self.view)
         self.stamp = self._stamp()
         self.chapters = model_of.model(self.view)
+        # "Main" (the ready sets, the options most people want) or "Advanced" (the rest):
+        # the level the window opens at is ui.settings_advanced
+        self.level = "advanced" if model_of.opens_advanced(win.cfg) else "main"
         # ui.settings_edit: a double click on an option first, then its Save (01.12)
         self.twice = model_of.by_double_click(win.cfg)
         self.unlocked = set()  # the options double-clicked, their Save not pressed yet
         self.pending = {}  # option's name → the value its control holds, not written yet
         self.cards = {}
-        self.current = self.chapters[0].key if self.chapters else ""
+        self.current = ""
         self.set_default_size(900, 680)
         global _provider
         if _provider is None:
@@ -90,30 +93,35 @@ class SettingsWindow(Gtk.Window):
         self.search = Gtk.SearchEntry(placeholder_text=_("settings_search"))
         self.search.connect("search-changed", lambda _e: self._redraw())
         self.search.set_hexpand(True)
-        # the looks: a group of the display's keys at once (core/looks); each key can be
-        # changed apart after, in its own chapter
         top = Gtk.Box(spacing=8)
         top.append(self.search)
+        # the level: "Main" · "Advanced" (common/settings.py levels)
+        self.level_buttons = {}
+        for name, words in model_of.level_names():
+            b = Gtk.ToggleButton(label=words, tooltip_text=_("settings_level_tip"))
+            b.connect("clicked", lambda _b, n=name: self.set_level(n))
+            top.append(b)
+            self.level_buttons[name] = b
+        outer.append(top)
+        # the looks: a group of the display's keys at once (core/looks); each key can be
+        # changed apart after, in its own chapter (Advanced → What is on the screen). Over
+        # the "Presets" page only
+        self.looks_bar = Gtk.Box(spacing=8)
         self.look_label = _label("")
         self.look_label.set_tooltip_text(_("look_tip"))
-        top.append(self.look_label)
+        self.looks_bar.append(self.look_label)
         self.look_buttons = {}
         for name, words in model_of.look_names():
             b = Gtk.ToggleButton(label=words, tooltip_text=_("look_tip"))
             b.connect("clicked", lambda _b, n=name: self._look(n))
-            top.append(b)
+            self.looks_bar.append(b)
             self.look_buttons[name] = b
         self._show_look()
-        outer.append(top)
+        outer.append(self.looks_bar)
 
         paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, vexpand=True)
         self.list = Gtk.ListBox()
         self.list.add_css_class("navigation-sidebar")
-        for ch in self.chapters:
-            row = Gtk.ListBoxRow()
-            row.set_child(_label(ch.label))
-            row.key = ch.key
-            self.list.append(row)
         self.list.connect("row-selected", self._chosen)
         side = vscroll(hscrollbar_policy=Gtk.PolicyType.NEVER)
         side.set_child(self.list)
@@ -154,11 +162,38 @@ class SettingsWindow(Gtk.Window):
         outer.append(bottom)
         self.set_child(outer)
         self.connect("notify::is-active", self._activated)
-        first = self.list.get_row_at_index(0)
-        if first is not None:
-            self.list.select_row(first)
-        else:
-            self._redraw()
+        self._fill_list()
+
+    # ---- the level ---------------------------------------------------------------------
+    def shown(self):
+        """The chapters the level draws now."""
+        return model_of.levels(self.chapters, self.level)
+
+    def _fill_list(self, key=""):
+        """The list of chapters of this level; `key` (or the one open) stays picked."""
+        key = key or self.current
+        for name, b in self.level_buttons.items():
+            b.set_active(name == self.level)
+        chapters = self.shown()
+        self.list.disconnect_by_func(self._chosen)
+        self.list.remove_all()
+        for ch in chapters:
+            row = Gtk.ListBoxRow()
+            row.set_child(_label(ch.label))
+            row.key = ch.key
+            self.list.append(row)
+        self.list.connect("row-selected", self._chosen)
+        i = next((i for i, c in enumerate(chapters) if c.key == key), 0)
+        self.current = chapters[i].key if chapters else ""
+        row = self.list.get_row_at_index(i)
+        if row is not None:
+            self.list.select_row(row)
+        self._redraw()
+
+    def set_level(self, level):
+        """The switch: "main" or "advanced" (the chapter open is kept if the level has it)."""
+        self.level = level
+        self._fill_list(model_of.chapter_key(self.chapters, self.current, level))
 
     # ---- the file ----------------------------------------------------------------------
     def _stamp(self):
@@ -276,13 +311,11 @@ class SettingsWindow(Gtk.Window):
 
     # ---- drawing -----------------------------------------------------------------------
     def choose(self, key):
-        """Bring chapter `key` up, picked in the list on the left too."""
-        i = 0
-        while (row := self.list.get_row_at_index(i)) is not None:
-            if getattr(row, "key", None) == key:
-                self.list.select_row(row)
-                return
-            i += 1
+        """Bring chapter `key` (a table's name too) up, at the level that has it."""
+        level, found = model_of.where(self.chapters, key)
+        if found:
+            self.level = level
+            self._fill_list(found)
 
     def _chosen(self, _lb, row):
         if row is not None:
@@ -301,15 +334,20 @@ class SettingsWindow(Gtk.Window):
         q = self.search.get_text().strip()
         self.list.set_sensitive(not q)
         if q:
-            found = model_of.find(self.chapters, q)
+            found = model_of.found(self.chapters, q)
             if not found:
                 page.append(_label(_("settings_none"), "ft-muted"))
-            for ch, hits in found:
-                page.append(_label(ch.label, "ft-set-group", "ft-active"))
+            for label, hits in found:
+                page.append(_label(label, "ft-set-group", "ft-active"))
                 for o in hits:
                     page.append(self._card(o))
         else:
-            ch = next((c for c in self.chapters if c.key == self.current), None)
+            ch = next((c for c in self.shown() if c.key == self.current), None)
+            if ch is not None and ch.key == "lane_sets":  # the lanes' own window
+                edit = Gtk.Button(label=_("settings_edit_lanes"),
+                                  tooltip_text=_("settings_edit_lanes_tip"), halign=Gtk.Align.START)
+                edit.connect("clicked", lambda _b: self.win.open_place("lanes"))
+                page.append(edit)
             group = None
             for o in ch.options if ch else ():
                 if o.group and o.group != group:
@@ -317,6 +355,8 @@ class SettingsWindow(Gtk.Window):
                     page.append(_label(group, "ft-set-group", "ft-active"))
                 page.append(self._card(o))
         self.scroll.set_child(page)
+        # the looks stand over the Presets page (and nowhere else)
+        self.looks_bar.set_visible(not q and self.level == "main" and self.current == "presets")
         self._drawn = what
         GLib.idle_add(lambda: (adj.set_value(keep), False)[1])
 

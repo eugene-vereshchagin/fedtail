@@ -27,6 +27,19 @@
   0 — every time); `window.lane_tools` has "follow_tag" (the Follow button of a hashtag lane), the phone obeys `window.thread_tools` and `window.profile_tools` too; `card.post_parts` has two words more, `"edited"` and `"bot"` (a config
   written before gets them added at the first start). The feature list names the real key
   of each entry that said none.
+- **The settings, rewritten: two levels, "Main" and "Advanced", and a third look.** The
+  settings window (Qt, GTK), the settings place in the terminal, tv and on the page, and the
+  phone's page have a switch at the top (`ui.settings_advanced`: which level opens first).
+  "Main" is the ready sets only: "Lanes as in:" (fedtail, Mastodon, Tusky, Phanpy, Fedilab or a
+  set of your own, each with its words), "Look:" and, chapter by chapter, the settings most
+  people want. "Advanced" has your own sets of lanes (with a button to the lane editor), "What
+  is on the screen" (the detailed choice, which used to hang at the end of Appearance) and
+  every rare setting in its chapter. The search looks through both and marks the advanced
+  ones. The new look "Standard" (`fedtail --look standard`) is what Mastodon's web page and
+  Tusky show: reply, boost, like and ⋯ under a post, no thread button, no hover tools, a plain
+  editor. Several explanations that read badly as a title (the GTK screen-reader option, "The
+  order", "Whose scheme", the web page's address and port, the backup folder…) were reworded
+  in both languages; `feed.older_ahead` joined "What is on the screen".
 - **All accounts in one window: "My posts", "To me" and the rest merge whatever lane set
   the other profiles have.** A profile of its own preset had no lane of that name, and the
   window showed the main account's posts only; now the other accounts' lanes follow the

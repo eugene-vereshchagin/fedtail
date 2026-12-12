@@ -103,16 +103,17 @@ class TuiPlacesTest(TmpDir, unittest.IsolatedAsyncioTestCase):
                             app.screen.page is not None, what="settings")
             row = next(r for r in app.screen.page.rows if r.key == "_look")
             self.assertEqual([b.label.lstrip("✓ ") for b in row.buttons],
-                             [i18n._("look_full"), i18n._("look_minimal")])
+                             [i18n._("look_full"), i18n._("look_standard"),
+                              i18n._("look_minimal")])
             self.assertTrue(row.buttons[0].label.startswith("✓"))
             page0 = app.screen.page
-            await app.screen.act(row.buttons[1])
+            await app.screen.act(row.buttons[2])
             await self.wait(pilot, lambda: app.screen.page is not page0, what="redrawn")
             text = core.paths.config_file.read_text("utf-8")
             self.assertEqual(looks.current_of_text(text), "minimal")
             self.assertIn("key_hints = false", text)
             row = next(r for r in app.screen.page.rows if r.key == "_look")
-            self.assertTrue(row.buttons[1].label.startswith("✓"))
+            self.assertTrue(row.buttons[2].label.startswith("✓"))
 
     async def test_a_rows_button_keeps_that_row(self):
         """≡ → Lanes, ↓ on a lane in the middle: the page is drawn again with the same
@@ -226,7 +227,7 @@ class TuiPlacesTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             await pilot.press("escape")
 
             # the settings: a chapter as a form; Ctrl+S writes what changed into the file
-            app.open_thing({"page": "settings"})
+            app.open_thing({"page": "settings", "tab": "lane_sets"})
             await self.wait(pilot, lambda: isinstance(app.screen, PlaceScreen) and
                             app.screen.page is not None, what="settings")
             box = app.screen.form_widgets["lanes.unsorted"]

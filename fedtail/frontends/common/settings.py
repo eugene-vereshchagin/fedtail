@@ -2,20 +2,27 @@
 GTK draw it as a window (chapters on the left, options on the right), the web page and
 the terminal as a place (common/places.py, "settings").
 
+Two levels. "Main" is the ready sets (the lanes as in another client, a look) and the
+options BASIC names, chapter by chapter; "Advanced" is everything else: the own sets of lanes,
+the detailed choice of what is on the screen, and every other option in its chapter. The
+search looks through both and marks what is advanced.
+
 The config file stays the one place the settings live. Everything here is read from it
 and from the reference next to it (config.example.<lang>.toml: the chapters, the
 explanations, what each choice means); saving writes the changed lines back into it
 (core/config_edit.py) and nowhere else. Most options are read once, at start: the
 window says so and offers to restart.
 
-    chapters = settings.model(view)            # [Chapter(title, [Option…])]
-    o = chapters[0].options[0]                 # o.section, o.key, o.kind, o.value…
+    chapters = settings.model(view)            # [Chapter(title, [Option…])], every option
+    shown = settings.levels(chapters, "main")  # or "advanced": what one level draws
+    o = shown[0].options[0]                    # o.section, o.key, o.kind, o.value…
     settings.save(view, {("ui", "theme"): "paper"})
     settings.save(view, {("ui", "theme"): settings.UNSET})   # the default again
 """
 
 from __future__ import annotations
 
+import dataclasses
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -40,7 +47,7 @@ _LANE_CHOICE = {("ui", "start_lane")}
 SHOWN = (
     ("ui", "post_buttons"), ("ui", "bookmark_button"), ("ui", "post_counts"),
     ("ui", "post_parts"), ("ui", "visibility_mark"), ("ui", "hover_tools"),
-    ("ui", "far_mark"),
+    ("ui", "far_mark"), ("feed", "older_ahead"),
     ("ui", "lane_tools"), ("ui", "sidebar_parts"), ("ui", "sidebar_groups"),
     ("ui", "sidebar_footer"), ("ui", "status_bar"), ("ui", "tab_bar"), ("ui", "tab_close"),
     ("ui", "command_line"),
@@ -52,6 +59,55 @@ SHOWN = (
 # arrays of tables ([[lanes.custom]], [[lanes.tag_groups]]): no line to type them in — a
 # list's field would show them as text and write them back broken; the file is their place
 TABLES = {("lanes", "custom"), ("lanes", "tag_groups")}
+
+# The main level: the options (as the file names them: table, key) most people want. Every
+# other option is advanced. The sets of lanes (lanes.preset) and the looks are the "Presets"
+# block above them, not options of a chapter.
+BASIC = (
+    ("appearance", "language"), ("appearance", "theme"), ("appearance", "font_size"),
+    ("appearance", "line_spacing"), ("appearance", "font"), ("appearance", "max_width"),
+    ("appearance", "accessibility"), ("appearance", "custom_emoji"),
+    ("window", "frontend"), ("window", "layout"), ("window", "start_lane"),
+    ("window", "tray"), ("window", "close_to_tray"),
+    ("reading", "order"), ("reading", "start_at"), ("reading", "on_new"),
+    ("reading", "mark_read"), ("reading", "replied_is_read"),
+    ("card", "show_reply_context"), ("card", "sensitive_media"), ("card", "expand_cw"),
+    ("card", "link_cards"), ("card", "quotes"), ("card", "translate"), ("card", "arts_mode"),
+    ("card", "links_in_app"),
+    ("threads", "thread_layout"), ("threads", "open_at"), ("threads", "highlight_new"),
+    ("threads", "auto"),
+    ("people", "remote_profiles"),
+    ("media", "image_height"), ("media", "alt_text"), ("media", "gifv"), ("media", "save_dir"),
+    ("post", "default_visibility"), ("post", "reply_never_wider"), ("post", "language"),
+    ("post", "spellcheck"), ("post", "markdown"), ("post", "alt_reminder"),
+    ("post", "resize_images"), ("post", "quote_policy"), ("post", "drafts_autosave"),
+    ("notify", "enabled"), ("notify", "lanes"), ("notify", "privacy"),
+    ("notify", "when_focused"),
+    ("sound", "enabled"), ("sound", "lanes"), ("sound", "scheme"), ("sound", "volume"),
+    ("activity", "types"),
+    ("accounts", "merge"), ("accounts", "account_colors"),
+    ("server", "interval_seconds"), ("server", "stream"), ("server", "proxy"),
+    ("updates", "check"), ("backup", "days"), ("backup", "dir"),
+    ("storage", "max_mb"),
+    ("tui", "theme"), ("tui", "mouse"), ("tui", "pictures"), ("tv", "theme"),
+    ("web", "host"), ("web", "port"), ("web", "open_browser"),
+    ("phone", "layout"), ("phone", "push"),
+    ("lists", "enabled"),
+)
+# the set of lanes chosen in the Presets block (an option of its own kind, see presets_of)
+PRESET = ("lanes", "preset")
+# the tables whose advanced options make the chapter "Own lane sets": the lanes' rules
+OWN_SETS = ("lanes", "lists")
+
+
+def _pair(section, key):
+    """(the program's section, key) of an option named as the file names it."""
+    return config.internal_place(section, key)[0], key
+
+
+def basic_pairs():
+    """BASIC as the program names the options: {(section, key)}."""
+    return {_pair(s, k) for s, k in BASIC}
 
 
 @dataclass
@@ -69,6 +125,8 @@ class Option:
     minimum: int | None = None
     in_file: bool = False            # set in the file (not left to the default)
     group: str = ""                  # the sub-heading of the reference it is under
+    advanced: bool = False           # not in BASIC: shown at the advanced level only
+    origin: str = ""                 # for a switch of SHOWN: the chapter it comes from
 
     @property
     def changed(self):
@@ -293,6 +351,7 @@ def model(view, lang=None, text=None):
     except (tomllib.TOMLDecodeError, config.ConfigError):
         cfg = config.DEFAULTS  # a broken file: the window still shows the defaults
     lane = _lane_words(view)
+    basic = basic_pairs()
     chapters = {}
     for number, title, table, group, key, lines in reference(lang):
         # named as the file names it (window.layout); the program keeps it in its own
@@ -307,7 +366,8 @@ def model(view, lang=None, text=None):
         about = _doc(rest)
         o = Option(table, key, "text", value, default, title=_title(about, key),
                    about=about, in_file=is_set(text, table, key), group=group,
-                   minimum=config.MINIMUM.get((section, key)))
+                   minimum=config.MINIMUM.get((section, key)),
+                   advanced=(section, key) not in basic)
         known = config.CHOICES.get((section, key))
         if (section, key) == ("lanes", "preset"):  # the sets this config has
             from ...core import presets
@@ -350,6 +410,14 @@ def model(view, lang=None, text=None):
                 if v not in [c for c, _w in o.choices]:
                     o.choices.append((v, words.get(v) or (lane(v) if (section, key)
                                                           in _LANE_CHOICE else v)))
+        if (section, key) == PRESET:
+            o.advanced = False
+            o.title = _("settings_lanes_as")
+            from ...core import presets
+            # each set by the words the config has of it ([lanes.about]), as the editor says them
+            o.choices = [(n, presets.about(n, cfg) or n) for n in presets.names(cfg)]
+            if value not in dict(o.choices):
+                o.choices.append((value, value))
         ch = chapters.get(number)
         if ch is None:
             ch = chapters[number] = Chapter(number, title)
@@ -377,12 +445,98 @@ def _gather_shown(chapters):
             pair = (config.internal_place(o.section, o.key)[0], o.key)
             if pair in SHOWN and pair not in found:
                 o.group = f"{_('settings_shown')} · {ch.title}"
+                o.origin = ch.title
                 found[pair] = o
             else:
                 keep.append(o)
         ch.options = keep
     home.options += [found[p] for p in SHOWN if p in found]
     return [c for c in chapters if c.options]
+
+
+def preset(chapters):
+    """The option of the set of lanes (lanes.preset) — the "Lanes as in:" of the Presets block."""
+    return option(chapters, "lanes.preset")
+
+
+def levels(chapters, level="all"):
+    """The chapters one level draws, from model()'s: "main" — the Presets block (the set of
+    lanes: a chapter of its own, first) and the chapters with their BASIC options only;
+    "advanced" — "Own lane sets", "What is on the screen", then every chapter with the
+    options BASIC leaves out; "all" — as they are, every option once."""
+    if level == "all":
+        return chapters
+    own = [o for ch in chapters for o in ch.options if o.advanced and o.section in OWN_SETS
+           and (o.section, o.key) != PRESET]
+    on_screen = [o for ch in chapters for o in ch.options if o.origin]
+    moved = {id(o) for o in own + on_screen}
+    out = []
+    if level == "main":
+        p = preset(chapters)
+        if p is not None:
+            out.append(Chapter(0, _("settings_presets"), ["presets"], [p]))
+        for ch in chapters:
+            keep = [o for o in ch.options if not o.advanced and o is not p]
+            if keep:
+                out.append(Chapter(ch.number, ch.title, ch.sections, keep))
+        return out
+    if own:
+        out.append(Chapter(0, _("settings_own_sets"), ["lane_sets"], own))
+    if on_screen:
+        shown = [dataclasses.replace(o, group=o.origin) for o in on_screen]
+        out.append(Chapter(0, _("settings_shown"), ["shown"], shown))
+    for ch in chapters:
+        keep = [o for o in ch.options
+                if o.advanced and id(o) not in moved and (o.section, o.key) != PRESET]
+        if keep:
+            out.append(Chapter(ch.number, ch.title, ch.sections, keep))
+    return out
+
+
+def where(chapters, key):
+    """(level, the chapter's key) that `key` names — a chapter's key, else a table's name of
+    one — looked for at "main" first; ("main", "") when there is none."""
+    for exact in (True, False):
+        for level in ("main", "advanced"):
+            for ch in levels(chapters, level):
+                if ch.key == key or (not exact and key in ch.sections):
+                    return level, ch.key
+    return "main", ""
+
+
+def level_of(chapters, key):
+    """The level a chapter (its key, or a table's name) is drawn at: "main" or "advanced"."""
+    return where(chapters, key)[0]
+
+
+def chapter_key(chapters, key, level):
+    """The key of the chapter at `level` that `key` names (as the same chapter of the other
+    level: "5. The post card" is one at both); "" — it has none there."""
+    return next((c.key for c in levels(chapters, level)
+                 if c.key == key or key in c.sections), "")
+
+
+def opens_advanced(cfg):
+    """ui.settings_advanced: the level a settings window opens at."""
+    return bool(((cfg or {}).get("ui") or {}).get("settings_advanced", False))
+
+
+def level_names():
+    """[(level, words)]: the switch at the top of every settings window."""
+    return [("main", _("settings_level_main")), ("advanced", _("settings_level_advanced"))]
+
+
+def found(chapters, query):
+    """[(label, [options matching])] in both levels: the Presets block, the main chapters,
+    then the advanced ones under "Advanced · <chapter>" — each option once, where it is drawn."""
+    out = []
+    for level in ("main", "advanced"):
+        mark = "" if level == "main" else _("settings_advanced_mark") + " · "
+        for ch in levels(chapters, level):
+            hits = [o for o in ch.options if o.matches(query)]
+            if hits:
+                out.append((mark + ch.label, hits))
+    return out
 
 
 def find(chapters, query):
@@ -417,7 +571,8 @@ def save(view, changes):
 
 def look_names():
     """[(name, words)] of the looks (core/looks): the buttons of every settings window."""
-    return [("full", _("look_full")), ("minimal", _("look_minimal"))]
+    return [("full", _("look_full")), ("standard", _("look_standard")),
+            ("minimal", _("look_minimal"))]
 
 
 def look_now(view):
@@ -505,6 +660,8 @@ def changes_of(chapters, values, shown=None, elsewhere=None):
     return out
 
 
-__all__ = ["UNSET", "Chapter", "Option", "SaveError", "changes_of", "config_file", "find",
-           "model",
+__all__ = ["BASIC", "UNSET", "Chapter", "Option", "SaveError", "basic_pairs", "changes_of",
+           "chapter_key", "config_file", "find", "found", "level_names", "level_of", "levels",
+           "where",
+           "model", "opens_advanced", "preset",
            "option", "reference", "save", "user_text"]

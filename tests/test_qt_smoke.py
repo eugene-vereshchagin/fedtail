@@ -4029,6 +4029,8 @@ class QtSmokeTest(unittest.TestCase):
         before = f.read_text("utf-8")
         dlg = SettingsDialog(self.win)
         dlg.show()
+        dlg.set_level("advanced")
+        dlg.choose("lane_sets")
         self.pump(0.2)
         o = settings.option(dlg.chapters, "lanes.unsorted")
         box = dlg.controls[o.name]
@@ -4059,6 +4061,8 @@ class QtSmokeTest(unittest.TestCase):
         self.win.cfg["ui"]["settings_edit"] = "direct"
         self.addCleanup(self.win.cfg["ui"].update, {"settings_edit": "double_click"})
         dlg = SettingsDialog(self.win)
+        dlg.set_level("advanced")
+        dlg.choose("lane_sets")
         self.assertTrue(dlg.controls[o.name].isEnabled())  # at once, as before
         dlg.close()
 
@@ -4076,7 +4080,7 @@ class QtSmokeTest(unittest.TestCase):
         dlg = SettingsDialog(self.win)
         dlg.show()
         self.pump(0.2)
-        self.assertEqual(list(dlg.look_buttons), ["full", "minimal"])
+        self.assertEqual(list(dlg.look_buttons), ["full", "standard", "minimal"])
         self.assertTrue(dlg.look_buttons["minimal"].toolTip())
         self.assertTrue(dlg.look_buttons["full"].isChecked())
         dlg.look_buttons["minimal"].click()
@@ -4164,6 +4168,57 @@ class QtSmokeTest(unittest.TestCase):
         self.assertTrue(dlg.restart.isVisibleTo(dlg))
         dlg.close()
 
+    def test_the_settings_have_two_levels(self):
+        """"Main · Advanced" at the top: Main lists the Presets and the basic options only;
+        Advanced has the own lane sets (with the button to the lane editor), what is on the
+        screen and the rare ones; the search finds in both and marks the advanced;
+        ui.settings_advanced is the level it opens at."""
+        from fedtail.frontends.qt.settings import SettingsDialog
+        f = self.core.paths.config_file
+        f.write_text(config.example_text("en"), "utf-8")
+        dlg = SettingsDialog(self.win)
+        dlg.show()
+        self.pump(0.2)
+        self.assertEqual(list(dlg.level_buttons), ["main", "advanced"])
+        self.assertTrue(dlg.level_buttons["main"].isChecked())
+        self.assertEqual(dlg.level, "main")
+        self.assertEqual(dlg.current, "presets")
+        self.assertIn("lanes.preset", dlg.controls)  # "Lanes as in:"
+        self.assertTrue(dlg.looks_bar.isVisibleTo(dlg))
+        dlg.choose("appearance")
+        self.pump(0.1)
+        self.assertFalse(dlg.looks_bar.isVisibleTo(dlg))
+        self.assertIn("appearance.theme", dlg.controls)
+        self.assertNotIn("appearance.corners", dlg.controls)  # advanced
+        dlg.level_buttons["advanced"].click()  # the same chapter, its rare options
+        self.pump(0.1)
+        self.assertEqual((dlg.level, dlg.current), ("advanced", "appearance"))
+        self.assertIn("appearance.corners", dlg.controls)
+        self.assertNotIn("appearance.theme", dlg.controls)
+        dlg.choose("lane_sets")
+        self.pump(0.1)
+        from PySide6.QtWidgets import QPushButton
+        self.assertTrue(any(b.text() == i18n._("settings_edit_lanes")
+                            for b in dlg.scroll.widget().findChildren(QPushButton)))
+        dlg.choose("shown")
+        self.pump(0.1)
+        self.assertIn("card.post_buttons", dlg.controls)
+        dlg.search.setText("corners")
+        dlg._searched()
+        self.assertIn("appearance.corners", dlg.controls)
+        dlg.search.setText("")
+        dlg._searched()
+        dlg.choose("sync")  # a chapter named from outside brings its level up
+        self.assertEqual(dlg.level, "advanced")
+        dlg.choose("presets")
+        self.assertEqual(dlg.level, "main")
+        dlg.close()
+        self.win.cfg["ui"]["settings_advanced"] = True
+        self.addCleanup(self.win.cfg["ui"].update, {"settings_advanced": False})
+        dlg = SettingsDialog(self.win)
+        self.assertEqual((dlg.level, dlg.current), ("advanced", "lane_sets"))
+        dlg.close()
+
     def test_settings_window_writes_one_line(self):
         """≡ → Settings: the chapters of config.toml; a tick goes into the file at once,
         that line only, and Restart turns up; the search finds over every chapter."""
@@ -4175,7 +4230,9 @@ class QtSmokeTest(unittest.TestCase):
         dlg = SettingsDialog(self.win)
         dlg.show()
         self.pump(0.1)
-        self.assertEqual(dlg.list.count(), len(dlg.chapters))
+        self.assertEqual(dlg.list.count(), len(dlg.shown()))
+        dlg.set_level("advanced")
+        dlg.choose("lane_sets")
         o = settings.option(dlg.chapters, "lanes.unsorted")
         before = f.read_text("utf-8")
         dlg._unlock(o)  # a double click on its card (ui.settings_edit)
@@ -5681,6 +5738,8 @@ class QtSmokeTest(unittest.TestCase):
             from fedtail.frontends.qt.settings import SettingsDialog
             dlg = next(w for w in self.app.topLevelWidgets()
                        if isinstance(w, SettingsDialog) and w.isVisible())
+            dlg.choose("appearance")  # the Presets page has the one field
+            self.pump(0.2)
             self.assertGreater(len(fields(dlg)), 2)
             problems += [f"point, settings: {p}" for p in field_problems(dlg, t.c)]
             problems += [f"point, window: {p}" for p in field_problems(self.win, t.c)]

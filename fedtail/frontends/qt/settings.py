@@ -98,6 +98,9 @@ class SettingsDialog(QDialog):
         self.path = model_of.config_file(self.view)
         self.stamp = self._stamp()
         self.chapters = model_of.model(self.view)
+        # "Main" (the ready sets, the options most people want) or "Advanced" (the rest):
+        # the level the window opens at is ui.settings_advanced
+        self.level = "advanced" if model_of.opens_advanced(win.cfg) else "main"
         self.saved = set()  # the options saved while the window is open
         # ui.settings_edit: a double click on an option first, then its Save (01.12)
         self.twice = model_of.by_double_click(win.cfg)
@@ -125,11 +128,26 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda _t: self._timer.start())
         top.addWidget(self.search, 1)
+        # the level: "Main" · "Advanced" (common/settings.py levels)
+        self.level_buttons = {}
+        for name, words in model_of.level_names():
+            b = QPushButton(words)
+            b.setObjectName("tool")
+            b.setCheckable(True)
+            b.setToolTip(_("settings_level_tip"))
+            b.clicked.connect(lambda _c=False, n=name: self.set_level(n))
+            top.addWidget(b)
+            self.level_buttons[name] = b
+        lay.addLayout(top)
         # the looks: a group of the display's keys at once (core/looks); each key can be
-        # changed apart after, in its own chapter
+        # changed apart after, in its own chapter (Advanced → What is on the screen). Under
+        # the search, over the "Presets" page: the page of the sets of lanes
+        self.looks_bar = QWidget()
+        looks = QHBoxLayout(self.looks_bar)
+        looks.setContentsMargins(0, 0, 0, 0)
         self.look_label = QLabel("")
         self.look_label.setToolTip(_("look_tip"))
-        top.addWidget(self.look_label)
+        looks.addWidget(self.look_label)
         self.look_buttons = {}
         for name, words in model_of.look_names():
             b = QPushButton(words)
@@ -137,20 +155,17 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
             b.setCheckable(True)
             b.setToolTip(_("look_tip"))
             b.clicked.connect(lambda _c=False, n=name: self._look(n))
-            top.addWidget(b)
+            looks.addWidget(b)
             self.look_buttons[name] = b
+        looks.addStretch(1)
         self._show_look()
-        lay.addLayout(top)
+        lay.addWidget(self.looks_bar)
         self._timer = QTimer(self, singleShot=True, interval=250)
         self._timer.timeout.connect(self._searched)
 
         split = QSplitter()
         self.list = QListWidget()
         self.list.setMinimumWidth(190)
-        for ch in self.chapters:
-            item = QListWidgetItem(ch.label)
-            item.setData(Qt.ItemDataRole.UserRole, ch.key)
-            self.list.addItem(item)
         self.list.currentItemChanged.connect(lambda cur, _p: cur and self.show_chapter(
             cur.data(Qt.ItemDataRole.UserRole)))
         split.addWidget(self.list)
@@ -194,8 +209,36 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         bottom.addWidget(close)
         lay.addLayout(bottom)
         self.resize(900, 680)
-        self.current = self.chapters[0].key if self.chapters else ""
-        self.list.setCurrentRow(0)
+        self.current = ""
+        self._fill_list()
+
+    # ---- the level ---------------------------------------------------------------------
+    def shown(self):
+        """The chapters the level draws now."""
+        return model_of.levels(self.chapters, self.level)
+
+    def _fill_list(self, key=""):
+        """The list of chapters of this level; `key` (or the one open) stays picked."""
+        key = key or self.current
+        for name, b in self.level_buttons.items():
+            b.setChecked(name == self.level)
+        chapters = self.shown()
+        self.list.blockSignals(True)
+        self.list.clear()
+        for ch in chapters:
+            item = QListWidgetItem(ch.label)
+            item.setData(Qt.ItemDataRole.UserRole, ch.key)
+            self.list.addItem(item)
+        row = next((i for i, c in enumerate(chapters) if c.key == key), 0)
+        self.list.setCurrentRow(row)
+        self.list.blockSignals(False)
+        self.current = chapters[row].key if chapters else ""
+        self._redraw()
+
+    def set_level(self, level):
+        """The switch: "main" or "advanced" (the chapter open is kept if the level has it)."""
+        self.level = level
+        self._fill_list(model_of.chapter_key(self.chapters, self.current, level))
 
     # ---- the file ----------------------------------------------------------------------
     def _stamp(self):
@@ -327,11 +370,11 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         self._redraw()
 
     def choose(self, key):
-        """Bring chapter `key` up, picked in the list on the left too."""
-        for i in range(self.list.count()):
-            if self.list.item(i).data(Qt.ItemDataRole.UserRole) == key:
-                self.list.setCurrentRow(i)
-                return
+        """Bring chapter `key` (a table's name too) up, at the level that has it."""
+        level, found = model_of.where(self.chapters, key)
+        if found:
+            self.level = level
+            self._fill_list(found)
 
     def show_chapter(self, key):
         self.current = key
@@ -348,17 +391,23 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         v.setSpacing(8)
         q = self.search.text().strip()
         if q:
-            found = model_of.find(self.chapters, q)
+            found = model_of.found(self.chapters, q)
             if not found:
                 none = QLabel(_("settings_none"))
                 none.setObjectName("setMuted")
                 v.addWidget(none)
-            for ch, hits in found:
-                self._group(v, ch.label)
+            for label, hits in found:
+                self._group(v, label)
                 for o in hits:
                     v.addWidget(self._card(o))
         else:
-            ch = next((c for c in self.chapters if c.key == self.current), None)
+            ch = next((c for c in self.shown() if c.key == self.current), None)
+            if ch is not None and ch.key == "lane_sets":  # the lanes' own window
+                edit = QPushButton(_("settings_edit_lanes"))
+                edit.setObjectName("tool")
+                edit.setToolTip(_("settings_edit_lanes_tip"))
+                edit.clicked.connect(lambda: self.win.open_place("lanes"))
+                v.addWidget(edit, 0, Qt.AlignmentFlag.AlignLeft)
             group = None
             for o in ch.options if ch else ():
                 if o.group and o.group != group:
@@ -368,6 +417,8 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         v.addStretch(1)
         self.scroll.setWidget(page)
         self._drawn = self._what()
+        # the looks stand over the Presets page (and nowhere else)
+        self.looks_bar.setVisible(not q and self.level == "main" and self.current == "presets")
         QTimer.singleShot(0, self, lambda: bar.setValue(keep))
 
     def _what(self):

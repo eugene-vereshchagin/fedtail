@@ -195,6 +195,11 @@ fedtail/
       activity.py    the Activity lane's rows: grouping, act_key, the words, notices
       places.py      every place beyond the lanes (search, lists, silence, help…): rows,
                      buttons, forms — the web page and the terminal draw them as they are
+      settings.py    the settings window without a toolkit: the chapters and options read from
+                     the example config, two levels (`BASIC`: "Main" has the Presets — the
+                     lanes' set and a look — and the basic options; "Advanced" the own lane
+                     sets, "What is on the screen", the rest), the search over both, saving;
+                     Qt and GTK draw it as a window, `places.py` as the place "settings"
       profile.py     a profile's buttons and what each does (all four interfaces)
       sound.py       playing the theme's sounds (a player of the system, one at a time)
       connecting.py  a connect that failed: log in anew, or said and tried again in 20 s

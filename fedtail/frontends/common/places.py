@@ -928,11 +928,26 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
         `query` in all of them; rows: what differs from the defaults there, each with
         "Default" (the line commented out)."""
         from . import settings
-        chapters = settings.model(self.view)
+        all_chapters = settings.model(self.view)
         name = settings.config_file(self.view).name
+        # the level: "Main" · "Advanced" (common/settings.py levels). A place is asked anew
+        # each time (the page, the terminal), so the level rides on the tab: "+card" is
+        # Advanced's, "card" Main's; no tab — the level the window opens at
+        # (ui.settings_advanced); a tab named from outside ("sync") — the level that has it
+        if tab.startswith("+"):
+            level, tab = "advanced", tab[1:]
+        elif tab:
+            level, tab = settings.where(all_chapters, tab)
+        else:
+            level = "advanced" if settings.opens_advanced(
+                getattr(self.view, "cfg", None)) else "main"
+        chapters = settings.levels(all_chapters, level)
+        if not any(c.key == tab for c in chapters):
+            tab = chapters[0].key
+        mark = "+" if level == "advanced" else ""
         page = Page("settings", _("settings_title"), arg=query,
                     hint=_("settings_hint", file=name),
-                    tabs=tuple((c.key, c.label) for c in chapters))
+                    tabs=tuple((mark + c.key, c.label) for c in chapters))
         # the windows' search box and "Open the file", as buttons
         # a new version's options the file doesn't have yet: "Add the new options (N)",
         # as the windows' button and --update-config (01.12)
@@ -943,21 +958,34 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
                                  self._btn(_("settings_open_file"), "settings", "file"))
                              + ((self._btn(settings.news_button(len(news)), "settings",
                                            "update", query),) if news else ())))
-        # the looks: a group of the display's keys at once (core/looks), the current one marked
-        now = settings.look_now(self.view)
-        page.rows.append(Row("item", settings.look_words(self.view),
-                             next((w for n, w in settings.look_names() if n == now), ""),
-                             key="_look", buttons=tuple(
-                                 self._btn(("✓ " if n == now else "") + w, "settings", "look",
-                                           n, tip=_("look_tip"))
-                                 for n, w in settings.look_names())))
+        page.rows.append(Row("item", _("settings_level_main") + " · " +
+                             _("settings_level_advanced"), "", key="_level", buttons=tuple(
+                                 self._btn(("✓ " if n == level else "") + w, "settings",
+                                           "level", n + ":" + settings.chapter_key(
+                                               all_chapters, tab, n), tip=_("settings_level_tip"))
+                                 for n, w in settings.level_names())))
         if query:
-            options = [o for _c, hits in settings.find(chapters, query) for o in hits]
+            options = [o for _l, hits in settings.found(all_chapters, query) for o in hits]
             page.empty = _("settings_none")
         else:
             ch = next((c for c in chapters if c.key == tab), chapters[0])
-            page.tab = ch.key
+            page.tab = mark + ch.key
             options = ch.options
+            if level == "main" and ch.key == "presets":
+                # the looks: a group of the display's keys at once (core/looks), the current
+                # one marked — over the sets of lanes
+                now = settings.look_now(self.view)
+                page.rows.append(Row(
+                    "item", settings.look_words(self.view),
+                    next((w for n, w in settings.look_names() if n == now), ""),
+                    key="_look", buttons=tuple(
+                        self._btn(("✓ " if n == now else "") + w, "settings", "look", n,
+                                  tip=_("look_tip")) for n, w in settings.look_names())))
+            elif ch.key == "lane_sets":  # the lanes' own place
+                page.rows.append(Row("item", _("settings_edit_lanes"), _("settings_edit_lanes_tip"),
+                                     key="_lanes", buttons=(self._btn(
+                                         _("settings_edit_lanes"), "settings", "lanes", "",
+                                         tip=_("settings_edit_lanes_tip")),)))
         for o in options:
             if o.changed:
                 page.rows.append(Row("item", o.title, f"{o.name} = {o.shown()}", key=o.name,
@@ -967,10 +995,22 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
                                                value=o.default_shown())),)))
         page.form = tuple(self._setting_field(o) for o in options)
         # what the form shows: a save writes only what is changed from it (changes_of)
-        self._settings_shown = {**getattr(self, "_settings_shown", {}),
-                                **{o.name: o.value for o in options}}
+        self._settings_memory().update({o.name: o.value for o in options})
         page.submit = self._btn(_("settings_save"), "settings", "save", query, primary=True)
         return page
+
+    def _settings_memory(self):
+        """{"section.key": the value a form was drawn with}, kept on the view: the page asks
+        for a place anew with every request, an instance of Places forgets it — and a form
+        left alone then put back what was changed elsewhere (a look, another chapter)."""
+        mem = getattr(self.view, "_settings_shown", None)
+        if mem is None:
+            mem = {}
+            try:
+                self.view._settings_shown = mem
+            except AttributeError:  # a view with no room for it: the place's own
+                mem = self.__dict__.setdefault("_settings_shown", mem)
+        return mem
 
     @staticmethod
     def _setting_field(o):
@@ -993,7 +1033,7 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
         try:
             elsewhere = []
             changes = settings.changes_of(settings.model(self.view), values,
-                                          getattr(self, "_settings_shown", None), elsewhere)
+                                          self._settings_memory(), elsewhere)
             if not changes:
                 return Out(refresh=True)
             words = settings.save(self.view, changes)
@@ -1010,6 +1050,20 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
             return Out(message=settings.bring_up_to_date(self.view), refresh=True)
         except settings.SaveError as e:
             return Out(error=str(e))
+
+    def _a_settings_level(self, name, _v, _c, _ans):
+        """The switch "Main · Advanced": name is "<level>:<chapter>" — the page opens at that
+        level on the same chapter (the level's first when it has none of the name)."""
+        level, _s, key = name.partition(":")
+        if level not in ("main", "advanced"):
+            return Out(error=name)
+        if level == "advanced":
+            return Out(open={"page": "settings", "tab": "+" + (key or "lane_sets")})
+        return Out(open={"page": "settings", "tab": key or "presets"})
+
+    def _a_settings_lanes(self, _d, _v, _c, _ans):
+        """"Edit the lanes…": the lane editor's place."""
+        return Out(open={"page": "lanes"})
 
     def _a_settings_look(self, name, _v, _c, _ans):
         """A look (core/looks): its keys written into the file, as the form would."""

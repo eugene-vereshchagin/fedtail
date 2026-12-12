@@ -47,6 +47,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "compose": "inline",
         "compose_size": 0,
         "settings_edit": "double_click",  # the settings window: "double_click", "direct"
+        "settings_advanced": False,  # the settings window opens at "Advanced" (not "Main")
         "account_colors": True,
         "act_as": True,
         "start_lane": "none",
@@ -765,8 +766,8 @@ FILE_LAYOUT = (
                            "poll_state fresh_counts dm_newcomer explain_empty "
                            "start_lane tiles tray close_to_tray esc post_keys number_keys pin_tabs "
                            "tab_bar tab_close status_bar command_line "
-                           "whats_this settings_edit icon_count icon_count_except "
-                           "desktop_entry")),
+                           "whats_this settings_edit settings_advanced icon_count "
+                           "icon_count_except desktop_entry")),
     ("keys", _keys("keys", "new_post send search find find_next find_previous command_line "
                            "refresh close_tab quit next_post previous_post reply like boost "
                            "bookmark open_thread next_comment previous_comment fold_branch")),

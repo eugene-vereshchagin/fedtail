@@ -1,6 +1,7 @@
 **What's next:**
 
 - Copying the author's name and the post's time
+- Settings in two levels: “Main” and “Advanced”
 - Back up your lists: follows, mutes, bookmarks, lists… from the server into a folder
 
 **0.25.3:**
@@ -21,7 +22,7 @@
 - One post's pictures otherwise: presets and one's own
 - A simple picture editor before sending
 - The windows' status bar and tabs can go
-- Looks: “full” and “minimal” in one press
+- Looks: “full”, “standard” and “minimal” in one press
 - The mouse in the terminal: all of it, clicks only, or none
 - The terminal's line of key hints can be hidden
 - tv's shadows, desk pattern and window frames, each apart

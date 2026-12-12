@@ -111,17 +111,37 @@ class WebTest(TmpDir):
         page = json.loads(self.req("/api/page?name=settings")[2])
         row = next(r for r in page["rows"] if r["key"] == "_look")
         self.assertEqual([b["label"].lstrip("✓ ") for b in row["buttons"]],
-                         [i18n._("look_full"), i18n._("look_minimal")])
+                         [i18n._("look_full"), i18n._("look_standard"),
+                          i18n._("look_minimal")])
         self.assertTrue(row["buttons"][0]["label"].startswith("✓"))
         self.assertTrue(row["buttons"][1]["tip"])
-        r = json.loads(self.req("/api/place", {"act": row["buttons"][1]["act"]})[2])
+        r = json.loads(self.req("/api/place", {"act": row["buttons"][2]["act"]})[2])
         self.assertTrue(r.get("refresh"))
         self.assertIn(i18n._("settings_after_restart"), r["message"])
         self.assertEqual(looks.current_of_text(f.read_text("utf-8")), "minimal")
         page = json.loads(self.req("/api/page?name=settings")[2])
         row = next(r for r in page["rows"] if r["key"] == "_look")
-        self.assertTrue(row["buttons"][1]["label"].startswith("✓"))
+        self.assertTrue(row["buttons"][2]["label"].startswith("✓"))
         self.assertEqual(self.req("/api/place", {"act": ["settings", "look", "huge"]})[0], 400)
+
+    def test_the_settings_page_has_the_two_levels(self):
+        """Settings: "Main · Advanced" as a row of two buttons; Advanced brings the own lane
+        sets and "What is on the screen" tabs up, with the button to the lane editor."""
+        from fedtail.core import config
+        self.core.paths.config_file.write_text(config.example_text("en"), "utf-8")
+        page = json.loads(self.req("/api/page?name=settings")[2])
+        self.assertEqual(page["tab"], "presets")
+        row = next(r for r in page["rows"] if r["key"] == "_level")
+        self.assertEqual([b["label"].lstrip("✓ ") for b in row["buttons"]],
+                         [i18n._("settings_level_main"), i18n._("settings_level_advanced")])
+        self.assertTrue(row["buttons"][0]["label"].startswith("✓"))
+        self.assertTrue(any(f["name"] == "lanes.preset" for f in page["form"]))
+        r = json.loads(self.req("/api/place", {"act": row["buttons"][1]["act"]})[2])
+        self.assertEqual(r["open"], {"page": "settings", "tab": "+lane_sets"})
+        page = json.loads(self.req("/api/page?name=settings&tab=%2Blane_sets")[2])
+        self.assertEqual([t[0] for t in page["tabs"]][:2], ["+lane_sets", "+shown"])
+        self.assertTrue(any(r["key"] == "_lanes" for r in page["rows"]))
+        self.assertFalse(any(r["key"] == "_look" for r in page["rows"]))
 
     def test_pictures_come_through_the_page_s_own_server(self):
         """The page's pictures are /pic: the windows' disk cache, fetched into it the

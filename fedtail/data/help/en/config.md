@@ -10,12 +10,20 @@ the same file. How it works, and where the full reference is.
   explanations and your comments stay. The file as it was before this run's first change is
   kept next to it as `config.toml.bak`. The config is a link (kept with your dotfiles)? The real
   file is written, the link stays.
-- Want less on the screen at once? The top of the settings window has "Look: Full · Minimal"
-  (a row at the top of the settings in the terminal and on the page, on the phone's settings
-  page too; `fedtail --look minimal` from a terminal). It only writes ordinary settings
-  (post buttons, counts, the lane's and the window's tools, the status bar, the editor's
-  controls…) into the file, each of which you can change after; "Full" puts them back to
-  the defaults. Read at the start: restart.
+- The settings window has two levels, "Main" · "Advanced" (a switch at the top; the same on
+  the page, in the terminal and on the phone; `ui.settings_advanced` says which opens first).
+  Main: "Lanes as in:" (the set of lanes after fedtail, Mastodon, Tusky, Phanpy or Fedilab),
+  "Look:" and the settings most people want, chapter by chapter. Advanced: your own sets of
+  lanes (and a button to the lane editor), the detailed choice of what is on the screen, and
+  every rare setting. The search looks through both and marks the advanced.
+- Want less on the screen at once? "Look: Full · Standard · Minimal" at the top of the Main
+  level (a row on the page, in the terminal and on the phone; `fedtail --look minimal` from
+  a terminal). "Standard" is what Mastodon's web page and Tusky show: reply, boost, like and
+  ⋯ under a post, the counters, no thread button, no hover tools. "Minimal" is the least.
+  A look only writes ordinary settings (post buttons, counts, the lane's and the window's
+  tools, the status bar, the editor's controls…) into the file, each of which you can change
+  after (Advanced → "What is on the screen"); "Full" puts them back to the defaults. Read at
+  the start: restart.
 - Every setting is in it, by chapter, each with its default value and an explanation.
 - A value you wrote stays yours even when a new version changes the default. Want the program's
   default — comment the line out.

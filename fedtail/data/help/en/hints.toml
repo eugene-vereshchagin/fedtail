@@ -33,7 +33,7 @@ config = "post.emoji_standard"
 help = "writing.md#emoji"
 
 [look_tip]
-text = "A look sets a group of display settings at once: Full — everything in place (the defaults); Minimal — a post without buttons and counts, the lane with its filters only, no status bar unless there is a message, the editor with visibility alone, no key hints in the terminal. Ordinary settings are written into config.toml; each can be changed after. Read at the start: restart."
+text = "A look sets a group of display settings at once: Full — everything in place (the defaults); Standard — as on Mastodon's web page and Tusky (reply, boost, like and ⋯ under a post, no thread button, no hover tools); Minimal — a post without buttons and counts, the lane with its filters only, no status bar unless there is a message, the editor with visibility alone, no key hints in the terminal. Ordinary settings are written into config.toml; each can be changed after. Read at the start: restart."
 config = "ui.post_buttons"
 help = "config.md#how-the-config-works"
 
@@ -441,3 +441,18 @@ help = "writing.md#pictures"
 [compose_more_tip]
 text = "The rare things: this draft set aside for a new one, the drafts waiting, the text thrown away, the editor closed (its draft kept)."
 help = "writing.md#the-compose-panel-and-drafts"
+
+[settings_level_tip]
+text = "The settings window has two levels. Main: the ready sets of lanes and looks and the settings most people want. Advanced: your own sets of lanes, the detailed choice of what is shown, and the rare settings. The search looks through both; which level opens first is `ui.settings_advanced`."
+config = "ui.settings_advanced"
+help = "config.md#how-the-config-works"
+
+[settings_lanes_as_tip]
+text = "A set of lanes after another client: fedtail, Mastodon, Tusky, Phanpy, Fedilab or your own. It changes which lanes there are and in what order."
+config = "lanes.preset"
+help = "config.md#how-the-config-works"
+
+[settings_edit_lanes_tip]
+text = "The lane editor: your own sets, the order and the rules of each lane."
+config = "lanes.preset"
+help = "config.md#how-the-config-works"

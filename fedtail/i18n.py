@@ -1691,11 +1691,27 @@ _STRINGS = {
             "двойной щелчок — снова в середину. Отдельным окном: post.compose = \"window\"",
         "look_label": "Вид:", "look_full": "Полный", "look_minimal": "Минимальный",
         "look_custom": "свой",
+        "look_standard": "Обычный",
+        "settings_presets": "Готовые наборы",
+        "settings_lanes_as": "Ленты как в:",
+        "settings_lanes_as_tip": "Набор лент по образцу другого клиента (lanes.preset): "
+            "какие ленты есть и в каком порядке. Свои наборы и правила лент — в «Расширенных».",
+        "settings_level_main": "Основные", "settings_level_advanced": "Расширенные",
+        "settings_level_tip": "Основные: готовые наборы лент и видов, самые нужные настройки. "
+            "Расширенные: свои наборы лент, подробный выбор, что видно, и редкие настройки. "
+            "Поиск ищет в обоих. Какой открывается первым — ui.settings_advanced.",
+        "settings_advanced_mark": "Расширенные",
+        "settings_own_sets": "Свои наборы лент",
+        "settings_edit_lanes": "Править ленты…",
+        "settings_edit_lanes_tip": "Окно лент: свои наборы, порядок, правила каждой ленты "
+            "(≡ → Ленты)",
         "settings_shown": "Что видно на экране",
         "settings_also_elsewhere": "{names}: менялось и в другом месте, записано "
                                    "твоё значение отсюда",
         "look_tip": "Вид — сразу набор настроек показа. Полный: всё на месте, как по умолчанию. "
-            "Минимальный: у поста без кнопок и счётчиков, только время; у ленты — только "
+            "Обычный: как в вебе Мастодона и Tusky — у поста ответ, буст, лайк и ⋯, без кнопки "
+            "треда и подсказок под мышью. Минимальный: у поста без кнопок и счётчиков, только "
+            "время; у ленты — только "
             "фильтры (старые посты подгружаются сами); у колонки окна — только числа "
             "непрочитанного; строка состояния — лишь "
             "когда есть сообщение; без × на вкладках; в редакторе — только видимость, счётчик "
@@ -3714,11 +3730,29 @@ _STRINGS = {
             "post.compose = \"window\"",
         "look_label": "Look:", "look_full": "Full", "look_minimal": "Minimal",
         "look_custom": "custom",
+        "look_standard": "Standard",
+        "settings_presets": "Presets",
+        "settings_lanes_as": "Lanes as in:",
+        "settings_lanes_as_tip": "A set of lanes after another client (lanes.preset): which "
+            "lanes there are and in what order. Your own sets and the rules of the lanes — "
+            "under \"Advanced\".",
+        "settings_level_main": "Main", "settings_level_advanced": "Advanced",
+        "settings_level_tip": "Main: the ready sets of lanes and looks, the settings most "
+            "people want. Advanced: your own sets of lanes, the detailed choice of what is "
+            "shown, and the rare settings. The search looks through both. Which one opens "
+            "first — ui.settings_advanced.",
+        "settings_advanced_mark": "Advanced",
+        "settings_own_sets": "Own lane sets",
+        "settings_edit_lanes": "Edit the lanes…",
+        "settings_edit_lanes_tip": "The lane editor: your own sets, the order, the rules of "
+            "each lane (≡ → Lanes)",
         "settings_shown": "What is on the screen",
         "settings_also_elsewhere": "{names}: changed elsewhere too — your value from "
                                    "here is written",
         "look_tip": "A look sets a group of display settings at once. Full: everything in "
-            "place, the defaults. Minimal: a post without buttons or counts, its time only; "
+            "place, the defaults. Standard: as on Mastodon's web page and Tusky — reply, boost, "
+            "like and ⋯ under a post, no thread button, no hover tools. Minimal: a post without "
+            "buttons or counts, its time only; "
             "a lane with only its filters (older posts load by themselves); the window's "
             "column with only the unread "
             "numbers; the status bar only while there is a message; no × on tabs; the editor "
