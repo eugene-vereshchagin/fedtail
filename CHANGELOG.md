@@ -11,6 +11,7 @@
   the other profiles have.** A profile of its own preset had no lane of that name, and the
   window showed the main account's posts only; now the other accounts' lanes follow the
   window's (the main profile's), their config files untouched.
+- **`net.proxy` takes `socks4a://host:port` too** (beside socks5, socks5h and socks4; PySocks).
 
 ## 0.25.3 — 2026-12-08
 

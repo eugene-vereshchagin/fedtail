@@ -44,6 +44,8 @@ class ProxyTest(unittest.TestCase):
 
     def test_the_environment_carries_it(self):
         self.assertTrue(config.proxy_ok("socks5h://127.0.0.1:1080"))
+        for scheme in ("socks5", "socks4", "socks4a"):  # PySocks speaks them all
+            self.assertTrue(config.proxy_ok(f"{scheme}://127.0.0.1:1080"), scheme)
         self.assertTrue(config.proxy_ok(""))
         self.assertFalse(config.proxy_ok("127.0.0.1:1080"))  # no scheme
         self.assertFalse(config.proxy_ok("ftp://h:1"))

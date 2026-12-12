@@ -402,7 +402,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "every_hours": 24,
     },
     "net": {
-        "proxy": "",               # http://host:port, socks5h://host:port; "" — none (or env)
+        "proxy": "",               # http://host:port, socks5h://host:port, socks4a://…; "" — none
         "proxy_at_login": False,   # a proxy field in the login window
         "retry_seconds": 20,       # a connect that failed: tried again after so long
         "idle_seconds": 30,        # a connection idle longer: not reused (0 — reused)
@@ -1286,7 +1286,7 @@ def sensitive_media(cfg):
     return cfg["feed"].get("sensitive_media", "hide")
 
 
-PROXY_SCHEMES = ("http", "https", "socks5", "socks5h", "socks4")
+PROXY_SCHEMES = ("http", "https", "socks5", "socks5h", "socks4", "socks4a")
 _PROXY_VARS = ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy",
                "all_proxy")
 _proxy_set = None  # the proxy this run put into the environment (net.proxy), or None

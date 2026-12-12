@@ -2802,8 +2802,8 @@ slow_minutes = 0
 announcements_minutes = 30
 
 # A proxy for the whole of fedtail — the API, pictures, the live stream, sync, the login:
-# "http://host:port", "socks5h://host:port" (SOCKS needs the PySocks package; the live
-# stream doesn't go through SOCKS, polling does). A user and password —
+# "http://host:port", "socks5h://host:port" (also socks5, socks4, socks4a: SOCKS needs the
+# PySocks package; the live stream doesn't go through SOCKS, polling does). A user and password —
 # "http://user:pass@host:port". "" — as the system says (HTTPS_PROXY and the like).
 proxy = ""
 
