@@ -4123,6 +4123,8 @@ class QtSmokeTest(unittest.TestCase):
                             Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase,
                             False)
             QApplication.sendEvent(w, e)
+        dlg.choose("appearance")  # (the first page, Presets, has no number)
+        self.pump(0.1)
         for kind in (QComboBox, QSpinBox):
             w = next(c for c in dlg.controls.values() if isinstance(c, kind))
             was = w.currentIndex() if kind is QComboBox else w.value()

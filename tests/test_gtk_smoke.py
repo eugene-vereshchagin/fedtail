@@ -455,6 +455,7 @@ class GtkSmokeTest(_GtkBase):
         self.core.paths.config_file.write_text(config.example_text("en"), "utf-8")
         w = SettingsWindow(self.win)
         w.present()
+        w.choose("appearance")  # (the first page, Presets, has no number)
         pump(timeout=0.2)
         spin = next(c for c in w.controls.values() if isinstance(c, Gtk.SpinButton))
         was = spin.get_value()
