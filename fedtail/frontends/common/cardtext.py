@@ -36,6 +36,8 @@ def bot_mark(acc, cfg):
     """Is the author a bot — its server says so (`bot`), or lanes.extra_bots names it:
     the card's "[bot]". Only Qt's card said so (21.11)."""
     from ...model.text import is_bot
+    if not part_on(cfg, "bot"):  # ui.post_parts
+        return False
     return acc is not None and is_bot(acc, (cfg.get("lanes") or {}).get("extra_bots", ()))
 
 
@@ -171,7 +173,10 @@ def thread_news_bit(spec):
                _("thread_news_tip"), kind="thread_news")
 
 
-def newcomer_bit(post, parent):
+def newcomer_bit(post, parent, cfg=None):
+    """The "New in this private talk" line (ui.dm_newcomer: off — none)."""
+    if cfg is not None and not cfg["ui"].get("dm_newcomer", True):
+        return None
     who = newcomers(post, parent)
     if not who:
         return None
@@ -270,7 +275,7 @@ def card_words(spec, cfg, date, in_thread=None):
                           kind="vis"))
     if bot_mark(p.author, cfg):  # a bot, as its server says or lanes.extra_bots
         w.meta.append(Bit(_("bot"), kind="bot"))
-    if p.edited:
+    if p.edited and part_on(cfg, "edited"):
         w.meta.append(Bit(_("edited_mark"), f"fedtail:history/{p.id}",
                           _("edited_tip", when=date(p.edited)), kind="edited"))
     if spec.extra.get("via_tag"):  # card.why_home: in Home by a followed tag
@@ -316,7 +321,7 @@ def card_words(spec, cfg, date, in_thread=None):
     w.quote = quote_bit(p.quote, cfg["feed"].get("quotes", "card"))
     if p.quote is not None and p.quote.state == "accepted":
         w.quote_inner = inner_quote_bit(p.quote.post, cfg["feed"].get("quotes", "card"))
-    w.newcomer = newcomer_bit(p, parent)
+    w.newcomer = newcomer_bit(p, parent, cfg)
     w.thread_news = thread_news_bit(spec)
     return w
 

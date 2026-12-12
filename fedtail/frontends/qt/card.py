@@ -579,7 +579,7 @@ class PostRow(QWidget):
             lab = self._label(esc(late.text), "newcomer")
             lab.setToolTip(late.tip)
             v.addWidget(lab)
-        new = newcomer_bit(p, spec.parent)  # someone new in a private talk
+        new = newcomer_bit(p, spec.parent, self.ctx.cfg)  # someone new in a private talk
         if new is not None:
             lab = self._label(esc(new.text), "newcomer")
             lab.setToolTip(new.tip)

@@ -381,7 +381,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             return getattr(self.api, name)(*a, **kw)
         return self.pool.submit(go)
 
-    ERROR_QUIET_S = 600
+    ERROR_QUIET_S = 600  # net.error_repeat_minutes (the default)
 
     def emit(self, name, payload=None):
         if name == "error":
@@ -398,7 +398,9 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             # one failure each time: not told apart by an object's address in its words
             key = re.sub(r" at 0x[0-9a-f]+", "", str(payload))
             last = seen.get(key)
-            if last is not None and now - last < self.ERROR_QUIET_S:
+            quiet = float((self.cfg.get("net") or {}).get(
+                "error_repeat_minutes", self.ERROR_QUIET_S / 60)) * 60
+            if last is not None and now - last < quiet:
                 log.debug("error again (not shown): %s", str(payload)[:200])
                 return
             seen[key] = now
@@ -757,6 +759,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             if not self._caps_unsure:
                 self._remember_caps(caps)
             self.store.me_id = (me or {}).get("id")  # my posts are read, however they come
+            self.store.own_read = bool(self.cfg["read"].get("own_posts", True))
             n = self.store.mark_mine_read()
             if n:
                 log.info("read: %d posts of mine were unread (written elsewhere)", n)

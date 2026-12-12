@@ -489,7 +489,7 @@ class Card(Gtk.Box):
                              markup=True, wrap=True)
             ctx_lab.connect("activate-link", self._link)
             col.append(ctx_lab)
-        new = newcomer_bit(p, parent)  # someone new in a private talk
+        new = newcomer_bit(p, parent, self.ctx.cfg)  # someone new in a private talk
         if new is not None:
             new_lab = _label(new.text, ("ft-newcomer",), wrap=True)
             tip(new_lab, new.tip)

@@ -1383,6 +1383,38 @@ sidebar_parts = ["account", "write", "search", "wide", "columns", "counts"]
 #     loads by itself)
 lane_tools = ["info", "filters", "conversations", "media", "to_new", "read_all", "clear", "refresh", "older"]
 
+# The buttons in a thread's header (the windows and the web page): a word left out is
+# gone. [] — none. "subscribe" — Follow the thread, "cw_all" — open or close every
+# warning of the thread at once (with arts mode on there is nothing to open; the
+# terminal's `c` key stays), "next_new" — "↓ N new", "refresh" — reload the thread.
+thread_tools = ["subscribe", "cw_all", "next_new", "refresh"]
+
+# The buttons under a profile's header (all interfaces): a word left out is gone, and what
+# it did stays in a post's ⋯ menu where that menu has it. [] — no buttons but "Edit profile"
+# on your own. "follow" (Follow with its bell, boosts, languages, home switches),
+# "mention", "message" (a private message), "mute", "block", "relations" (remove a
+# follower, recommend), "lists" (add to a list or collection), "counts" (following and
+# followers), "note" (a private note, a name of your own, a colour), "translate",
+# "copy_handle", "open_browser", "collections", "details".
+profile_tools = ["follow", "mention", "message", "mute", "block", "relations", "lists", "counts", "note", "translate", "copy_handle", "open_browser", "collections", "details"]
+
+# How fresh the lanes are, in the status line (the windows), the header (the terminal)
+# and the lane's bar (the page, the phone): "⟳ updating the lanes…", "updated at 14:32",
+# "⚠ no answer from the server since 14:20". false — none of these words.
+poll_state = true
+
+# "Of them new" beside a lane's unread count: how many of them the last update that
+# brought anything brought. false — the count alone.
+fresh_counts = true
+
+# "New in this private talk: @who" under a private message that brings someone in, and
+# the same warning under the editor before such an answer goes out. false — neither.
+dm_newcomer = true
+
+# An empty Federated or Local lane says that the server gives it empty (its public
+# timelines are off) instead of standing blank. false — blank.
+explain_empty = true
+
 # What is open at start:
 #   "none" — nothing: every lane behind the curtain, the counts on the left (Enter opens the last one);
 #   "last" — the lane open last time;
@@ -1652,6 +1684,10 @@ unfocused_seconds = 5
 # false — it stays unread until read like any other.
 replied_is_read = true
 
+# A post you wrote — from fedtail or any other client — is read as it comes in. false —
+# your own posts come in unread like any other.
+own_posts = true
+
 
 # ══════════════════════════════════════════════════════════════════════════════════════
 #  5. The post card
@@ -1786,7 +1822,9 @@ post_counts = true
 #   "reactions" — the emoji reactions line
 #   "replied" — "you replied" and the conversation line under a post (a followed
 #     thread's news have `thread_news`)
-post_parts = ["avatar", "handle", "time", "unread", "alias", "via", "reactions", "replied"]
+#   "edited" — the "edited" mark and its history link
+#   "bot" — the "[bot]" mark by the name
+post_parts = ["avatar", "handle", "time", "unread", "alias", "via", "reactions", "replied", "edited", "bot"]
 
 # The mark of who sees a post (the picture or the word by the time): "always", "private" —
 # only on a post that is not public (unlisted, followers only, direct), "off" — never. The
@@ -2825,6 +2863,10 @@ retry_seconds = 20
 # or a proxy may drop an idle connection silently, and a request sent on it waits to
 # its timeout ("Sending…" for a minute and a half). 0 — reused as long as it lasts.
 idle_seconds = 30
+
+# The same error (a server down, a bad answer) is shown and logged once, and again only
+# when it changes or after this many minutes of it. 0 — every time, as it happens.
+error_repeat_minutes = 10
 
 [updates]
 # At start and then once a day fedtail asks the project's website whether a newer

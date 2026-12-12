@@ -494,6 +494,7 @@ class LaneModel:
             specs.reverse()
         lane = view.lane_by_name.get(self.name)
         empty = self.lazy and not specs and lane is not None and \
+            view.cfg["ui"].get("explain_empty", True) and \
             lane.source in getattr(view, "browse_empty", ())
         return Built(specs, info, sum(1 for s in specs if s.unread), empty, held)
 

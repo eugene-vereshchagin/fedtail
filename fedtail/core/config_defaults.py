@@ -40,6 +40,9 @@ CHANGED = (
                          "important", "requests"]], "0.24.0"),
     ("lanes", "languages_in", [["federated", "local", "tags"]], "0.24.0"),
     ("lists", "hide_in", [["home", "bots", "federated", "local"]], "0.24.0"),
+    # "edited" and "bot" joined the card's parts: a list written before names neither
+    ("ui", "post_parts", [["avatar", "handle", "time", "unread", "alias", "via", "reactions",
+                           "replied"]], "0.25.4"),
 )
 
 SEEN = "defaults_seen.json"

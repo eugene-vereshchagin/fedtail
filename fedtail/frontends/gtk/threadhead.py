@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from ...i18n import _
 from ...model.text import snippet
+from ..common import lanetools
 from .gi_setup import GLib, Gtk, Pango, tip
 
 
@@ -30,6 +31,9 @@ class ThreadHead(Gtk.Box):
         self.sub.set_sensitive(False)
         self._sub_signal = self.sub.connect("toggled", lambda _b: self._toggle())
         self.append(self.sub)
+        self.tools = {n: lanetools.thread_tool_on(win.ctx.cfg, n)
+                      for n in ("subscribe", "cw_all", "next_new", "refresh")}  # ui.thread_tools
+        self.sub.set_visible(self.tools["subscribe"])
         self.cw_all = Gtk.Button(label=_("cw_all_show"), valign=Gtk.Align.CENTER)
         tip(self.cw_all, _("cw_all_tip"))
         self.cw_all.set_visible(False)  # a thread with warnings only
@@ -45,6 +49,7 @@ class ThreadHead(Gtk.Box):
         self.append(self.next_new)
         again = Gtk.Button(label=_("refresh"), valign=Gtk.Align.CENTER)
         again.connect("clicked", lambda _b: self.win.reload_thread(self.root_id))
+        again.set_visible(self.tools["refresh"])
         self.append(again)
 
     def show_progress(self, step):
@@ -70,12 +75,13 @@ class ThreadHead(Gtk.Box):
         tip(self.info, "")
         self._sub_state()
         self._why_it_reaches_me(posts)
-        self.cw_all.set_visible(any(p.warning or p.filtered for p in posts))
+        self.cw_all.set_visible(self.tools["cw_all"]
+                                and any(p.warning or p.filtered for p in posts))
 
     def news(self, n):
         """How many were new as the thread opened: the button says it; none — it goes."""
         self.next_new.set_label("↓ " + _("thread_next_new", n=n))
-        self.next_new.set_visible(n > 0)
+        self.next_new.set_visible(n > 0 and self.tools["next_new"])
 
     def _all_cw(self):
         """Every content warning in the thread opened (or closed) at once."""

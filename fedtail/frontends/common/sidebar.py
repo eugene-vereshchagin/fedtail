@@ -180,10 +180,20 @@ def count(view, name, quick=False):
         return 0
 
 
+def _ui_on(view, key):
+    """A ui switch that is on unless the config says false (a view that has no config: on)."""
+    try:
+        return bool(view.cfg["ui"].get(key, True))
+    except (AttributeError, KeyError, TypeError):
+        return True
+
+
 def fresh(view, name):
     """"Of them new": how many of the lane's unread came with the last update that
     brought anything (core.fresh_count); 0 when it can't tell."""
     try:
+        if not _ui_on(view, "fresh_counts"):
+            return 0
         if not view.me or getattr(view.lane_by_name.get(name), "lazy", False):
             return 0
         return int(view.fresh_count(name) or 0)
@@ -216,6 +226,8 @@ def poll_words(view, now=None):
     "updated 14:32" otherwise; "" before the first round or without a core that says."""
     import time
     try:
+        if not _ui_on(view, "poll_state"):
+            return ""
         st = view.poll_state() or {}
     except Exception:  # noqa: BLE001 — a core without it (an old fake)
         return ""

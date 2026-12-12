@@ -121,7 +121,20 @@ def actions(acc, rel, mine, cfg, supports, lists=False, details=False, collectio
         out.append(Act("collections", _("collections_mine") if mine else _("collections")))
     if details:
         out.append(Act("details", "ℹ " + _("profile_title") + "…"))
-    return out
+    return [a for a in out if _TOOL.get(a.key, a.key) in _tools(cfg)]
+
+
+# which ui.profile_tools word a button belongs to (the others — "edit_profile" — never go)
+_TOOL = {"bell": "follow", "boosts": "follow", "langs": "follow", "home_hide": "follow",
+         "watch_replies": "follow", "remove_follower": "relations", "endorse": "relations",
+         "collect": "lists", "lists": "lists", "following": "counts", "followers": "counts",
+         "alias": "note", "nick_color": "note"}
+
+
+def _tools(cfg):
+    from ...core.config import PROFILE_TOOLS
+    words = (cfg.get("ui") or {}).get("profile_tools", PROFILE_TOOLS)
+    return set(words) | {"edit_profile"}
 
 
 def day(when):

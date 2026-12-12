@@ -58,6 +58,22 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         # the tools over a lane and at its end (common/lanetools.tool_on)
         "lane_tools": ["info", "filters", "conversations", "media", "to_new", "read_all",
                        "clear", "refresh", "older"],
+        # the buttons in a thread's header (common/lanetools.thread_tool_on): a word left
+        # out is gone; "subscribe", "cw_all" (open every warning), "next_new", "refresh"
+        "thread_tools": ["subscribe", "cw_all", "next_new", "refresh"],
+        # the buttons under a profile's header (common/profile.actions): a word left out
+        # is gone; the same things stay in the post's ⋯ menu where it has them
+        "profile_tools": ["follow", "mention", "message", "mute", "block", "relations",
+                          "lists", "counts", "note", "translate", "copy_handle",
+                          "open_browser", "collections", "details"],
+        # the freshness words in the status line / the lane's bar ("updated 14:32")
+        "poll_state": True,
+        # "of them new" beside a lane's unread count
+        "fresh_counts": True,
+        # "New in this private talk" on a card and under the editor
+        "dm_newcomer": True,
+        # an empty live lane says the server turned it off
+        "explain_empty": True,
         "sidebar_groups": True,
         "sidebar_width": 272,
         "command_line": False,
@@ -69,7 +85,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "post_counts": True,  # the numbers by those buttons (and the terminal's foot line)
         # the parts of a card's head and foot (common/cardparts.part_on); a word left out is gone
         "post_parts": ["avatar", "handle", "time", "unread", "alias", "via", "reactions",
-                       "replied"],
+                       "replied", "edited", "bot"],
         # the visibility icon / word in the head: "always", "private" (not on a public post), "off"
         "visibility_mark": "always",
         "char_count": False,
@@ -227,6 +243,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "sync_markers": True,
         "mentions_by_marker": False,
         "replied_is_read": True,  # a post I answered (from any client) counts as read
+        "own_posts": True,  # a post I wrote (from any client) is read as it comes in
     },
     "lanes": {
         "preset": "fedtail",
@@ -412,6 +429,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "proxy": "",               # http://host:port, socks5h://host:port, socks4a://…; "" — none
         "proxy_at_login": False,   # a proxy field in the login window
         "retry_seconds": 20,       # a connect that failed: tried again after so long
+        "error_repeat_minutes": 10,  # the same error shown again after so long (0: every time)
         "idle_seconds": 30,        # a connection idle longer: not reused (0 — reused)
         "signup_url": "https://joinmastodon.org/servers",  # "no account?": "" — not said
     },
@@ -743,7 +761,8 @@ FILE_LAYOUT = (
                            "message_percent "
                            "themes_by_layout roster_on_top roster_threads split_tabs "
                            "dock_commands sidebar_groups sidebar_width sidebar_footer "
-                           "sidebar_parts lane_tools "
+                           "sidebar_parts lane_tools thread_tools profile_tools "
+                           "poll_state fresh_counts dm_newcomer explain_empty "
                            "start_lane tiles tray close_to_tray esc post_keys number_keys pin_tabs "
                            "tab_bar tab_close status_bar command_line "
                            "whats_this settings_edit icon_count icon_count_except "
@@ -755,7 +774,7 @@ FILE_LAYOUT = (
                               "late_hours late_minutes late_at_end render_limit "
                               "older_ahead remember_choices first_run_mark_read "
                               "stats")
-     + _keys("read", "mark_read read_button dwell_ms unfocused_seconds replied_is_read")),
+     + _keys("read", "mark_read read_button dwell_ms unfocused_seconds replied_is_read own_posts")),
     ("card", _keys("feed", "show_reply_context parents_first thread_indent_max reply_context_chars "
                            "mute_tags_shown link_chars thread_news repeat_boosts "
                            "repeat_across_lanes quotes link_cards "
@@ -823,7 +842,8 @@ FILE_LAYOUT = (
      + _keys("read", "sync_markers mentions_by_marker")),
     ("server", _keys("poll", "interval_seconds stream stream_gap_seconds slow_minutes "
                              "announcements_minutes")
-     + _keys("net", "proxy proxy_at_login signup_url retry_seconds idle_seconds")),
+     + _keys("net", "proxy proxy_at_login signup_url retry_seconds idle_seconds "
+                           "error_repeat_minutes")),
     ("updates", _keys("updates", "check url every_hours")),
     ("backup", _keys("backup", "dir days keep pause_ms")),
     ("storage", _keys("storage", "max_mb keep_per_lane keep_activity gc_hours grace_hours")),
@@ -1044,6 +1064,10 @@ POST_WORDS = ("reply", "boost", "like", "thread", "more")
 
 # the window's tools ui.sidebar_parts may list, and the lane's ui.lane_tools (common/lanetools)
 SIDEBAR_PARTS = ("account", "write", "search", "wide", "columns", "counts")
+PROFILE_TOOLS = ("follow", "mention", "message", "mute", "block", "relations", "lists",
+                 "counts", "note", "translate", "copy_handle", "open_browser", "collections",
+                 "details")
+THREAD_TOOLS = ("subscribe", "cw_all", "next_new", "refresh")
 LANE_TOOLS = ("info", "filters", "conversations", "media", "to_new", "read_all", "clear",
               "refresh", "older")
 
@@ -1052,7 +1076,8 @@ EDITOR_PARTS = ("attach", "emoji", "poll", "cw", "visibility", "language", "titl
                 "hints")
 
 # the parts of a card ui.post_parts may list (common/cardparts)
-POST_PARTS = ("avatar", "handle", "time", "unread", "alias", "via", "reactions", "replied")
+POST_PARTS = ("avatar", "handle", "time", "unread", "alias", "via", "reactions", "replied",
+              "edited", "bot")
 
 
 def validate(user):
@@ -1210,7 +1235,8 @@ def validate(user):
     bad = [x for x in cfg["post"]["editor_parts"] if x not in EDITOR_PARTS]
     if bad:
         errors.append(f"post.editor_parts: unknown {bad}; known: {', '.join(EDITOR_PARTS)}")
-    for key, known in (("sidebar_parts", SIDEBAR_PARTS), ("lane_tools", LANE_TOOLS)):
+    for key, known in (("sidebar_parts", SIDEBAR_PARTS), ("lane_tools", LANE_TOOLS),
+                       ("thread_tools", THREAD_TOOLS), ("profile_tools", PROFILE_TOOLS)):
         bad = [x for x in cfg["ui"][key] if x not in known]
         if bad:
             errors.append(f"window.{key}: unknown {bad}; known: {', '.join(known)}")

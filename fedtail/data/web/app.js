@@ -2412,8 +2412,8 @@ function threadHead(h, openedFrom) {
       openThread(openedFrom, state.thread && state.thread.at, undefined, false, true);
     } catch (e) { toast(e.message); sub.disabled = false; }
   };
-  row.append(sub);
-  if (h.cw) {
+  if (!h.tools || h.tools.subscribe) row.append(sub);
+  if (h.cw && (!h.tools || h.tools.cw_all)) {
     let open = !!state.me.expand_cw;
     const cw = el("button", "tool", open ? h.cw_hide : h.cw_show);
     cw.type = "button";

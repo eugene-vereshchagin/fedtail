@@ -16,6 +16,17 @@
   card was shown (4 px), so every place of the lane shrank for a moment and the screen
   went with it; the log's "the screen moved … by itself" also says now when the card it
   names is not yet put at its new place.
+- **Every automatic behaviour and every always-shown element has its switch** (checked
+  against the feature list). New keys, all at today's behaviour: `window.thread_tools` (the
+  buttons of a thread's header: follow, open every warning, "↓ N new", refresh),
+  `window.profile_tools` (the buttons under a profile's header, in every interface),
+  `window.poll_state` (the "updated at 14:32" words), `window.fresh_counts` ("of them new"),
+  `window.dm_newcomer` ("New in this private talk"), `window.explain_empty` (an empty
+  Federated or Local says the server turned it off), `reading.own_posts` (your own posts
+  come in read), `server.error_repeat_minutes` (the same error shown again after so long;
+  0 — every time); `card.post_parts` has two words more, `"edited"` and `"bot"` (a config
+  written before gets them added at the first start). The feature list names the real key
+  of each entry that said none.
 - **All accounts in one window: "My posts", "To me" and the rest merge whatever lane set
   the other profiles have.** A profile of its own preset had no lane of that name, and the
   window showed the main account's posts only; now the other accounts' lanes follow the

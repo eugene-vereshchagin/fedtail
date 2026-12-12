@@ -27,6 +27,12 @@ def tool_on(cfg, name):
     return name in tool_words(cfg)
 
 
+def thread_tool_on(cfg, name):
+    """Is this button in a thread's header drawn (ui.thread_tools)?"""
+    from ...core.config import THREAD_TOOLS
+    return name in _words(cfg, "thread_tools", THREAD_TOOLS)
+
+
 def part_words(cfg):
     """The words ui.sidebar_parts lists, in its order; unknown ones left out."""
     from ...core.config import SIDEBAR_PARTS

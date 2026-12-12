@@ -265,6 +265,7 @@ class Stored(Frozen):
 class Store:
     def __init__(self, path):
         self.me_id = None  # set once connected: my own posts go in as read
+        self.own_read = True  # read.own_posts: false — they come in unread like any other
         self.path = path
         self.lock = threading.RLock()
         self.db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
@@ -696,7 +697,7 @@ class Store:
                              touched))
         # a post of mine is read: I wrote it — from this client or any other, come by a
         # lane, a thread, a catch-up after a restart
-        mine = [r[0] for r in rows if self.me_id and r[4] == self.me_id]
+        mine = [r[0] for r in rows if self.own_read and self.me_id and r[4] == self.me_id]
         with self._tx() as db:
             # the same posts as stored (a followed thread read again, a lane's overlap):
             # no new version — every lane's cache (app.lane_entries) keys on it, and
@@ -1620,7 +1621,7 @@ class Store:
 
     def mark_mine_read(self):
         """Every stored post of mine read (ones stored before this rule). How many."""
-        if not self.me_id:
+        if not self.me_id or not self.own_read:
             return 0
         with self._tx() as db:
             cur = db.execute("INSERT OR IGNORE INTO read SELECT id FROM statuses "

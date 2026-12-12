@@ -151,7 +151,8 @@ def count(text, cw, limit, cfg, reply_to=None, visibility="", me=None):
     else:
         n = len(text) + len(cw)
     flat = tuple(flat_tags(text)) if cfg["post"]["camelcase_hint"] else ()
-    new = tuple(newcomers(text, reply_to, visibility, me))
+    new = tuple(newcomers(text, reply_to, visibility, me)) \
+        if (cfg.get("ui") or {}).get("dm_newcomer", True) else ()
     return Count(n, limit, max(1, len(parts)), n > limit, flat, new)
 
 

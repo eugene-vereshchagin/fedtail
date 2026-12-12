@@ -796,6 +796,9 @@ class ThreadWidget(QWidget):
                                                icon="subs", tip=_("sub_tip")))
         self.sub_btn.setCheckable(True)
         self.sub_btn.setEnabled(False)
+        self.tools = {n: lanetools.thread_tool_on(win.ctx.cfg, n)
+                      for n in ("subscribe", "cw_all", "next_new", "refresh")}  # ui.thread_tools
+        self.sub_btn.setVisible(self.tools["subscribe"])
         self.cw_open = False  # "open every CW": a thread with warnings only
         self.cw_btn = self.header.add(_button(_("cw_all_show"), self._all_cw,
                                               tip=_("cw_all_tip")))
@@ -807,7 +810,8 @@ class ThreadWidget(QWidget):
         self.next_btn.hide()
         self._went = None  # the post the last press went to
         self._reopened = None  # (sid, at): opened again, where to stand once read anew
-        self.header.add(_button("", self.reload, icon="refresh", tip=_("refresh")))
+        self.header.add(_button("", self.reload, icon="refresh", tip=_("refresh"))) \
+            .setVisible(self.tools["refresh"])
         lay.addWidget(self.header)
         self.view = FeedView(win.ctx)
         self.view.seen.connect(self._seen)
@@ -853,7 +857,7 @@ class ThreadWidget(QWidget):
         """The button says how many are new still; none — it goes."""
         _sid, n = self.core.thread_next_unread(self.items, [self._on_top(), self._went])
         self.next_btn.setText("↓ " + _("thread_next_new", n=n))
-        self.next_btn.setVisible(n > 0)
+        self.next_btn.setVisible(n > 0 and self.tools["next_new"])
 
     def next_new(self):
         sid, _n = self.core.thread_next_unread(self.items, [self._on_top(), self._went])
@@ -988,7 +992,8 @@ class ThreadWidget(QWidget):
         if root is None:
             return
         self.update_sub_button()
-        self.cw_btn.setVisible(any(p.warning or p.filtered for p in posts))
+        self.cw_btn.setVisible(self.tools["cw_all"]
+                               and any(p.warning or p.filtered for p in posts))
         self.title = f"{root.author.username}: {snippet(root, 30)}"
         self.header.title.setText(snippet(root, 60))
         self.info_text = _("thread_info", n=len(items) - 1) + \

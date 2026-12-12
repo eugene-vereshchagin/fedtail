@@ -808,7 +808,7 @@ class ThreadScreen(Screen, PostsMixin):
             self.info = "@" + root.author.handle + " · " + _("thread_info", n=len(posts) - 1) \
                 + (f" · #{short[root.id]}" if short.get(root.id) else "") \
                 + (" · ✓ " + _("subscribed") if core.subscribed(root) else "")
-            if any(p.warning for p in posts):
+            if any(p.warning for p in posts) and lanetools.thread_tool_on(core.cfg, "cw_all"):
                 self.info += " · c — " + (_("cw_all_hide") if self.cw_open else
                                           _("cw_all_show"))
             n_new = core.thread_next_unread(items_in, None, new=self.new)[1]
