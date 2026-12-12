@@ -131,6 +131,33 @@ class EventLanesTest(unittest.TestCase):
             key = specs[[x.key for x in specs].index("__sep__") + 1].key
         self.assertEqual((key, where), (like, "top"))
 
+    def test_a_lane_shown_again_is_opened_anew_when_there_is_news(self):
+        """13.12 (the third time): a lane the window kept drawn and shown again kept the
+        place it was scrolled to — Activity, among the old events where a follow request
+        was answered — with the new event far below. With news it is built as opened
+        (Built.anew: the divider over the new one, start() takes it); without news, or
+        with only a request waiting, the place stays."""
+        core, w = self.make()
+        view = View(core)
+        self.like(core, "n1")
+        core.poll_once()
+        m = LaneModel(view, "activity")
+        m.build(False)
+        core.mark_activity_seen()
+        built = m.build(True, returning=True)  # nothing new: the place stays
+        self.assertFalse(built.anew)
+        w.requests.append(dict(BOB, created_at="2024-10-09T00:00:00.000Z"))
+        core.poll_once()
+        self.assertFalse(m.build(True, returning=True).anew)  # a request waiting is no news
+        self.like(core, "n2")
+        core.poll_once()
+        self.assertFalse(m.build(True).anew)  # open on screen: nothing moves
+        built = m.build(True, returning=True)
+        self.assertTrue(built.anew)
+        self.assertEqual(m.start(built.specs), ("event:n2", "top"))
+        self.assertEqual(sum(1 for s in built.specs if s.extra.get("event")
+                             and s.unread and not s.extra["row"].request), 1)
+
     def test_requests_where_one_wants_them(self):
         """A lane of one's own taking follow requests (here: among the federated posts
         of Home) — the requests come there; Activity keeps them too (no Requests lane)."""

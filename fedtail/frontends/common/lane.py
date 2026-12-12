@@ -220,6 +220,7 @@ class Built:
     unread: int = 0
     empty: bool = False
     held: int = 0  # feed.on_new = "hold": new posts kept out until Refresh
+    anew: bool = False  # a lane shown again, news since: drawn as opened (build(returning))
 
 
 class LaneModel:
@@ -381,9 +382,29 @@ class LaneModel:
         wait = set(held)
         return [x for x in entries if x[0] not in wait], len(held)
 
-    def build(self, positioned):
+    def build(self, positioned, returning=False):
         """The cards as they are now. positioned: the reader has been placed in the lane
-        already (the divider stays where it was then)."""
+        already (the divider stays where it was then). returning: the lane was kept drawn
+        while another was shown, and changed meanwhile (the windows keep lanes). With news
+        in it, it is opened anew — Built.anew: the interface places the reader by
+        start(), the divider again at the first new one — not where the reader scrolled
+        last, which may be anywhere (Activity: among the old events where a follow
+        request was answered, the new ones far below, 13.12). No news: the place stays."""
+        built = self._build(positioned)
+        if not (returning and positioned and self._news_for_start(built.specs)):
+            return built
+        self.separator = None
+        built = self._build(False)
+        built.anew = True
+        return built
+
+    def _news_for_start(self, specs):
+        """Is there something new that start() would take the reader to (not a follow
+        request waiting: it stays unread, wherever it came)?"""
+        return self.cfg["feed"]["start_at"] == "first_unread" and not self.lazy and any(
+            s.unread and s.key != SEPARATOR and not _waiting_request(s) for s in specs)
+
+    def _build(self, positioned):
         view = self.view
         self._keep_media()
         entries = view.entries(self.name)  # [(item id, Post | Share)], oldest first

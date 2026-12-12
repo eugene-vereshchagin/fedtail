@@ -3789,6 +3789,40 @@ class QtSmokeTest(unittest.TestCase):
         ok[0].click()
         self.pump(until=lambda: self.world.answered == [("rq", True)])
 
+    def test_activity_shown_again_stands_on_the_new_event(self):
+        """Activity left scrolled up among old events (the author answered follow requests
+        there, dated when they came) and shown again with a new event under them: it
+        stands on the new one, not where it was left (13.12, the third time)."""
+        self.win.start()
+        self.pump(until=lambda: self.core.me is not None)
+        for i in range(40):
+            mine = self.world.add(status(f"7{i:02d}", ME, minute=1, vis="public"), home=True)
+            self.world.act(f"q{i:02d}", "favourite", NEWS, mine, minute=1 + i % 50)
+        self.core.poll_once()
+        self.win.select_lane("activity")
+        w = self.win.lane_widgets["activity"]
+        view = w.view
+        self.pump(until=lambda: len(view.rows) > 5)
+        self.pump(1.0)
+        self.core.mark_activity_seen()
+        sb = view.verticalScrollBar()
+        self.assertGreater(sb.maximum(), 0)
+        sb.setValue(sb.maximum() // 3)  # up among the old ones
+        self.pump(0.3)
+        self.win.select_lane("home")
+        self.pump(0.3)
+        late = self.world.add(status("790", ME, minute=2, vis="public"), home=True)
+        self.world.act("qnew", "reblog", BOB, late, minute=59)
+        self.core.poll_once()
+        self.pump(0.3)
+        self.win.select_lane("activity")
+        self.pump(1.5)
+        self.assertEqual(len(view.unread_keys()), 1)
+        key = view.unread_keys()[0]
+        self.assertIn(key, view.rows, (sb.value(), sb.maximum()))  # built: it is in sight
+        top = view._top(view.rows[key]) - sb.value()
+        self.assertTrue(-20 < top < view.viewport().height(), (top, sb.value(), sb.maximum()))
+
     def test_an_activity_rows_names_ask_for_their_emoji(self):
         """:blobcat: in a name in Activity: its picture asked for and put in, as on a card
         (it stood as :code:, 30.10)."""

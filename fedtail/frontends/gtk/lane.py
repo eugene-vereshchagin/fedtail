@@ -110,6 +110,7 @@ class LaneView(Gtk.Box):
         self._swept = set()      # unread cards the screen went over whole while scrolling
         self.positioned = False
         self.dirty = True        # the lane changed while not on screen
+        self._returning = False  # shown again after it changed while hidden
         self._drawn_at = 0.0     # when it was drawn last (refresh_soon)
         self._redraw_src = 0     # the draw after a burst, waiting
         self.stopped = False     # the window closed: no more work queued
@@ -319,7 +320,10 @@ class LaneView(Gtk.Box):
 
     def _refresh(self):
         self.dirty = False
-        built = self.lm.build(self.positioned)
+        built = self.lm.build(self.positioned, self._returning)
+        self._returning = False
+        if built.anew:  # shown again with news: placed as opened (common/lane.py)
+            self.positioned = False
         self.info.set_text(built.info)
         if self.clear_btn is not None:  # the server may have said it can't, meanwhile
             self.clear_btn.set_visible(self.ctx.supports("dismiss"))
@@ -855,6 +859,7 @@ class LaneView(Gtk.Box):
         if self.lm.read_on_open():  # read.mark_read (common/lane.py decides)
             GLib.idle_add(lambda: self.mark_all_read() and False)
         if self.dirty:
+            self._returning = self.positioned
             self.refresh()
         else:
             GLib.idle_add(self._relayout, priority=GLib.PRIORITY_LOW)  # its width now

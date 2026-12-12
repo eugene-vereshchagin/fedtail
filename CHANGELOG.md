@@ -40,6 +40,12 @@
   editor. Several explanations that read badly as a title (the GTK screen-reader option, "The
   order", "Whose scheme", the web page's address and port, the backup folder…) were reworded
   in both languages; `feed.older_ahead` joined "What is on the screen".
+- **A lane shown again opens on what is new, not where it was scrolled last.** A lane the
+  Qt or GTK window keeps drawn and that changed while another was in front came back
+  where you had scrolled it — Activity, among the old events where you answered a follow
+  request, with the new like far below, out of sight ("the third time"). Now with news
+  in it (a request waiting is none) it is drawn as opened: the divider over the first new,
+  the screen there; without news the place stays. One rule for both, in `LaneModel`.
 - **All accounts in one window: "My posts", "To me" and the rest merge whatever lane set
   the other profiles have.** A profile of its own preset had no lane of that name, and the
   window showed the main account's posts only; now the other accounts' lanes follow the

@@ -315,6 +315,7 @@ class LaneWidget(QWidget):
         self.newest_first = self.cfg["feed"]["order"] == "newest_first"
         self.positioned = False
         self.dirty = False
+        self._returning = False  # shown again after it changed while hidden
         self.unloaded = False  # its cards let go while it was hidden (ui.unload_hidden_minutes)
         self.empty_note = None  # "the server gives this lane empty" (live feeds off)
         # what it shows and how (common/lane.py): the filters, the divider, the cards
@@ -524,7 +525,10 @@ class LaneWidget(QWidget):
         self.dirty = False
         self.unloaded = False
         t0 = time.monotonic()
-        built = self.lm.build(self.positioned)
+        built = self.lm.build(self.positioned, self._returning)
+        self._returning = False
+        if built.anew:  # shown again with news: placed as opened (common/lane.py)
+            self.positioned = False
         specs = built.specs
         held_before, self._held = getattr(self, "_held", 0), built.held
         if self.filter_seg is not None or self.lm.media.active() or built.held or held_before:
@@ -602,6 +606,7 @@ class LaneWidget(QWidget):
         super().showEvent(e)
         self._unload_timer.stop()
         if self.dirty:
+            self._returning = self.positioned
             # stale since it was last on screen: show it as it was, "loading…" on top,
             # and redraw right after the switch has painted
             self.show_plate()
