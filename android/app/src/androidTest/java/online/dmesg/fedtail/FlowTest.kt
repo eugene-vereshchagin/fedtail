@@ -423,10 +423,27 @@ class FlowTest {
                 a.getJSONObject(it).let { o -> o.optString("name") to o.optInt("unread") } }
         }
         fun markAllRead() {
-            waitDescription("More: find", substring = true)
-            compose.onAllNodesWithContentDescription("More: find", substring = true).onFirst()
-                .performClick()
-            waitText("Mark all read", 10_000)
+            // pressed again when the press was lost: right after the app is brought up by
+            // a notification's intent the screen is still being made anew, and the tap on
+            // ⋮ went nowhere — no menu at all (1 run in 8 on a local emulator, 13.12)
+            for (attempt in 1..3) {
+                waitDescription("More: find", substring = true)
+                compose.waitForIdle()
+                compose.onAllNodesWithContentDescription("More: find", substring = true)
+                    .onFirst().performClick()
+                try {
+                    waitText("Mark all read", 10_000)
+                    break
+                } catch (e: AssertionError) {
+                    if (attempt == 3) throw e
+                    // a menu open without the item (the lane's posts not come yet): its
+                    // "Refresh" shuts it (no scenario here to press Back in: the app was
+                    // brought up by an intent)
+                    val refresh = compose.onAllNodesWithText("Refresh")
+                    if (refresh.fetchSemanticsNodes().isNotEmpty()) refresh.onFirst().performClick()
+                    compose.waitForIdle()
+                }
+            }
             compose.onAllNodesWithText("Mark all read").onFirst().performClick()
         }
         launch()
