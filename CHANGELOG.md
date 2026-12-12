@@ -7,6 +7,10 @@
 
 ## What's next
 
+- **Switching a kind of posts off in a lane (the funnel) keeps the reading place.** With
+  the cards around the place gone, the card that took it stood a screen or more below, and
+  the lane showed the old read posts before it; now it stands where the one going stood.
+  The log says what the funnel was and which card held the place before and after.
 - **A lane with events (Activity, To me, Requests) no longer throws the screen dozens of
   posts down when it is drawn again.** The event rows made anew were measured before their
   card was shown (4 px), so every place of the lane shrank for a moment and the screen

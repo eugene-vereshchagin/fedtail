@@ -181,11 +181,15 @@ class Strip:
                 return (key, y - top) if y < bottom else first
         return first
 
-    def kept_anchor(self, anchor, staying):
+    def kept_anchor(self, anchor, staying, view_h=None):
         """The card holding the place (anchor) is going — a follow request answered, an
-        event's row dismissed: the nearest one that stays, below it first, holding the
-        place where it stands now; None — none. Asked before set_keys (the old order and
-        places); the lane jumped to its start (02.11)."""
+        event's row dismissed, a kind of posts switched off (many at once): the nearest
+        one that stays, below it first, holding the place where it stands now; None —
+        none. Asked before set_keys (the old order and places); the lane jumped to its
+        start (02.11). view_h: the screen's height — a card below that stood off the
+        screen (the ones between went) takes the place of the one going instead, else
+        the screen showed what lies before it: old read posts (12.12, a picture kind
+        switched off)."""
         if not anchor or anchor[0] in staying:
             return anchor
         key, off = anchor
@@ -193,7 +197,12 @@ class Strip:
             return None
         k = nearest_staying(self.keys, key, {k for k in staying
                                              if k in self.ys and k not in self.hidden})
-        return (k, off + self.ys[k] - self.ys[key]) if k is not None else None
+        if k is None:
+            return None
+        got = off + self.ys[k] - self.ys[key]
+        if view_h is not None and self.index[k] > self.index[key] and got >= view_h:
+            got = off
+        return (k, got)
 
     def last_whole(self, top, view_h):
         """The key of the last card seen whole on the screen [top, top+view_h) — what

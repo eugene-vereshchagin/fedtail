@@ -541,3 +541,48 @@ class LaneEventHeightsTest(unittest.TestCase):
                          [])
         self.assertEqual((view._anchor(), sb.value()), (held, value))
 
+
+@unittest.skipUnless(HAVE_QT, "PySide6 not installed")
+class LaneFilterKeepsPlaceTest(unittest.TestCase):
+    setUpClass = smoke.QtSmokeTest.__dict__["setUpClass"]
+    setUp = smoke.QtSmokeTest.setUp
+    tearDown = smoke.QtSmokeTest.tearDown
+    pump = smoke.QtSmokeTest.pump
+
+    def test_switching_a_kind_off_keeps_the_reading_place(self):
+        """The author, 12.12: pictures switched off in a lane, the screen stood among old
+        read gifs. The reader's place is the nearest card that stays."""
+        for i in range(60):
+            st = status(f"{600 + i:03d}", BOB, minute=i % 60, vis="public", text=f"post {i}")
+            kind = "image" if i % 3 else "gifv"  # two pictures, then a gif
+            st["media_attachments"] = [{"type": kind, "url": f"https://pics.test/{i}.jpg",
+                                       "preview_url": f"https://pics.test/{i}_s.jpg",
+                                       "meta": {"small": {"width": 100, "height": 100}}}]
+            self.world.add(st, home=True)
+        self.win.start()
+        self.pump(until=lambda: self.core.me is not None)
+        self.core.poll_once()
+        self.win.select_lane("home")
+        lane = self.win.lane_widgets["home"]
+        view = lane.view
+        self.pump(1.0)
+        self.assertGreater(len(view.model), 30)
+        keys = [s.key for s in view.model]
+        target = keys[len(keys) // 2]
+        view._touched()
+        sb = view.verticalScrollBar()
+        sb.setValue(view._ys[target] - 10)
+        self.pump(0.5)
+        view._touched()
+        here = view._anchor()[0]
+        pos = {k: i for i, k in enumerate(keys)}
+        with self.assertLogs("fedtail.frontends.qt.feed", "INFO") as said:
+            lane.media_filter._toggle("image", False)
+        self.assertIn("funnel on", said.output[0])  # said in the log, with the places
+        self.pump(1.0)
+        after = view._anchor()[0]
+        now = [s.key for s in view.model]
+        self.assertLess(len(now), len(keys))
+        # the first card at or below the old place that stays (or the old one)
+        stays = next(k for k in keys[pos[here]:] if k in now)
+        self.assertIn(after, (stays, now[max(0, now.index(stays) - 1)]), (here, after, stays))

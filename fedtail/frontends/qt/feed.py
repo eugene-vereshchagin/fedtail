@@ -357,8 +357,7 @@ class LaneWidget(QWidget):
                                                  tip=_("to_new_tip")), "to_new")
         self.btn_all = self.header.add(_button(_("mark_all_read"), self.mark_all_read,
                                                icon="mark_read"), "read_all")
-        self.media_filter = MediaFilter(self.header, lambda: self.refresh(force=True),
-                                        self.lm.media)
+        self.media_filter = MediaFilter(self.header, self._media_changed, self.lm.media)
         # a lane of events only (Activity…): "Clear" — every notification, on the server
         self.clear_btn = None
         if self.lm.events_only():
@@ -443,6 +442,19 @@ class LaneWidget(QWidget):
             self.view.set_unread(events, False)
         if ids:  # seen while scrolling: written in the background (View.mark_read)
             self.core.mark_read(ids, later=True)
+
+    def _media_changed(self):
+        """The funnel changed: the lane drawn anew, the reading place kept — and said in
+        the log which card held it before and which stands on top after (12.12: the
+        screen was found among old posts, and nothing said why)."""
+        was = self.view._reading_anchor() if self.positioned else None
+        self.refresh(force=True)
+        now = self.view._anchor() if self.positioned else None
+        m = self.lm.media
+        log.info("lane %s: funnel %s (kinds %s, boosts %s); place before %s, after %s; "
+                 "%d cards", self.name, "on" if m.active() else "off",
+                 ",".join(sorted(m.wanted)), "on" if m.boosts else "off", was, now,
+                 len(self.view.model))
 
     def unread_only_on(self):
         return self.filter_seg is not None and self.filter_seg.current == "unread"

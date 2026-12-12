@@ -366,6 +366,15 @@ class LastWholeTest(unittest.TestCase):
         self.assertEqual(st.kept_anchor(("c", 5), {"a", "b"}), ("b", -95))
         self.assertIsNone(st.kept_anchor(("b", 0), set()))
         self.assertIsNone(st.kept_anchor(None, {"a"}))
+        # many going at once: the one that stood off the screen takes the place of the
+        # one that held it, not a place below the screen (12.12, a kind switched off)
+        st.set_keys(list("abcdefg"))
+        for k in "abcdefg":
+            st.measured(k, 300, 100)
+        st.lay_out(300)
+        self.assertEqual(st.kept_anchor(("b", 10), set("aeg"), 250), ("e", 10))
+        self.assertEqual(st.kept_anchor(("b", 10), {"a", "c"}, 250), ("c", 110))
+        self.assertEqual(st.kept_anchor(("f", 10), {"a", "b"}, 250), ("b", -390))
 
     def test_the_nearest_staying_key(self):
         """Below first, then above; a key not there, or none staying — None (02.11)."""

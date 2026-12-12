@@ -700,7 +700,8 @@ class FeedView(QScrollArea):
         once = {}
         for sp in specs:  # a key twice: two places, the first blank (LaneModel shows
             once.setdefault(sp.key, sp)  # each once; a thread's cards come here too)
-        anchor = self.strip.kept_anchor(anchor, once)  # its card going: a neighbour's
+        # its card going: a neighbour's
+        anchor = self.strip.kept_anchor(anchor, once, self.viewport().height())
         self.model = list(once.values())
         self._index = {s.key: i for i, s in enumerate(self.model)}
         self.strip.set_keys(s.key for s in self.model)
