@@ -79,47 +79,47 @@
 | Что | Статус | С версии | Конфиг | API / протокол | У других |
 |---|---|---|---|---|---|
 | Федерация, Лента, Локальная | есть | 0.2.0 | `lanes.enabled` (`"federated"`, `"home"`, `"local"`), `lanes.browse_keep`, `lanes.browse_hole`, `lanes.browse_fill_pages`, `lanes.browse_start`, `lanes.browse_start_hours` | `timelines/home`, `timelines/public` | у всех |
-| Имена лент в конфиге — как их названия | есть | 0.15.0 | `home`, `replies`, `federated`, `my_posts`, `my_likes`; старые `people`, `comments`, `global`, `mine`, `favourites` тоже понимаются; слово ленты — в подсказке к ней слева | — | — |
+| Имена лент в конфиге — как их названия | есть | 0.15.0 | `lanes.enabled`, `notify.lanes`, `sound.lanes`, `window.icon_count` понимают слова `home`, `replies`, `federated`, `my_posts`, `my_likes`; старые `people`, `comments`, `global`, `mine`, `favourites` тоже понимаются; слово ленты — в подсказке к ней слева | — | — |
 | Боты отдельной лентой | есть | 0.1.0 | `lanes.enabled` (`"bots"`), `lanes.extra_bots` | поле `account.bot` | только в fedtail |
 | Личные ленты | есть | 0.1.0 | `lanes.preset`, `lanes.enabled` | notifications, `visibility=direct` | у всех, но разложено иначе |
-| Списки как ленты | есть | 0.2.0 | `[lists]`: `enabled`, `refresh_minutes` | `lists`, `timelines/list/:id` | Mastodon web, Tusky, Ivory, Phanpy, Elk, Tokodon, Ice Cubes, Megalodon |
-| Чьи ответы показывать в списке | есть | 0.20.0 | — | `lists` `replies_policy` | Mastodon web, Ivory, Phanpy, Elk, Ice Cubes |
+| Списки как ленты | есть | 0.2.0 | `lists.enabled`, `lists.refresh_minutes`, `lists.hide_members`, `lists.hide_posts`, `lists.hide_in` | `lists`, `timelines/list/:id` | Mastodon web, Tusky, Ivory, Phanpy, Elk, Tokodon, Ice Cubes, Megalodon |
+| Чьи ответы показывать в списке | есть | 0.20.0 | — (действие: настройка списка на сервере; `lists.enabled` убирает списки совсем) | `lists` `replies_policy` | Mastodon web, Ivory, Phanpy, Elk, Ice Cubes |
 | Кто в списке — уходит из общих лент | есть | 0.3.0 | `lists.hide_members`, `lists.hide_posts`, `lists.hide_in` | своё | только в fedtail |
-| Кто в списке; свой порядок списков | есть | 0.13.0 | — | `lists/:id/accounts` | Mastodon web, Ivory (кто в списке); порядок — только в fedtail |
-| В список — автора или бустнувшего; только тех, на кого подписан | есть | 0.13.0 | — | `lists/:id/accounts` | только в fedtail |
+| Кто в списке; свой порядок списков | есть | 0.13.0 | — (действие из меню списка; `lists.enabled` убирает списки) | `lists/:id/accounts` | Mastodon web, Ivory (кто в списке); порядок — только в fedtail |
+| В список — автора или бустнувшего; только тех, на кого подписан | есть | 0.13.0 | — (пункты меню ⋯ поста, только по просьбе; `lists.enabled`) | `lists/:id/accounts` | только в fedtail |
 | Добавить в список сразу после подписки | есть | 0.11.0 | `lists.refresh_minutes` | `lists/:id/accounts` | только в fedtail |
-| Лента хэштега, подписка на теги | есть | 0.2.0 | — | `timelines/tag/:name`, `tags/:name/follow`, `followed_tags` | у всех |
+| Лента хэштега, подписка на теги | есть | 0.2.0 | — (действие: «#тег везде» и щелчок по тегу, `card.tag_click`; кнопка «Следить» стоит в шапке ленты тега) | `timelines/tag/:name`, `tags/:name/follow`, `followed_tags` | у всех |
 | Тег у автора, как на Point | есть | 0.22.0 | `card.tag_click` (`author`) | `accounts/:id/statuses?tagged=` | Point (теги у каждого блога свои) |
 | Меню тега по клику | есть | 0.22.4 | `card.tag_click` (`menu`) | `tags/:name/follow`, `filters` | Mastodon web |
 | Мои лайки | есть | 0.8.0 | `"my_likes"` в `lanes.enabled` | `/api/v1/favourites` | Mastodon web, Tusky, Ivory, Megalodon, tut |
 | Закладки | есть | 0.3.0 | `"bookmarks"` в `lanes.enabled`, `card.bookmark_button` | `/api/v1/bookmarks` | у всех |
-| Тренды | есть | 0.11.0 | — | `/api/v1/trends` (tags, links, statuses) | Mastodon web, Tusky, Ivory, Phanpy, Elk, Ice Cubes |
-| Пустая живая лента объясняет, почему пуста | есть | 0.11.0 | — | `timelines/public` | только в fedtail |
+| Тренды | есть | 0.11.0 | — (пункт меню ≡, только по просьбе) | `/api/v1/trends` (tags, links, statuses) | Mastodon web, Tusky, Ivory, Phanpy, Elk, Ice Cubes |
+| Пустая живая лента объясняет, почему пуста | есть | 0.11.0 | `window.explain_empty` | `timelines/public` | только в fedtail |
 | Фильтр ленты по медиа и бустам | есть | 0.11.0 | `lanes.funnel_fill_pages` (держится до перезапуска) | своё | только в fedtail |
 | Инструменты над лентой — каждый отдельно | есть | 0.25.3 | `window.lane_tools` | своё | нет |
 | Инструменты окна рядом с лентами — каждый отдельно | есть | 0.25.3 | `window.sidebar_parts` | своё | нет |
 | Повторные бусты не поднимают старый пост | есть | 0.15.0 | `card.repeat_boosts` | своё | только в fedtail (сервер Mastodon гасит повтор лишь среди свежих) |
 | Буст поста, уже пришедшего в другой ленте, не приходит снова | есть | 0.25.0 | `card.repeat_across_lanes` | своё | только в fedtail |
 | Всё / Только посты / Новое; Лентой / Беседами | есть | 0.3.0 | `lanes.posts_only`, `reading.remember_choices`, `[[lanes.custom]]`: `switches` | своё | Phanpy — похоже на «Беседы» |
-| Поиск по ленте | есть | 0.2.0 | — | своё, по локальной базе | только в fedtail |
+| Поиск по ленте | есть | 0.2.0 | `keys.find`, `keys.find_next`, `keys.find_previous`; the bar appears only on Ctrl+F | своё, по локальной базе | только в fedtail |
 | Отправка на медленный сервер без дублей | есть | 0.16.0 | `post.send_timeout` | `Idempotency-Key`, `accounts/:id/statuses` | только в fedtail |
-| Поиск во всех лентах сразу | есть | 0.16.0 | галочка в строке `Ctrl+F` | своё, по локальной базе | только в fedtail |
+| Поиск во всех лентах сразу | есть | 0.16.0 | галочка в строке `Ctrl+F` (строка появляется только по просьбе; галочка запоминается) | своё, по локальной базе | только в fedtail |
 | Поиск людей, тегов и постов | есть | 0.2.0 | `people.search_limit` | `/api/v2/search` | у всех |
 | Лента из нескольких тегов | есть | 0.14.0 | `[[lanes.tag_groups]]`; из поиска — «＋ в ленты» | `timelines/tag/:name` по каждому тегу, склейка у себя | Phanpy, Ice Cubes («группы тегов»), tut (`:tag a b`) |
 | Колонки рядом | есть | 0.14.0 | `window.open_columns`, `window.columns`, `window.column_width`, `window.default_columns`; кнопка ❯ вверху слева | своё | Sengi, Phanpy, tut, Whalebird, Mastodon web (продвинутый режим) |
 | Раскладка как в аське: ростер и окно сообщений | есть | 0.17.0 | `window.layout = "split"` или на один запуск `fedtail --layout split`; `window.roster_on_top`, `window.roster_threads`, `appearance.faces`, `window.dock_commands`, `window.split_tabs`, `appearance.icons` | своё | — |
-| Подборки людей (Mastodon 4.6) | есть | 0.20.0 | ≡ → «Мои подборки»; в профиле — «В подборку…», «Подборки» | `/api/v1/collections`, `/api/v1/accounts/:id/collections`, `…/in_collections` | Mastodon 4.6, Fedilab |
-| Публичная лента чужого сервера | есть | 0.20.0 | — | `timelines/public?local=true` того сервера без токена, `search?resolve=true` своего | Ice Cubes |
-| Лента по ссылке (Mastodon 4.3+) | есть | 0.20.0 | — | `/api/v1/timelines/link` | Mastodon web |
+| Подборки людей (Mastodon 4.6) | есть | 0.20.0 | — (≡ → «Мои подборки»; в профиле — «В подборку…», «Подборки»: только по просьбе; кнопки профиля убираются `window.profile_tools`) | `/api/v1/collections`, `/api/v1/accounts/:id/collections`, `…/in_collections` | Mastodon 4.6, Fedilab |
+| Публичная лента чужого сервера | есть | 0.20.0 | — (≡ → «Лента другого сервера…», только по просьбе) | `timelines/public?local=true` того сервера без токена, `search?resolve=true` своего | Ice Cubes |
+| Лента по ссылке (Mastodon 4.3+) | есть | 0.20.0 | — (пункт меню ⋯ поста, только по просьбе) | `/api/v1/timelines/link` | Mastodon web |
 | Свободные ленты: собери ленту сам | есть | 0.21.0 | `[[lanes.custom]]`, `lanes.unsorted`, `people.following_max` | своё | — |
 | Федерация и теги шире своего сервера | есть | 0.21.0 | `lanes.federated_extra`, `lanes.tags_extra`, `lanes.extra_minutes`, `lanes.extra_posts` | публичные ленты чужих серверов без токена; `search?resolve=true` на своём | — |
 | Редактор лент | есть | 0.21.0 | `lanes.enabled`, `[[lanes.custom]]` (пишет их) | своё | — |
 | «Неразобранное»: ни один пост не теряется | есть | 0.21.0 | `lanes.unsorted` | своё | — |
-| Свежесть лент в строке состояния | есть | 0.20.1 | — | своё | — |
+| Свежесть лент в строке состояния | есть | 0.20.1 | `window.poll_state`; в окнах строка состояния уходит вместе с `window.status_bar` | своё | — |
 | Только языки, которые читаешь | есть | 0.21.0 | `lanes.languages`, `lanes.languages_in`, `lanes.detect_language`, `lanes.detect_min_words`, `lanes.detect_among` | поле `language` поста; своя догадка | Mastodon — по метке автора, в настройках сервера |
 | Наборы лент «как у других» | есть | 0.21.0 | `lanes.preset` (`"fedtail"`, `"mastodon"`, `"tusky"`, `"phanpy"`, `"fedilab"`), `--lanes-to-config` | своё | — |
 | «Ко мне»: ответы и упоминания в одной ленте | есть | 0.21.0 | `lanes.enabled` (`"to_me"`) | `notifications?types=mention` | Уведомления у всех, но вперемешку с лайками |
-| Быстрые фильтры Ленты: теги, бусты, треды с новым | есть | 0.21.0 | — | своё; подписки на треды (`/context`) | — |
+| Быстрые фильтры Ленты: теги, бусты, треды с новым | есть | 0.21.0 | `window.lane_tools` (the word `"filters"`) | своё; подписки на треды (`/context`) | — |
 | Лента без чужих разговоров | есть | 0.22.9 | правило Ленты в наборе `fedtail` (`[[lanes.custom]] name = "home"`); `kind = "self_thread"` — продолжение автором своего треда | `timelines/home` | Mastodon и Tusky — переключатель «Показывать ответы» (все или никакие) |
 | Важные люди | есть | 0.21.0 | `lanes.enabled` (`"important"`) | `notifications?types=status` (колокольчик на профиле) | — |
 | Ленты правил: порядок по счётчикам, «что пропустил», «Почему он здесь?» | есть | 0.21.0 | `[[lanes.custom]]`: `sort`, `mode`, `window`, `filter_context`, `any` inside a condition | своё; серверные фильтры (`filters`), источники `trends`, `conversations`, `timelines/link`, `statuses/<id>/quotes`, чужие публичные ленты | — |
@@ -251,12 +251,12 @@
 | Ответ приходит в ленту вместе с тем, на что отвечает | есть | 0.22.7 | `card.parents_first` | `GET /api/v1/statuses/:id` | нет: у других полоска дорастает потом или её нет |
 | Тред целиком: ответы с сервера автора | есть | 0.3.0 | `threads.complete_threads` | коллекция `replies` по ActivityPub, `search?resolve=true` | только в fedtail (Mastodon 4.5+ умеет это на сервере) |
 | Тред дорастает, когда Mastodon дособрал ответы | есть | 0.8.0 | `threads.complete_threads` | заголовок `Mastodon-Async-Refresh` | Mastodon web |
-| Подписки на треды, как на Point | есть | 0.2.0 | `[subs]`: `auto`, `interval_minutes`, `active_days`, `max_threads`, `leave_mutes` | своё | только в fedtail |
-| Заглушить тред | есть | 0.11.0 | — | `statuses/:id/mute` и своё | Mastodon web, Tusky, Ivory |
+| Подписки на треды, как на Point | есть | 0.2.0 | `threads.auto`, `threads.interval_minutes`, `threads.active_days`, `threads.max_threads`, `threads.leave_mutes`; the thread header's button — `window.thread_tools` (`"subscribe"`) | своё | только в fedtail |
+| Заглушить тред | есть | 0.11.0 | — (пункт меню ⋯ поста, только по просьбе; в `card.hover_tools` для него есть и значок; `threads.leave_mutes` — что с подпиской) | `statuses/:id/mute` и своё | Mastodon web, Tusky, Ivory |
 | Длинные тексты и события | есть | 0.14.0 | `card.long_form` | ⋯ → «📄 Читать целиком»: `Article`, `Page`, `Event` с сервера автора | — |
 | Тред с новыми ответами виден на карточке | есть | 0.21.0 | `card.thread_news` | своё (подписки на треды) | — |
 | Треды: откуда ответы, сам дорастает, только подписки, по веткам, «Вокруг поста» | есть | 0.21.0 | `threads.thread_from`, `threads.thread_recheck_minutes`, `threads.thread_recheck_for_minutes`, `threads.thread_followed_only`, `threads.thread_progress`, `card.around_post` | `statuses/<id>/context`; ActivityPub-коллекция ответов на сервере автора; `timelines/home` с `max_id`/`min_id` | Fedilab, Ivory, Mona (режимы треда), Tuba (сам проверяет), Pipilo (только подписки), Voyager, Thunder (ветки), Subway Tooter (вокруг поста) |
-| Комментарии: тред — одна карточка, открывается на первом новом | есть | 0.21.0 | лента `commented` в наборе fedtail (остальным — из набора extra); `view = "threads"` и `threads_shown` у своей ленты | своё | Point (подписки), Juick |
+| Комментарии: тред — одна карточка, открывается на первом новом | есть | 0.21.0 | слово `commented` в `lanes.enabled` (в наборе fedtail оно есть; остальным — из набора extra); `view = "threads"` и `threads_shown` у своей ленты; `threads.auto` | своё | Point (подписки), Juick |
 | Где открывается тред: на посте или на первом новом комменте | есть | 0.21.0 | `threads.open_at`; у ленты из правил — свой `open_at` | своё | Point, Juick (не клиенты федиверса) |
 | Свёрнутые ветки треда запоминаются | есть | 0.24.0 | `threads.remember_folded` | своё | Voyager, Thunder (клиенты Lemmy) |
 | Тред плоским списком: по времени, новые внизу | есть | 0.24.1 | `threads.thread_layout` | своё | Point, Juick, форумы |
@@ -314,7 +314,7 @@
 | Порядок «старое сверху», ничего не прыгает | есть | 0.1.0 | `reading.order`, `reading.start_at`, `reading.on_new` | своё | только в fedtail |
 | Догонять ленту без дыр | есть | 0.1.0 | `reading.page_size`, `reading.catch_up_limit`, `reading.late_hours`, `reading.late_minutes`, `reading.late_at_end` | `min_id`, `max_id` | только в fedtail |
 | Когда пост считается прочитанным | есть | 0.1.0 | `reading.mark_read`, `reading.read_button`, `reading.dwell_ms`, `reading.unfocused_seconds`, `reading.replied_is_read` | своё | только в fedtail (ручной режим) |
-| Свои посты всегда прочитаны | есть | 0.13.0 | — | своё | — |
+| Свои посты всегда прочитаны | есть | 0.13.0 | `reading.own_posts` | своё | — |
 | Первый запуск не начинается с завала | есть | 0.1.0 | `reading.first_run_mark_read` | своё | — |
 | Позиция чтения общая с другими клиентами | есть | 0.8.0 | `sync.sync_markers`, `sync.mentions_by_marker` | `/api/v1/markers` | Mastodon web, Tusky, Ivory, Phanpy, Ice Cubes |
 | Прочитанное, подписки на треды и порядок лент — общие на всех твоих устройствах | есть | 0.18.0 | `sync.url` or `sync.folder` (none — no sync), `sync.read`, `sync.threads`, `sync.lanes`, `sync.drafts`, `sync.activity`, `sync.tiles`, `sync.lane_rules`, `sync.interval_seconds`, `sync.net_quiet_minutes`; `fedtail sync status\|key\|join\|login\|now` | своё: сервер fedtail-sync (один файл, `fedtail_sync.py`, fedtail-syncserver), общая папка или WebDAV; на сервере журнал принадлежит ключу и заводится по коду приглашения — без входа | только в fedtail (markers — лишь место в «Ленте» и уведомлениях) |
@@ -324,7 +324,7 @@
 | Синхронизация: WebDAV напрямую, журнал упаковывается | есть | 0.22.0 | `sync.webdav`, `sync.webdav_user` | — | — |
 | Новое ждёт «Обновить» | есть | 0.21.0 | `reading.on_new = "hold"` | своё | Elk |
 | Новое за фильтрами всё равно считается | есть | 0.22.4 | `reading.count_filtered` | своё | только в fedtail |
-| Синхронизация настраивается в окне по шагам, новое устройство — одним паролем | есть | 0.21.0 | ≡ → Синхронизация (или щелчок по «⇅»); `fedtail sync keep` / `unlock` | своё: ключ в журнале, запечатанный паролем (scrypt + AES-GCM) | только в fedtail |
+| Синхронизация настраивается в окне по шагам, новое устройство — одним паролем | есть | 0.21.0 | ≡ → Синхронизация (или щелчок по «⇅»); `sync.url`, `sync.folder`, `sync.webdav`; `fedtail sync keep` / `unlock`; метка «⇅» уходит вместе с `window.status_bar` | своё: ключ в журнале, запечатанный паролем (scrypt + AES-GCM) | только в fedtail |
 | Синхронизация через папку на телефоне — выбором папки | есть | 0.23.0 | ≡ → Синхронизация → «Выбрать папку» (`sync.folder` = адрес `content://…`) | Storage Access Framework Android (выбор папки, постоянное разрешение) | — |
 | «Подключилось устройство» в Активности — на нём и на остальных | есть | 0.22.3 | `sync.device_name`; `event = "device"`; не выключается | своё: имя устройства в каждой пачке журнала (запечатано ключом) | только в fedtail |
 | Лента без шва: старые посты подгружаются сами | есть | 0.21.0 | `reading.older_ahead` | своё | Mastodon web, Tusky, Phanpy, Ivory |
@@ -375,20 +375,20 @@
 |---|---|---|---|---|---|
 | Режим arts | есть | 0.11.0 | `card.arts_mode` (по умолчанию включён, рекомендуется) | — | одним переключателем ни у кого |
 | Предупреждения (CW) | есть | 0.1.0 | `card.expand_cw` | `spoiler_text` | настраивается у всех |
-| Снять CW во всём треде разом | есть | 0.18.0 | — | своё | Sengi, Megalodon (одинаковые CW в треде) |
+| Снять CW во всём треде разом | есть | 0.18.0 | `window.thread_tools` (the word `"cw_all"`) | своё | Sengi, Megalodon (одинаковые CW в треде) |
 | Чувствительные картинки | есть | 0.8.0 | `card.sensitive_media` | `status.sensitive` | у всех |
 | Карточки ссылок | есть | 0.8.0 | `card.link_cards` | `status.card` | у всех |
 | Эмодзи серверов картинками | есть | 0.8.0 | `appearance.custom_emoji`, `appearance.emoji_from_origin` | `emojis` у поста и аккаунта; `custom_emojis` сервера автора | у всех |
 | Без эмодзи вовсе | есть | 0.15.0 | `appearance.emoji = false` — ни картинок серверов, ни юникодных, ни реакций; имя из одних эмодзи — логином | — | Tusky (только анимацию), Fedilab (только свои эмодзи серверов) |
 | Цитаты: показ | есть | 0.8.0 | `card.quotes` | `status.quote` | Mastodon 4.5+, Ivory, Phanpy, Elk, Ice Cubes, Fedilab |
-| Опросы: смотреть и голосовать | есть | 0.3.0 | — | `polls/:id`, `polls/:id/votes` | у всех |
-| Результаты опроса без голосования | есть | 0.3.0 | — (кнопка «Результаты» у опроса) | — | Fedilab |
-| История правок | есть | 0.3.0 | — | `statuses/:id/history` | Mastodon web, Ivory, Phanpy, Elk, tut |
+| Опросы: смотреть и голосовать | есть | 0.3.0 | — (опрос — содержимое поста; голосуешь только сам) | `polls/:id`, `polls/:id/votes` | у всех |
+| Результаты опроса без голосования | есть | 0.3.0 | — (кнопка «Результаты» опроса, часть опроса) | — | Fedilab |
+| История правок | есть | 0.3.0 | `card.post_parts` (the word `"edited"`) | `statuses/:id/history` | Mastodon web, Ivory, Phanpy, Elk, tut |
 | Перевод поста сервером | есть | 0.8.0 | `card.translate`, `card.translate_all` | `statuses/:id/translate` | Mastodon web, Ivory, Phanpy, Elk, Ice Cubes, Fedilab |
 | Перевод на самом телефоне, без сети | частично | 0.22.7 | `card.translate_backend = "device"` | AIDL-интерфейс приложения Offline Translator (`dev.davidv.translator`) | Fedilab |
 | Проверить факты | есть | 0.22.4 | `card.fact_check`, `card.fact_check_private` | нет: ссылка открывается в браузере | — |
-| Эмодзи-реакции | есть | 0.11.0 | — | `pleroma.emoji_reactions` | Phanpy, Elk, Fedilab |
-| Кто лайкнул и бустнул | есть | 0.11.0 | — | `favourited_by`, `reblogged_by` (и с сервера автора) | Mastodon web, Tusky, Ivory, Phanpy, Elk, tut |
+| Эмодзи-реакции | есть | 0.11.0 | `card.post_parts` (the word `"reactions"`), `appearance.emoji` | `pleroma.emoji_reactions` | Phanpy, Elk, Fedilab |
+| Кто лайкнул и бустнул | есть | 0.11.0 | `card.post_counts`; the lists open only on a click | `favourited_by`, `reblogged_by` (и с сервера автора) | Mastodon web, Tusky, Ivory, Phanpy, Elk, tut |
 | Честные счётчики | есть | 0.2.0 | `card.honest_counters` (выключен), `card.counters_via_accounts` | API сервера автора без токена | только в fedtail |
 | Пост под мышкой подсвечен | есть | 0.22.0 | `card.additional_highlight` (true) | своё | point.im |
 | Личные сообщения выделены в ленте | есть | 0.22.8 | `card.direct_highlight` ("theme"), `[shape] direct`, `[colors] direct` | своё | Fedilab |
@@ -400,15 +400,15 @@
 | Меню поста подменю | есть | 0.22.4 | `card.menu_groups` | своё | — |
 | Числа под постами на экране свежие | есть | 0.22.0 | `card.counts_minutes` (5) | `GET /api/v1/statuses?id[]=` (Mastodon 4.3+), иначе по одному | только в fedtail |
 | Число на кнопке «Тред» — все комментарии треда | есть | 0.24.0 | `card.thread_size_minutes` (60) | `GET /api/v1/statuses/:id/context` | только в fedtail |
-| Кто процитировал мой пост | есть | 0.11.0 | — | `statuses/:id/quotes`, `…/quotes/:id/revoke` | Mastodon 4.5+ |
+| Кто процитировал мой пост | есть | 0.11.0 | — (пункт меню ⋯ поста, только по просьбе; `card.quotes` — сами цитаты) | `statuses/:id/quotes`, `…/quotes/:id/revoke` | Mastodon 4.5+ |
 | Сворачивать набивку хэштегами | есть | 0.14.0 | `card.collapse_tags` | своё | Phanpy |
 | Markdown в постах, когда сервер его не знает: **жирный**, *курсив*, `код`, ~~зачёркнутый~~, списки, цитаты | есть | 0.14.0 | `appearance.text_markup` | своё | — |
 | Метки на карточке | есть | 0.14.0 | `card.old_days`; «бот» — всегда | своё | Sengi |
-| Ставить эмодзи-реакции | есть | 0.20.0 | ⋯ → «Реакция…» | `PUT/DELETE /api/v1/pleroma/statuses/:id/reactions/:emoji`, `POST /api/v1/statuses/:id/react\|unreact/:emoji` | Phanpy, Elk, Fedilab |
+| Ставить эмодзи-реакции | есть | 0.20.0 | ⋯ → «Реакция…» (только по просьбе) | `PUT/DELETE /api/v1/pleroma/statuses/:id/reactions/:emoji`, `POST /api/v1/statuses/:id/react\|unreact/:emoji` | Phanpy, Elk, Fedilab |
 | Число символов в посте | есть | 0.23.1 | `card.char_count` | своё | нет: число символов клиенты показывают только в редакторе |
 | Длинный пост под катом | есть | 0.23.1 | `card.fold_chars` | своё | Tusky и Phanpy сворачивают длинные посты сами; веб Mastodon — нет |
 | Кнопки под постом — по ленте и по тому, что за запись | есть | 0.24.0 | `buttons` у ленты из правил; `card.bookmark_button`, `reading.read_button` | своё | нет |
-| Скопировать имя автора и время поста | есть | дальше | — | своё | — |
+| Скопировать имя автора и время поста | есть | дальше | `card.post_parts` (слова `"handle"`, `"time"`); пункты меню — только по просьбе | своё | — |
 
 <details><summary>Подробнее</summary>
 
@@ -505,7 +505,7 @@
 | Картинки и видео заранее, кэш на диске | есть | 0.13.0 | `media.prefetch`, `media.image_disk_mb`, `media.video_disk_mb`, `media.video_via`, `media.video_max_mb` | своё | только в fedtail |
 | Память под картинки | есть | 0.2.0 | `media.image_cache_mb`, `media.image_decode` | своё | — |
 | Пометка на вложении, которое сервер не скачал | есть | 0.25.3 | `media.far_mark` | заметка GoToSocial «not downloaded» в тексте поста | ни у кого |
-| Вложения-файлы, текстовые читаются внутри | есть | 0.23.1 | — | `media_attachments` с типом `unknown` (Akkoma, Misskey, GoToSocial и другие принимают любые файлы) | веб Mastodon показывает ссылку на файл; прочесть внутри не умеет никто |
+| Вложения-файлы, текстовые читаются внутри | есть | 0.23.1 | — (файл — содержимое поста; открывается только щелчком) | `media_attachments` с типом `unknown` (Akkoma, Misskey, GoToSocial и другие принимают любые файлы) | веб Mastodon показывает ссылку на файл; прочесть внутри не умеет никто |
 
 <details><summary>Подробнее</summary>
 
@@ -541,9 +541,9 @@
 
 | Что | Статус | С версии | Конфиг | API / протокол | У других |
 |---|---|---|---|---|---|
-| Свой и чужой профиль | есть | 0.2.0 | — | `accounts/:id`, `accounts/:id/statuses` | у всех |
+| Свой и чужой профиль | есть | 0.2.0 | `people.profile_show`, `people.profile_pinned`, `people.profile_featured`, `people.remote_profiles`; the buttons — `window.profile_tools` | `accounts/:id`, `accounts/:id/statuses` | у всех |
 | В профиле: посты, посты и ответы, медиа | есть | 0.20.0 | `people.profile_show` | `accounts/:id/statuses` `exclude_replies`, `only_media` | Mastodon web, Tusky, Ivory, Phanpy, Elk, Ice Cubes, Fedilab |
-| Кто ещё делился ссылкой | есть | 0.20.0 | — | `/api/v1/timelines/link` | Mastodon web |
+| Кто ещё делился ссылкой | есть | 0.20.0 | — (пункт меню ⋯ поста, только по просьбе) | `/api/v1/timelines/link` | Mastodon web |
 | Закреплённые посты | есть | 0.8.0 | `people.profile_pinned` | `statuses?pinned=true` | у всех |
 | Избранные теги и рекомендованные люди | есть | 0.9.0 | `people.profile_featured` | `featured_tags`, `endorsements` | Mastodon web |
 | Профиль малознакомого человека — с его сервера | есть | 0.8.0 | `people.remote_profiles`, `people.remote_posts` | ActivityPub outbox | Megalodon — частично (списки) |
@@ -588,7 +588,7 @@
 
 | Что | Статус | С версии | Конфиг | API / протокол | У других |
 |---|---|---|---|---|---|
-| Обложка видео; описание картинок в правке поста | есть | 0.20.0 | — | `/api/v2/media` `thumbnail`; `PUT /api/v1/statuses/:id` `media_attributes` | Mastodon web, Ivory, Elk |
+| Обложка видео; описание картинок в правке поста | есть | 0.20.0 | — (пункты «Обложка…» и «Описание…» меню поста, только по просьбе) | `/api/v2/media` `thumbnail`; `PUT /api/v1/statuses/:id` `media_attributes` | Mastodon web, Ivory, Elk |
 | Панель поста и черновики | есть | 0.1.0 | `post.compose`, `post.compose_size`, `post.drafts_autosave`, `post.autosave_ms` | `statuses` | у всех |
 | Видимость: приватно по умолчанию, ответ не шире исходного | есть | 0.1.0 | `post.default_visibility`, `post.reply_never_wider` | `visibility`, `/api/v1/preferences` | только в fedtail (ответ не шире) |
 | Markdown | есть | 0.1.0 | `post.markdown`, `post.plain_posts` | `content_type` | клиенты GoToSocial и Akkoma |
@@ -608,16 +608,16 @@
 | Выбор эмодзи в редакторе: обычные и эмодзи сервера | есть | 0.23.3 | `post.emoji_standard`, `post.complete_emoji` | `custom_emojis` | у многих |
 | Подсказка CamelCase для хэштегов | есть | 0.2.0 | `post.camelcase_hint` | своё | только в fedtail |
 | Язык поста | есть | 0.3.0 | `post.language`, `post.languages` | `language` | у всех |
-| Опрос в посте | есть | 0.8.0 | — | `poll[options]` | у всех |
+| Опрос в посте | есть | 0.8.0 | `post.editor_parts` (the word `"poll"`) | `poll[options]` | у всех |
 | Позвать в тред | есть | 0.16.0 | `post.invite` | ответ с упоминанием | только в fedtail (в других — руками) |
 | Ответ с цитатой, по кусочкам | есть | 0.17.0 | `post.quote_prefix` | своё (текст ответа) | Thunderbird и почтовики — для писем; в клиентах федиверса нет |
-| Скопировать ник @user@server | есть | 0.16.0 | — | своё | Mastodon web (Copy handle) |
-| Личное сообщение из профиля | есть | 0.24.4 | — | `POST /api/v1/statuses` (visibility=direct) | Mastodon web (Privately mention) |
+| Скопировать ник @user@server | есть | 0.16.0 | `window.profile_tools` (the word `"copy_handle"`); the ⋯ menu item only on demand | своё | Mastodon web (Copy handle) |
+| Личное сообщение из профиля | есть | 0.24.4 | `window.profile_tools` (the word `"message"`) | `POST /api/v1/statuses` (visibility=direct) | Mastodon web (Privately mention) |
 | Цитировать пост; кто может цитировать мои | есть | 0.8.0 | `post.quote_action`, `post.quote_policy` | `quoted_status_id`, `quote_approval_policy` | Mastodon 4.5+, Ivory, Phanpy |
 | Цитировать ссылкой — где цитат нет | есть | 0.24.0 | `post.quote_link` | — | только в fedtail |
 | Кто может отвечать, бустить, лайкать (GoToSocial) | есть | 0.8.0 | `post.who_can_reply`, `post.who_can_boost`, `post.who_can_like` | `interaction_policy` | клиенты GoToSocial |
 | Отложенный пост | есть | 0.8.0 | `post.schedule` | `scheduled_at`, `scheduled_statuses` | Mastodon web, Ivory, Phanpy, Megalodon |
-| Редактировать, удалить, закрепить свой пост | есть | 0.3.0 | — | `PUT statuses/:id`, `statuses/:id/source`, `statuses/:id/pin` | у всех |
+| Редактировать, удалить, закрепить свой пост | есть | 0.3.0 | — (пункты меню ⋯ поста, только по просьбе; в `card.hover_tools` есть значки «edit» и «delete») | `PUT statuses/:id`, `statuses/:id/source`, `statuses/:id/pin` | у всех |
 | Удалить и переписать | есть | 0.14.0 | `post.redraft` | `statuses/:id/source` + `DELETE statuses/:id` | Mastodon web, Megalodon |
 | Тред цепочкой | есть | 0.14.0 | `post.chain` | `in_reply_to_id` | Ice Cubes (до пяти постов) |
 | Командная строка как на Point | есть | 0.3.0 | `window.command_line`, `post.plain_posts` | своё | только в fedtail (tut — команды vim-стиля) |
@@ -708,23 +708,23 @@
 |---|---|---|---|---|---|
 | Подписки и заявки | есть | 0.1.0 | `"requests"` в `lanes.enabled` | `follow`, `follow_requests` | у всех |
 | Скрыть бусты человека; языки подписки | есть | 0.14.0 | `people.per_person_follow` | `follow` с `reblogs=false`, `languages[]` | Mastodon web, Tusky, tut |
-| Скрыть, заблокировать, фильтры слов | есть | 0.3.0 | — | `mutes`, `blocks`, `/api/v2/filters` | у всех |
+| Скрыть, заблокировать, фильтры слов | есть | 0.3.0 | `window.profile_tools` (the words `"mute"`, `"block"`); the rest — ≡ → “For the tender and sensitive”, only on demand; `card.arts_mode` | `mutes`, `blocks`, `/api/v2/filters` | у всех |
 | Скрыть хештег одним щелчком | есть | 0.22.0 | `card.mute_tags_shown` | `/api/v2/filters` | Fedilab — одним щелчком; Mastodon web — вручную фильтром |
-| Заглушить на время; только посты | есть | 0.20.0 | — | `accounts/:id/mute` `duration`, `notifications` | Mastodon web, Ivory, Fedilab |
-| Скрыть один пост | есть | 0.20.0 | — | `/api/v2/filters/:id/statuses` | Mastodon web |
-| Правка фильтра | есть | 0.20.0 | — | `PUT /api/v2/filters/:id` | Mastodon web, Ivory, Fedilab |
-| Жалоба: какие правила нарушены | есть | 0.20.0 | — | `/api/v1/reports` `rule_ids` | Mastodon web, Ivory, Tusky |
-| Заблокировать целый сервер | есть | 0.8.0 | — | `/api/v1/domain_blocks` | Mastodon web, Ivory, Phanpy |
+| Заглушить на время; только посты | есть | 0.20.0 | — (спрашивается, когда нажимаешь «Заглушить», только по просьбе) | `accounts/:id/mute` `duration`, `notifications` | Mastodon web, Ivory, Fedilab |
+| Скрыть один пост | есть | 0.20.0 | — (пункт меню ⋯ поста, только по просьбе) | `/api/v2/filters/:id/statuses` | Mastodon web |
+| Правка фильтра | есть | 0.20.0 | — (≡ → «Для нежных и чувствительных» → «Изменить…», только по просьбе) | `PUT /api/v2/filters/:id` | Mastodon web, Ivory, Fedilab |
+| Жалоба: какие правила нарушены | есть | 0.20.0 | — (шаг окна жалобы, только по просьбе) | `/api/v1/reports` `rule_ids` | Mastodon web, Ivory, Tusky |
+| Заблокировать целый сервер | есть | 0.8.0 | — (пункт меню поста, только по просьбе) | `/api/v1/domain_blocks` | Mastodon web, Ivory, Phanpy |
 | Пожаловаться модераторам | есть | 0.8.0 | `post.report_forward` | `/api/v1/reports` | у всех |
-| Личная заметка о человеке | есть | 0.8.0 | — | `accounts/:id/note` | Mastodon web, Ivory, Ice Cubes |
+| Личная заметка о человеке | есть | 0.8.0 | `window.profile_tools` (the word `"note"`) | `accounts/:id/note` | Mastodon web, Ivory, Ice Cubes |
 | Колокольчик на посты человека | есть | 0.8.0 | `"status"` в `activity.types` | `follow notify=true` | Mastodon web, Tusky, Ivory, Megalodon |
-| Убрать из подписчиков без блока | есть | 0.11.0 | — | `remove_from_followers` | Mastodon web, Ivory |
-| Рекомендовать людей и теги на своём профиле | есть | 0.11.0 | — | `endorse`, `featured_tags` | Mastodon web |
-| Рекомендации сервера, каталог профилей | есть | 0.11.0 | — | `/api/v2/suggestions`, `/api/v1/directory` | Mastodon web, Tusky, Ivory |
-| О сервере | есть | 0.11.0 | — | `instance`, `instance/rules`, `extended_description` | Mastodon web, Ivory, Phanpy |
-| Свой профиль | есть | 0.2.0 | — | `update_credentials` | Mastodon web, Ivory, Phanpy, Elk, Tokodon, Ice Cubes |
-| Профиль: скрыть подписки, поиск по постам, авторство статей, подсказки тегов | есть | 0.20.0 | — | `update_credentials` `hide_collections`, `indexable`, `attribution_domains`; `featured_tags/suggestions` | Mastodon web |
-| О сервере: соглашение, кого отрезал, переводчик | есть | 0.20.0 | — | `instance/terms_of_service`, `instance/domain_blocks`, `instance/translation_languages` | Mastodon web |
+| Убрать из подписчиков без блока | есть | 0.11.0 | `window.profile_tools` (the word `"relations"`) | `remove_from_followers` | Mastodon web, Ivory |
+| Рекомендовать людей и теги на своём профиле | есть | 0.11.0 | `window.profile_tools` (the word `"relations"`) | `endorse`, `featured_tags` | Mastodon web |
+| Рекомендации сервера, каталог профилей | есть | 0.11.0 | — (≡ → места с людьми, только по просьбе) | `/api/v2/suggestions`, `/api/v1/directory` | Mastodon web, Tusky, Ivory |
+| О сервере | есть | 0.11.0 | — (≡ → «О сервере», только по просьбе; `people.server_info` — имя сервера в ленте) | `instance`, `instance/rules`, `extended_description` | Mastodon web, Ivory, Phanpy |
+| Свой профиль | есть | 0.2.0 | `window.profile_tools` (an own profile: its buttons; “Edit profile” stays) | `update_credentials` | Mastodon web, Ivory, Phanpy, Elk, Tokodon, Ice Cubes |
+| Профиль: скрыть подписки, поиск по постам, авторство статей, подсказки тегов | есть | 0.20.0 | — (редактор профиля, только по просьбе) | `update_credentials` `hide_collections`, `indexable`, `attribution_domains`; `featured_tags/suggestions` | Mastodon web |
+| О сервере: соглашение, кого отрезал, переводчик | есть | 0.20.0 | — (внутри «О сервере», только по просьбе; пункт «Перевести» — где позволяет `card.translate`) | `instance/terms_of_service`, `instance/domain_blocks`, `instance/translation_languages` | Mastodon web |
 | Видимость поста как в настройках сервера | есть | 0.11.0 | `post.default_visibility = "server"` | `/api/v1/preferences` | Mastodon web, Ivory |
 | Отписался — ушёл из Ленты | есть | 0.21.0 | `people.forget_unfollowed` | `GET /api/v1/accounts/relationships` | — |
 | Свои имена и цвета для людей, почему пост в Ленте, JSON поста | есть | 0.21.0 | `people.aliases`, `people.nick_colors`, `sync.people`, `card.why_home`, `debug.raw_json` | своё | Tokodon и Fedilab (свои имена), Phanpy (почему в ленте), Tuba (JSON поста) |
@@ -771,24 +771,24 @@
 
 | Что | Статус | С версии | Конфиг | API / протокол | У других | Заметка |
 |---|---|---|---|---|---|---|
-| Уведомления рабочего стола с уровнями приватности | есть | 0.2.0 | `[notify]`: `enabled`, `lanes`, `except`, `privacy`, `max_lines`, `seconds`, `when_focused`, `backend` | своё | только в fedtail (Tokodon — без приватности) | — |
+| Уведомления рабочего стола с уровнями приватности | есть | 0.2.0 | `notify.enabled`, `notify.lanes`, `notify.except`, `notify.privacy`, `notify.max_lines`, `notify.seconds`, `notify.when_focused`, `notify.backend`, `notify.filtered` | своё | только в fedtail (Tokodon — без приватности) | — |
 | Активность: лайки, бусты, подписки | есть | 0.2.0 | `activity.types`, `activity.names_shown` | `/api/v1/notifications` | у всех | — |
 | Группировка уведомлений | есть | 0.2.0 | `activity.types`, `activity.server_groups` | своя группировка; с 0.18 — и серверная, `/api/v2/notifications` (Mastodon 4.3+) | Mastodon web, Ivory, Phanpy, Ice Cubes | — |
 | Одобрить ответ, лайк, буст (GoToSocial) | есть | 0.13.0 | `activity.approvals` | `/api/v1/interaction_requests` | только в fedtail | — |
 | Уведомления от незнакомцев отдельно | есть | 0.9.0 | `notify.filtered` | `/api/v2/notifications/policy`, `notifications/requests` | Mastodon 4.3+ | — |
 | Порванные связи и предупреждения модераторов | есть | 0.14.0 | `activity.server_notices` | уведомления `severed_relationships`, `moderation_warning` | Mastodon web | — |
-| Убрать уведомление, очистить все | есть | 0.11.0 | — | `notifications/:id/dismiss`, `notifications/clear` | у всех | — |
+| Убрать уведомление, очистить все | есть | 0.11.0 | — (кнопка в полосе ленты «Активность»; уходит вместе с `window.lane_tools`, слово `"clear"`) | `notifications/:id/dismiss`, `notifications/clear` | у всех | — |
 | Объявления сервера | есть | 0.9.0 | `notify.announcements`, `server.announcements_minutes` | `/api/v1/announcements` | Mastodon web, Phanpy, Elk, Megalodon | — |
 | Число непрочитанного на иконке | есть | 0.3.0 | `window.icon_count`, `window.icon_count_except`, `appearance.app_icon`, `appearance.themed_icon` | своё | Tokodon | — |
 | ЛС, прочитанные здесь, прочитаны и на сервере | есть | 0.11.0 | `"direct"` в `lanes.enabled` | `/api/v1/conversations/:id/read` | только в fedtail | — |
 | Быстрые фильтры Активности | есть | 0.21.0 | `switch` in the rule of `[[lanes.custom]]` | своё | — | — |
 | Кто отписался | есть | 0.21.0 | `activity.unfollows`, `activity.unfollows_minutes`, `activity.unfollows_max`, `activity.unfollows_mass`, `activity.unlikes`, `activity.unlikes_days`, `activity.unlikes_posts` | `accounts/:id/followers`, `accounts/relationships` | только в fedtail (сервер этого не сообщает) | — |
 | В Активности — на кого подписался ты | есть | 0.21.0 | `activity.my_follows` | своё (и `accounts/:id/following`) | только в fedtail | — |
-| Новый человек в личной беседе — видно сразу | есть | 0.21.0 | — | своё | только в fedtail | — |
+| Новый человек в личной беседе — видно сразу | есть | 0.21.0 | `window.dm_newcomer` | своё | только в fedtail | — |
 | Push-уведомления (Web Push, UnifiedPush) | есть — Web Push в веб-версии, UnifiedPush на Android | 0.20.0 | `phone.push` | `/api/v1/push/subscription` | Mastodon web, Elk, Phanpy, Tusky, Ivory | — |
 | Сгруппированные уведомления сервера (v2) | есть | 0.18.0 | `activity.server_groups` | `/api/v2/notifications`, `/api/v2/notifications/:group_key/dismiss` | Mastodon web, Ivory, Phanpy | Mastodon 4.3+; где сервер не умеет (GoToSocial) — своя группировка, см. «Группировка уведомлений». |
 | Медленный режим и «уведомлять не чаще» | есть | 0.20.0 | `server.slow_minutes`; ≡ → «Медленный режим…» — и «уведомлять не чаще» для каждой ленты | своё | только в fedtail (у других — лишь частота опроса) | — |
-| «Из них новых»: что принесло последнее обновление | есть | 0.20.0 | на плитках телефона, в боковой панели окон, веба и терминала | своё | только в fedtail | — |
+| «Из них новых»: что принесло последнее обновление | есть | 0.20.0 | `window.fresh_counts`; the numbers themselves — `window.sidebar_parts` (the word `"counts"`) | своё | только в fedtail | — |
 | Заявки в подписчики — в любой ленте | есть | 0.21.0 | `activity.requests`, `event = "follow_request"` in a lane's rule | `follow_requests`, `follow_requests/<id>/authorize\|reject` | Mastodon web, Ivory, Phanpy — в уведомлениях | — |
 
 <details><summary>Подробнее</summary>
@@ -834,7 +834,7 @@
 | Что | Статус | С версии | Конфиг | API / протокол | У других |
 |---|---|---|---|---|---|
 | Профили и переключатель | есть | 0.3.0 | `accounts.switch_closes`, ключ запуска `--profile` | — | у всех многоаккаунтных |
-| Главный профиль ★ | есть | 0.14.0 | ≡ → «Аккаунт и сервер» → «Сделать главным»; метка `~/.config/fedtail/main-profile` | своё | — |
+| Главный профиль ★ | есть | 0.14.0 | ≡ → «Аккаунт и сервер» → «Сделать главным»; метка `~/.config/fedtail/main-profile` (★ только в списке профилей, по просьбе) | своё | — |
 | Нет аккаунта? — где его завести, прямо на экране входа | есть | 0.22.2 | `server.signup_url` | — | Tusky, Ivory, Mona — «Зарегистрироваться» с выбором сервера |
 | Войти заново, выйти из аккаунта | есть | 0.14.0 | ≡ → «Аккаунт и сервер», с вопросом | OAuth | у всех |
 | Все аккаунты в одном окне | есть | 0.3.0 | `accounts.merge` | своё | Ivory, Phanpy, Elk, Tokodon, Sengi, Whalebird |
@@ -871,28 +871,28 @@
 | Попробовать тему без перезапуска | есть | 0.15.0 | ≡ → «Попробовать тему»; насовсем — `appearance.theme` | — | Phanpy, Elk, Ice Cubes (их немного) |
 | Тема одним файлом: достать, переделать, загрузить | есть | 0.22.7 | ≡ → «Попробовать тему» → «Сохранить тему в файл…» / «Добавить тему из файла…» (на телефоне — прямо в ≡); `fedtail --theme-export ИМЯ ФАЙЛ.zip`, `--theme-import ФАЙЛ.zip` | zip, устроенный как папка тем | нет |
 | Конфиг файлом по главам | есть | 0.6.1 | ≡ → Настройки → «Дописать новые опции»; ключи запуска `--update-config`, `--rebuild-config` | — | tut — тоже TOML, но без сборки по главам |
-| Справочник настроек | есть | 0.13.0 | — | `tools/config_doc.py` | tut (man-страница и сайт), MediaWiki (статья на каждую настройку) |
+| Справочник настроек | есть | 0.13.0 | — (справочник, только по просьбе) | `tools/config_doc.py` | tut (man-страница и сайт), MediaWiki (статья на каждую настройку) |
 | Окно, трей, клавиши | есть | 0.8.0 | `window.tray`, `window.close_to_tray`, `window.post_keys` | — | клавиши — Mastodon web, Phanpy, Elk, Ivory, tut |
 | Строка состояния и вкладки окон — убираются | есть | 0.25.3 | `window.status_bar`, `window.tab_bar`, `window.tab_close` | — | нет |
 | Вид: «полный» и «минимальный» одним нажатием | есть | 0.25.3 | ≡ → Настройки → «Вид: Полный · Минимальный»; `fedtail --look full\|minimal`; ключей у вида нет — он пишет обычные | — | нет |
 | Свои клавиши | есть | 0.24.0 | `[keys]`, `tui.keys`, `web.keys` | своё | tut |
 | Ссылки на посты и профили — внутри | есть | 0.2.0 | `card.links_in_app`, `card.link_chars` | `search?resolve=true` | Ivory, Phanpy, Elk, Megalodon, Fedilab |
 | Открыть ссылку в запущенном fedtail | есть | 0.14.0 | `fedtail open URL`; `--install-desktop` ставит обработчик `web+ap://` | своё | Megalodon (поделиться ссылкой в приложение) |
-| Всё хранится локально, читается без сети | есть | 0.1.0 | — | SQLite в папке данных профиля | Tusky — частично, Ice Cubes — кэш Home |
+| Всё хранится локально, читается без сети | есть | 0.1.0 | — (устройство программы: она читает собственное хранилище; его размер ограничивают `storage.max_mb`, `storage.keep_per_lane`) | SQLite в папке данных профиля | Tusky — частично, Ice Cubes — кэш Home |
 | Открыт сутками без раздувания | есть | 0.11.0 | `media.unload_hidden_minutes`, `media.keep_hidden_lanes`, `media.image_cache_mb`, `debug.trim_memory`, `phone.free_memory` | своё | — |
-| Опрос сервера и живой поток | есть | 0.9.0 | `[poll]`: `interval_seconds`, `stream`, `stream_gap_seconds` | streaming (WebSocket) | Mastodon web, Phanpy, Elk, Tokodon, Whalebird, Ice Cubes |
-| Ошибки по-человечески и без спама | есть | 0.13.0 | — | своё | — |
+| Опрос сервера и живой поток | есть | 0.9.0 | `server.interval_seconds`, `server.stream`, `server.stream_gap_seconds`, `server.slow_minutes` | streaming (WebSocket) | Mastodon web, Phanpy, Elk, Tokodon, Whalebird, Ice Cubes |
+| Ошибки по-человечески и без спама | есть | 0.13.0 | `server.error_repeat_minutes` | своё | — |
 | Проверка обновлений: новая версия — строкой в Активности; «Проверить сейчас» в «О программе» | есть | 0.22.3 | `updates.check`, `updates.url`, `updates.every_hours`; `event = "release"` | своё: сайт проекта, {"version": "X.Y.Z"} | — |
 | Копия списков: подписки, заглушённые, закладки, списки… — с сервера в папку | есть | дальше | `backup.dir`, `backup.days`, `backup.keep`, `backup.pause_ms`; `fedtail --backup [DIR]` | Mastodon: `/accounts/:id/following`, `/followers`, `/mutes`, `/blocks`, `/domain_blocks`, `/bookmarks`, `/lists`, `/followed_tags`, `/api/v2/filters` | — |
-| Подробный журнал для отчётов об ошибках | есть | 0.2.0 | `[debug]`, ключи запуска `--debug`, `--bug-report` | своё | — |
+| Подробный журнал для отчётов об ошибках | есть | 0.2.0 | `debug.mode`, `debug.level`, `debug.stats_minutes`, `debug.watchdog_seconds`, `debug.stall_ms`; the launch keys `--debug`, `--bug-report` | своё | — |
 | Отчёт сразу в свой закрытый репозиторий | есть | 0.19.0 | `debug.report_repo`, `tools/selfcheck.py --send` | — | — |
 | Сообщить об ошибке на GitHub — с проверкой | есть | 0.19.0 | `debug.issue_repo` | — | Fedilab, Tusky (письмо разработчику) |
 | Состояние федерации: как живёт моя нода и что не получается | есть | 0.16.0 | ≡ → «Отладка» → «Состояние федерации» | своё (из того, что видел запуск) | — |
 | Поиск утечек: тренды, перепись объектов, снимки памяти | есть | 0.14.0 | `debug.leak_samples`, `debug.object_census`, `debug.tracemalloc`, `debug.memory_map`; ≡ → «Отладка» → «Собрать полный слепок в архив» | своё (gc, tracemalloc) | — |
-| База не растёт без конца: чистка и бюджет места | есть | 0.17.0 | `[storage]`: `max_mb`, `keep_per_lane`, `keep_activity`, `gc_hours`, `grace_hours` | SQLite, incremental vacuum | — |
+| База не растёт без конца: чистка и бюджет места | есть | 0.17.0 | `storage.max_mb`, `storage.keep_per_lane`, `storage.keep_activity`, `storage.gc_hours`, `storage.grace_hours` | SQLite, incremental vacuum | — |
 | Экранные дикторы | частично | 0.9.0 | `media.alt_text`, `appearance.accessibility`, `window.message_percent` | — | Mastodon web, Tusky, Ivory |
 | Язык интерфейса | есть | 0.1.0 | `appearance.language` | — | у всех |
-| Справка внутри, на двух языках | есть | 0.17.0 | ≡ → «Справка» | своё: `fedtail/data/help/<язык>/` | — |
+| Справка внутри, на двух языках | есть | 0.17.0 | ≡ → «Справка» (только по просьбе) | своё: `fedtail/data/help/<язык>/` | — |
 | «Что это?»: подробная подсказка о любой кнопке | есть | 0.17.0 | ≡ → «Что это?» на время; `window.whats_this` — с запуска | своё: `hints.toml` | KDE-приложения (What's This) |
 | Звуковая схема | есть | 0.19.0 | `sound.*`, `tui.sound`; в теме — `[sound] source`, `from` | своё: папка `sounds/` темы | QIP, ICQ, Mail.ru Агент, Psi |
 | Прокси, Ctrl+1…9, закреплённые вкладки, поток только на Wi‑Fi, статистика, LibreTranslate и автоперевод | есть | 0.21.0 | `server.proxy`, `server.proxy_at_login`, `window.number_keys`, `window.pin_tabs`, `phone.stream`, `reading.stats`, `card.translate_auto`, `card.translate_backend`, `card.translate_url`, `card.translate_key`, `server.retry_seconds`, `server.idle_seconds`, `web.login_days` | `/api/v1/statuses/:id/translate` или LibreTranslate `/translate` | Tokodon (прокси до входа), FastSMRW (Ctrl+цифра, закреплённые ленты), iMast (поток только на Wi‑Fi), Ivory (статистика), Fedilab и Scatto (автоперевод, свой переводчик) |
@@ -978,7 +978,7 @@
 | Что | Статус | С версии | Конфиг | API / протокол | У других |
 |---|---|---|---|---|---|
 | Окно на Qt | есть | 0.1.0 | `window.frontend = "qt"` | — | основной |
-| Команды в терминале | есть | 0.9.0 | `[cli]`: `enabled`, `color`, `max_lines`, `tail_lanes` | — | tut (TUI), toot (CLI) |
+| Команды в терминале | есть | 0.9.0 | `cli.enabled`, `cli.color`, `cli.max_lines`, `cli.tail_lanes` | — | tut (TUI), toot (CLI) |
 | Android: телефон и планшет | частично | 0.19.0 | `[phone]`: `overview`, `layout`, `to_new`, `lane_strip` | — | Tusky, Fedilab, Moshidon |
 | Терминальный интерфейс (Textual) | есть | 0.10.0 | `window.frontend = "tui"`, `[tui]`: `theme`, `lanes_width`, `cursor`, `mouse`, `pictures`, `picture_rows`, `viewer`, `video` | — | tut |
 | Мышь в терминале: всё, только щелчки или ничего | есть | 0.25.3 | `tui.mouse` | своё | — |

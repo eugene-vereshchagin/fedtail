@@ -77,47 +77,47 @@ On the left, the lanes in groups: “Timelines” (from the widest down to your 
 | What | Status | Since | Config | API / protocol | Others |
 |---|---|---|---|---|---|
 | Federated, Home, Local | has | 0.2.0 | `lanes.enabled` (`"federated"`, `"home"`, `"local"`), `lanes.browse_keep`, `lanes.browse_hole`, `lanes.browse_fill_pages`, `lanes.browse_start`, `lanes.browse_start_hours` | `timelines/home`, `timelines/public` | everyone |
-| Lane names in the config match their titles | has | 0.15.0 | `home`, `replies`, `federated`, `my_posts`, `my_likes`; the old `people`, `comments`, `global`, `mine`, `favourites` are understood too; a lane's word is in its tooltip on the left | — | — |
+| Lane names in the config match their titles | has | 0.15.0 | `lanes.enabled`, `notify.lanes`, `sound.lanes`, `window.icon_count` take the words `home`, `replies`, `federated`, `my_posts`, `my_likes`; the old `people`, `comments`, `global`, `mine`, `favourites` are understood too; a lane's word is in its tooltip on the left | — | — |
 | Bots in a lane of their own | has | 0.1.0 | `lanes.enabled` (`"bots"`), `lanes.extra_bots` | the `account.bot` field | only in fedtail |
 | Personal lanes | has | 0.1.0 | `lanes.preset`, `lanes.enabled` | notifications, `visibility=direct` | everyone, but laid out differently |
-| Lists as lanes | has | 0.2.0 | `[lists]`: `enabled`, `refresh_minutes` | `lists`, `timelines/list/:id` | Mastodon web, Tusky, Ivory, Phanpy, Elk, Tokodon, Ice Cubes, Megalodon |
-| Whose replies a list shows | has | 0.20.0 | — | `lists` `replies_policy` | Mastodon web, Ivory, Phanpy, Elk, Ice Cubes |
+| Lists as lanes | has | 0.2.0 | `lists.enabled`, `lists.refresh_minutes`, `lists.hide_members`, `lists.hide_posts`, `lists.hide_in` | `lists`, `timelines/list/:id` | Mastodon web, Tusky, Ivory, Phanpy, Elk, Tokodon, Ice Cubes, Megalodon |
+| Whose replies a list shows | has | 0.20.0 | — (an action: the server's setting of a list; `lists.enabled` hides the lists altogether) | `lists` `replies_policy` | Mastodon web, Ivory, Phanpy, Elk, Ice Cubes |
 | Who is in a list leaves the general lanes | has | 0.3.0 | `lists.hide_members`, `lists.hide_posts`, `lists.hide_in` | own | only in fedtail |
-| Who is in a list; your own order of lists | has | 0.13.0 | — | `lists/:id/accounts` | Mastodon web, Ivory (who is in a list); the order — only in fedtail |
-| Into a list — the author or the booster; only people you follow | has | 0.13.0 | — | `lists/:id/accounts` | only in fedtail |
+| Who is in a list; your own order of lists | has | 0.13.0 | — (an action from a list's menu; `lists.enabled` hides the lists) | `lists/:id/accounts` | Mastodon web, Ivory (who is in a list); the order — only in fedtail |
+| Into a list — the author or the booster; only people you follow | has | 0.13.0 | — (items of a post's ⋯ menu, only on demand; `lists.enabled`) | `lists/:id/accounts` | only in fedtail |
 | Into a list right after a follow | has | 0.11.0 | `lists.refresh_minutes` | `lists/:id/accounts` | only in fedtail |
-| Hashtag lane, following tags | has | 0.2.0 | — | `timelines/tag/:name`, `tags/:name/follow`, `followed_tags` | everyone |
+| Hashtag lane, following tags | has | 0.2.0 | — (an action: “#tag everywhere” and the tag click, `card.tag_click`; the Follow button sits in the tag lane's header) | `timelines/tag/:name`, `tags/:name/follow`, `followed_tags` | everyone |
 | A tag as its author writes it, as on Point | has | 0.22.0 | `card.tag_click` (`author`) | `accounts/:id/statuses?tagged=` | Point (each blog has its own tags) |
 | A tag's menu on a click | has | 0.22.4 | `card.tag_click` (`menu`) | `tags/:name/follow`, `filters` | Mastodon web |
 | My likes | has | 0.8.0 | `"my_likes"` in `lanes.enabled` | `/api/v1/favourites` | Mastodon web, Tusky, Ivory, Megalodon, tut |
 | Bookmarks | has | 0.3.0 | `"bookmarks"` in `lanes.enabled`, `card.bookmark_button` | `/api/v1/bookmarks` | everyone |
-| Trends | has | 0.11.0 | — | `/api/v1/trends` (tags, links, statuses) | Mastodon web, Tusky, Ivory, Phanpy, Elk, Ice Cubes |
-| An empty live lane says why it's empty | has | 0.11.0 | — | `timelines/public` | only in fedtail |
+| Trends | has | 0.11.0 | — (an item of the ≡ menu, only on demand) | `/api/v1/trends` (tags, links, statuses) | Mastodon web, Tusky, Ivory, Phanpy, Elk, Ice Cubes |
+| An empty live lane says why it's empty | has | 0.11.0 | `window.explain_empty` | `timelines/public` | only in fedtail |
 | Filtering a lane by media and boosts | has | 0.11.0 | `lanes.funnel_fill_pages` (kept until restart) | own | only in fedtail |
 | The tools over a lane, each apart | has | 0.25.3 | `window.lane_tools` | own | none |
 | The window's own tools beside the lanes, each apart | has | 0.25.3 | `window.sidebar_parts` | own | none |
 | Repeated boosts don't bring an old post up again | has | 0.15.0 | `card.repeat_boosts` | own | only in fedtail (a Mastodon server drops a repeat only among the freshest posts) |
 | A boost of a post that came in another lane doesn't come again | has | 0.25.0 | `card.repeat_across_lanes` | own | only in fedtail |
 | All / Posts only / New; Feed / Conversations | has | 0.3.0 | `lanes.posts_only`, `reading.remember_choices`, `[[lanes.custom]]`: `switches` | own | Phanpy — similar to “Conversations” |
-| Find in a lane | has | 0.2.0 | — | own, in the local database | only in fedtail |
+| Find in a lane | has | 0.2.0 | `keys.find`, `keys.find_next`, `keys.find_previous`; the bar appears only on Ctrl+F | own, in the local database | only in fedtail |
 | Sending to a slow server without doubles | has | 0.16.0 | `post.send_timeout` | `Idempotency-Key`, `accounts/:id/statuses` | only in fedtail |
-| Find in every lane at once | has | 0.16.0 | a tick in the `Ctrl+F` bar | own, in the local database | only in fedtail |
+| Find in every lane at once | has | 0.16.0 | a tick in the `Ctrl+F` bar (the bar appears only on demand; the tick is remembered) | own, in the local database | only in fedtail |
 | Finding people, tags and posts | has | 0.2.0 | `people.search_limit` | `/api/v2/search` | everyone |
 | A lane of several tags | has | 0.14.0 | `[[lanes.tag_groups]]`; from the search — “＋ to lanes” | `timelines/tag/:name` for each tag, put together here | Phanpy, Ice Cubes (“tag groups”), tut (`:tag a b`) |
 | Columns side by side | has | 0.14.0 | `window.open_columns`, `window.columns`, `window.column_width`, `window.default_columns`; the ❯ button at the top left | own | Sengi, Phanpy, tut, Whalebird, Mastodon web (advanced mode) |
 | A messenger's layout: a roster and a messages window | has | 0.17.0 | `window.layout = "split"` or for one run `fedtail --layout split`; `window.roster_on_top`, `window.roster_threads`, `appearance.faces`, `window.dock_commands`, `window.split_tabs`, `appearance.icons` | own | — |
-| Collections of people (Mastodon 4.6) | has | 0.20.0 | ≡ → “My collections”; on a profile — “Add to collection…”, “Collections” | `/api/v1/collections`, `/api/v1/accounts/:id/collections`, `…/in_collections` | Mastodon 4.6, Fedilab |
-| Another server's public timeline | has | 0.20.0 | — | that server's `timelines/public?local=true` without a token, `search?resolve=true` on yours | Ice Cubes |
-| A link's timeline (Mastodon 4.3+) | has | 0.20.0 | — | `/api/v1/timelines/link` | Mastodon web |
+| Collections of people (Mastodon 4.6) | has | 0.20.0 | — (≡ → “My collections”; on a profile — “Add to collection…”, “Collections”: only on demand; the profile's buttons hide with `window.profile_tools`) | `/api/v1/collections`, `/api/v1/accounts/:id/collections`, `…/in_collections` | Mastodon 4.6, Fedilab |
+| Another server's public timeline | has | 0.20.0 | — (≡ → “Another server's lane…”, only on demand) | that server's `timelines/public?local=true` without a token, `search?resolve=true` on yours | Ice Cubes |
+| A link's timeline (Mastodon 4.3+) | has | 0.20.0 | — (an item of a post's ⋯ menu, only on demand) | `/api/v1/timelines/link` | Mastodon web |
 | Free lanes: a lane you assemble yourself | has | 0.21.0 | `[[lanes.custom]]`, `lanes.unsorted`, `people.following_max` | own | — |
 | Federated and tags wider than your server | has | 0.21.0 | `lanes.federated_extra`, `lanes.tags_extra`, `lanes.extra_minutes`, `lanes.extra_posts` | other servers' public lanes without a token; `search?resolve=true` on yours | — |
 | The lane editor | has | 0.21.0 | `lanes.enabled`, `[[lanes.custom]]` (writes them) | own | — |
 | “Unsorted”: no post gets lost | has | 0.21.0 | `lanes.unsorted` | own | — |
-| How fresh the lanes are, in the status line | has | 0.20.1 | — | own | — |
+| How fresh the lanes are, in the status line | has | 0.20.1 | `window.poll_state`; in the windows the status bar goes with `window.status_bar` | own | — |
 | Only the languages you read | has | 0.21.0 | `lanes.languages`, `lanes.languages_in`, `lanes.detect_language`, `lanes.detect_min_words`, `lanes.detect_among` | the post's `language` field; our own guess | Mastodon — by the author's tag, in the server's settings |
 | Sets of lanes “as in other clients” | has | 0.21.0 | `lanes.preset` (`"fedtail"`, `"mastodon"`, `"tusky"`, `"phanpy"`, `"fedilab"`), `--lanes-to-config` | own | — |
 | “To me”: replies and mentions in one lane | has | 0.21.0 | `lanes.enabled` (`"to_me"`) | `notifications?types=mention` | Notifications everywhere, mixed with likes |
-| Home's quick filters: tags, boosts, threads with news | has | 0.21.0 | — | own; followed threads (`/context`) | — |
+| Home's quick filters: tags, boosts, threads with news | has | 0.21.0 | `window.lane_tools` (the word `"filters"`) | own; followed threads (`/context`) | — |
 | Home without other people's conversations | has | 0.22.9 | Home's rule in the `fedtail` set (`[[lanes.custom]] name = "home"`); `kind = "self_thread"` — an author going on with their own thread | `timelines/home` | Mastodon and Tusky — a “Show replies” switch (all of them or none) |
 | Important people | has | 0.21.0 | `lanes.enabled` (`"important"`) | `notifications?types=status` (the bell on a profile) | — |
 | Lanes of rules: order by counts, “what did I miss”, “Why is it here?” | has | 0.21.0 | `[[lanes.custom]]`: `sort`, `mode`, `window`, `filter_context`, `any` inside a condition | own; the server's filters (`filters`), sources `trends`, `conversations`, `timelines/link`, `statuses/<id>/quotes`, other servers' public lanes | — |
@@ -250,12 +250,12 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 | A reply comes into a lane with what it answers | has | 0.22.7 | `card.parents_first` | `GET /api/v1/statuses/:id` | no: elsewhere the strip fills in later or isn't there |
 | A whole thread: replies from the author's server | has | 0.3.0 | `threads.complete_threads` | the `replies` collection over ActivityPub, `search?resolve=true` | only in fedtail (Mastodon 4.5+ does it on the server) |
 | A thread grows when Mastodon has gathered the replies | has | 0.8.0 | `threads.complete_threads` | the `Mastodon-Async-Refresh` header | Mastodon web |
-| Thread subscriptions, as on Point | has | 0.2.0 | `[subs]`: `auto`, `interval_minutes`, `active_days`, `max_threads`, `leave_mutes` | own | only in fedtail |
-| Mute a thread | has | 0.11.0 | — | `statuses/:id/mute` and own | Mastodon web, Tusky, Ivory |
+| Thread subscriptions, as on Point | has | 0.2.0 | `threads.auto`, `threads.interval_minutes`, `threads.active_days`, `threads.max_threads`, `threads.leave_mutes`; the thread header's button — `window.thread_tools` (`"subscribe"`) | own | only in fedtail |
+| Mute a thread | has | 0.11.0 | — (an item of a post's ⋯ menu, only on demand; `card.hover_tools` has a tool for it too, `threads.leave_mutes` — what it does to the subscription) | `statuses/:id/mute` and own | Mastodon web, Tusky, Ivory |
 | Long texts and events | has | 0.14.0 | `card.long_form` | ⋯ → “📄 Read it whole”: `Article`, `Page`, `Event` from the author's server | — |
 | A thread with new replies shows on its card | has | 0.21.0 | `card.thread_news` | own (followed threads) | — |
 | Threads: where replies come from, growing by itself, only the followed, by branch, "Around this post" | has | 0.21.0 | `threads.thread_from`, `threads.thread_recheck_minutes`, `threads.thread_recheck_for_minutes`, `threads.thread_followed_only`, `threads.thread_progress`, `card.around_post` | `statuses/<id>/context`; the replies collection on the author's server; `timelines/home` with `max_id`/`min_id` | Fedilab, Ivory, Mona (thread modes), Tuba (checks by itself), Pipilo (only the followed), Voyager, Thunder (branches), Subway Tooter (around a post) |
-| Comments: a thread a card, opened at the first new comment | has | 0.21.0 | the `commented` lane in fedtail's set (the others: the extra set); `view = "threads"` and `threads_shown` on a lane of your own | own | Point (subscriptions), Juick |
+| Comments: a thread a card, opened at the first new comment | has | 0.21.0 | the `commented` word in `lanes.enabled` (fedtail's set has it; the others: the extra set); `view = "threads"` and `threads_shown` on a lane of your own; `threads.auto` | own | Point (subscriptions), Juick |
 | Where a thread opens: at the post or at the first new comment | has | 0.21.0 | `threads.open_at`; a lane of rules — its own `open_at` | own | Point, Juick (not fediverse clients) |
 | A thread's folded branches remembered | has | 0.24.0 | `threads.remember_folded` | own | Voyager, Thunder (Lemmy clients) |
 | A thread as a flat list: by time, the newest at the bottom | has | 0.24.1 | `threads.thread_layout` | own | Point, Juick, forums |
@@ -313,7 +313,7 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 | Oldest on top, nothing jumps | has | 0.1.0 | `reading.order`, `reading.start_at`, `reading.on_new` | own | only in fedtail |
 | Catching up with no holes | has | 0.1.0 | `reading.page_size`, `reading.catch_up_limit`, `reading.late_hours`, `reading.late_minutes`, `reading.late_at_end` | `min_id`, `max_id` | only in fedtail |
 | When a post counts as read | has | 0.1.0 | `reading.mark_read`, `reading.read_button`, `reading.dwell_ms`, `reading.unfocused_seconds`, `reading.replied_is_read` | own | only in fedtail (the manual mode) |
-| Your own posts are always read | has | 0.13.0 | — | own | — |
+| Your own posts are always read | has | 0.13.0 | `reading.own_posts` | own | — |
 | The first run doesn't start with a pile | has | 0.1.0 | `reading.first_run_mark_read` | own | — |
 | The reading place is shared with other clients | has | 0.8.0 | `sync.sync_markers`, `sync.mentions_by_marker` | `/api/v1/markers` | Mastodon web, Tusky, Ivory, Phanpy, Ice Cubes |
 | Read marks, thread subscriptions and lane order shared by all your devices | has | 0.18.0 | `sync.url` or `sync.folder` (none — no sync), `sync.read`, `sync.threads`, `sync.lanes`, `sync.drafts`, `sync.activity`, `sync.tiles`, `sync.lane_rules`, `sync.interval_seconds`, `sync.net_quiet_minutes`; `fedtail sync status\|key\|join\|login\|now` | own: a fedtail-sync server (one file, `fedtail_sync.py`, fedtail-syncserver), a shared folder or WebDAV; on a server the journal is the key's, made with an invite code — no login | only in fedtail (markers are just the place in Home and notifications) |
@@ -323,7 +323,7 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 | Sync: WebDAV spoken directly, the journal packed | has | 0.22.0 | `sync.webdav`, `sync.webdav_user` | — | — |
 | New posts wait for Refresh | has | 0.21.0 | `reading.on_new = "hold"` | own | Elk |
 | News behind the filters still counts | has | 0.22.4 | `reading.count_filtered` | own | only in fedtail |
-| Sync set up in the window step by step, a new device by a password alone | has | 0.21.0 | ≡ → Sync (or a click on "⇅"); `fedtail sync keep` / `unlock` | own: the key in the journal, sealed by a password (scrypt + AES-GCM) | only in fedtail |
+| Sync set up in the window step by step, a new device by a password alone | has | 0.21.0 | ≡ → Sync (or a click on "⇅"); `sync.url`, `sync.folder`, `sync.webdav`; `fedtail sync keep` / `unlock`; the "⇅" mark goes with `window.status_bar` | own: the key in the journal, sealed by a password (scrypt + AES-GCM) | only in fedtail |
 | Sync through a folder on the phone — by picking the folder | has | 0.23.0 | ≡ → Sync → "Choose a folder" (`sync.folder` = a `content://…` address) | Android's Storage Access Framework (the folder picker, a lasting permission) | — |
 | "A device joined" in Activity — on it and on the others | has | 0.22.3 | `sync.device_name`; `event = "device"`; can't be turned off | own: the device's name in every batch of the journal (sealed by the key) | only in fedtail |
 | A lane without a seam: older posts come by themselves | has | 0.21.0 | `reading.older_ahead` | own | Mastodon web, Tusky, Phanpy, Ivory |
@@ -374,20 +374,20 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 |---|---|---|---|---|---|
 | Arts mode | has | 0.11.0 | `card.arts_mode` (on by default, recommended) | — | nobody has it as one switch |
 | Content warnings (CW) | has | 0.1.0 | `card.expand_cw` | `spoiler_text` | everyone can set it |
-| Open every CW in a thread at once | has | 0.18.0 | — | own | Sengi, Megalodon (the same CW across a thread) |
+| Open every CW in a thread at once | has | 0.18.0 | `window.thread_tools` (the word `"cw_all"`) | own | Sengi, Megalodon (the same CW across a thread) |
 | Sensitive pictures | has | 0.8.0 | `card.sensitive_media` | `status.sensitive` | everyone |
 | Link cards | has | 0.8.0 | `card.link_cards` | `status.card` | everyone |
 | Servers' emoji as pictures | has | 0.8.0 | `appearance.custom_emoji`, `appearance.emoji_from_origin` | `emojis` of the post and the account; `custom_emojis` of the author's server | everyone |
 | No emoji at all | has | 0.15.0 | `appearance.emoji = false` — no server pictures, no Unicode ones, no reactions; a name made only of emoji shows the login | — | Tusky (animation only), Fedilab (only servers' own emoji) |
 | Quotes: showing them | has | 0.8.0 | `card.quotes` | `status.quote` | Mastodon 4.5+, Ivory, Phanpy, Elk, Ice Cubes, Fedilab |
-| Polls: seeing and voting | has | 0.3.0 | — | `polls/:id`, `polls/:id/votes` | everyone |
-| Poll results without voting | has | 0.3.0 | — (the “Results” button of a poll) | — | Fedilab |
-| Edit history | has | 0.3.0 | — | `statuses/:id/history` | Mastodon web, Ivory, Phanpy, Elk, tut |
+| Polls: seeing and voting | has | 0.3.0 | — (the poll is the post's own content; voting — only when you press) | `polls/:id`, `polls/:id/votes` | everyone |
+| Poll results without voting | has | 0.3.0 | — (the “Results” button of a poll, a part of the poll) | — | Fedilab |
+| Edit history | has | 0.3.0 | `card.post_parts` (the word `"edited"`) | `statuses/:id/history` | Mastodon web, Ivory, Phanpy, Elk, tut |
 | Translation by the server | has | 0.8.0 | `card.translate`, `card.translate_all` | `statuses/:id/translate` | Mastodon web, Ivory, Phanpy, Elk, Ice Cubes, Fedilab |
 | Translating on the phone itself, offline | partly | 0.22.7 | `card.translate_backend = "device"` | the Offline Translator app's AIDL interface (`dev.davidv.translator`) | Fedilab |
 | Fact-check a post | has | 0.22.4 | `card.fact_check`, `card.fact_check_private` | none: a link opened in the browser | — |
-| Emoji reactions | has | 0.11.0 | — | `pleroma.emoji_reactions` | Phanpy, Elk, Fedilab |
-| Who liked and boosted | has | 0.11.0 | — | `favourited_by`, `reblogged_by` (and from the author's server) | Mastodon web, Tusky, Ivory, Phanpy, Elk, tut |
+| Emoji reactions | has | 0.11.0 | `card.post_parts` (the word `"reactions"`), `appearance.emoji` | `pleroma.emoji_reactions` | Phanpy, Elk, Fedilab |
+| Who liked and boosted | has | 0.11.0 | `card.post_counts`; the lists open only on a click | `favourited_by`, `reblogged_by` (and from the author's server) | Mastodon web, Tusky, Ivory, Phanpy, Elk, tut |
 | Honest counters | has | 0.2.0 | `card.honest_counters` (off), `card.counters_via_accounts` | the author's server's API without a token | only in fedtail |
 | The post under the mouse lit | has | 0.22.0 | `card.additional_highlight` (true) | own | point.im |
 | Private messages stand out in a lane | has | 0.22.8 | `card.direct_highlight` ("theme"), `[shape] direct`, `[colors] direct` | own | Fedilab |
@@ -399,15 +399,15 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 | A post's menu in submenus | has | 0.22.4 | `card.menu_groups` | own | — |
 | The numbers under the posts on screen kept fresh | has | 0.22.0 | `card.counts_minutes` (5) | `GET /api/v1/statuses?id[]=` (Mastodon 4.3+), else one by one | only in fedtail |
 | The Thread button counts the whole thread's comments | has | 0.24.0 | `card.thread_size_minutes` (60) | `GET /api/v1/statuses/:id/context` | only in fedtail |
-| Who quoted my post | has | 0.11.0 | — | `statuses/:id/quotes`, `…/quotes/:id/revoke` | Mastodon 4.5+ |
+| Who quoted my post | has | 0.11.0 | — (an item of a post's ⋯ menu, only on demand; `card.quotes` — the quotes themselves) | `statuses/:id/quotes`, `…/quotes/:id/revoke` | Mastodon 4.5+ |
 | Folding hashtag padding | has | 0.14.0 | `card.collapse_tags` | own | Phanpy |
 | Markdown in posts when the server knows none: **bold**, *italic*, `code`, ~~struck~~, lists, quotes | has | 0.14.0 | `appearance.text_markup` | own | — |
 | Labels on the card | has | 0.14.0 | `card.old_days`; “bot” — always | own | Sengi |
-| Sending emoji reactions | has | 0.20.0 | ⋯ → “React…” | `PUT/DELETE /api/v1/pleroma/statuses/:id/reactions/:emoji`, `POST /api/v1/statuses/:id/react\|unreact/:emoji` | Phanpy, Elk, Fedilab |
+| Sending emoji reactions | has | 0.20.0 | ⋯ → “React…” (only on demand) | `PUT/DELETE /api/v1/pleroma/statuses/:id/reactions/:emoji`, `POST /api/v1/statuses/:id/react\|unreact/:emoji` | Phanpy, Elk, Fedilab |
 | A post's character count | has | 0.23.1 | `card.char_count` | own | none: clients show the count only while writing |
 | A long post folded | has | 0.23.1 | `card.fold_chars` | own | Tusky and Phanpy fold long posts too; Mastodon's web doesn't |
 | The buttons under a post follow the lane and what the item is | has | 0.24.0 | `buttons` of a lane of rules; `card.bookmark_button`, `reading.read_button` | own | none |
-| Copying the author's name and the post's time | has | next | — | own | — |
+| Copying the author's name and the post's time | has | next | `card.post_parts` (the words `"handle"`, `"time"`); the menu items only on demand | own | — |
 
 <details><summary>In detail</summary>
 
@@ -504,7 +504,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Pictures and video ahead of time, a disk cache | has | 0.13.0 | `media.prefetch`, `media.image_disk_mb`, `media.video_disk_mb`, `media.video_via`, `media.video_max_mb` | own | only in fedtail |
 | Memory for pictures | has | 0.2.0 | `media.image_cache_mb`, `media.image_decode` | own | — |
 | A mark on an attachment the server didn't fetch | has | 0.25.3 | `media.far_mark` | GoToSocial's "not downloaded" note in the post's text | none |
-| Files attached, text ones read inside | has | 0.23.1 | — | `media_attachments` of type `unknown` (Akkoma, Misskey, GoToSocial and others take any file) | Mastodon's web shows a link to the file; none reads it inside |
+| Files attached, text ones read inside | has | 0.23.1 | — (the file is the post's own content; opened only on a click) | `media_attachments` of type `unknown` (Akkoma, Misskey, GoToSocial and others take any file) | Mastodon's web shows a link to the file; none reads it inside |
 
 <details><summary>In detail</summary>
 
@@ -540,9 +540,9 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 
 | What | Status | Since | Config | API / protocol | Others |
 |---|---|---|---|---|---|
-| Your own and other people's profiles | has | 0.2.0 | — | `accounts/:id`, `accounts/:id/statuses` | everyone |
+| Your own and other people's profiles | has | 0.2.0 | `people.profile_show`, `people.profile_pinned`, `people.profile_featured`, `people.remote_profiles`; the buttons — `window.profile_tools` | `accounts/:id`, `accounts/:id/statuses` | everyone |
 | In a profile: posts, posts and replies, media | has | 0.20.0 | `people.profile_show` | `accounts/:id/statuses` `exclude_replies`, `only_media` | Mastodon web, Tusky, Ivory, Phanpy, Elk, Ice Cubes, Fedilab |
-| Who else shared a link | has | 0.20.0 | — | `/api/v1/timelines/link` | Mastodon web |
+| Who else shared a link | has | 0.20.0 | — (an item of a post's ⋯ menu, only on demand) | `/api/v1/timelines/link` | Mastodon web |
 | Pinned posts | has | 0.8.0 | `people.profile_pinned` | `statuses?pinned=true` | everyone |
 | Featured tags and recommended people | has | 0.9.0 | `people.profile_featured` | `featured_tags`, `endorsements` | Mastodon web |
 | A little-known person's profile — from their server | has | 0.8.0 | `people.remote_profiles`, `people.remote_posts` | ActivityPub outbox | Megalodon — partly (the lists) |
@@ -587,7 +587,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 
 | What | Status | Since | Config | API / protocol | Others |
 |---|---|---|---|---|---|
-| A video's cover; picture descriptions in a post's edit | has | 0.20.0 | — | `/api/v2/media` `thumbnail`; `PUT /api/v1/statuses/:id` `media_attributes` | Mastodon web, Ivory, Elk |
+| A video's cover; picture descriptions in a post's edit | has | 0.20.0 | — (items “Cover…” and “Describe…” of a post's menu, only on demand) | `/api/v2/media` `thumbnail`; `PUT /api/v1/statuses/:id` `media_attributes` | Mastodon web, Ivory, Elk |
 | The compose panel and drafts | has | 0.1.0 | `post.compose`, `post.compose_size`, `post.drafts_autosave`, `post.autosave_ms` | `statuses` | everyone |
 | Visibility: private by default, a reply never wider than the post | has | 0.1.0 | `post.default_visibility`, `post.reply_never_wider` | `visibility`, `/api/v1/preferences` | only in fedtail (never wider) |
 | Markdown | has | 0.1.0 | `post.markdown`, `post.plain_posts` | `content_type` | GoToSocial and Akkoma clients |
@@ -607,16 +607,16 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | An emoji picker in the editor: the standard ones and the server's | has | 0.23.3 | `post.emoji_standard`, `post.complete_emoji` | `custom_emojis` | many have it |
 | CamelCase hint for hashtags | has | 0.2.0 | `post.camelcase_hint` | own | only in fedtail |
 | The post's language | has | 0.3.0 | `post.language`, `post.languages` | `language` | everyone |
-| A poll in a post | has | 0.8.0 | — | `poll[options]` | everyone |
+| A poll in a post | has | 0.8.0 | `post.editor_parts` (the word `"poll"`) | `poll[options]` | everyone |
 | Call someone into a thread | has | 0.16.0 | `post.invite` | a reply with a mention | only in fedtail (in others — by hand) |
 | Reply with quotes, piece by piece | has | 0.17.0 | `post.quote_prefix` | own (the reply's text) | Thunderbird and mail clients — for mail; no fediverse client |
-| Copy the handle @user@server | has | 0.16.0 | — | own | Mastodon web (Copy handle) |
-| A private message from a profile | has | 0.24.4 | — | `POST /api/v1/statuses` (visibility=direct) | Mastodon web (Privately mention) |
+| Copy the handle @user@server | has | 0.16.0 | `window.profile_tools` (the word `"copy_handle"`); the ⋯ menu item only on demand | own | Mastodon web (Copy handle) |
+| A private message from a profile | has | 0.24.4 | `window.profile_tools` (the word `"message"`) | `POST /api/v1/statuses` (visibility=direct) | Mastodon web (Privately mention) |
 | Quoting a post; who may quote mine | has | 0.8.0 | `post.quote_action`, `post.quote_policy` | `quoted_status_id`, `quote_approval_policy` | Mastodon 4.5+, Ivory, Phanpy |
 | Quote as a link — where quoting isn't | has | 0.24.0 | `post.quote_link` | — | only in fedtail |
 | Who may reply, boost, like (GoToSocial) | has | 0.8.0 | `post.who_can_reply`, `post.who_can_boost`, `post.who_can_like` | `interaction_policy` | GoToSocial clients |
 | A scheduled post | has | 0.8.0 | `post.schedule` | `scheduled_at`, `scheduled_statuses` | Mastodon web, Ivory, Phanpy, Megalodon |
-| Edit, delete, pin your own post | has | 0.3.0 | — | `PUT statuses/:id`, `statuses/:id/source`, `statuses/:id/pin` | everyone |
+| Edit, delete, pin your own post | has | 0.3.0 | — (items of a post's ⋯ menu, only on demand; `card.hover_tools` has tools “edit” and “delete”) | `PUT statuses/:id`, `statuses/:id/source`, `statuses/:id/pin` | everyone |
 | Delete and redraft | has | 0.14.0 | `post.redraft` | `statuses/:id/source` + `DELETE statuses/:id` | Mastodon web, Megalodon |
 | A thread as a chain | has | 0.14.0 | `post.chain` | `in_reply_to_id` | Ice Cubes (up to five posts) |
 | A command line as on Point | has | 0.3.0 | `window.command_line`, `post.plain_posts` | own | only in fedtail (tut — vim-style commands) |
@@ -707,23 +707,23 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 |---|---|---|---|---|---|
 | Follows and follow requests | has | 0.1.0 | `"requests"` in `lanes.enabled` | `follow`, `follow_requests` | everyone |
 | Hide a person's boosts; the languages of a follow | has | 0.14.0 | `people.per_person_follow` | `follow` with `reblogs=false`, `languages[]` | Mastodon web, Tusky, tut |
-| Mute, block, word filters | has | 0.3.0 | — | `mutes`, `blocks`, `/api/v2/filters` | everyone |
+| Mute, block, word filters | has | 0.3.0 | `window.profile_tools` (the words `"mute"`, `"block"`); the rest — ≡ → “For the tender and sensitive”, only on demand; `card.arts_mode` | `mutes`, `blocks`, `/api/v2/filters` | everyone |
 | Mute a hashtag in one click | has | 0.22.0 | `card.mute_tags_shown` | `/api/v2/filters` | Fedilab — one click; Mastodon web — by hand, with a filter |
-| Mute for a while; posts only | has | 0.20.0 | — | `accounts/:id/mute` `duration`, `notifications` | Mastodon web, Ivory, Fedilab |
-| Hide a single post | has | 0.20.0 | — | `/api/v2/filters/:id/statuses` | Mastodon web |
-| Editing a filter | has | 0.20.0 | — | `PUT /api/v2/filters/:id` | Mastodon web, Ivory, Fedilab |
-| Report: which rules it breaks | has | 0.20.0 | — | `/api/v1/reports` `rule_ids` | Mastodon web, Ivory, Tusky |
-| Block a whole server | has | 0.8.0 | — | `/api/v1/domain_blocks` | Mastodon web, Ivory, Phanpy |
+| Mute for a while; posts only | has | 0.20.0 | — (asked when you press Mute, only on demand) | `accounts/:id/mute` `duration`, `notifications` | Mastodon web, Ivory, Fedilab |
+| Hide a single post | has | 0.20.0 | — (an item of a post's ⋯ menu, only on demand) | `/api/v2/filters/:id/statuses` | Mastodon web |
+| Editing a filter | has | 0.20.0 | — (≡ → “For the tender and sensitive” → “Edit…”, only on demand) | `PUT /api/v2/filters/:id` | Mastodon web, Ivory, Fedilab |
+| Report: which rules it breaks | has | 0.20.0 | — (a step of the report dialog, only on demand) | `/api/v1/reports` `rule_ids` | Mastodon web, Ivory, Tusky |
+| Block a whole server | has | 0.8.0 | — (an item of a post's menu, only on demand) | `/api/v1/domain_blocks` | Mastodon web, Ivory, Phanpy |
 | Report to the moderators | has | 0.8.0 | `post.report_forward` | `/api/v1/reports` | everyone |
-| A private note on a person | has | 0.8.0 | — | `accounts/:id/note` | Mastodon web, Ivory, Ice Cubes |
+| A private note on a person | has | 0.8.0 | `window.profile_tools` (the word `"note"`) | `accounts/:id/note` | Mastodon web, Ivory, Ice Cubes |
 | A bell on a person's posts | has | 0.8.0 | `"status"` in `activity.types` | `follow notify=true` | Mastodon web, Tusky, Ivory, Megalodon |
-| Remove from followers without a block | has | 0.11.0 | — | `remove_from_followers` | Mastodon web, Ivory |
-| Recommend people and tags on your own profile | has | 0.11.0 | — | `endorse`, `featured_tags` | Mastodon web |
-| The server's suggestions, the profile directory | has | 0.11.0 | — | `/api/v2/suggestions`, `/api/v1/directory` | Mastodon web, Tusky, Ivory |
-| About the server | has | 0.11.0 | — | `instance`, `instance/rules`, `extended_description` | Mastodon web, Ivory, Phanpy |
-| Your profile | has | 0.2.0 | — | `update_credentials` | Mastodon web, Ivory, Phanpy, Elk, Tokodon, Ice Cubes |
-| Profile: hide follows, posts found by search, article authorship, tag suggestions | has | 0.20.0 | — | `update_credentials` `hide_collections`, `indexable`, `attribution_domains`; `featured_tags/suggestions` | Mastodon web |
-| About the server: terms, whom it cut off, its translator | has | 0.20.0 | — | `instance/terms_of_service`, `instance/domain_blocks`, `instance/translation_languages` | Mastodon web |
+| Remove from followers without a block | has | 0.11.0 | `window.profile_tools` (the word `"relations"`) | `remove_from_followers` | Mastodon web, Ivory |
+| Recommend people and tags on your own profile | has | 0.11.0 | `window.profile_tools` (the word `"relations"`) | `endorse`, `featured_tags` | Mastodon web |
+| The server's suggestions, the profile directory | has | 0.11.0 | — (≡ → the people places, only on demand) | `/api/v2/suggestions`, `/api/v1/directory` | Mastodon web, Tusky, Ivory |
+| About the server | has | 0.11.0 | — (≡ → “About the server”, only on demand; `people.server_info` — the server's name in the lane) | `instance`, `instance/rules`, `extended_description` | Mastodon web, Ivory, Phanpy |
+| Your profile | has | 0.2.0 | `window.profile_tools` (an own profile: its buttons; “Edit profile” stays) | `update_credentials` | Mastodon web, Ivory, Phanpy, Elk, Tokodon, Ice Cubes |
+| Profile: hide follows, posts found by search, article authorship, tag suggestions | has | 0.20.0 | — (the profile editor, only on demand) | `update_credentials` `hide_collections`, `indexable`, `attribution_domains`; `featured_tags/suggestions` | Mastodon web |
+| About the server: terms, whom it cut off, its translator | has | 0.20.0 | — (inside “About the server”, only on demand; the “Translate” item shows where `card.translate` allows) | `instance/terms_of_service`, `instance/domain_blocks`, `instance/translation_languages` | Mastodon web |
 | Post visibility as set on the server | has | 0.11.0 | `post.default_visibility = "server"` | `/api/v1/preferences` | Mastodon web, Ivory |
 | Unfollowed — gone from Home | has | 0.21.0 | `people.forget_unfollowed` | `GET /api/v1/accounts/relationships` | — |
 | Your own names and colours for people, why a post is in Home, a post's JSON | has | 0.21.0 | `people.aliases`, `people.nick_colors`, `sync.people`, `card.why_home`, `debug.raw_json` | own | Tokodon and Fedilab (own names), Phanpy (why in the feed), Tuba (a post's JSON) |
@@ -770,24 +770,24 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 
 | What | Status | Since | Config | API / protocol | Others | Note |
 |---|---|---|---|---|---|---|
-| Desktop notifications with privacy levels | has | 0.2.0 | `[notify]`: `enabled`, `lanes`, `except`, `privacy`, `max_lines`, `seconds`, `when_focused`, `backend` | own | only in fedtail (Tokodon — without privacy) | — |
+| Desktop notifications with privacy levels | has | 0.2.0 | `notify.enabled`, `notify.lanes`, `notify.except`, `notify.privacy`, `notify.max_lines`, `notify.seconds`, `notify.when_focused`, `notify.backend`, `notify.filtered` | own | only in fedtail (Tokodon — without privacy) | — |
 | Activity: likes, boosts, follows | has | 0.2.0 | `activity.types`, `activity.names_shown` | `/api/v1/notifications` | everyone | — |
 | Grouping notifications | has | 0.2.0 | `activity.types`, `activity.server_groups` | its own grouping; since 0.18 the server's too, `/api/v2/notifications` (Mastodon 4.3+) | Mastodon web, Ivory, Phanpy, Ice Cubes | — |
 | Approve a reply, like, boost (GoToSocial) | has | 0.13.0 | `activity.approvals` | `/api/v1/interaction_requests` | only in fedtail | — |
 | Notifications from strangers apart | has | 0.9.0 | `notify.filtered` | `/api/v2/notifications/policy`, `notifications/requests` | Mastodon 4.3+ | — |
 | Severed relationships and moderators' warnings | has | 0.14.0 | `activity.server_notices` | notifications `severed_relationships`, `moderation_warning` | Mastodon web | — |
-| Dismiss a notification, clear them all | has | 0.11.0 | — | `notifications/:id/dismiss`, `notifications/clear` | everyone | — |
+| Dismiss a notification, clear them all | has | 0.11.0 | — (a button of the Activity lane's bar; it goes with `window.lane_tools`, the word `"clear"`) | `notifications/:id/dismiss`, `notifications/clear` | everyone | — |
 | Server announcements | has | 0.9.0 | `notify.announcements`, `server.announcements_minutes` | `/api/v1/announcements` | Mastodon web, Phanpy, Elk, Megalodon | — |
 | The unread number on the icon | has | 0.3.0 | `window.icon_count`, `window.icon_count_except`, `appearance.app_icon`, `appearance.themed_icon` | own | Tokodon | — |
 | Direct messages read here are read on the server too | has | 0.11.0 | `"direct"` in `lanes.enabled` | `/api/v1/conversations/:id/read` | only in fedtail | — |
 | Activity's quick filters | has | 0.21.0 | `switch` in the rule of `[[lanes.custom]]` | own | — | — |
 | Who stopped following you | has | 0.21.0 | `activity.unfollows`, `activity.unfollows_minutes`, `activity.unfollows_max`, `activity.unfollows_mass`, `activity.unlikes`, `activity.unlikes_days`, `activity.unlikes_posts` | `accounts/:id/followers`, `accounts/relationships` | only in fedtail (no server says it) | — |
 | Activity says whom you followed | has | 0.21.0 | `activity.my_follows` | own (and `accounts/:id/following`) | only in fedtail | — |
-| Someone new in a private talk — shown at once | has | 0.21.0 | — | own | only in fedtail | — |
+| Someone new in a private talk — shown at once | has | 0.21.0 | `window.dm_newcomer` | own | only in fedtail | — |
 | Push notifications (Web Push, UnifiedPush) | has — Web Push in the web version, UnifiedPush on Android | 0.20.0 | `phone.push` | `/api/v1/push/subscription` | Mastodon web, Elk, Phanpy, Tusky, Ivory | — |
 | The server's grouped notifications (v2) | has | 0.18.0 | `activity.server_groups` | `/api/v2/notifications`, `/api/v2/notifications/:group_key/dismiss` | Mastodon web, Ivory, Phanpy | Mastodon 4.3+; where the server can't (GoToSocial) — fedtail's own grouping, see “Grouping notifications”. |
 | Slow mode and “notify at most every…” | has | 0.20.0 | `server.slow_minutes`; ≡ → “Slow mode…” — with “notify at most every…” for each lane | own | only in fedtail (others have only the poll interval) | — |
-| “Of them new”: what the last update brought | has | 0.20.0 | on the phone's tiles, in the sidebar of the windows, the web page and the terminal | own | only in fedtail | — |
+| “Of them new”: what the last update brought | has | 0.20.0 | `window.fresh_counts`; the numbers themselves — `window.sidebar_parts` (the word `"counts"`) | own | only in fedtail | — |
 | Follow requests in any lane | has | 0.21.0 | `activity.requests`, `event = "follow_request"` in a lane's rule | `follow_requests`, `follow_requests/<id>/authorize\|reject` | Mastodon web, Ivory, Phanpy — among notifications | — |
 
 <details><summary>In detail</summary>
@@ -833,7 +833,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | What | Status | Since | Config | API / protocol | Others |
 |---|---|---|---|---|---|
 | Profiles and the switcher | has | 0.3.0 | `accounts.switch_closes`, the launch key `--profile` | — | every multi-account client |
-| The main profile ★ | has | 0.14.0 | ≡ → “Account and server” → “Make it the main one”; the mark `~/.config/fedtail/main-profile` | own | — |
+| The main profile ★ | has | 0.14.0 | ≡ → “Account and server” → “Make it the main one”; the mark `~/.config/fedtail/main-profile` (the ★ shows only in the list of profiles, on demand) | own | — |
 | No account? — where to get one, right on the login screen | has | 0.22.2 | `server.signup_url` | — | Tusky, Ivory, Mona — “Sign up” with a choice of servers |
 | Log in again, log out | has | 0.14.0 | ≡ → “Account and server”, with a question | OAuth | everyone |
 | All accounts in one window | has | 0.3.0 | `accounts.merge` | own | Ivory, Phanpy, Elk, Tokodon, Sengi, Whalebird |
@@ -870,28 +870,28 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Trying a theme without a restart | has | 0.15.0 | ≡ → “Try a theme”; for good — `appearance.theme` | — | Phanpy, Elk, Ice Cubes (they have few) |
 | A theme as one file: take it out, change it, bring it in | has | 0.22.7 | ≡ → “Try a theme” → “Save the theme to a file…” / “Add a theme from a file…” (on the phone — in ≡ itself); `fedtail --theme-export NAME FILE.zip`, `--theme-import FILE.zip` | a zip laid out as the themes folder | no |
 | The config as a file in chapters | has | 0.6.1 | ≡ → Settings → “Add the new options”; the launch keys `--update-config`, `--rebuild-config` | — | tut — TOML too, but not built by chapters |
-| The settings reference | has | 0.13.0 | — | `tools/docs_build.py` | tut (a man page and a site), MediaWiki (an article per setting) |
+| The settings reference | has | 0.13.0 | — (a reference to read, only on demand) | `tools/docs_build.py` | tut (a man page and a site), MediaWiki (an article per setting) |
 | Window, tray, keys | has | 0.8.0 | `window.tray`, `window.close_to_tray`, `window.post_keys` | — | keys — Mastodon web, Phanpy, Elk, Ivory, tut |
 | The windows' status bar and tabs can go | has | 0.25.3 | `window.status_bar`, `window.tab_bar`, `window.tab_close` | — | none |
 | Looks: “full” and “minimal” in one press | has | 0.25.3 | ≡ → Settings → “Look: Full · Minimal”; `fedtail --look full\|minimal`; a look has no key of its own — it writes the ordinary ones | — | none |
 | Keys of your own | has | 0.24.0 | `[keys]`, `tui.keys`, `web.keys` | own | tut |
 | Links to posts and profiles — inside | has | 0.2.0 | `card.links_in_app`, `card.link_chars` | `search?resolve=true` | Ivory, Phanpy, Elk, Megalodon, Fedilab |
 | Open a link in the running fedtail | has | 0.14.0 | `fedtail open URL`; `--install-desktop` installs a `web+ap://` handler | own | Megalodon (share a link into the app) |
-| Everything is stored locally, readable offline | has | 0.1.0 | — | SQLite in the profile's data folder | Tusky — partly, Ice Cubes — a Home cache |
+| Everything is stored locally, readable offline | has | 0.1.0 | — (the architecture: the program reads its own store; its size is bounded by `storage.max_mb`, `storage.keep_per_lane`) | SQLite in the profile's data folder | Tusky — partly, Ice Cubes — a Home cache |
 | Open for days without bloating | has | 0.11.0 | `media.unload_hidden_minutes`, `media.keep_hidden_lanes`, `media.image_cache_mb`, `debug.trim_memory`, `phone.free_memory` | own | — |
-| Polling the server and the live stream | has | 0.9.0 | `[poll]`: `interval_seconds`, `stream`, `stream_gap_seconds` | streaming (WebSocket) | Mastodon web, Phanpy, Elk, Tokodon, Whalebird, Ice Cubes |
-| Errors in plain words and without spam | has | 0.13.0 | — | own | — |
+| Polling the server and the live stream | has | 0.9.0 | `server.interval_seconds`, `server.stream`, `server.stream_gap_seconds`, `server.slow_minutes` | streaming (WebSocket) | Mastodon web, Phanpy, Elk, Tokodon, Whalebird, Ice Cubes |
+| Errors in plain words and without spam | has | 0.13.0 | `server.error_repeat_minutes` | own | — |
 | Update check: a newer version as a row of Activity; "Check now" in About | has | 0.22.3 | `updates.check`, `updates.url`, `updates.every_hours`; `event = "release"` | own: the project's website, {"version": "X.Y.Z"} | — |
 | Back up your lists: follows, mutes, bookmarks, lists… from the server into a folder | has | next | `backup.dir`, `backup.days`, `backup.keep`, `backup.pause_ms`; `fedtail --backup [DIR]` | Mastodon: `/accounts/:id/following`, `/followers`, `/mutes`, `/blocks`, `/domain_blocks`, `/bookmarks`, `/lists`, `/followed_tags`, `/api/v2/filters` | — |
-| A detailed log for bug reports | has | 0.2.0 | `[debug]`, the launch keys `--debug`, `--bug-report` | own | — |
+| A detailed log for bug reports | has | 0.2.0 | `debug.mode`, `debug.level`, `debug.stats_minutes`, `debug.watchdog_seconds`, `debug.stall_ms`; the launch keys `--debug`, `--bug-report` | own | — |
 | A bug report straight into your private repository | has | 0.19.0 | `debug.report_repo`, `tools/selfcheck.py --send` | — | — |
 | Report a bug on GitHub — checked first | has | 0.19.0 | `debug.issue_repo` | — | Fedilab, Tusky (a mail to the developer) |
 | Federation status: how my server is doing and what fails | has | 0.16.0 | ≡ → “Debugging” → “Federation status” | own (from what this run saw) | — |
 | Leak hunting: trends, an object census, memory snapshots | has | 0.14.0 | `debug.leak_samples`, `debug.object_census`, `debug.tracemalloc`, `debug.memory_map`; ≡ → “Debugging” → “A full snapshot into an archive” | own (gc, tracemalloc) | — |
-| The database doesn't grow for ever: cleanup and a size budget | has | 0.17.0 | `[storage]`: `max_mb`, `keep_per_lane`, `keep_activity`, `gc_hours`, `grace_hours` | SQLite, incremental vacuum | — |
+| The database doesn't grow for ever: cleanup and a size budget | has | 0.17.0 | `storage.max_mb`, `storage.keep_per_lane`, `storage.keep_activity`, `storage.gc_hours`, `storage.grace_hours` | SQLite, incremental vacuum | — |
 | Screen readers | partly | 0.9.0 | `media.alt_text`, `appearance.accessibility`, `window.message_percent` | — | Mastodon web, Tusky, Ivory |
 | Interface language | has | 0.1.0 | `appearance.language` | — | everyone |
-| Help inside, in two languages | has | 0.17.0 | ≡ → “Help” | own: `fedtail/data/help/<lang>/` | — |
+| Help inside, in two languages | has | 0.17.0 | ≡ → “Help” (only on demand) | own: `fedtail/data/help/<lang>/` | — |
 | “What's this?”: a longer hint about any button | has | 0.17.0 | ≡ → “What's this?” for now; `window.whats_this` — from the start | own: `hints.toml` | KDE apps (What's This) |
 | A sound scheme | has | 0.19.0 | `sound.*`, `tui.sound`; in the theme — `[sound] source`, `from` | own: the theme's `sounds/` folder | QIP, ICQ, Mail.ru Agent, Psi |
 | A proxy, Ctrl+1…9, pinned tabs, the stream on Wi-Fi only, statistics, LibreTranslate and translating by itself | has | 0.21.0 | `server.proxy`, `server.proxy_at_login`, `window.number_keys`, `window.pin_tabs`, `phone.stream`, `reading.stats`, `card.translate_auto`, `card.translate_backend`, `card.translate_url`, `card.translate_key`, `server.retry_seconds`, `server.idle_seconds`, `web.login_days` | `/api/v1/statuses/:id/translate` or LibreTranslate's `/translate` | Tokodon (a proxy before login), FastSMRW (Ctrl+digit, pinned lanes), iMast (the stream on Wi-Fi only), Ivory (statistics), Fedilab and Scatto (translating by itself, another translator) |
@@ -976,7 +976,7 @@ The core knows nothing about a GUI; interfaces are plugins. Which one to start �
 | What | Status | Since | Config | API / protocol | Others |
 |---|---|---|---|---|---|
 | A Qt window | has | 0.1.0 | `window.frontend = "qt"` | — | the main one |
-| Commands in a terminal | has | 0.9.0 | `[cli]`: `enabled`, `color`, `max_lines`, `tail_lanes` | — | tut (TUI), toot (CLI) |
+| Commands in a terminal | has | 0.9.0 | `cli.enabled`, `cli.color`, `cli.max_lines`, `cli.tail_lanes` | — | tut (TUI), toot (CLI) |
 | Android: a phone and a tablet | partly | 0.19.0 | `[phone]`: `overview`, `layout`, `to_new`, `lane_strip` | — | Tusky, Fedilab, Moshidon |
 | A terminal interface (Textual) | has | 0.10.0 | `window.frontend = "tui"`, `[tui]`: `theme`, `lanes_width`, `cursor`, `mouse`, `pictures`, `picture_rows`, `viewer`, `video` | — | tut |
 | The mouse in the terminal: all of it, clicks only, or none | has | 0.25.3 | `tui.mouse` | own | — |
