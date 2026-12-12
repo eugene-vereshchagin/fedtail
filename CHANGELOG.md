@@ -7,6 +7,10 @@
 
 ## What's next
 
+- **A field's frame stands out at the foot of a gradient bar too.** In the themes with
+  glossy bars (MRA blue and the like) the input line under a lane sat on the bar's darker
+  end, and its frame there was 2.4:1 — it read as switched off; the automatic frame now
+  keeps 3:1 against both ends of every gradient, in every interface.
 - **Switching a kind of posts off in a lane (the funnel) keeps the reading place.** With
   the cards around the place gone, the card that took it stood a screen or more below, and
   the lane showed the old read posts before it; now it stands where the one going stood.
@@ -29,7 +33,7 @@
   of each entry that said none.
 - **The settings, rewritten: two levels, "Main" and "Advanced", and a third look.** The
   settings window (Qt, GTK), the settings place in the terminal, tv and on the page, and the
-  phone's page have a switch at the top (`ui.settings_advanced`: which level opens first).
+  phone's page have a switch at the top (`window.settings_advanced`: which level opens first).
   "Main" is the ready sets only: "Lanes as in:" (fedtail, Mastodon, Tusky, Phanpy, Fedilab or a
   set of your own, each with its words), "Look:" and, chapter by chapter, the settings most
   people want. "Advanced" has your own sets of lanes (with a button to the lane editor), "What

@@ -105,11 +105,17 @@ def frame_contrast(w):
     at = w.mapTo(win, QPoint(0, w.height() // 2))
     if at.x() < 6:
         return None  # nothing left of it to stand on
+    top = win.childAt(at + QPoint(2, 0))
+    if top is not None and top is not w and not w.isAncestorOf(top):
+        return None  # something laid over it there (the help's panel over the sidebar)
     px = _Pixels(win.grab(QRect(at.x() - 6, at.y() - 2, 12, 5)).toImage())
     if px.width < 4 or px.height < 1:
         return None
     y = px.height // 2
-    ground = px.at(0, y)
+    # the surface right outside the frame (3 device px out), not 6 px: a field beside a
+    # row of buttons (bnw's compose, its formatting bar 4 px away; at 200 % the wider
+    # buttons' own edges) was measured against a button (13.12)
+    ground = px.at(px.width // 2 - 3, y)
     edge = [px.at(x, y) for x in range(px.width // 2 - 2, px.width)]
     return max(palette.contrast(c, ground) for c in edge)
 

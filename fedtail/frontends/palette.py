@@ -158,8 +158,10 @@ def contrast(a, b):
 # edge of a control. 29.11: Point's fields drawn 2.75:1 (and 2:1 smeared at 125 %)
 # on its white cards read as switched off, the spin boxes (Breeze's own 1.35:1) worst
 FIELD_FRAME = 3.0
-# what a field may stand on: a theme's surfaces
-FIELD_GROUNDS = ("field", "view", "card", "window", "panel", "sidebar", "header")
+# what a field may stand on: a theme's surfaces, the far ends of their gradients too
+# (13.12, MRA blue: the input line on the bar's gradient, framed 2.4:1 at its foot)
+FIELD_GROUNDS = ("field", "view", "card", "window", "panel", "sidebar", "header",
+                 "window_end", "header_end", "view_end")
 
 
 def _apart_enough(start, towards, t, grounds):
