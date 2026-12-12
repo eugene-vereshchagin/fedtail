@@ -86,7 +86,7 @@ On the left, the lanes in groups: “Timelines” (from the widest down to your 
 | Who is in a list; your own order of lists | has | 0.13.0 | — (an action from a list's menu; `lists.enabled` hides the lists) | `lists/:id/accounts` | Mastodon web, Ivory (who is in a list); the order — only in fedtail |
 | Into a list — the author or the booster; only people you follow | has | 0.13.0 | — (items of a post's ⋯ menu, only on demand; `lists.enabled`) | `lists/:id/accounts` | only in fedtail |
 | Into a list right after a follow | has | 0.11.0 | `lists.refresh_minutes` | `lists/:id/accounts` | only in fedtail |
-| Hashtag lane, following tags | has | 0.2.0 | — (an action: “#tag everywhere” and the tag click, `card.tag_click`; the Follow button sits in the tag lane's header) | `timelines/tag/:name`, `tags/:name/follow`, `followed_tags` | everyone |
+| Hashtag lane, following tags | has | 0.2.0 | — (an action: “#tag everywhere” and the tag click, `card.tag_click`; the Follow button of the tag lane's header and of the tag list — `window.lane_tools`, the word `"follow_tag"`) | `timelines/tag/:name`, `tags/:name/follow`, `followed_tags` | everyone |
 | A tag as its author writes it, as on Point | has | 0.22.0 | `card.tag_click` (`author`) | `accounts/:id/statuses?tagged=` | Point (each blog has its own tags) |
 | A tag's menu on a click | has | 0.22.4 | `card.tag_click` (`menu`) | `tags/:name/follow`, `filters` | Mastodon web |
 | My likes | has | 0.8.0 | `"my_likes"` in `lanes.enabled` | `/api/v1/favourites` | Mastodon web, Tusky, Ivory, Megalodon, tut |

@@ -1572,7 +1572,7 @@ ONLY_ON_PHONE = {
            "icon_count",
            "icon_count_except",
            # the tools over a lane, and the window's own beside the lanes (the overview)
-           "lane_tools", "sidebar_parts"},
+           "lane_tools", "sidebar_parts", "thread_tools", "profile_tools"},
     # the shade heeds these; how the desktop shows a note (backend) is the desktop's
     "notify": {"enabled", "lanes", "except", "privacy", "when_focused", "filtered"},
     "debug": {"level", "mode"},

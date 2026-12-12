@@ -288,6 +288,16 @@ class BridgeTest(_Base):
         ids = [p["sid"] for p in th["posts"]]
         self.assertEqual(ids[0], "100")  # from the root, whatever was opened
         self.assertIn("103", ids)
+        # window.thread_tools reaches the phone's header as "tools"; a word left out is false
+        self.assertEqual(th["head"]["tools"], {"subscribe": True, "cw_all": True,
+                                               "next_new": True})
+        self.call("setting_set", "window", "thread_tools", '["refresh"]')
+        self.call("settings_apply")
+        self.call("open")
+        off = self.call("thread", "101")["head"]
+        self.assertEqual(off["tools"], {"subscribe": False, "cw_all": False,
+                                        "next_new": False})
+        self.assertFalse(off["next_new"])
         self.assertTrue(all("depth" in p and "number" in p and "text" in p for p in th["posts"]))
         self.assertGreater(max(p["depth"] for p in th["posts"]), 0)
         # how far in each is drawn is the model's, as everywhere (the phone kept a 6 of its own)
@@ -672,6 +682,7 @@ class BridgeTest(_Base):
         for place in (("card", "bookmark_button"), ("card", "post_buttons"),
                       ("card", "post_counts"), ("card", "post_parts"),
                       ("window", "lane_tools"), ("window", "sidebar_parts"),
+                      ("window", "thread_tools"), ("window", "profile_tools"),
                       ("card", "visibility_mark"), ("card", "char_count"), ("accounts", "act_as"),
                       ("window", "icon_count"), ("media", "links_in_player")):
             self.assertIn(place, opts)
@@ -842,6 +853,17 @@ class BridgePlacesTest(_Base):
         self.assertTrue(all("text" in x for x in prof["posts"]))
         keys = [a["key"] for a in prof["actions"]]
         self.assertTrue(keys)
+        # window.profile_tools: the Python side names the buttons, the phone draws them
+        self.call("setting_set", "window", "profile_tools", '["copy_handle"]')
+        self.call("settings_apply")
+        self.call("open")
+        again = self.call("account", author)
+        self.assertEqual([a["key"] for a in again["actions"]], ["edit_profile", "copy_handle"])
+        self.call("setting_set", "window", "profile_tools", "[]")
+        self.call("settings_apply")
+        self.call("open")
+        self.assertEqual([a["key"] for a in self.call("account", author)["actions"]],
+                         ["edit_profile"])
         media = self.call("account", author, "media")
         self.assertTrue(any(s["on"] and s["key"] == "media" for s in media["shows"]))
         self.assertTrue(p)
@@ -1253,6 +1275,7 @@ class BridgeThemeTest(_Base):
         self.assertIn("when_focused", names)  # and when the shade says what
         self.call("setting_set", "ui", "theme", json.dumps("night"))
         self.call("settings_apply")
+        self.call("open")
         got = self.call("theme")
         self.assertEqual(got["name"], "night")
         self.assertFalse(got["light"])
@@ -1261,11 +1284,13 @@ class BridgeThemeTest(_Base):
         # a theme's own font, as files that come with fedtail (no Tahoma on a phone)
         self.call("setting_set", "ui", "theme", json.dumps("paper"))
         self.call("settings_apply")
+        self.call("open")
         font = self.call("theme")["font"]
         self.assertTrue(font["text"]["regular"].endswith(".ttf"), font)
         self.assertTrue(os.path.isfile(font["text"]["regular"]))
         self.call("setting_set", "ui", "theme", json.dumps("juick"))
         self.call("settings_apply")
+        self.call("open")
         # tried for this run: the config keeps its own
         names = [t["name"] for t in self.call("themes")["themes"]]
         self.assertIn("night", names)
@@ -1285,6 +1310,7 @@ class BridgeThemeTest(_Base):
         self.call("setting_set", "ui", "corners", json.dumps("square"))
         self.call("setting_set", "ui", "relief", json.dumps(True))
         self.call("settings_apply")
+        self.call("open")
         self.assertEqual(self.call("theme")["shape"], {"square": True, "relief": True})
 
     def test_emoji_picker(self):

@@ -57,7 +57,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "sidebar_parts": ["account", "write", "search", "wide", "columns", "counts"],
         # the tools over a lane and at its end (common/lanetools.tool_on)
         "lane_tools": ["info", "filters", "conversations", "media", "to_new", "read_all",
-                       "clear", "refresh", "older"],
+                       "clear", "refresh", "older", "follow_tag"],
         # the buttons in a thread's header (common/lanetools.thread_tool_on): a word left
         # out is gone; "subscribe", "cw_all" (open every warning), "next_new", "refresh"
         "thread_tools": ["subscribe", "cw_all", "next_new", "refresh"],
@@ -1069,7 +1069,7 @@ PROFILE_TOOLS = ("follow", "mention", "message", "mute", "block", "relations", "
                  "details")
 THREAD_TOOLS = ("subscribe", "cw_all", "next_new", "refresh")
 LANE_TOOLS = ("info", "filters", "conversations", "media", "to_new", "read_all", "clear",
-              "refresh", "older")
+              "refresh", "older", "follow_tag")
 
 # the post editor's controls post.editor_parts may list (common/editorparts)
 EDITOR_PARTS = ("attach", "emoji", "poll", "cw", "visibility", "language", "title", "more",

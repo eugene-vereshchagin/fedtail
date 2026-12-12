@@ -408,7 +408,9 @@ private fun ThreadPlace(
         snack, onRefresh = { model.refreshTop() },
         subtitle = head?.optString("info")?.removeSuffix(alias?.let { " · #$it" } ?: "") ?: "",
         actions = {
-        head?.let { h ->
+        // ui.thread_tools: the core names the buttons, the phone draws what it is given
+        val tools = head?.optJSONObject("tools")
+        head?.takeIf { tools?.optBoolean("subscribe", true) ?: true }?.let { h ->
             val words = h.optString("sub")
             if (h.optBoolean("subscribed")) OutlinedButton(onClick = { model.toggleThreadSub() },
                 contentPadding = PaddingValues(horizontal = 12.dp)) { Text(words, maxLines = 1) }
@@ -416,7 +418,8 @@ private fun ThreadPlace(
                 contentPadding = PaddingValues(horizontal = 12.dp)) { Text(words, maxLines = 1) }
         }
         // every warning of the thread open at once (and closed again)
-        if (model.threadPosts.any { it.warning.isNotBlank() }) {
+        if ((tools?.optBoolean("cw_all", true) ?: true) &&
+            model.threadPosts.any { it.warning.isNotBlank() }) {
             val cwWords = stringResource(R.string.open_warnings)
             IconButton(onClick = { model.threadCwOpen = !model.threadCwOpen },
                 modifier = Modifier.semantics { contentDescription = cwWords }) {

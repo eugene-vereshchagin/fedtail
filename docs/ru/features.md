@@ -88,7 +88,7 @@
 | Кто в списке; свой порядок списков | есть | 0.13.0 | — (действие из меню списка; `lists.enabled` убирает списки) | `lists/:id/accounts` | Mastodon web, Ivory (кто в списке); порядок — только в fedtail |
 | В список — автора или бустнувшего; только тех, на кого подписан | есть | 0.13.0 | — (пункты меню ⋯ поста, только по просьбе; `lists.enabled`) | `lists/:id/accounts` | только в fedtail |
 | Добавить в список сразу после подписки | есть | 0.11.0 | `lists.refresh_minutes` | `lists/:id/accounts` | только в fedtail |
-| Лента хэштега, подписка на теги | есть | 0.2.0 | — (действие: «#тег везде» и щелчок по тегу, `card.tag_click`; кнопка «Следить» стоит в шапке ленты тега) | `timelines/tag/:name`, `tags/:name/follow`, `followed_tags` | у всех |
+| Лента хэштега, подписка на теги | есть | 0.2.0 | — (действие: «#тег везде» и щелчок по тегу, `card.tag_click`; кнопка «Следить» в шапке ленты тега и в списке тегов — `window.lane_tools`, слово `"follow_tag"`) | `timelines/tag/:name`, `tags/:name/follow`, `followed_tags` | у всех |
 | Тег у автора, как на Point | есть | 0.22.0 | `card.tag_click` (`author`) | `accounts/:id/statuses?tagged=` | Point (теги у каждого блога свои) |
 | Меню тега по клику | есть | 0.22.4 | `card.tag_click` (`menu`) | `tags/:name/follow`, `filters` | Mastodon web |
 | Мои лайки | есть | 0.8.0 | `"my_likes"` в `lanes.enabled` | `/api/v1/favourites` | Mastodon web, Tusky, Ivory, Megalodon, tut |

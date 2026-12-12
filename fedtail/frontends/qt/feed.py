@@ -1625,6 +1625,7 @@ class TagWidget(_PagedTab):
             win.bridge.call(self.core.account(by), ok=self._author, fail=lambda _e: None)
         self.follow_btn = self.header.add(_button(_("tag_follow"), self._toggle_follow))
         self.follow_btn.setToolTip(_("tag_follow_tip"))
+        self.follow_btn.setVisible(lanetools.tool_on(win.ctx.cfg, "follow_tag"))  # ui.lane_tools
         self.following = False
         self.featured = None  # is it on my profile (featured tags); None: not known yet
         self.feature_btn = None
@@ -1829,6 +1830,7 @@ class TagRow(QFrame):
         label.linkActivated.connect(win.on_link)
         h.addWidget(label, 1)
         self.btn = _button("", self._toggle)
+        self.btn.setVisible(lanetools.tool_on(win.ctx.cfg, "follow_tag"))  # ui.lane_tools
         h.addWidget(self.btn)
         h.addWidget(tag_lanes_button(win, tag.name))  # into the sidebar's Tags
         self._paint()

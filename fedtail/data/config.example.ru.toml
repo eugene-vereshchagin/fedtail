@@ -1376,7 +1376,8 @@ sidebar_parts = ["account", "write", "search", "wide", "columns", "counts"]
 #   "refresh" — кнопка «Обновить» (потянуть ленту вниз на телефоне по-прежнему обновляет)
 #   "older" — «Старше…» / «Раньше» в конце ленты (при `older_ahead` лента всё равно
 #     подгружается сама)
-lane_tools = ["info", "filters", "conversations", "media", "to_new", "read_all", "clear", "refresh", "older"]
+#   "follow_tag" — «Следить» в шапке ленты тега и в списке тегов
+lane_tools = ["info", "filters", "conversations", "media", "to_new", "read_all", "clear", "refresh", "older", "follow_tag"]
 
 # Кнопки в шапке треда (окна и веб-страница): слово, которого нет в списке, не рисуется.
 # [] — никаких. "subscribe" — «Следить за тредом», "cw_all" — открыть или закрыть все

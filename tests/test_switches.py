@@ -78,6 +78,11 @@ class UiSwitchesTest(unittest.TestCase):
         self.assertTrue(cardtext.bot_mark(bot, cfg_with()))
         self.assertFalse(cardtext.bot_mark(bot, cfg_with(post_parts=["time"])))
 
+    def test_follow_tag_is_a_lane_tool(self):
+        self.assertIn("follow_tag", config.DEFAULTS["ui"]["lane_tools"])
+        self.assertTrue(lanetools.tool_on(cfg_with(), "follow_tag"))
+        self.assertFalse(lanetools.tool_on(cfg_with(lane_tools=["info"]), "follow_tag"))
+
     def test_explain_empty(self):
         for on in (True, False):
             v = View([], name="tag:x", lazy=True, browse_empty=("src",), cfg=cfg_with(

@@ -1381,7 +1381,8 @@ sidebar_parts = ["account", "write", "search", "wide", "columns", "counts"]
 #   "refresh" — the refresh button (pulling a lane down on the phone still refreshes)
 #   "older" — "Older…" / "Earlier" at the lane's end (with `older_ahead` the lane still
 #     loads by itself)
-lane_tools = ["info", "filters", "conversations", "media", "to_new", "read_all", "clear", "refresh", "older"]
+#   "follow_tag" — "Follow" in a hashtag lane's header and in the list of tags
+lane_tools = ["info", "filters", "conversations", "media", "to_new", "read_all", "clear", "refresh", "older", "follow_tag"]
 
 # The buttons in a thread's header (the windows and the web page): a word left out is
 # gone. [] — none. "subscribe" — Follow the thread, "cw_all" — open or close every

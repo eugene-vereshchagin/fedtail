@@ -9,6 +9,7 @@ import logging
 
 from ...i18n import _
 from ...model import Account, Tag, real
+from ..common import lanetools
 from .card import Avatar, Card, link_markup, name_of
 from .gi_setup import GLib, Gtk, Pango, forget, side_by_side, tip
 
@@ -134,6 +135,7 @@ class TagRow(Gtk.Box):
         self.following = bool(tag.following)
         self.follow.connect("clicked", self._toggle)
         self._words()
+        self.follow.set_visible(lanetools.tool_on(win.ctx.cfg, "follow_tag"))  # ui.lane_tools
         self.append(self.follow)
         self.append(tag_lanes_button(win, tag.name))  # into the sidebar's Tags (as Qt)
         # muted in one click: into the server's filter of muted hashtags (Core.mute_tag)

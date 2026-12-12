@@ -26,7 +26,7 @@ from dataclasses import dataclass, field, replace
 
 from ...i18n import _
 from ...model import Account, Post, Share, real
-from . import timed
+from . import lanetools, timed
 from .lanesplace import LanePlaces
 from .placesmore import AccountPlaces, MorePlaces
 from .syncplace import SyncPlaces
@@ -786,11 +786,13 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
     # ---- tags -------------------------------------------------------------------------
     def _tag_row(self, t):
         line = _("tag_people", n=t.people) if getattr(t, "people", 0) else ""
+        follow = (self._btn(_("tag_unfollow") if t.following else _("tag_follow"), "tag",
+                            "unfollow" if t.following else "follow", t.name,
+                            tip=_("tag_follow_tip")),) \
+            if lanetools.tool_on(self.view.cfg, "follow_tag") else ()  # ui.lane_tools
         return Row("tag", "#" + t.name, line, data=t, key=t.name, buttons=(
             self._btn(_("tag_info"), "tag", "open", t.name),
-            self._btn(_("tag_unfollow") if t.following else _("tag_follow"), "tag",
-                      "unfollow" if t.following else "follow", t.name,
-                      tip=_("tag_follow_tip")),
+            *follow,
             self._btn(_("tags_lanes_menu"), "tag", "lanes", t.name, tip=_("tags_lanes_tip")),
             self._mute_tag_button(t.name)))
 

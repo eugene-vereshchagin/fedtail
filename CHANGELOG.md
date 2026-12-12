@@ -24,7 +24,7 @@
   `window.dm_newcomer` ("New in this private talk"), `window.explain_empty` (an empty
   Federated or Local says the server turned it off), `reading.own_posts` (your own posts
   come in read), `server.error_repeat_minutes` (the same error shown again after so long;
-  0 — every time); `card.post_parts` has two words more, `"edited"` and `"bot"` (a config
+  0 — every time); `window.lane_tools` has "follow_tag" (the Follow button of a hashtag lane), the phone obeys `window.thread_tools` and `window.profile_tools` too; `card.post_parts` has two words more, `"edited"` and `"bot"` (a config
   written before gets them added at the first start). The feature list names the real key
   of each entry that said none.
 - **All accounts in one window: "My posts", "To me" and the rest merge whatever lane set
