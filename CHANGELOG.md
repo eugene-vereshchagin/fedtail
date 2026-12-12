@@ -7,6 +7,11 @@
 
 ## What's next
 
+- **All accounts in one window: "My posts", "To me" and the rest merge whatever lane set
+  the other profiles have.** A profile of its own preset had no lane of that name, and the
+  window showed the main account's posts only; now the other accounts' lanes follow the
+  window's (the main profile's), their config files untouched.
+
 ## 0.25.3 — 2026-12-08
 
 - **A video with no picture anywhere gets a frame taken from the video itself.** Akkoma and

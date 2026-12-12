@@ -48,6 +48,10 @@ class MergedCore:
         self.events = Events()
         self.store = _Store(self)
         primary.events.on("*", lambda n, p: self.events.emit(n, p))
+        from . import presets
+        for core in self.others.values():
+            core.follow_lanes_of(primary.cfg)  # the window's lanes exist on every account
+        presets.use(primary.cfg)  # (each Core's start set the words at work: the main one's)
         for tag, core in self.others.items():
             core.events.on("*", lambda n, p, t=tag: self._from_other(t, n, p))
 
@@ -308,8 +312,12 @@ class MergedCore:
         return out
 
     def lanes_saved(self, cfg):
-        """The lane editor wrote the main profile's lanes: it takes them."""
-        return self.primary.lanes_saved(cfg)
+        """The lane editor wrote the main profile's lanes: it takes them, and so does
+        every other account of the window."""
+        got = self.primary.lanes_saved(cfg)
+        for core in self.others.values():
+            core.follow_lanes_of(self.primary.cfg)
+        return got
 
     def lane_icon(self, name):
         return None if lanes_module.is_list(name) else self.primary.lane_icon(name)

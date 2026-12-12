@@ -58,6 +58,24 @@ class ListsMixin(CoreState):
         self.emit("lists_changed", list(got))
         self.poll_now()
 
+    def follow_lanes_of(self, cfg):
+        """This account's lanes become another config's (the main profile's, in a merged
+        window, core/merged.py): the same lane names, rules and order, so a lane the
+        window shows exists on every account and merges (a profile with another preset
+        had no "my_posts" or "to_me" to merge). Not noted for sync, and its config.toml
+        stays as it was: the lanes are the window's choice, not this profile's."""
+        for s, k in self.LANE_RULE_KEYS:
+            self.cfg[s][k] = cfg[s][k]
+        for k in (*presets.TABLES, "section_order"):
+            if k in cfg["lanes"]:
+                self.cfg["lanes"][k] = cfg["lanes"][k]
+        self.customs = custom.load(self.cfg)[0]
+        new_lanes = self._shown_lanes(lanes.enabled(self.cfg, self.lists, self.tag_groups))
+        self.lane_by_name = {lane.name: lane for lane in new_lanes}
+        self.lanes = new_lanes
+        self._lane_cache.clear()
+        self._lists_version += 1
+
     def _ordered_lists(self, got):
         """Lists in my order (moved up and down in the sidebar, kept here: servers have
         no order of lists); the ones not placed yet keep the server's order, at the end."""

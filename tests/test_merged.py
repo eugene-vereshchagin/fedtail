@@ -40,7 +40,7 @@ class MergedRoutingTest(TmpDir):
             p = paths.resolve(name, config=str(self.tmp / f"{name}.toml"),
                               data=str(self.tmp / name))
             auth.save(p.auth_file, {"server": server, "token": "tok"})
-            core = Core(cfg, p, api_class=FakeApi)
+            core = Core(self.cfg_for(name, cfg), p, api_class=FakeApi)
             core._origin_json = lambda url: None
             self.addCleanup(core.shutdown)
             cores.append(core)
@@ -57,6 +57,10 @@ class MergedRoutingTest(TmpDir):
         for core in (self.p, self.w):
             core.connect().result(timeout=T)
             core.poll_once()
+
+    def cfg_for(self, name, cfg):
+        """The config of a profile (a subclass gives one profile another)."""
+        return cfg
 
     def emitted(self, name):
         return [pl for n, pl in self.events if n == name]
@@ -586,3 +590,30 @@ class MergedRoutingTest(TmpDir):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MergedOtherPresetTest(MergedRoutingTest):
+    """The other profile's own lane set is not the window's: its lanes follow the main
+    one's, so "My posts" and "To me" (and the rest) merge all the same (tester 107)."""
+
+    def cfg_for(self, name, cfg):
+        import copy
+        if name == "work":
+            cfg = copy.deepcopy(cfg)
+            cfg["lanes"]["preset"] = "tusky"
+        return cfg
+
+    def test_lanes_of_every_account_merge(self):
+        self.assertEqual([x.name for x in self.w.lanes if not x.name.startswith("list:")],
+                         [x.name for x in self.p.lanes])
+        self.work.add(status("600", self.work.me, minute=20, text="my work post"))
+        self.work.add(status("601", BOB, "600", "W", minute=21, text="reply to w"),
+                      mention=True)
+        self.home.add(status("602", ME, minute=22, text="my home post"))
+        for core in (self.p, self.w):
+            core.poll_once()
+        m = self.m
+        self.assertEqual({st["id"] for _i, st in m.lane_entries("my_posts")},
+                         {"602", "work~600"})
+        self.assertEqual([st["id"] for _i, st in m.lane_entries("to_me")], ["work~601"])
+        self.assertEqual([st["id"] for _i, st in m.lane_entries("commented")], ["work~601"])
