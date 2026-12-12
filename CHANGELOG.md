@@ -7,6 +7,7 @@
 
 ## What's next
 
+- **The web page and the phone open a lane of events on its first unread event.** Activity (likes, follows, boosts and no posts) opened at the newest end; the core's start now names the event row, and the page and the phone stand on it, as on a post.
 - **A field's frame stands out at the foot of a gradient bar too.** In the themes with
   glossy bars (MRA blue and the like) the input line under a lane sat on the bar's darker
   end, and its frame there was 2.4:1 — it read as switched off; the automatic frame now

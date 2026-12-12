@@ -1623,9 +1623,13 @@ class Web:
         at, where = m.start(specs)
         if at == SEPARATOR:  # "new below": the first card under it
             line = next(i for i, x in enumerate(specs) if x.key == SEPARATOR)
-            at = next((sp.key for sp in specs[line + 1:] if sp.entry is not None), None)
-        start = next((sp.entry.id for sp in specs if sp.key == at and sp.entry is not None),
-                     None)
+            at = next((sp.key for sp in specs[line + 1:]
+                       if sp.entry is not None or sp.extra.get("event")), None)
+        # a post's id, or an event row's key ("event:<id>"): a lane of events only starts
+        # on its first unread event, not at the newest end
+        start = next((sp.key if sp.extra.get("event") else sp.entry.id
+                      for sp in specs if sp.key == at
+                      and (sp.entry is not None or sp.extra.get("event"))), None)
         if m.newest_first:  # the page turns newest-first lanes round itself
             specs.reverse()
         posts, divider, pending = [], None, None

@@ -1348,10 +1348,15 @@ async function selectLane(name, keep) {
     box.scrollTop += again.getBoundingClientRect().top - oldTop;
     const ci = state.posts.findIndex((x) => x.id === cursorId);
     if (ci >= 0) markCursor(ci);
-  } else if (!data.posts.length) {  // events only: the oldest unseen row, else the newest end
-    const first = box.querySelector(".event.unread");
-    if (first && state.me.start_at !== "newest") first.scrollIntoView({ block: "start" });
+  } else if (!data.posts.length) {  // events only: the core's start row, else the newest end
+    const first = data.start && box.querySelector(`.event[data-id="${CSS.escape(data.start)}"]`);
+    if (first) first.scrollIntoView({ block: data.start_where === "bottom" ? "end" : "start" });
     else box.scrollTop = newestFirst ? 0 : box.scrollHeight;
+  } else if (data.start && data.start.startsWith("event:") &&
+             box.querySelector(`.event[data-id="${CSS.escape(data.start)}"]`)) {
+    // the core's start is an event row among the posts
+    box.querySelector(`.event[data-id="${CSS.escape(data.start)}"]`)
+      .scrollIntoView({ block: data.start_where === "bottom" ? "end" : "start" });
   } else {  // where reading starts: the core's (LaneModel.start), else the newest end
     const at = data.start ? data.posts.findIndex((p) => p.id === data.start) : -1;
     state.startWhere = data.start_where;  // its card on top or at the bottom
@@ -1716,6 +1721,10 @@ async function loadPane(p, keep) {
     p.body.scrollTop = newestFirst ? 0 : p.body.scrollHeight;
   } else if (again) {
     p.body.scrollTop += again.getBoundingClientRect().top - oldTop;
+  } else if ((data.events || []).length && data.start && data.start.startsWith("event:")) {
+    // the core's start is an event row (a lane of events, or the first unread one is)
+    const row = p.body.querySelector(`.event[data-id="${CSS.escape(data.start)}"]`);
+    if (row) p.body.scrollTop = row.offsetTop - p.body.offsetTop - 8;
   } else if (data.posts.length) {  // where the lane starts: the core's, else the newest end
     const found = data.start ? data.posts.findIndex((x) => x.id === data.start) : -1;
     const at = found >= 0 ? found : (newestFirst ? 0 : data.posts.length - 1);

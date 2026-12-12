@@ -1054,6 +1054,24 @@ class WebTest(TmpDir):
         self.core.cfg["feed"]["start_at"] = "newest"
         self.assertIsNone(web.lane("home")["start"])  # the newest end
 
+    def test_a_lane_of_events_starts_on_its_first_unread_event(self):
+        """Activity (likes, follows, boosts: no posts) opens on its first unread event —
+        the lane's start names the event row ("event:<id>"), not the newest end."""
+        web = self.srv.web
+        self.core.cfg["feed"]["start_at"] = "first_unread"
+        mine = self.w.statuses["001"]
+        self.w.act("a1", "favourite", BOB, mine, minute=1)  # history: seen already
+        self.core.poll_once()
+        self.w.act("a2", "favourite", BOB, mine, minute=2)
+        self.w.act("a3", "reblog", BOB, mine, minute=3)
+        self.core.poll_once()
+        got = web.lane("activity")
+        self.assertFalse(got["posts"])
+        unread = [x["key"] for x in got["events"] if x["event"]["unread"]]
+        self.assertEqual(len(unread), 2)
+        self.assertIn(got["start"], unread)
+        self.assertIn(got["start_where"], ("top", "bottom"))
+
     def test_the_lane_leaves_out_the_tools_left_out(self):
         """ui.lane_tools: the switches the lane's payload carries (filters, conversations,
         the funnel, "Clear") are not sent when their word is left out — the phone draws
