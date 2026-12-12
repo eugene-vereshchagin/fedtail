@@ -664,9 +664,20 @@ class BridgeTest(_Base):
     def test_the_settings_page(self):
         self.demo()
         got = self.call("settings")
-        titles = [c["title"] for c in got["chapters"]]
+        titles = [c["title"] for c in got["main"]]
         self.assertTrue(titles)
-        opts = {(o["section"], o["key"]): o for c in got["chapters"] for o in c["options"]}
+        # two levels (common/settings.py): the Presets and the basic ones, then the rest
+        self.assertEqual([n for n, _w in got["levels"]], ["main", "advanced"])
+        self.assertEqual(got["level"], "main")
+        self.assertTrue(got["level_tip"] and got["advanced_mark"])
+        main = {(o["section"], o["key"]) for c in got["main"] for o in c["options"]}
+        rest = {(o["section"], o["key"]) for c in got["advanced"] for o in c["options"]}
+        self.assertIn(("lanes", "preset"), main)
+        self.assertIn(("appearance", "language"), main)
+        self.assertIn(("window", "command_line"), rest)
+        self.assertFalse(main & rest)
+        opts = {(o["section"], o["key"]): o
+                for c in got["main"] + got["advanced"] for o in c["options"]}
         self.assertNotIn(("web", "port"), opts)  # the desktop's browser: not here
         self.assertNotIn(("appearance", "gtk_headerbar"), opts)  # the windows' own
         self.assertNotIn(("appearance", "font"), opts)
@@ -709,7 +720,7 @@ class BridgeTest(_Base):
         the core is made anew once, on leaving the page."""
         self.demo()
         got = self.call("settings")
-        self.assertEqual([n for n, _w in got["looks"]], ["full", "minimal"])
+        self.assertEqual([n for n, _w in got["looks"]], ["full", "standard", "minimal"])
         self.assertEqual(got["look"], "full")
         self.assertTrue(got["look_label"] and got["look_tip"])
         before = self.bridge._s["core"]
@@ -920,7 +931,7 @@ class BridgePlacesTest(_Base):
         cfg, errors = config.validate({"phone": {"lane_strip": "off", "thread_reply_bar": False}})
         self.assertEqual(errors, [])
         self.assertEqual(cfg["phone"]["lane_strip"], "off")
-        keys = {(o["section"], o["key"]) for ch in self.call("settings")["chapters"]
+        keys = {(o["section"], o["key"]) for ch in (lambda g: g["main"] + g["advanced"])(self.call("settings"))
                 for o in ch["options"]}
         self.assertIn(("phone", "lane_strip"), keys)
         self.assertIn(("phone", "thread_reply_bar"), keys)
@@ -1046,7 +1057,7 @@ class BridgeAccountsTest(_Base):
         shown on the phone sends the reader to ~/.config, the tray or a command."""
         self.demo()
         abouts = {(o["section"], o["key"]): o["about"]
-                  for ch in self.call("settings")["chapters"] for o in ch["options"]}
+                  for ch in (lambda g: g["main"] + g["advanced"])(self.call("settings")) for o in ch["options"]}
         for place in self.bridge.PHONE_ABOUT:
             self.assertIn(place, abouts)  # (renamed in the file: the table goes stale)
         for place, about in abouts.items():
@@ -1270,7 +1281,8 @@ class BridgeThemeTest(_Base):
         self.assertEqual([k for k in pics if not k.startswith(("lane.", "tool."))], [])
         self.assertIn("lane.home", pics)  # the lanes' and the tools' pictures (the strip,
         self.assertIn("tool.open", pics)  # the post's sheet, 09.11): the fallback set
-        names = [o["key"] for c in self.call("settings")["chapters"] for o in c["options"]]
+        got = self.call("settings")
+        names = [o["key"] for c in got["main"] + got["advanced"] for o in c["options"]]
         self.assertIn("theme", names)  # chosen on the phone's settings page
         self.assertIn("when_focused", names)  # and when the shade says what
         self.call("setting_set", "ui", "theme", json.dumps("night"))

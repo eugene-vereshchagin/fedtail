@@ -65,7 +65,19 @@ fun SettingsPlace(model: AppModel, snack: SnackbarHostState) {
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 placeholder = { Text(stringResource(R.string.find_setting)) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
-            if (model.settingsLooks.isNotEmpty()) {  // the looks: a group of keys at once
+            if (model.settingsLevels.isNotEmpty()) {  // "Main · Advanced"
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    model.settingsLevels.forEach { (name, words) ->
+                        FilterChip(selected = name == model.settingsLevel,
+                            label = { Text(words) },
+                            onClick = { model.settingsLevel = name })
+                    }
+                }
+            }
+            // the looks: a group of keys at once, over the Presets of the main level
+            if (model.settingsLooks.isNotEmpty() && model.settingsLevel == "main" &&
+                find.isBlank()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -86,7 +98,10 @@ fun SettingsPlace(model: AppModel, snack: SnackbarHostState) {
                 }
             }
             val q = find.trim()
-            val shown = model.settings.map { c ->
+            // the search looks through both levels; an advanced hit is marked
+            val every = if (q.isEmpty()) model.settings else model.settingsMain +
+                model.settingsAdvanced.map { it.copy(title = model.settingsAdvancedMark + " · " + it.title) }
+            val shown = every.map { c ->
                 c.copy(options = c.options.filter {
                     q.isEmpty() || "${it.section}.${it.key}".contains(q, true) ||
                         it.title.contains(q, true) || it.about.contains(q, true) ||

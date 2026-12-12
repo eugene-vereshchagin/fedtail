@@ -375,7 +375,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var cmdBusy by mutableStateOf(false)
     var cmdHistory by mutableStateOf(listOf<String>()) // the lines run before, newest first
 
-    var settings by mutableStateOf(listOf<SettingsChapter>())
+    /** The two levels of the page (common/settings.py levels): "Main" — the sets of lanes,
+     *  the looks and the options most people want; "Advanced" — the rest. */
+    var settingsMain by mutableStateOf(listOf<SettingsChapter>())
+    var settingsAdvanced by mutableStateOf(listOf<SettingsChapter>())
+    var settingsLevel by mutableStateOf("main")
+    /** (name, words) of the levels, the switch's tooltip, the mark before an advanced
+     *  chapter's name among the search results. */
+    var settingsLevels by mutableStateOf(listOf<Pair<String, String>>())
+    var settingsLevelTip by mutableStateOf("")
+    var settingsAdvancedMark by mutableStateOf("")
+    /** The chapters the level shown draws now. */
+    val settings: List<SettingsChapter>
+        get() = if (settingsLevel == "advanced") settingsAdvanced else settingsMain
     // the options a new version brought that config.toml doesn't have yet: the button's
     // words ("Add the new options (N)"), "" when there are none
     var settingsNews by mutableStateOf("")
@@ -1904,7 +1916,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private suspend fun loadSettings() {
         val got = Core.settings()
         Core.failed(got)?.let { message = it; return }
-        val chs = got.optJSONArray("chapters") ?: JSONArray()
+        val first = settingsLevels.isEmpty() // opens at ui.settings_advanced, then the switch's
+        val levels = got.optJSONArray("levels") ?: JSONArray()
+        settingsLevels = (0 until levels.length()).map { i ->
+            val pair = levels.getJSONArray(i)
+            pair.optString(0) to pair.optString(1)
+        }
+        settingsLevelTip = got.optString("level_tip")
+        settingsAdvancedMark = got.optString("advanced_mark")
+        if (first) settingsLevel = got.optString("level", "main")
         settingsNews = if (got.optInt("news") > 0) got.optString("news_button") else ""
         val looks = got.optJSONArray("looks") ?: JSONArray()
         settingsLooks = (0 until looks.length()).map { i ->
@@ -1913,8 +1933,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
         settingsLook = got.optString("look")
         settingsLookLabel = got.optString("look_label")
-        settings = (0 until chs.length()).map { i ->
-            val c = chs.getJSONObject(i)
+        settingsMain = chaptersOf(got.optJSONArray("main"))
+        settingsAdvanced = chaptersOf(got.optJSONArray("advanced"))
+    }
+
+    private fun chaptersOf(chs: JSONArray?): List<SettingsChapter> {
+        val all = chs ?: JSONArray()
+        return (0 until all.length()).map { i ->
+            val c = all.getJSONObject(i)
             val opts = c.optJSONArray("options") ?: JSONArray()
             SettingsChapter(c.optString("title"), (0 until opts.length()).map { j ->
                 val o = opts.getJSONObject(j)
@@ -1959,12 +1985,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             Core.failed(got)?.let { message = it; return@launch }
             val now = jsonText(got.opt("value"))
             val changed = got.optBoolean("changed")
-            settings = settings.map { c ->
-                c.copy(options = c.options.map {
-                    if (it.section == opt.section && it.key == opt.key)
-                        it.copy(value = now, changed = changed) else it
-                })
+            val update = { all: List<SettingsChapter> ->
+                all.map { c ->
+                    c.copy(options = c.options.map {
+                        if (it.section == opt.section && it.key == opt.key)
+                            it.copy(value = now, changed = changed) else it
+                    })
+                }
             }
+            settingsMain = update(settingsMain)
+            settingsAdvanced = update(settingsAdvanced)
         }
     }
 

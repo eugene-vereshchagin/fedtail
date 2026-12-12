@@ -1601,27 +1601,36 @@ def _on_phone(o):
 
 def settings():
     """The desktop's settings window, as data (frontends/common/settings.py — the same
-    chapters, names, explanations and choices; only what the phone heeds): →
-    {"chapters": [{"title", "options": [{section, key, kind, title, about, value,
-    default, choices: [[value, words]], changed, group, minimum}]}]}."""
+    levels, chapters, names, explanations and choices; only what the phone heeds): →
+    {"main": [chapter], "advanced": [chapter], "level": the one it opens at (ui.settings_advanced),
+    "levels": [[name, words]], "chapter": {"title", "options": [{section, key, kind, title,
+    about, value, default, choices: [[value, words]], changed, group, minimum}]}}."""
     def go():
         from fedtail.frontends.common import settings as common
-        out = []
-        for ch in common.model(_s["web"].core):
-            opts = [{"section": o.section, "key": o.key, "kind": o.kind, "title": o.title,
-                     "about": _about(o), "value": o.value, "default": o.default,
-                     "choices": [[v, w] for v, w in o.choices], "changed": o.changed,
-                     "group": o.group, "minimum": o.minimum}
-                    for o in ch.options if _on_phone(o)]
-            if opts:
-                out.append({"title": ch.title, "options": opts})
+        core = _s["web"].core
+        every = common.model(core)
+
+        def chapters(level):
+            out = []
+            for ch in common.levels(every, level):
+                opts = [{"section": o.section, "key": o.key, "kind": o.kind, "title": o.title,
+                         "about": _about(o), "value": o.value, "default": o.default,
+                         "choices": [[v, w] for v, w in o.choices], "changed": o.changed,
+                         "group": o.group, "minimum": o.minimum}
+                        for o in ch.options if _on_phone(o)]
+                if opts:
+                    out.append({"title": ch.title, "options": opts})
+            return out
         # a new version's options the file doesn't have yet: the page offers to write
         # them in (no terminal on a phone for --update-config: 01.12)
-        news = common.news(_s["web"].core)
+        news = common.news(core)
         # the looks (core/looks): a group of keys at once, the current one marked
         from fedtail.i18n import _
-        core = _s["web"].core
-        return {"chapters": out, "news": len(news),
+        return {"main": chapters("main"), "advanced": chapters("advanced"),
+                "level": "advanced" if common.opens_advanced(core.cfg) else "main",
+                "levels": [[n, w] for n, w in common.level_names()],
+                "level_tip": _("settings_level_tip"), "advanced_mark": _("settings_advanced_mark"),
+                "news": len(news),
                 "news_button": common.news_button(len(news)) if news else "",
                 "look": common.look_now(core), "look_label": common.look_words(core),
                 "look_tip": _("look_tip"),
@@ -1795,8 +1804,8 @@ def _check_settings():
     got = json.loads(settings())
     if "error" in got:
         raise RuntimeError(got["error"])
-    return f"{sum(len(c['options']) for c in got['chapters'])} options in " \
-           f"{len(got['chapters'])} chapters"
+    both = got["main"] + got["advanced"]
+    return f"{sum(len(c['options']) for c in both)} options in {len(both)} chapters"
 
 
 def _check_sync():
