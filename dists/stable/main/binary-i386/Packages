@@ -694,6 +694,30 @@ Description: fediverse client for people who miss Point.im and Juick (program)
  Install fedtail-qt, fedtail-gtk or fedtail-tui for an interface
  of its own; `fedtail` opens the one that is installed.
 
+Package: fedtail-common
+Architecture: all
+Version: 0.25.4
+Priority: optional
+Section: net
+Maintainer: Eugene Vereshchagin <eugene-vereshchagin@users.noreply.github.com>
+Installed-Size: 18667
+Depends: python3 (>= 3.11), python3-requests, python3-pil
+Recommends: python3-cryptography, python3-langdetect, ffmpeg
+Suggests: libenchant-2-2, hunspell-ru, hunspell-en-us, python3-socks, fonts-noto-color-emoji, libnotify-bin, xdg-utils, git, fedtail-tui
+Breaks: fedtail (<< 0.22.0~)
+Replaces: fedtail (<< 0.22.0~)
+Filename: pool/main/fedtail-common_0.25.4_all.deb
+Size: 6827588
+MD5sum: 83c05105038e7ba84fb9c1367078ba03
+SHA1: 8a1bd701864b0b0da4e430d823316b80795f35ef
+SHA256: aa6499fb6c412693abb09ce5acbf2a128e6afb89e69c78bffba72cb75279da86
+SHA512: 911be84a3b18e5d67fd7ffdc76d7bb1c2acbb31ba016c4c53b975c6a1b7328975075c75ae89a8a1ad5372b02b56dbcba85f8a3bfbfd4746b420561842d8431f0
+Homepage: https://github.com/eugene-vereshchagin/fedtail
+Description: fediverse client for people who miss Point.im and Juick (program)
+ The program itself: the core, the web interface and the menu entry.
+ Install fedtail-qt, fedtail-gtk or fedtail-tui for an interface
+ of its own; `fedtail` opens the one that is installed.
+
 Package: fedtail-gtk
 Architecture: all
 Version: 0.22.0
@@ -1241,6 +1265,25 @@ MD5sum: cf3583b09ff21541dfb385c158986f6f
 SHA1: 6f112f3661696dd6f44bcd07807a1d475a6c897c
 SHA256: d856b05fb5c396b79194b4afb230f209bedd4e967d31dcacafe0dbdb235f5fae
 SHA512: 92465ce68e4ed3e4c788818c2cfa7bbcc8e0aa4c0244b62d9f82a2fd051683292b38883a93c6d431dbdda74a8d10f93215410b74eb9600c09c678b9950ba9a5d
+Homepage: https://github.com/eugene-vereshchagin/fedtail
+Description: fediverse client fedtail — the GTK 4 window
+ GTK 4 and libadwaita for fedtail's window on GNOME.
+
+Package: fedtail-gtk
+Architecture: all
+Version: 0.25.4
+Priority: optional
+Section: net
+Maintainer: Eugene Vereshchagin <eugene-vereshchagin@users.noreply.github.com>
+Installed-Size: 128
+Depends: fedtail-common (= 0.25.4), python3-gi, gir1.2-gtk-4.0
+Recommends: gir1.2-adw-1
+Filename: pool/main/fedtail-gtk_0.25.4_all.deb
+Size: 133664
+MD5sum: cc72bf2c541a6aba1350b52235ce45c5
+SHA1: f6ec9f729659794f9ee256c61518c74bc540c726
+SHA256: cb1a204c8cc97313c7b8286c6ff144594f71b343f62241c48759f94b0811d6aa
+SHA512: d6adf10d7efd2d7c92fe9b690b20440aa7e73f66a5b18cf80933d46821219926febbdac46a42dd4f5d11588cfa1cd37f00855a35dccca52191e27b2e5a33ea51
 Homepage: https://github.com/eugene-vereshchagin/fedtail
 Description: fediverse client fedtail — the GTK 4 window
  GTK 4 and libadwaita for fedtail's window on GNOME.
@@ -1796,6 +1839,25 @@ Homepage: https://github.com/eugene-vereshchagin/fedtail
 Description: fediverse client fedtail — the Qt window
  The Qt 6 toolkit for fedtail's window (KDE and the rest).
 
+Package: fedtail-qt
+Architecture: all
+Version: 0.25.4
+Priority: optional
+Section: net
+Maintainer: Eugene Vereshchagin <eugene-vereshchagin@users.noreply.github.com>
+Installed-Size: 128
+Depends: fedtail-common (= 0.25.4), python3-pyside6.qtwidgets
+Recommends: python3-pyside6.qtsvg, python3-pyside6.qtmultimedia, python3-pyside6.qtmultimediawidgets, python3-pyside6.qtdbus, qt6-image-formats-plugins
+Filename: pool/main/fedtail-qt_0.25.4_all.deb
+Size: 133700
+MD5sum: ed410ccc9af7de3ad0f121b3ef33bceb
+SHA1: 3bed3aa4584ec44ff8891962ca764f888062dc31
+SHA256: 45e35302aaab44a1fd2c596ceb11c6845af4407aa81bf79f12c570f097e4e7cc
+SHA512: 79c14bae515a4f9124729ff98ca2cb0b3b62f7e9dd1dfdada5a9ff8a9ea6127ec172fc206d5529e602cd10cd5ee87f356e65cf07067a15b8ce00c5bbf0cc2ded
+Homepage: https://github.com/eugene-vereshchagin/fedtail
+Description: fediverse client fedtail — the Qt window
+ The Qt 6 toolkit for fedtail's window (KDE and the rest).
+
 Package: fedtail-tui
 Architecture: all
 Version: 0.22.0
@@ -2346,6 +2408,26 @@ MD5sum: a1801d5d22f6758dbb76d46404929aae
 SHA1: b6cf8889bdd359e4f8b54e716c5456433d719dd3
 SHA256: 587abe59c87c22d9b432067bb1b70ab5883b523d0e1c21b74ee1bc8bbcc4a64e
 SHA512: 2e4da9c1e02f79e08874e0dde51cb77cbdb1bc699d305b55b80a0950d344b76e0583091d75cab2d8efa14c6e8548a952609c3a9ffa2f09a9938087e4b1e1464d
+Homepage: https://github.com/eugene-vereshchagin/fedtail
+Description: fediverse client fedtail — in a terminal
+ Textual for fedtail in a terminal (fedtail --ui tui, or --ui tv dressed as
+ Turbo Vision), with pictures.
+
+Package: fedtail-tui
+Architecture: all
+Version: 0.25.4
+Priority: optional
+Section: net
+Maintainer: Eugene Vereshchagin <eugene-vereshchagin@users.noreply.github.com>
+Installed-Size: 128
+Depends: fedtail-common (= 0.25.4), python3-textual
+Recommends: mpv, chafa
+Filename: pool/main/fedtail-tui_0.25.4_all.deb
+Size: 133688
+MD5sum: e850f43c577634af7c930c75db578e11
+SHA1: 8a9dc2ff66415a4587a96a649306e5af0d01045b
+SHA256: 632c83bc86db0a5d92929b201b8b60b6bf4bfa45d974196e88315a6cf5b75843
+SHA512: 04c2ee607520ed4cd0c55755c46b6083faacc8fbacedbb3930bb2943dfe358a4eeb2b2a80a80ad4a79070dae8eb6ec50cc81244f395c3218b35dd812f5b1d476
 Homepage: https://github.com/eugene-vereshchagin/fedtail
 Description: fediverse client fedtail — in a terminal
  Textual for fedtail in a terminal (fedtail --ui tui, or --ui tv dressed as
@@ -3110,6 +3192,30 @@ MD5sum: 04b5439cf97ac39070d5b6e210cba240
 SHA1: b66226677dc867afe0f3f335e1ba564d21af305d
 SHA256: 9e6bd1bc5c59d1b87b47dc3a23ad4a5c422145d86f486ff0786921950b92102b
 SHA512: c3e6e8356bfa9141777abe5266bbf50867ea6797ca3196a646686670b3c9a69ddaca3cc446b2909649c04d8ac05678db4685172924bad2533242ec5dd9d3c80a
+Homepage: https://github.com/eugene-vereshchagin/fedtail
+Description: fediverse client for people who miss Point.im and Juick
+ A desktop client for GoToSocial, Mastodon, Akkoma and anything else that
+ speaks the Mastodon API: whole threads as trees, every reply shows what it
+ answers, lanes that never jump, everything is a config option.
+ .
+ This package installs the program with a window: Qt, or GTK 4 when
+ fedtail-gtk is chosen instead. fedtail-tui adds the terminal interface.
+
+Package: fedtail
+Architecture: all
+Version: 0.25.4
+Priority: optional
+Section: net
+Maintainer: Eugene Vereshchagin <eugene-vereshchagin@users.noreply.github.com>
+Installed-Size: 128
+Depends: fedtail-common (= 0.25.4), fedtail-qt (= 0.25.4) | fedtail-gtk (= 0.25.4)
+Suggests: fedtail-tui
+Filename: pool/main/fedtail_0.25.4_all.deb
+Size: 133852
+MD5sum: db08c8d98356894d7179fecc144aac87
+SHA1: caab6b713a0996acf266ac74a5e6098db03ac61d
+SHA256: c076c968b21909cc52358a76b0f9df4ac8def9928f70bb42287dde8e0c5c34f0
+SHA512: 4a7d0eb9f116c9f1d0082423358a9ad3d4fb37efe3956c6de0b3182a3dbe369dbd4d34c044fb31eaa00f9981aaebec87a6ece1430440d31b6c8f05d02e6a425a
 Homepage: https://github.com/eugene-vereshchagin/fedtail
 Description: fediverse client for people who miss Point.im and Juick
  A desktop client for GoToSocial, Mastodon, Akkoma and anything else that
