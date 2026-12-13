@@ -1202,9 +1202,10 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
 
     def _p_reactions(self, sid, tab, _cur):
         tab = tab or "favourited_by"
-        page = Page("reactions", _("who_" + tab), arg=sid, tab=tab, tabs=(
-            ("favourited_by", _("who_favourited_by")), ("reblogged_by", _("who_reblogged_by"))),
-            empty="—")
+        tabs = [("favourited_by", _("who_favourited_by")), ("reblogged_by", _("who_reblogged_by"))]
+        if self.view.can_dislike(self._post(sid)) or tab == "disliked_by":  # Friendica's
+            tabs.insert(1, ("disliked_by", _("who_disliked_by")))
+        page = Page("reactions", _("who_" + tab), arg=sid, tab=tab, tabs=tuple(tabs), empty="—")
         got, _next = _wait(self.view.who_reacted(self._post(sid), tab))
         rel = got.get("relations") or {}
         page.rows += [self._person(a, rel.get(a.id)) for a in got.get("accounts") or ()]
@@ -1917,5 +1918,5 @@ def for_post(entry):
     p = real(entry) if isinstance(entry, (Post, Share)) else entry
     return {"history": ("history", p.id), "report": ("report", p.id),
             "quotes": ("quotes", p.id), "favourited_by": ("reactions", p.id),
-            "react": ("react", p.id), "why": ("why", p.id),
+            "disliked_by": ("reactions", p.id), "react": ("react", p.id), "why": ("why", p.id),
             "reblogged_by": ("reactions", p.id)}

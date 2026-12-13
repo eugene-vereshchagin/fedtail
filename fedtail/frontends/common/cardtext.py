@@ -69,6 +69,51 @@ def indent_of(cfg, depth):
     return indent(depth, int((cfg.get("feed") or {}).get("thread_indent_max", INDENT_MAX)))
 
 
+# what a server runs, as a name: the origin word (Post.origin, one lower-case word) → how
+# it is written; any other software is shown as its own word
+ORIGIN_NAMES = {
+    "friendica": "Friendica", "mastodon": "Mastodon", "gotosocial": "GoToSocial",
+    "misskey": "Misskey", "pleroma": "Pleroma", "akkoma": "Akkoma", "pixelfed": "Pixelfed",
+    "peertube": "PeerTube", "lemmy": "Lemmy", "hubzilla": "Hubzilla", "firefish": "Firefish",
+    "sharkey": "Sharkey", "iceshrimp": "Iceshrimp", "calckey": "Calckey", "mbin": "Mbin",
+    "kbin": "kbin", "wordpress": "WordPress", "writefreely": "WriteFreely",
+    "bookwyrm": "BookWyrm", "funkwhale": "Funkwhale", "mobilizon": "Mobilizon",
+    "diaspora": "diaspora*", "hometown": "Hometown", "glitch": "Glitch", "wafrn": "WAFRN",
+}
+
+
+def origin_name(origin):
+    """The name of the software a post comes from, as the card's mark says it: the same
+    in every interface. Unknown software is its own word as it is."""
+    word = (origin or "").strip()
+    return ORIGIN_NAMES.get(word.lower(), word)
+
+
+def origin_host(p):
+    """The host of the post's server: its author's, else the one of the post's address."""
+    from urllib.parse import urlsplit
+    host = (p.author.handle or "").partition("@")[2] if p.author is not None else ""
+    return host or (urlsplit(p.url or p.uri or "").hostname or "")
+
+
+def origin_bit(p, cfg):
+    """The quiet word in a card's head naming the software of the post's server
+    (ui.origin_mark; Post.origin, "" — not known: none). Its tip says which server."""
+    if not (cfg.get("ui") or {}).get("origin_mark", True) or not p.origin:
+        return None
+    name, host = origin_name(p.origin), origin_host(p)
+    tip = _("origin_tip", software=name, host=host) if host else \
+        _("origin_tip_nohost", software=name)
+    return Bit(name, tip=tip, kind="origin")
+
+
+def post_title(p):
+    """A post's title (Friendica) as the bold line over its text: "" — it has none, or it
+    only repeats the content warning."""
+    title = (p.title or "").strip()
+    return "" if title == (p.warning or "").strip() else title
+
+
 def name_of(acc):
     return (acc.name or acc.username or acc.handle) if acc is not None else "?"
 
@@ -123,6 +168,7 @@ class CardWords:
     quote_inner: Bit | None = None    # "❝ quotes Bob's post" under a quote that quotes too
     newcomer: Bit | None = None       # "👤 New in this private talk: @eve" — see newcomers()
     thread_news: Bit | None = None    # "🔔 3 new in the thread": a followed thread's news
+    title: str = ""                   # a post's title (Friendica): the bold line over its text
 
 
 def newcomers(post, parent):
@@ -273,6 +319,9 @@ def card_words(spec, cfg, date, in_thread=None):
     if visibility_shown(cfg, p.visibility):
         w.meta.append(Bit(actions.vis_word(p.visibility), tip=actions.vis_word(p.visibility),
                           kind="vis"))
+    mark = origin_bit(p, cfg)  # which software the post's server runs
+    if mark is not None:
+        w.meta.append(mark)
     if bot_mark(p.author, cfg):  # a bot, as its server says or lanes.extra_bots
         w.meta.append(Bit(_("bot"), kind="bot"))
     if p.edited and part_on(cfg, "edited"):
@@ -323,19 +372,20 @@ def card_words(spec, cfg, date, in_thread=None):
         w.quote_inner = inner_quote_bit(p.quote.post, cfg["feed"].get("quotes", "card"))
     w.newcomer = newcomer_bit(p, parent, cfg)
     w.thread_news = thread_news_bit(spec)
+    w.title = post_title(p)
     return w
 
 
 __all__ = ["Bit", "CardWords", "card_words", "emoji_cut", "emoji_look", "inner_quote_bit",
-           "name_of", "newcomer_bit",
+           "name_of", "newcomer_bit", "origin_bit", "origin_name", "post_title",
            "newcomers", "quote_bit", "shown_text", "thread_news_bit"]
 
 
 def only_counts_differ(old, new):
     """Whether two versions of a lane's entry differ only in what the row of buttons
     under a post shows — the counts of replies, boosts, likes, and whether I liked,
-    boosted, bookmarked it. A refresh brings such changes for most posts on screen;
-    a whole card rebuilt for each froze the window (551 ms, 29.10) and made its
+    boosted, bookmarked it (and the dislikes). A refresh brings such changes for most posts
+    on screen; a whole card rebuilt for each froze the window (551 ms, 29.10) and made its
     pictures load again."""
     if old is new or old == new:
         return False
@@ -347,4 +397,5 @@ def only_counts_differ(old, new):
         old, new = old.post, new.post
     if not isinstance(old, Post) or not isinstance(new, Post):
         return False
-    return replace(old, counts=new.counts, mine=new.mine) == new
+    return replace(old, counts=new.counts, mine=new.mine, dislikes=new.dislikes,
+                   disliked=new.disliked) == new

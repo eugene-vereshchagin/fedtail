@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from urllib.parse import quote, unquote
 
 from ...i18n import _
+from ...model import real
 from ...model.text import snippet
 from . import timed
 
@@ -278,6 +279,8 @@ class Links:
                    ok=lambda _s: h.status(_("bookmarked" if on else "unbookmarked")))
         elif action == "fav":
             h.call(v.like(st))
+        elif action == "dislike":  # a toggle, as the favourite is
+            h.call((v.undislike if real(st).disliked else v.dislike)(st))
         elif action == "boost":
             h.call(v.share(st))
         elif action == "open":
@@ -304,7 +307,7 @@ class Links:
             v.mark_read([arg])
         elif action == "readupto":
             self._ask(h, "read_up_to", arg)
-        elif action in ("favourited_by", "reblogged_by"):
+        elif action in ("favourited_by", "disliked_by", "reblogged_by"):
             self._ask(h, "open_reactions", st, action)
         elif action in ("mutethread", "unmutethread"):
             on = action == "mutethread"

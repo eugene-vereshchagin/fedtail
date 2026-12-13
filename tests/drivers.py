@@ -168,7 +168,8 @@ def full_ctx(view, entry_in_thread=False):
                        subscribed=view.subscribed, thread_quiet=view.thread_quiet,
                        lists=True, long_form=bool(view.cfg["feed"].get("long_form", True)),
                        translate=bool(getattr(view.caps, "translation", False)),
-                       quote_reply=True, in_thread=entry_in_thread)
+                       quote_reply=True, in_thread=entry_in_thread,
+                       can_dislike=view.can_dislike)
 
 
 class Reference(Driver):

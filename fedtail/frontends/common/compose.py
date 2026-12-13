@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from ...core.hashtags import flat_tags
+from ...i18n import _
 from ...model import VISIBILITIES
 from ...model.text import chain_parts, reply_mentions
 
@@ -97,6 +98,31 @@ def start(view, key, reply_to=None, start_text="", invite=False):
             s.cw = (reply_to.warning or "") if keep_cw else ""
     s.visibility = vis if vis in VISIBILITIES else DEFAULT_VIS
     return s
+
+
+CIRCLE = "circle:"  # a visibility chooser's value for one of my circles (Friendica)
+
+
+def title_field(view):
+    """Does the editor offer the post's title (Friendica: the capability "title")?"""
+    return bool(view.supports("title"))
+
+
+def circle_choices(view):
+    """The circles of my account as extra visibilities of the editor: [(value, label)],
+    value = CIRCLE + the circle's id, label "Circle: <name>"; [] where the server has none
+    (capability "circle_visibility")."""
+    if not view.supports("circle_visibility"):
+        return []
+    return [(CIRCLE + str(x.ref.id), _("circle_choice", name=x.title)) for x in view.lists()]
+
+
+def visibility_args(value):
+    """What the editor's chooser value means to View.post: (visibility, {"circle": id} or {}).
+    A circle goes as a private post to that circle."""
+    if isinstance(value, str) and value.startswith(CIRCLE):
+        return "followers", {"circle": value[len(CIRCLE):]}
+    return value, {}
 
 
 def snapshot(text, cw, visibility, media, language, sensitive, poll, pictures=""):

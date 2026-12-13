@@ -29,7 +29,7 @@ def vis_word(vis):
 
 # fedtail's own pictures (frontends/iconpack.py) for a post's buttons and who sees it
 ACTION_PICTURE = {"reply": "reply", "fav": "star", "boost": "boost", "thread": "thread",
-                  "bookmark": "bookmark", "open": "open"}
+                  "bookmark": "bookmark", "open": "open"}  # a dislike: the glyph 👎 only
 
 
 def action_picture(action, active=False):
@@ -56,6 +56,7 @@ class Ctx:
     translates: dict | None = None          # {from: [into]} the server's translator; None — ?
     quote_reply: bool = False               # "Reply with a quote" (needs an editor)
     in_thread: bool = False
+    can_dislike: Callable | None = None     # fn(entry) -> bool (View.can_dislike), or None
     # the buttons the card's lane names, in order (its rule's `buttons`: CardSpec.buttons),
     # or None — by what the post is (button_words)
     buttons: tuple | None = None
@@ -139,8 +140,8 @@ def thread_count(entry):
 
 
 # a lane's word for a button (atoms.CARD_BUTTONS) → the action of its link
-BUTTON_ACTION = {"reply": "reply", "like": "fav", "boost": "boost", "thread": "thread",
-                 "bookmark": "bookmark", "read": "readone", "open": "open"}
+BUTTON_ACTION = {"reply": "reply", "like": "fav", "dislike": "dislike", "boost": "boost",
+                 "thread": "thread", "bookmark": "bookmark", "read": "readone", "open": "open"}
 # what a post of a server offers when its lane names nothing, and what a post no server
 # knows does (an RSS feed's item, core/rss.py: nobody to answer, like or boost it)
 POST_BUTTONS = ("reply", "like", "boost", "thread", "bookmark", "read")
@@ -158,6 +159,8 @@ def _can(word, p, ctx, unread):
     only be refused isn't drawn."""
     if word in ("reply", "like"):
         return not local_only(p)
+    if word == "dislike":  # Friendica's: the core decides where (core/dislikes.py)
+        return bool(ctx.can_dislike and not local_only(p) and ctx.can_dislike(p))
     if word == "boost":
         return not local_only(p) and can_boost(p)
     if word == "thread":
@@ -185,8 +188,11 @@ def button_words(entry, ctx, unread=False):
         if not ctx.cfg["read"].get("read_button", False):
             words = tuple(w for w in words if w != "read")
     shown = post_words(ctx.cfg)  # ui.post_buttons: a word it leaves out is gone everywhere
-    return [w for w in words if w in BUTTON_ACTION and _can(w, p, ctx, unread)
-            and (w in shown or w not in LISTED)]
+    out = [w for w in words if w in BUTTON_ACTION and _can(w, p, ctx, unread)
+           and (w in shown or w not in LISTED)]
+    if "like" in out and _can("dislike", p, ctx, unread):  # 👎 stands next to the 👍
+        out.insert(out.index("like") + 1, "dislike")
+    return out
 
 
 # the words ui.post_buttons governs; bookmark, read and open have keys of their own
@@ -211,6 +217,11 @@ def post_counts(cfg):
     return bool((cfg.get("ui") or {}).get("post_counts", True))
 
 
+def _who_supported(ctx, kind):
+    """Can the server list who reacted this way? Dislikes: Friendica's `dislike` feature."""
+    return ctx.supports("dislike" if kind == "disliked_by" else kind)
+
+
 def buttons(entry, ctx, unread=False, open_at="post"):
     """The buttons under a post, in order (button_words decides which). open_at: where
     its thread opens (the card's CardSpec.open_at)."""
@@ -219,12 +230,15 @@ def buttons(entry, ctx, unread=False, open_at="post"):
     counts = post_counts(ctx.cfg)
     n = lambda x: f" · {x}" if x and counts else ""  # noqa: E731
     fav, boosted, marked = p.mine.liked, p.mine.shared, p.mine.bookmarked
+    down = p.disliked
     made = {
         "reply": lambda: Button("reply", ("mail-reply-sender",), "↩", _("reply")),
         "like": lambda: Button("fav", ("rating", "starred-symbolic") if fav else
                                ("rating-unrated", "non-starred-symbolic"),
                                "★" if fav else "☆", _("faved") if fav else _("fav"),
                                n(p.counts.likes), fav),
+        "dislike": lambda: Button("dislike", (), "👎", _("disliked") if down else _("dislike"),
+                                  n(p.dislikes), down),
         "boost": lambda: Button("boost", ("media-playlist-repeat", "retweet"), "♻",
                                 _("boosted") if boosted else _("boost"),
                                 n(p.counts.shares), boosted),
@@ -242,8 +256,9 @@ def buttons(entry, ctx, unread=False, open_at="post"):
     for word in button_words(entry, ctx, unread):
         b = made[word]()
         who = {"fav": ("favourited_by", p.counts.likes),
+               "dislike": ("disliked_by", p.dislikes),
                "boost": ("reblogged_by", p.counts.shares)}.get(b.action)
-        right = make(who[0], sid) if who and who[1] and ctx.supports(who[0]) else ""
+        right = make(who[0], sid) if who and who[1] and _who_supported(ctx, who[0]) else ""
         url = thread_url(sid, open_at) if b.action == "thread" else \
             (p.url or p.uri) if b.action == "open" else make(b.action, sid)
         done.append(Button(b.action, b.icons, b.glyph, b.label, b.count, b.active, url,
@@ -466,8 +481,9 @@ def _menu(entry, ctx, short_id=None, unread=False):
     sup = ctx.supports
     if sup("reactions") or p.reactions:  # an emoji of mine on it (Akkoma, Misskey…)
         out.append(Item("link", _("react_menu") + "…", url=make("react", sid)))
-    for kind, count in (("favourited_by", p.counts.likes), ("reblogged_by", p.counts.shares)):
-        if sup(kind) and count:
+    for kind, count in (("favourited_by", p.counts.likes), ("disliked_by", p.dislikes),
+                        ("reblogged_by", p.counts.shares)):
+        if _who_supported(ctx, kind) and count:
             out.append(Item("link", _("who_" + kind + "_n", n=count), url=make(kind, sid),
                             group="more"))
     if p.card and p.card.url.startswith("https://") and sup("link_timeline"):

@@ -203,6 +203,10 @@ help = "writing.md#visibility"
 text = "Like. A right click on the star — who liked it. The f key."
 help = "reading.md#the-post-card"
 
+[dislike]
+text = "Dislike (Friendica). A right click — who disliked it. Again — take it back."
+help = "reading.md#the-post-card"
+
 [boost]
 text = "Boost the post to your followers. A right click — who boosted it. The b key."
 help = "reading.md#the-post-card"

@@ -389,6 +389,8 @@ class CommonTest(TmpDir):
         self.addCleanup(lambda: cfg["ui"].update(was))
         kinds = lambda: [b.kind for b in card_words(spec, cfg, str).meta]  # noqa: E731
         self.assertEqual(kinds()[:2], ["time", "vis"])
+        cfg["ui"]["origin_mark"] = False  # the software's word has its own switch
+        self.assertEqual(kinds(), ["time", "vis"])
         cfg["ui"]["post_parts"] = []
         self.assertEqual(kinds(), ["vis"])
         cfg["ui"]["visibility_mark"] = "off"
