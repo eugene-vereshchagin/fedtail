@@ -801,8 +801,7 @@ class ThreadWidget(QWidget):
                                                icon="subs", tip=_("sub_tip")))
         self.sub_btn.setCheckable(True)
         self.sub_btn.setEnabled(False)
-        self.tools = {n: lanetools.thread_tool_on(win.ctx.cfg, n)
-                      for n in ("subscribe", "cw_all", "next_new", "refresh")}  # ui.thread_tools
+        self.tools = lanetools.thread_tools(win.ctx.cfg)  # ui.thread_tools
         self.sub_btn.setVisible(self.tools["subscribe"])
         self.cw_open = False  # "open every CW": a thread with warnings only
         self.cw_btn = self.header.add(_button(_("cw_all_show"), self._all_cw,

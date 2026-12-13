@@ -31,8 +31,7 @@ class ThreadHead(Gtk.Box):
         self.sub.set_sensitive(False)
         self._sub_signal = self.sub.connect("toggled", lambda _b: self._toggle())
         self.append(self.sub)
-        self.tools = {n: lanetools.thread_tool_on(win.ctx.cfg, n)
-                      for n in ("subscribe", "cw_all", "next_new", "refresh")}  # ui.thread_tools
+        self.tools = lanetools.thread_tools(win.ctx.cfg)  # ui.thread_tools
         self.sub.set_visible(self.tools["subscribe"])
         self.cw_all = Gtk.Button(label=_("cw_all_show"), valign=Gtk.Align.CENTER)
         tip(self.cw_all, _("cw_all_tip"))

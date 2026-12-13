@@ -33,6 +33,14 @@ def thread_tool_on(cfg, name):
     return name in _words(cfg, "thread_tools", THREAD_TOOLS)
 
 
+def thread_tools(cfg):
+    """{button: drawn?} for every button of a thread's header (ui.thread_tools), in the
+    header's order: the one answer Qt, GTK and the web page read."""
+    from ...core.config import THREAD_TOOLS
+    on = _words(cfg, "thread_tools", THREAD_TOOLS)
+    return {n: n in on for n in THREAD_TOOLS}
+
+
 def part_words(cfg):
     """The words ui.sidebar_parts lists, in its order; unknown ones left out."""
     from ...core.config import SIDEBAR_PARTS

@@ -1881,8 +1881,7 @@ class Web:
             # ones new now count)
             nxt = {p.id: core.thread_next_unread(items, p.id, new=unread)[0] for p in posts}
             n = core.thread_next_unread(items, None, new=unread)[1]
-            tools = {x: lanetools.thread_tool_on(core.cfg, x)  # ui.thread_tools
-                     for x in ("subscribe", "cw_all", "next_new")}
+            tools = lanetools.thread_tools(core.cfg)  # ui.thread_tools
             head.update({"tools": tools, "next_new": nxt if n and tools["next_new"] else {},
                          "next_new_label":
                          "↓ " + _("thread_next_new", n=n),

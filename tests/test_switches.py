@@ -95,6 +95,11 @@ class UiSwitchesTest(unittest.TestCase):
         for gone in ("cw_all", "next_new", "refresh"):
             self.assertFalse(lanetools.thread_tool_on(cfg, gone))
         self.assertTrue(lanetools.thread_tool_on(cfg_with(), "cw_all"))
+        self.assertEqual(lanetools.thread_tools(cfg), {
+            "subscribe": True, "cw_all": False, "next_new": False, "refresh": False})
+        self.assertEqual(list(lanetools.thread_tools(cfg_with())),
+                         ["subscribe", "cw_all", "next_new", "refresh"])
+        self.assertTrue(all(lanetools.thread_tools(cfg_with()).values()))
         with self.assertRaises(config.ConfigError):
             config.validate({"ui": {"thread_tools": ["nope"]}})
 
