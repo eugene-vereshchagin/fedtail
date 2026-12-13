@@ -234,6 +234,42 @@ class MigrationV5Test(unittest.TestCase):
                 store.close()
 
 
+    def test_a_vacuum_that_cannot_run_now_waits_for_the_next_start(self):
+        """13.12: "cannot VACUUM - SQL statements in progress" (a cursor held for a
+        moment elsewhere: the leaks census) made the start fail — on the phone its error
+        screen. The store opens anyway; the conversion comes at the next start."""
+        from unittest import mock
+
+        class Busy(sqlite3.Connection):
+            def execute(self, sql, *a):
+                if sql == "VACUUM":
+                    raise sqlite3.OperationalError("cannot VACUUM - SQL statements in progress")
+                return super().execute(sql, *a)
+
+        real = sqlite3.connect
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            path = Path(d) / "s.db"
+            db = real(path)
+            db.executescript(
+                "CREATE TABLE statuses (id TEXT PRIMARY KEY, data TEXT NOT NULL, "
+                "created_at TEXT NOT NULL, reply_to TEXT, author TEXT);"
+                "CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);")
+            db.execute("INSERT INTO kv VALUES ('schema', '4')")
+            db.commit()
+            db.close()
+            with mock.patch("fedtail.core.store.sqlite3.connect",
+                            lambda *a, **kw: real(*a, factory=Busy, **kw)), \
+                    self.assertLogs("fedtail.core.store", "WARNING"):
+                store = Store(path)
+            store.close()
+            store = Store(path)  # the next start: no cursor in the way
+            try:
+                with store.lock:
+                    self.assertEqual(store.db.execute("PRAGMA auto_vacuum").fetchone()[0], 2)
+            finally:
+                store.close()
+
+
 class NextKeepTest(unittest.TestCase):
     def test_over_budget_cuts_down_to_the_floor(self):
         self.assertEqual(next_keep(1100, 1024, 3000, 3000), 2100)

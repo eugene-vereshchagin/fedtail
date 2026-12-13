@@ -350,11 +350,20 @@ class Store:
         if schema < 6:
             self._fill_first_seen_everywhere()
         self.kv_set("schema", SCHEMA_VERSION)
-        if self.db.execute("PRAGMA auto_vacuum").fetchone()[0] != 2:
+        cur = self.db.execute("PRAGMA auto_vacuum")
+        mode = cur.fetchone()[0]
+        cur.close()  # done with now: not when the cursor happens to be freed
+        if mode != 2:
             # once: an older file learns to give freed pages back (gc() → incremental_vacuum)
             log.info("store: converting to incremental vacuum (once; may take a while)")
             self.db.execute("PRAGMA auto_vacuum=INCREMENTAL")
-            self.db.execute("VACUUM")
+            try:
+                self.db.execute("VACUUM")
+            except sqlite3.OperationalError as e:
+                # "SQL statements in progress": a cursor still held somewhere (13.12: the
+                # leaks census held every object for a moment — the start failed and the
+                # phone showed its error screen); the conversion waits for the next start
+                log.warning("store: vacuum put off to the next start: %s", e)
 
     def _fill_first_seen(self):
         """v4: for what is stored already, the oldest entry of each post in a source

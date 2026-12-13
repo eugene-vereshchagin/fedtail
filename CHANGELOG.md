@@ -7,6 +7,9 @@
 
 ## What's next
 
+- **A start no longer fails on the database's one-time clean-up.** Converting an older
+  `state.db` to give freed space back could meet a statement still open for a moment and
+  stop the start (on the phone: its error screen); it now waits for the next start.
 - **The phone no longer closes now and then as a lane opens.** While the pictures came in, the
   lane held its place by scrolling from inside the list's own layout, and Android threw
   (seen once in 15 test runs on Android 11); it now scrolls at the next frame.
