@@ -162,6 +162,10 @@ def run(out, theme_name, dark, extras=False, layout="single"):
         lane.adj.set_value(lane.adj.get_upper())
         pump(0.6)
         shoot(win, out / name.replace(".png", "-end.png"))
+        if "109" in lane.strip.ys:  # the post laid out as its author wrote it
+            lane.adj.set_value(lane.strip.ys["109"] + lane._offset() - 10)
+            pump(0.8)
+            shoot(win, out / name.replace(".png", "-inline.png"))
     if extras:
         shoot_extras(win, out, name.replace(".png", ""))
     if extras and SIZES_TOO:

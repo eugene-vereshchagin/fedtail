@@ -11,7 +11,7 @@ from ...i18n import _
 from ...model import Post, Share, real
 from ...model.text import snippet
 from .. import pango, richtext
-from ..common import actions, cardparts
+from ..common import actions, cardparts, postlayout
 from ..common.cardtext import (
     bot_mark,
     context_chars,
@@ -304,12 +304,9 @@ class Card(Gtk.Box):
         old = self.post
         self.entry = entry
         new = self.post
-        box = getattr(self, "text_box", None)
-        if box is not None and old != new and not only_counts_differ(old, new):
-            from dataclasses import replace as _replace
-            while (child := box.get_first_child()) is not None:
-                box.remove(child)
-            box.append(self._body(_replace(new, text=shown_text(new, self.ctx.cfg))))
+        if getattr(self, "text_box", None) is not None and old != new \
+                and not only_counts_differ(old, new):
+            self._fill_text()  # the words, the pictures, the author's layout
         self._fill_actions()
         box = getattr(self, "poll_box", None)
         post = self.post
@@ -496,26 +493,14 @@ class Card(Gtk.Box):
             col.append(new_lab)
 
         inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        # the text in a box of its own: a translation takes its place and gives it back
+        # the text in a box of its own: a translation takes its place and gives it back;
+        # the pictures' grid under it (the author's layout, feed.inline_images, puts the
+        # pictures between the paragraphs and leaves the grid the rest)
         self.text_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        # without the "RE:" line, the quote drawn below (common/cardtext.shown_text)
-        from dataclasses import replace as _replace
-        whole = _replace(p, text=shown_text(p, self.ctx.cfg))
-        if self.ctx.cfg["feed"].get("collapse_tags", True):  # a tail of #tags: "… +N",
-            from ...model.text import collapse_tag_stuffing  # as Qt's and the page's
-            whole = _replace(whole, text=collapse_tag_stuffing(whole.text,
-                                                               full=bool(ctx.in_thread)))
-        folded = fold(whole.text, self.ctx.cfg, bool(ctx.in_thread))
-        self.text_box.append(self._body(_replace(whole, text=folded[0]) if folded else whole))
-        if folded:  # feed.fold_chars: the beginning, and the rest on a press
-            more = Gtk.Button(label=folded[1])
-            more.add_css_class("flat")
-            more.set_halign(Gtk.Align.START)
-            more.connect("clicked", lambda _b, w=whole: self.unfold(w))
-            self.text_box.append(more)
+        self.media_slot = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         inner.append(self.text_box)
-        if p.media:
-            inner.append(self._media(p))
+        inner.append(self.media_slot)
+        self._fill_text()
         if p.poll is not None:
             inner.append(self._poll(p))
         quote_mode = ctx.cfg["feed"].get("quotes", "card")
@@ -631,11 +616,75 @@ class Card(Gtk.Box):
         row.append(lab)
         self.column.insert_child_after(row, self.mine_box)
 
-    def unfold(self, whole):
+    def _fill_text(self):
+        """The text and the pictures drawn from the post as it is now: the whole text and
+        the grid, or — with the author's layout — its blocks in order and the grid of the
+        pictures no block took (common/postlayout); a shown translation replaces the whole
+        text, so the layout steps aside. Redone on a new text, a translation, a reveal."""
+        for box in (self.text_box, self.media_slot):
+            while (child := box.get_first_child()) is not None:
+                box.remove(child)
+                forget(child)
+        self.body_blocks = []
+        p = self.post
+        tr = getattr(self, "translation", None) if getattr(
+            self, "showing_translation", False) else None
+        lay = postlayout.layout(p, tr is not None)
+        if tr is not None:
+            row = Gtk.Box(spacing=8)
+            row.append(_label(_("translated_from", lang=tr.lang or "?",
+                                provider=tr.provider or ""), ("ft-muted",), wrap=True))
+            back = Gtk.Button(label=_("show_original"))
+            back.add_css_class("flat")
+            back.connect("clicked", lambda _b: self._show_text(False))
+            row.append(back)
+            self.text_box.append(row)
+            self.text_box.append(self._text_part(p, tr.html or p.text))
+        elif lay is not None:
+            for part in lay.parts:
+                if part.kind == "text":
+                    self.text_box.append(self._text_part(p, part.html))
+                else:
+                    self.text_box.append(self._media(p, [part.media], lay.viewer))
+        else:
+            self.text_box.append(self._text_part(p, p.text))
+        if lay is not None:
+            if lay.loose:
+                self.media_slot.append(self._media(p, lay.loose, lay.viewer))
+        elif p.media:
+            self.media_slot.append(self._media(p))
+        self.media_slot.set_visible(self.media_slot.get_first_child() is not None)
+
+    def _text_part(self, p, html):
+        """The text `html` of post p (or a block of it) as the card shows it: without the
+        "RE:" line when the quote is drawn, a tail of #tags cut, folded by feed.fold_chars
+        with its button — one slot, the whole text put in its place on a press."""
+        from dataclasses import replace as _replace
+        whole = _replace(p, text=html)
+        whole = _replace(whole, text=shown_text(whole, self.ctx.cfg))
+        if self.ctx.cfg["feed"].get("collapse_tags", True):  # a tail of #tags: "… +N",
+            from ...model.text import collapse_tag_stuffing  # as Qt's and the page's
+            whole = _replace(whole, text=collapse_tag_stuffing(
+                whole.text, full=bool(self.ctx.in_thread)))
+        slot = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        folded = None if getattr(self, "unfolded", False) else \
+            fold(whole.text, self.ctx.cfg, bool(self.ctx.in_thread))
+        slot.append(self._body(_replace(whole, text=folded[0]) if folded else whole))
+        if folded:  # feed.fold_chars: the beginning, and the rest on a press
+            more = Gtk.Button(label=folded[1])
+            more.add_css_class("flat")
+            more.set_halign(Gtk.Align.START)
+            more.connect("clicked", lambda _b, w=whole, s=slot: self.unfold(w, s))
+            slot.append(more)
+        return slot
+
+    def unfold(self, whole, slot=None):
         """"Show all" (feed.fold_chars): the whole text in the folded one's place."""
-        while (child := self.text_box.get_first_child()) is not None:
-            self.text_box.remove(child)
-        self.text_box.append(self._body(whole))
+        self.unfolded = True
+        slot = slot or self.text_box
+        while (child := slot.get_first_child()) is not None:
+            slot.remove(child)
+        slot.append(self._body(whole))
 
     def _body(self, p):
         cfg = self.ctx.cfg
@@ -645,17 +694,19 @@ class Card(Gtk.Box):
         html = emoji_cut(cfg, html, p.emojis)  # feed.emoji off: none (common/cardtext)
         # one Pango layout, not a wrapping label: a quarter of the cost (textblock.py)
         from .textblock import TextBlock
-        self.body_block = TextBlock(pango.markup(html, sanitized=True),
-                                    self.ctx.theme.c["link"].name(),
-                                    lambda uri: self._link(None, uri), css=("ft-body",),
-                                    on_select=self._selection_menu,
-                                    emojis=emoji_urls(self.ctx, p.emojis),
-                                    load=picture_loader(self.ctx),
-                                    line_spacing=cfg["ui"]["line_spacing"])
-        self.body_block.view = self.ctx.view  # a tag's menu: followed, muted — as now
-        return self.body_block
+        block = TextBlock(pango.markup(html, sanitized=True),
+                          self.ctx.theme.c["link"].name(),
+                          lambda uri: self._link(None, uri), css=("ft-body",),
+                          on_select=lambda t, x, y: self._selection_menu(t, x, y, block),
+                          emojis=emoji_urls(self.ctx, p.emojis),
+                          load=picture_loader(self.ctx),
+                          line_spacing=cfg["ui"]["line_spacing"])
+        block.view = self.ctx.view  # a tag's menu: followed, muted — as now
+        self.body_block = block
+        self.body_blocks.append(block)
+        return block
 
-    def _selection_menu(self, text, _x, _y):
+    def _selection_menu(self, text, _x, _y, block=None):
         """A right click on selected text: quote it in a reply, copy it (as Qt's)."""
         pop = Gtk.Popover()
         pop.set_has_arrow(False)
@@ -673,7 +724,7 @@ class Card(Gtk.Box):
             b.connect("clicked", lambda _b, f=fn: (pop.popdown(), f()))
             box.append(b)
         pop.set_child(box)
-        pop.set_parent(self.body_block)
+        pop.set_parent(block or self.body_block)
         pop.connect("closed", lambda p: p.unparent())
         pop.popup()
         self.selection_pop = pop
@@ -683,17 +734,20 @@ class Card(Gtk.Box):
         return self.ctx.me_id is not None and \
             bool(self.ctx.cfg["post"].get("quote_prefix", "> "))
 
-    def _media(self, p):
-        """Pictures as the Qt card has them: one alone — ui.image_height tall, as wide
-        as its shape says (up to the lane's width), never cut; several — tiles of their
-        own shape, three in a row. A click: the viewer over the window (ui.image_viewer),
-        a video or a gif — outside for now; marked sensitive — covered until clicked."""
+    def _media(self, p, items=None, viewer=None):
+        """`items` (default: the post's media; with the author's layout the loose ones, or
+        the one picture of a block) and `viewer` (the pictures a click pages through,
+        common/postlayout) say which. Pictures as the Qt card has them: one alone —
+        ui.image_height tall, as wide as its shape says (up to the lane's width), never
+        cut; several — tiles of their own shape, three in a row. A click: the viewer over
+        the window (ui.image_viewer), a video or a gif — outside for now; marked sensitive —
+        covered until clicked."""
         from ..common.lane import card_boxes, decode_side, thumb_box, true_kind
-        atts = [true_kind(m) for m in p.media]
+        atts = [true_kind(m) for m in (p.media if items is None else items)]
         grid = Gtk.Grid(column_spacing=6, row_spacing=6, halign=Gtk.Align.START)
         visual = [m for m in atts if m.kind in ("image", "gifv", "video")
                   and (m.preview or m.url) and self.ctx.images is not None]
-        images = [m for m in visual if m.kind == "image"]
+        images = list(viewer) if viewer else [m for m in visual if m.kind == "image"]
         height, max_w = card_boxes(visual, self.ctx.cfg)
         covered = p.sensitive and not p.warning and not getattr(self, "media_revealed", False) \
             and config.sensitive_media(self.ctx.cfg) == "hide"
@@ -755,7 +809,6 @@ class Card(Gtk.Box):
                                               for m in atts) if n):
             grid.attach(_label("↗ " + note, ("ft-muted",), wrap=True), 0, row, 3, 1)
             row += 1
-        self.media_box = grid
         return grid
 
     def _picture(self, m, tw, th, side, images, full):
@@ -810,9 +863,11 @@ class Card(Gtk.Box):
             elif m.kind == "gifv":
                 tip(over, _("gif_click_play"))
         click = Gtk.GestureClick()
-        if m.kind == "image" and m in images:
+        if m.kind == "image":
+            if m not in images:  # not in the pages asked for: itself alone
+                images = [*images, m]
             idx = images.index(m)
-            click.connect("released", lambda *_a: self.ctx.show_images(images, idx))
+            click.connect("released", lambda *_a: self.ctx.show_images(list(images), idx))
         elif m.kind in ("video", "gifv"):  # the player over the window, as Qt's
             moving = [x for x in self.post.media if x.kind in ("video", "gifv", "audio")]
             idx = moving.index(m) if m in moving else 0
@@ -857,14 +912,7 @@ class Card(Gtk.Box):
 
     def _reveal_media(self):
         self.media_revealed = True
-        old = getattr(self, "media_box", None)
-        if old is None or old.get_parent() is None:
-            return
-        parent = old.get_parent()
-        new = self._media(self.post)
-        parent.insert_child_after(new, old)
-        parent.remove(old)
-        forget(old)
+        self._fill_text()  # every covered picture of the post, in the text too
 
     def _poll(self, p):
         """Options to pick and Vote (or a peek at the results), as in Qt; the results
@@ -1181,8 +1229,8 @@ class Card(Gtk.Box):
             self.translate()
         elif it.kind == "quote_reply":  # ↩ quoting what's selected, or all of it
             from ...model.text import html_to_text, without_quote_fallback
-            block = getattr(self, "body_block", None)
-            sel = block.selected() if block is not None else ""
+            sel = next((t for b in getattr(self, "body_blocks", ())
+                        if (t := b.selected())), "")
             self.ctx.win.quote_reply(self.entry, sel or html_to_text(
                 without_quote_fallback(self.post.text)), whole=not sel)
         elif it.kind == "long_form":
@@ -1219,25 +1267,7 @@ class Card(Gtk.Box):
 
     def _show_text(self, translated):
         self.showing_translation = translated
-        box = self.text_box
-        while (c := box.get_first_child()) is not None:
-            box.remove(c)
-            forget(c)
-        p = self.post
-        if translated:
-            from dataclasses import replace as _replace
-            tr = self.translation
-            row = Gtk.Box(spacing=8)
-            row.append(_label(_("translated_from", lang=tr.lang or "?",
-                                provider=tr.provider or ""), ("ft-muted",), wrap=True))
-            back = Gtk.Button(label=_("show_original"))
-            back.add_css_class("flat")
-            back.connect("clicked", lambda _b: self._show_text(False))
-            row.append(back)
-            box.append(row)
-            box.append(self._body(_replace(p, text=tr.html or p.text)))
-        else:
-            box.append(self._body(p))
+        self._fill_text()
 
 
 class Separator(Gtk.Box):

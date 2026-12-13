@@ -149,6 +149,13 @@ def run(app, out, label, palette, theme_name, extras, layout="single"):
     pump(app, 2.0)  # the lane stands on "new below" by itself
     shoot(win, out, f"{label}-people")
 
+    # the post laid out as its author wrote it: text, picture, text, picture, text, grid
+    view = lane.view
+    view._bring("109")
+    view.verticalScrollBar().setValue(max(0, view._ys["109"] - 10))
+    pump(app, 1.0)
+    shoot(win, out, f"{label}-inline")
+
     win.select_lane("replies")
     pump(app, 1.5)
     shoot(win, out, f"{label}-comments")

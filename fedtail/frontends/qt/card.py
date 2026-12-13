@@ -32,7 +32,7 @@ from ...model.text import (
     snippet,
     without_quote_fallback,
 )
-from ..common import actions, cardparts
+from ..common import actions, cardparts, postlayout
 from ..common.cardtext import (
     context_chars,
     direct_mark,
@@ -606,31 +606,19 @@ class PostRow(QWidget):
             back.clicked.connect(self._translate)
             row.addWidget(back)
             cv.addLayout(row)
-        if p.text:
-            html = shown_text(p, self.ctx.cfg)  # without "RE:", the quote drawn
-            if tr and self.show_translation and tr.get("html"):
-                html = tr["html"]
-            if self.ctx.cfg["feed"].get("collapse_tags", True):
-                html = collapse_tag_stuffing(html, full=bool(self.spec.in_thread))
-            if self.ctx.cfg["ui"]["links_in_app"]:
-                # @mentions, #tags, fediverse links stay inside
-                html = self.ctx.view.in_app(replace(p, text=html))
-            mk = self.ctx.cfg["feed"].get("text_markup", True)
-            folded = None if self.unfolded else \
-                fold(html, self.ctx.cfg, bool(self.spec.in_thread))
-            shown = clean(folded[0] if folded else html, self.theme.css("link"), mk,
-                          link_chars(self.ctx.cfg))
-            shown = spaced(shown, self.ctx.cfg["ui"]["line_spacing"])  # appearance.line_spacing
-            text = self._emoji_label(shown, p.emojis, "postText", selectable=True)
-            cv.addWidget(text)
-            if folded:  # feed.fold_chars: the beginning, and the rest on a press
-                more = QPushButton(folded[1])
-                more.setObjectName("tool")
-                more.setCursor(Qt.CursorShape.PointingHandCursor)
-                more.clicked.connect(lambda _c=False, t=text, b=more, full=html, e=p.emojis:
-                                     self._unfold(t, b, full, e))
-                cv.addWidget(more, 0, Qt.AlignmentFlag.AlignLeft)
-        media = self._media(p)
+        # the author's layout (feed.inline_images): text and pictures in order, the grid
+        # keeps what no block placed; a shown translation replaces the whole text
+        lay = postlayout.layout(p, bool(tr and self.show_translation))
+        if lay is not None:
+            for part in lay.parts:
+                if part.kind == "text":
+                    self._text_part(cv, replace(p, text=part.html), None)
+                else:
+                    cv.addWidget(self._media(p, [part.media], lay.viewer))
+        elif p.text:
+            html = tr["html"] if tr and self.show_translation and tr.get("html") else None
+            self._text_part(cv, p, html)
+        media = self._media(p, lay.loose, lay.viewer) if lay is not None else self._media(p)
         if media:
             cv.addWidget(media)
         if quote:
@@ -1402,8 +1390,36 @@ class PostRow(QWidget):
             parts.append(link("poll", p.id, _("poll_refresh")))
         return " · ".join(parts)
 
-    def _media(self, p):
-        atts = [_true_kind(m) for m in p.media]
+    def _text_part(self, cv, p, translated):
+        """The post's text (or one block of it) into `cv`: links, mentions, tags, emoji,
+        selection and the fold rule — the same for the whole text and for a block."""
+        html = translated or shown_text(p, self.ctx.cfg)  # without "RE:", the quote drawn
+        if self.ctx.cfg["feed"].get("collapse_tags", True):
+            html = collapse_tag_stuffing(html, full=bool(self.spec.in_thread))
+        if self.ctx.cfg["ui"]["links_in_app"]:
+            # @mentions, #tags, fediverse links stay inside
+            html = self.ctx.view.in_app(replace(p, text=html))
+        mk = self.ctx.cfg["feed"].get("text_markup", True)
+        folded = None if self.unfolded else \
+            fold(html, self.ctx.cfg, bool(self.spec.in_thread))
+        shown = clean(folded[0] if folded else html, self.theme.css("link"), mk,
+                      link_chars(self.ctx.cfg))
+        shown = spaced(shown, self.ctx.cfg["ui"]["line_spacing"])  # appearance.line_spacing
+        text = self._emoji_label(shown, p.emojis, "postText", selectable=True)
+        cv.addWidget(text)
+        if folded:  # feed.fold_chars: the beginning, and the rest on a press
+            more = QPushButton(folded[1])
+            more.setObjectName("tool")
+            more.setCursor(Qt.CursorShape.PointingHandCursor)
+            more.clicked.connect(lambda _c=False, t=text, b=more, full=html, e=p.emojis:
+                                 self._unfold(t, b, full, e))
+            cv.addWidget(more, 0, Qt.AlignmentFlag.AlignLeft)
+
+    def _media(self, p, items=None, viewer=None):
+        """The pictures grid of the post: its media, or `items` (the ones the author's
+        layout did not place; one for a picture inside the text); `viewer`: the pictures a
+        click pages through (postlayout), by default the grid's own."""
+        atts = [_true_kind(m) for m in (p.media if items is None else items)]
         if not atts:
             return None
         box = QWidget()
@@ -1412,7 +1428,7 @@ class PostRow(QWidget):
         grid.setSpacing(6)
         visual = [m for m in atts if m.kind in ("image", "gifv", "video")
                   and (m.preview or m.url)]
-        images = [x for x in visual if x.kind == "image"]
+        images = list(viewer) if viewer else [x for x in visual if x.kind == "image"]
         moving = [x for x in visual if x.kind in ("gifv", "video")]
         single = len(visual) == 1
         big_h = self.ctx.cfg["ui"]["image_height"]
@@ -1462,8 +1478,11 @@ class PostRow(QWidget):
                 lab.customContextMenuRequested.connect(
                     lambda pos, w=lab, mm=m: self._media_menu(w, mm, pos))
                 if m.kind == "image":
+                    if m not in images:  # not in the pages asked for: itself alone
+                        images = [*images, m]
                     idx = images.index(m)
-                    lab.clicked.connect(lambda i=idx: self.ctx.show_images(images, i))
+                    lab.clicked.connect(lambda i=idx, im=images: self.ctx.show_images(
+                        list(im), i))
                     # the preview first, at once; a single big picture then gets the full
                     # file, which may take a while (a big photo, a slow server)
                     src = m.preview or full

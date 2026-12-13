@@ -3568,6 +3568,95 @@ class GtkPicturesTest(_GtkBase):
 
 
 @unittest.skipUnless(HAVE_GTK, "no GTK 4 or no display")
+class GtkInlineTest(_GtkBase):
+    """feed.inline_images: a post laid out as its author wrote it (common/postlayout)."""
+
+    def test_the_authors_layout_text_and_pictures_in_order(self):
+        pics = [{"id": f"m{i}", "type": "image", "url": f"https://example.test/p{i}.png",
+                 "preview_url": f"https://example.test/p{i}_s.png",
+                 "description": f"picture {i}",
+                 "meta": {"small": {"width": 400, "height": 300}}} for i in (1, 2, 3)]
+        for i in range(100, 140):
+            if i == 120:
+                st = status("120", BOB, minute=20, text="inline")
+                st["media_attachments"] = pics
+                self.world.add(st, home=True)
+            else:
+                self.world.add(status(str(i), BOB, minute=i - 80 if i < 120 else i - 100,
+                                      text=f"<p>filler {i} " + "words " * 30 + "</p>"),
+                               home=True)
+        layout = {"v": 1, "edited": "", "blocks": [
+            {"kind": "text", "html": "<p>first part</p>"},
+            {"kind": "image", "src": "https://example.test/p1.png", "alt": "alt one",
+             "link": "", "media_id": "m1"},
+            {"kind": "text", "html": "<p>middle part</p>"},
+            {"kind": "image", "src": "https://example.test/p2.png", "alt": "", "link": "",
+             "media_id": "m2"},
+            {"kind": "text", "html": "<p>last part</p>"}]}
+        self.core.poll_once()
+        lv = self._lane("home")
+        self.assertTrue(pump(lambda: "120" in lv.rows, 5))
+        shown = []
+        card = lv.rows["120"]
+        card.ctx.show_images = lambda media, i=0: shown.append((list(media), i))
+
+        def kinds(card):
+            out, child = [], card.text_box.get_first_child()
+            while child is not None:
+                out.append("image" if isinstance(child, Gtk.Grid) else "text")
+                child = child.get_next_sibling()
+            return out
+        self.assertEqual(kinds(card), ["text"])  # before: the text, the grid beside it
+        self.assertTrue(card.media_slot.get_visible())
+
+        # the reader's place: a card well below the inline one
+        order = sorted(lv.strip.ys, key=lv.strip.ys.get)
+        key = order[order.index("120") + 3]
+        lv.adj.set_value(lv.strip.ys[key] + lv._offset() - 5)
+        pump(timeout=0.3)
+        anchor = lv._reading_anchor()
+        at = lv.strip.ys[anchor[0]] - lv._top()
+
+        self.core.store.set_inline("120", layout)
+        self.core.emit("status_updated", self.core.store.get_status("120"))
+        pump(timeout=0.5)
+        anchor2 = lv._reading_anchor()
+        self.assertEqual(anchor[0], anchor2[0])
+        self.assertAlmostEqual(lv.strip.ys[anchor2[0]] - lv._top(), at, delta=4)
+
+        self.assertIs(card, lv.rows.get("120"))  # built above the screen: redrawn in place
+        self.assertEqual(kinds(card), ["text", "image", "text", "image", "text"])
+        texts = [b.text() for b in card.body_blocks]
+        self.assertEqual(len(texts), 3)
+        self.assertIn("first part", texts[0])
+        self.assertIn("last part", texts[2])
+        grids = [c for c in _walk(card.text_box) if isinstance(c, Gtk.Grid)]
+        self.assertEqual(len(grids), 2)
+
+        def click(widget):
+            for ctl in widget.observe_controllers():
+                if isinstance(ctl, Gtk.GestureClick) and ctl.get_button() in (0, 1):
+                    ctl.emit("released", 1, 0.0, 0.0)
+                    return
+            self.fail("nothing to click")
+
+        def over(grid):
+            return grid.get_first_child().get_first_child() if False else next(
+                w for w in _walk(grid) if isinstance(w, Gtk.Overlay))
+        click(over(grids[1]))
+        self.assertEqual([m.url for m in shown[0][0]],
+                         ["https://example.test/p1.png", "https://example.test/p2.png",
+                          "https://example.test/p3.png"])
+        self.assertEqual(shown[0][1], 1)
+        loose = next(g for g in _walk(card.media_slot) if isinstance(g, Gtk.Grid))
+        click(over(loose))
+        self.assertEqual(shown[1][1], 2)
+        self.assertEqual(len(shown[1][0]), 3)
+        pics_alt = [w for w in _walk(grids[0]) if isinstance(w, Gtk.Picture)]
+        self.assertEqual(pics_alt[0].get_alternative_text(), "alt one")
+
+
+@unittest.skipUnless(HAVE_GTK, "no GTK 4 or no display")
 class GtkAgentTest(_GtkBase):
     """The split layout in a Mail.ru Agent theme: a face column beside the posts."""
     UI = {"layout": "split", "theme": "mra"}

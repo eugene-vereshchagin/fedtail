@@ -66,6 +66,26 @@ def world():
                                  "meta": {"original": {"width": 1600, "height": 900}}}]
     pic["favourites_count"], pic["favourited"], pic["reblogs_count"] = 5, True, 1
     w.add(pic, home=True)
+    # a post laid out as its author wrote it (feed.inline_images): text, a picture, text,
+    # a picture, text — and one more picture left for the grid
+    lay = status("109", ARSEN, minute=t(22), vis="public",
+                 text="Поход на перевал. Фото вставлены между абзацами.")
+    lay["media_attachments"] = [
+        {"id": f"L{i}", "type": "image", "url": f"https://img.example/full/{name}",
+         "preview_url": f"https://img.example/small/{name}", "description": said,
+         "meta": {"original": {"width": 1600, "height": 900}}}
+        for i, (name, said) in enumerate((("mountains", "Хребет на закате"),
+                                          ("storm", "Море перед штормом"),
+                                          ("mountains2", "Вид с перевала")), 1)]
+    lay["fedtail_inline"] = {"v": 1, "edited": "", "blocks": [
+        {"kind": "text", "html": "<p>С утра вышли к перевалу. Дорога тяжёлая, но того стоит.</p>"},
+        {"kind": "image", "src": "https://img.example/full/mountains", "alt": "Хребет на закате",
+         "link": "", "media_id": "L1"},
+        {"kind": "text", "html": "<p>К обеду погода сломалась: внизу уже шторм.</p>"},
+        {"kind": "image", "src": "https://img.example/full/storm", "alt": "Море перед штормом",
+         "link": "", "media_id": "L2"},
+        {"kind": "text", "html": "<p>Вечером спустились. Ещё один снимок — в конце, в сетке.</p>"}]}
+    w.add(lay, home=True)
     w.add(status("105", ME, "104", "A", minute=t(14), text="@arsen с перевала в ясную погоду "
                  "видно, да. Но дорогу размыло."), home=True)
     w.add(status("106", OSTAP, minute=t(18), vis="unlisted", text="Десять лет на Point, а "

@@ -2720,7 +2720,8 @@ class QtSmokeTest(unittest.TestCase):
         self.core.cfg["ui"]["alt_text"] = "caption"
         row = PostRow(CardSpec(key="097", entry=E(st)), self.win.ctx)
         self.assertIn("кот на окне", caps(row)[0].text())
-        media = [w for w in row.findChildren(QLabel) if w.objectName() == "media"]
+        media = [w for w in row.findChildren(QLabel)
+                    if w.objectName() == "media" and w.isVisibleTo(row)]
         self.assertEqual(media[0].accessibleDescription(), "кот на окне")
         self.core.cfg["ui"]["alt_text"] = "tooltip"
 
@@ -3842,6 +3843,98 @@ class QtSmokeTest(unittest.TestCase):
             self.win.select_lane("activity")
             self.pump(until=lambda: "https://x.example/blob.png" in asked, timeout=5)
         self.assertIn("https://x.example/blob.png", asked)
+
+    def _inline_world(self):
+        """Home with a post whose three pictures sit two between paragraphs and one loose;
+        its layout (feed.inline_images) not known yet, many cards on both sides."""
+        pics = [{"id": f"m{i}", "type": "image", "url": f"https://example.test/p{i}.png",
+                 "preview_url": f"https://example.test/p{i}_s.png",
+                 "description": f"picture {i}",
+                 "meta": {"small": {"width": 400, "height": 300}}} for i in (1, 2, 3)]
+        for i in range(100, 140):
+            if i == 120:
+                st = status("120", BOB, minute=20, text="inline")
+                st["media_attachments"] = pics
+                self.world.add(st, home=True)
+            else:
+                self.world.add(status(str(i), BOB, minute=i - 80 if i < 120 else i - 100,
+                                      text=f"filler {i} " + "words " * 30), home=True)
+        self.layout = {"v": 1, "edited": "", "blocks": [
+            {"kind": "text", "html": "<p>first part</p>"},
+            {"kind": "image", "src": "https://example.test/p1.png", "alt": "alt one",
+             "link": "", "media_id": "m1"},
+            {"kind": "text", "html": "<p>middle part</p>"},
+            {"kind": "image", "src": "https://example.test/p2.png", "alt": "", "link": "",
+             "media_id": "m2"},
+            {"kind": "text", "html": "<p>last part</p>"}]}
+
+    def test_a_post_with_its_authors_layout_draws_text_and_pictures_in_order(self):
+        """feed.inline_images: the card is the blocks in order, the grid keeps the loose
+        picture, a click on a picture opens the viewer at its place among all, and a layout
+        that comes later (status_updated) does not move the reader."""
+        from PySide6.QtWidgets import QLabel
+
+        from fedtail.frontends.qt.card import PostRow
+        self.win.start()
+        self.pump(until=lambda: self.core.me is not None and "home" in self.win.lane_widgets)
+        self._inline_world()
+        self.core.poll_once()
+        self.win.select_lane("home")
+        view = self.win.lane_widgets["home"].view
+        self.pump(until=lambda: "120" in view.rows, timeout=5)
+
+        def parts(row):
+            """(y, kind, widget) of the text labels and the pictures of a card, top down."""
+            out = [(w.mapTo(row, w.rect().topLeft()).y(), "text", w)
+                   for w in row.findChildren(QLabel)
+                   if w.objectName() == "postText" and w.isVisibleTo(row)]
+            out += [(w.mapTo(row, w.rect().topLeft()).y(), "image", w)
+                    for w in row.findChildren(QLabel)
+                    if w.objectName() == "media" and w.isVisibleTo(row)]
+            return sorted(out, key=lambda t: t[0])
+        row = view.rows["120"]
+        self.assertEqual([k for _y, k, _w in parts(row)],
+                         ["text", "image", "image", "image"])  # before: text, then the grid
+
+        # a post well below the inline one is the reader's place
+        keys = view.keys()
+        key = keys[keys.index("120") + 8]
+        sb = view.verticalScrollBar()
+        sb.setValue(view._ys[key] - 5)
+        self.pump(0.3)
+        before = view._anchor()
+        self.assertIsNotNone(before)
+        shown = []
+        self.win.ctx.show_images = lambda media, i: shown.append((list(media), i))
+        self.core.store.set_inline("120", self.layout)
+        self.core.emit("status_updated", self.core.store.get_status("120"))
+        self.pump(0.5)
+        after = view._anchor()
+        self.assertEqual(before[0], after[0])  # the same card on top of the screen
+        self.assertLess(abs(before[1] - after[1]), 4, (before, after))  # and where it was
+
+        sb.setValue(view._ys["120"])  # look at the inline card
+        self.pump(0.3)
+        row = view.rows["120"]
+        got = parts(row)
+        self.assertIsInstance(row, PostRow)
+        self.assertEqual([k for _y, k, _w in got],
+                         ["text", "image", "text", "image", "text", "image"])
+        texts = [w.text() for _y, k, w in got if k == "text"]
+        self.assertTrue(texts[0].count("first part") and texts[1].count("middle part")
+                        and texts[2].count("last part"))
+        pics = [w for _y, k, w in got if k == "image"]
+        self.assertIn("alt one", pics[0].toolTip())
+        self.assertEqual(pics[0].accessibleDescription(), "alt one")
+        pics[1].clicked.emit()  # the second block picture
+        self.assertEqual(len(shown), 1)
+        urls = [m.url for m in shown[0][0]]
+        self.assertEqual(urls, ["https://example.test/p1.png", "https://example.test/p2.png",
+                                "https://example.test/p3.png"])  # all three, reading order
+        self.assertEqual(shown[0][1], 1)
+        pics[2].clicked.emit()  # the loose one, in the grid, last
+        self.assertEqual(shown[1][1], 2)
+        self.assertEqual(len(shown[1][0]), 3)
 
     def test_new_pill_agrees_with_the_store(self):
         self.win.start()
