@@ -7,6 +7,18 @@
 
 ## 0.25.4 — 2026-12-13
 
+- **The phone starts much faster.** It no longer waits for a whole round over every lane
+  before the first screen: with posts kept from before, the lanes open on them at once and
+  the round fills them in place, as the windows do (on a slow network the start took half a
+  minute). Every interface's connect no longer asks the server for the lists and who is in
+  each one, then counts every lane again: the lists as last heard come at once, and the first
+  round asks the server.
+- **The phone's start says what it waits for.** Under the opossum: "Starting fedtail…",
+  "Connecting to social.example…", then — the first start after logging in — "Getting the
+  lanes: Home (3 of 12)…", not one "Loading the lanes…" over all of it. A start's times are
+  in the session log (debugging mode) and in logcat.
+- **A reply's cursor stands right after the author's name** (Qt, GTK): the editor moved it
+  to the end once shown, past the copy of the others (`post.reply_mentions = "cc"`).
 - **A start no longer fails on the database's one-time clean-up.** Converting an older
   `state.db` to give freed space back could meet a statement still open for a moment and
   stop the start (on the phone: its error screen); it now waits for the next start.

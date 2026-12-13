@@ -28,11 +28,35 @@ class ListsMixin(CoreState):
         for list_id, acc_id, _since in self._list_pending():  # still waiting: in, here
             members.setdefault(list_id, set()).add(acc_id)
         self._lists_checked = time.monotonic()
+        self._keep_lists(got, members)
         if got == self.lists and members == self.list_members:
             return
         self._apply_lists(got, members)
 
-    def _apply_lists(self, got, members):
+    KEPT_LISTS = "lists_seen"  # the store's key: the lists as last heard from the server
+
+    def _keep_lists(self, got, members):
+        """The lists as the server said them, kept for the next start (kept_lists)."""
+        kept = {"lists": got, "members": {k: sorted(v) for k, v in members.items()}}
+        try:
+            if self.store.kv_get(self.KEPT_LISTS) != kept:
+                self.store.kv_set(self.KEPT_LISTS, kept)
+        except Exception as e:  # noqa: BLE001 — the next start asks the server, as before
+            log.debug("lists: not kept: %s", e)
+
+    def kept_lists(self):
+        """(lists, members) as last heard, or None (never asked: the first start)."""
+        try:
+            kept = self.store.kv_get(self.KEPT_LISTS)
+            if not isinstance(kept, dict) or not isinstance(kept.get("lists"), list):
+                return None
+            return kept["lists"], {k: set(v) for k, v in (kept.get("members") or {}).items()}
+        except Exception:  # noqa: BLE001 — asked from the server then
+            return None
+
+    def _apply_lists(self, got, members, warm=True):
+        """The lists' lanes made anew. warm: every lane's count worked out here (not at
+        the start from the kept lists: the first round does it, the screen comes first)."""
         got = self._ordered_lists(got)
         self.lists, self.list_members = got, members
         for x in got:
@@ -53,7 +77,7 @@ class ListsMixin(CoreState):
         self.lane_by_name = {lane.name: lane for lane in new_lanes}
         self.lanes = new_lanes
         self._lists_version += 1
-        if threading.current_thread() is not threading.main_thread():
+        if warm and threading.current_thread() is not threading.main_thread():
             self._warm_lanes()  # every lane anew (lists change what Home shows)
         self.emit("lists_changed", list(got))
         self.poll_now()

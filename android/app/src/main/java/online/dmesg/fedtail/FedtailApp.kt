@@ -1,6 +1,7 @@
 package online.dmesg.fedtail
 
 import android.app.Application
+import android.os.SystemClock
 import android.util.Log
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
@@ -13,7 +14,9 @@ class FedtailApp : Application() {
         super.onCreate()
         keepCrashes()
         if (!Python.isStarted()) {
+            val t = SystemClock.elapsedRealtime()
             Python.start(AndroidPlatform(this))
+            pythonMs = SystemClock.elapsedRealtime() - t
         }
         DeviceTranslator.context = applicationContext
         SafTree.context = applicationContext  // sync through a folder the picker gave
@@ -36,5 +39,7 @@ class FedtailApp : Application() {
 
     companion object {
         const val CRASH_FILE = "crash.txt"
+        /** How long Python took to start in this process (the start's log line). */
+        var pythonMs = 0L
     }
 }

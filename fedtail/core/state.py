@@ -34,6 +34,7 @@ class CoreState:
     _round_new = 0  # what the last round brought
     # the thread a round runs in: only its steps are timed
     _round_thread: threading.Thread | None = None
+    _round_at: tuple | None = None  # (done, of, source) while a round asks the sources
     _steps: dict[str, float] | None = None  # {step: seconds} of the round going on
     _step_at: float | None = None  # when the last step ended (monotonic)
     _stream: Any = None  # the live stream, when one is on

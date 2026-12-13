@@ -495,6 +495,11 @@ class Store:
         with self._rlock:
             yield self._rdb
 
+    def has_items(self):
+        """Anything in the lanes kept from before (the first start after a login: no)."""
+        with self.lock:
+            return self.db.execute("SELECT 1 FROM items LIMIT 1").fetchone() is not None
+
     def diag_counts(self):
         """Row counts and the file size, for the stats line."""
         with self.lock:

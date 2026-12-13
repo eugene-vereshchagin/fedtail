@@ -23,6 +23,29 @@ class ListsTest(CoreCase):
         self.connect()
         self.core.sync = mock.Mock()
 
+    def test_a_start_takes_the_lists_kept_and_asks_the_server_in_the_round(self):
+        """13.12: a connect asked the lists and who is in each (a request per list), then
+        counted every lane anew — seconds of a phone's start. The next start takes them
+        as last heard; the first round asks the server (and finds a change)."""
+        from fedtail.core.app import Core
+        from tests.fakes import FakeApi
+        self.assertEqual(self.core.kept_lists()[0], self.core.store.kv_get("lists_seen")["lists"])
+        self.core.shutdown()
+        self.w.lists["L3"] = {"title": "Три", "exclusive": False, "members": set()}
+        again = Core(self.core.cfg, self.core.paths, api_class=FakeApi)
+        again._origin_json = again._origin_get = lambda url: None
+        self.addCleanup(again.shutdown)
+        with mock.patch.object(FakeApi, "lists", side_effect=AssertionError("asked")), \
+                mock.patch.object(FakeApi, "list_accounts",
+                                  side_effect=AssertionError("asked")):
+            again.connect().result(timeout=T)
+        self.assertEqual({x["id"] for x in again.lists}, {"L1", "L2"})  # as last heard
+        self.assertIn("list:L1", again.lane_by_name)
+        self.assertIsNone(again._lists_checked)  # the first round asks
+        again._refresh_lists()
+        self.assertEqual({x["id"] for x in again.lists}, {"L1", "L2", "L3"})
+        self.assertEqual(len(again.kept_lists()[0]), 3)
+
     def test_move_list(self):
         c = self.core
         c.move_list("nope", 1)

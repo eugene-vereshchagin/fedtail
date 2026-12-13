@@ -45,6 +45,7 @@ of fedtail shows), in a profile of its own — for the emulator's screenshots in
 """
 
 import json
+import logging
 import os
 import platform
 import threading
@@ -105,6 +106,10 @@ def _start(files_dir, cache_dir, lang, demo, logs, device_json):
     with _lock:
         try:
             _make(bool(demo))
+            import logging
+            logging.getLogger("fedtail.android").info(
+                "start: the core in %d ms (its modules %d ms)",
+                (time.monotonic() - t) * 1000, _s.get("imports_ms", 0))
         except Exception as e:  # noqa: BLE001 — thrown into Kotlin it closed the app
             import logging
             import traceback
@@ -239,11 +244,13 @@ def _frame_grabber():
 
 
 def _make(demo):
+    t = time.monotonic()
     from fedtail import i18n
     from fedtail.core import auth, paths
     from fedtail.core.app import Core
     from fedtail.frontends.web import server as web_server
     from fedtail.frontends.web.server import Web
+    _s.setdefault("imports_ms", round((time.monotonic() - t) * 1000))  # the first only
     web_server.PIC_THROUGH = False  # the phone loads pictures by their own addresses
     _device_on()  # feed.translate_backend = "device": Offline Translator
     old = _s["core"]
@@ -502,9 +509,12 @@ def open():  # noqa: A001 — what Kotlin calls it
     """Connect and start polling (once). → {"me", "lanes"}."""
     def go():
         core = _core()
+        t = time.monotonic()
         if core.me is None:
             try:
                 core.connect().result(120)
+                logging.getLogger("fedtail.android").info(
+                    "open: connected in %d ms", (time.monotonic() - t) * 1000)
             except Exception as e:  # noqa: BLE001 — one slow answer isn't "didn't start"
                 from fedtail.frontends.common.connecting import trouble
                 t = trouble(f"{e.__class__.__name__}: {e}", core.cfg)
@@ -512,13 +522,19 @@ def open():  # noqa: A001 — what Kotlin calls it
                     core.logout(revoke=False)
                 return {"error": t["text"], "relogin": t["relogin"], "again": t["again"]}
         if getattr(core, "_poller", None) is None:  # a background round made it: no poller
-            # the poller's first round before the first screen: it opens filled, not
-            # empty (and not racing a round of its own)
+            # the poller's first round before the first screen — only when there is
+            # nothing to show yet (the first start after a login): it opens filled, not
+            # empty. With posts kept from before the lanes open on them at once and the
+            # round fills them in place, as the windows do: waiting for it took the phone
+            # seconds on every start, half a minute on a slow network (13.12)
             done = threading.Event()
             core.events.on("first_poll_done", lambda _n, _p: done.set())
+            t = time.monotonic()
             core.start_polling()
-            if getattr(core, "_poll_count", 0) == 0:  # else round 1 was a background one
-                done.wait(60)
+            if getattr(core, "_poll_count", 0) == 0 and not _kept_posts(core):
+                done.wait(60)  # (else round 1 was a background one, or there is a past)
+                logging.getLogger("fedtail.android").info(
+                    "open: the first round in %d ms", (time.monotonic() - t) * 1000)
         web = _s["web"]
         me = web.me()
         out = {k: me.get(k) for k in ("me", "handle", "server", "version", "order",
@@ -544,6 +560,26 @@ def open():  # noqa: A001 — what Kotlin calls it
         out["accounts"] = sum(1 for p in _profiles() if p["logged_in"])
         return {"me": out, "lanes": web.lanes()}
     return _answer(go)
+
+
+def stage():
+    """What the start waits for now, in words (common/connecting.start_words): the
+    starting screen asks it while start() and open() run — no lock taken, so it answers
+    while they wait. → {"text"}."""
+    def go():
+        from fedtail.frontends.common.connecting import start_words
+        return {"text": start_words(_s.get("core"))}
+    return _answer(go)
+
+
+def _kept_posts(core):
+    """Posts kept from before in this account's store: the lanes have something to show
+    before the first round is in. (A core without a store of its own: as if none.)"""
+    store = getattr(core, "store", None)
+    try:
+        return bool(store is not None and store.has_items())
+    except Exception:  # noqa: BLE001 — wait for the round, as before
+        return False
 
 
 def _profiles():

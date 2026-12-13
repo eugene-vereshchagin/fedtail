@@ -141,7 +141,7 @@ fun App(model: AppModel, openBrowser: (String) -> Unit, share: (String) -> Unit 
     SideEffect { model.browse = openBrowser; model.shareFile = share }
     AskDialogs(model)
     when (val s = model.screen) {
-        Screen.Starting -> Centered { Starting(model.startingNote) }
+        Screen.Starting -> Centered { Starting(model.startingNote, model.startingStage) }
         is Screen.Failed -> Problem(s.text)
         Screen.Login -> Scaffold(snackbarHost = { SnackbarHost(snack) }) { pad ->
             Login(model, openBrowser, Modifier.padding(pad))
@@ -260,12 +260,15 @@ private fun Centered(content: @Composable () -> Unit) {
 /** The start, as the windows' curtain: the opossum swinging from the first frame, the
  *  words under it — before Python, the core and the lanes are up. */
 @Composable
-private fun Starting(note: String = "") {
+private fun Starting(note: String = "", stage: String = "") {
     Column(Modifier.padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Possum(swinging = true)
-        Text(stringResource(R.string.starting), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // what is waited for now (the server, "the lanes: Home (3 of 12)"); before the
+        // core can say — the app's own words
+        Text(stage.ifEmpty { stringResource(R.string.starting) },
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (note.isNotEmpty())  // the server not answering: tried again (common/connecting)
             Text(note, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodySmall)

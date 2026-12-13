@@ -38,6 +38,8 @@ object Core {
     /** A line into the session log (the login's steps), for a report. */
     suspend fun note(text: String) = obj("note", text)
     suspend fun open() = obj("open")
+    /** What the start waits for now, in words (no lock: answers while open() waits). */
+    suspend fun stage() = obj("stage")
     suspend fun lanes() = JSONArray(call("lanes"))
     suspend fun lane(name: String, keep: Boolean) = obj("lane", name, keep)
     suspend fun hub() = obj("hub")

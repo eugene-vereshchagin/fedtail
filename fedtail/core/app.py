@@ -772,7 +772,14 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             self._silence_seen = {}
             self.sources["mentions"].entry = self._mention_entry
             done = False
-            if self.cfg["lists"]["enabled"]:
+            kept = self.kept_lists() if self.cfg["lists"]["enabled"] else None
+            if kept is not None:
+                # the lists as last heard: the lanes at once, the server asked in the first
+                # round (_lists_checked stays None). Asking it here, and counting every
+                # lane anew after, took a phone seconds on every start (13.12)
+                self._apply_lists(kept[0], kept[1], warm=False)
+                done = True
+            elif self.cfg["lists"]["enabled"]:
                 try:
                     self._refresh_lists()
                     done = True

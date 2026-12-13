@@ -424,6 +424,7 @@ class PollMixin(CoreState):
             raise
         finally:
             self._polling = False
+            self._round_at = None
             self._starting = False  # the first round is over, however it went
             self.emit("poll_state", False)
             took = time.monotonic() - t
@@ -476,8 +477,11 @@ class PollMixin(CoreState):
         poll_words) — so an empty lane reads as "nothing new", not "is it broken?"."""
         ok = self._last_poll_ok
         busy = self._polling or self._starting
-        return {"busy": bool(busy), "ok_at": ok,
-                "failing": int(self._fails_in_row or 0)}
+        out: dict = {"busy": bool(busy), "ok_at": ok, "failing": int(self._fails_in_row or 0)}
+        at = self._round_at
+        if busy and at:  # how far the round is: the source asked now, of how many
+            out["at"] = {"done": at[0], "of": at[1], "source": at[2]}
+        return out
 
     # lanes looked through for late posts (sources.late_arrivals): Home and those read
     # through like it — lists, tags (by name: "list:<id>", "tags:<spec>")
@@ -615,7 +619,8 @@ class PollMixin(CoreState):
             watch_sources = [f"account:{a}/posts" for a in watched]
             needed = list(dict.fromkeys(lanes.sources_needed(self.lanes) +
                                         self._waiting_sources() + watch_sources))
-            for name in needed:
+            for i, name in enumerate(needed):
+                self._round_at = (i, len(needed), name)  # poll_state's "at": how far
                 if name not in self.sources and self.api is not None:
                     # a stream named by a lane's rule (account:, link:, quotes:, remote:)
                     src = sources.prefixed_source(self.api, name, remote=self.wider.remote_lane,

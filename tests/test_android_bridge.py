@@ -1077,6 +1077,47 @@ class BridgeSlowServerTest(_Base):
         self.assertTrue(self.call("open")["lanes"])  # the server back: it comes up
 
 
+class BridgeQuickStartTest(_Base):
+    """13.12, the author: the phone's start was very long — open() waited for the whole
+    first poll round (every lane from the network) on every start. With posts kept from
+    before, the lanes open on them at once and the round fills them in place."""
+
+    def test_a_start_with_posts_kept_does_not_wait_for_the_round(self):
+        import time
+        self.demo()  # the first start: the round is waited for, the store filled
+        core = self.bridge._s["core"]
+        self.assertTrue(core.store.has_items())
+        self.bridge._s["core"] = None  # the app started anew on the same files
+        got = json.loads(self.bridge.start(str(self.files), str(self.cache), "en", True))
+        self.assertNotIn("error", got)
+        core = self.bridge._s["core"]
+        never = mock.patch.object(core, "start_polling")  # a round that never comes in
+        with never:
+            t = time.monotonic()
+            got = self.call("open")
+        self.assertLess(time.monotonic() - t, 10)  # not the 60 s the round was given
+        self.assertTrue(got["lanes"])
+
+    def test_the_starting_screen_hears_what_is_waited_for(self):
+        """stage(): the words under the opossum — the server, then the lanes' round."""
+        from fedtail import i18n
+        self.addCleanup(i18n.setup, i18n.current_language())
+        got = json.loads(self.bridge.stage())
+        self.assertTrue(got["text"])  # no core yet: "starting"
+        json.loads(self.bridge.start(str(self.files), str(self.cache), "en", True))
+        i18n.setup("en")
+        self.assertIn("Connecting to", self.call("stage")["text"])
+        self.call("open")
+        self.assertTrue(self.call("stage")["text"])
+
+    def test_the_first_start_waits_for_the_round(self):
+        got = json.loads(self.bridge.start(str(self.files), str(self.cache), "en", True))
+        self.assertNotIn("error", got)
+        self.assertFalse(self.bridge._kept_posts(self.bridge._s["core"]))
+        self.call("open")
+        self.assertTrue(self.bridge._kept_posts(self.bridge._s["core"]))
+
+
 class BridgeAccountsTest(_Base):
     """Another account on the phone: the windows' place "accounts" — switching makes
     that profile's core the bridge's, the screens start again on it."""

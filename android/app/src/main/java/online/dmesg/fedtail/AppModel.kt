@@ -1,6 +1,8 @@
 package online.dmesg.fedtail
 
 import android.app.Application
+import android.os.SystemClock
+import android.util.Log
 import android.app.LocaleManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -338,6 +340,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<String?>(null)
     /** Said under the opossum while starting: the server not answering, tried again. */
     var startingNote by mutableStateOf("")
+    /** What the start waits for now (bridge.stage: the server, the lanes' round "3 of
+     *  12"); "" — the plain words, before the core can say. */
+    var startingStage by mutableStateOf("")
+
+    /** The starting screen's words kept current while it shows (13.12: one "loading the
+     *  lanes…" stood over the whole start). */
+    private fun watchStage() = viewModelScope.launch {
+        while (isActive && screen == Screen.Starting) {
+            Core.stage().optString("text").let { if (it.isNotBlank()) startingStage = it }
+            delay(400)
+        }
+        startingStage = ""
+    }
 
     private var stack by mutableStateOf(listOf<Place>())
     var places: List<Place>
@@ -435,6 +450,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private var profileOnStart: String? = null
     private var composeOnStart = false
 
+    private var startedAt = 0L  // when the core was up (the start's log line)
+
     fun start(
         demo: Boolean, openThread: String? = null, openLane: String? = null,
         openSettings: Boolean = false, openPage: String? = null, openProfile: String? = null,
@@ -451,7 +468,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         laneOnStart = openLane
         viewModelScope.launch {
             val lang = Locale.getDefault().language
+            val began = SystemClock.elapsedRealtime()
             val info = Core.start(getApplication(), lang, demo)
+            startedAt = SystemClock.elapsedRealtime()
+            watchStage()
+            // where a slow start goes, in the session's log (and the bug report)
+            "start: python ${FedtailApp.pythonMs} ms, core ${startedAt - began} ms".let {
+                Log.i("fedtail", it)
+                Core.note(it)
+            }
             if (info.has("error")) {
                 screen = Screen.Failed(info.optString("error") + "\n\n" + info.optString("trace"))
                 return@launch
@@ -682,7 +707,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun openMain() {
         loadTheme()
+        val began = SystemClock.elapsedRealtime()
         val got = Core.open()
+        ("open: ${SystemClock.elapsedRealtime() - began} ms" + (if (startedAt > 0)
+            ", ${SystemClock.elapsedRealtime() - startedAt} ms after the core" else "")).let {
+            Log.i("fedtail", it)
+            Core.note(it)
+        }
         Core.failed(got)?.let {
             val again = got.optInt("again")
             when {
@@ -2036,6 +2067,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         places = emptyList()
         current = null
         screen = Screen.Starting
+        watchStage()
         afterStart()
     }
 

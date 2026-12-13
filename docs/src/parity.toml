@@ -29,6 +29,20 @@ keys = ["login_browser_opened", "login_hint", "login_other_account", "login_serv
         "relogin", "relogin_q"]
 
 [[capability]]
+id = "start-steps"
+area = "window"
+qt = "partly"
+gtk = "partly"
+tui = "partly"
+web = "partly"
+android = "has"
+name.ru = "Старт говорит, чего ждёт"
+name.en = "The start says what it waits for"
+note.ru = "Телефон под опоссумом пишет шаг за шагом: запуск, подключение к серверу, какая лента грузится в первом круге (3 из 12). Окна, терминал и веб показывают ленты сразу и пишут в строке состояния только «Подключаюсь…» и «Получаю ленты с сервера…»: ждать им нечего, кроме первого подключения."
+note.en = "The phone says under the opossum step by step: starting, connecting to the server, which lane the first round is getting (3 of 12). The windows, the terminal and the web page show the lanes at once and say only \"Connecting…\" and \"Getting the lanes from the server…\" in the status line: they wait for nothing but the connect."
+keys = ["start_core", "start_connect", "start_lanes", "start_lanes_plain"]
+
+[[capability]]
 id = "refresh-answer"
 area = "reading"
 android = "has"
