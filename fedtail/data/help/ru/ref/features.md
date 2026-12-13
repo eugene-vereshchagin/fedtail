@@ -491,22 +491,22 @@
 
 ## Картинки и видео
 
-| Что | Статус | С версии | Конфиг | API / протокол | У других | Заметка |
-|---|---|---|---|---|---|---|
-| Просмотрщик картинок | есть | 0.1.0 | `media.image_viewer`, `media.image_upscale`, `media.image_height` | — | у всех | — |
-| Сетка картинок | есть | 0.9.0 | `media.media_grid` | `meta.focus` | Mastodon web, Tusky, Phanpy, Elk | — |
-| Подписи к картинкам (alt) | есть | 0.9.0 | `media.alt_text` | `description` | у всех | — |
-| Видео, аудио, гифки внутри окна | есть | 0.11.0 | `media.video_player`, `media.links_in_player`, `media.gifv`, `media.gifv_max`, `media.gifv_fps` | `media_attachments` | у всех | — |
-| Видео без аппаратного декодера (по умолчанию) | есть | 0.16.0 | `media.video_decode` | — | только в fedtail | — |
-| Видео, которое сервер не взял: картинка с сервера автора | есть | 0.25.3 | `appearance.media_from_origin` | ActivityPub-объект поста (`icon`, `duration`); публичный `/api/v1/statuses/<id>` сервера автора | — | — |
-| Видео без картинки нигде: кадр, снятый с самого видео, и размер файла | есть | 0.25.3 | `appearance.frame_from_video` | `ffmpeg` на компьютере, `MediaMetadataRetriever` на телефоне; `HEAD` файла (`Content-Length`) | — | — |
-| Сохранить картинку, видео, гифку | есть | 0.2.0 | `media.save_dir` | — | Tusky, Ivory | — |
-| Искать такую картинку в интернете | есть | 0.22.4 | `media.image_search` | нет: ссылка открывается в браузере | — | — |
-| Картинки и видео заранее, кэш на диске | есть | 0.13.0 | `media.prefetch`, `media.image_disk_mb`, `media.video_disk_mb`, `media.video_via`, `media.video_max_mb` | своё | только в fedtail | — |
-| Картинки в тексте, где их поставил автор | частично | дальше | `media.inline_images` | ActivityPub-объект поста с сервера автора (`contentMap`, без токена) | Friendica, Hubzilla, Akkoma — у себя; через Mastodon-совместимый сервер картинки приходят сеткой в конце | ядро уже собирает пост блоками; рисовать их интерфейсы начнут следом |
-| Память под картинки | есть | 0.2.0 | `media.image_cache_mb`, `media.image_decode` | своё | — | — |
-| Пометка на вложении, которое сервер не скачал | есть | 0.25.3 | `media.far_mark` | заметка GoToSocial «not downloaded» в тексте поста | ни у кого | — |
-| Вложения-файлы, текстовые читаются внутри | есть | 0.23.1 | — (файл — содержимое поста; открывается только щелчком) | `media_attachments` с типом `unknown` (Akkoma, Misskey, GoToSocial и другие принимают любые файлы) | веб Mastodon показывает ссылку на файл; прочесть внутри не умеет никто | — |
+| Что | Статус | С версии | Конфиг | API / протокол | У других |
+|---|---|---|---|---|---|
+| Просмотрщик картинок | есть | 0.1.0 | `media.image_viewer`, `media.image_upscale`, `media.image_height` | — | у всех |
+| Сетка картинок | есть | 0.9.0 | `media.media_grid` | `meta.focus` | Mastodon web, Tusky, Phanpy, Elk |
+| Подписи к картинкам (alt) | есть | 0.9.0 | `media.alt_text` | `description` | у всех |
+| Видео, аудио, гифки внутри окна | есть | 0.11.0 | `media.video_player`, `media.links_in_player`, `media.gifv`, `media.gifv_max`, `media.gifv_fps` | `media_attachments` | у всех |
+| Видео без аппаратного декодера (по умолчанию) | есть | 0.16.0 | `media.video_decode` | — | только в fedtail |
+| Видео, которое сервер не взял: картинка с сервера автора | есть | 0.25.3 | `appearance.media_from_origin` | ActivityPub-объект поста (`icon`, `duration`); публичный `/api/v1/statuses/<id>` сервера автора | — |
+| Видео без картинки нигде: кадр, снятый с самого видео, и размер файла | есть | 0.25.3 | `appearance.frame_from_video` | `ffmpeg` на компьютере, `MediaMetadataRetriever` на телефоне; `HEAD` файла (`Content-Length`) | — |
+| Сохранить картинку, видео, гифку | есть | 0.2.0 | `media.save_dir` | — | Tusky, Ivory |
+| Искать такую картинку в интернете | есть | 0.22.4 | `media.image_search` | нет: ссылка открывается в браузере | — |
+| Картинки и видео заранее, кэш на диске | есть | 0.13.0 | `media.prefetch`, `media.image_disk_mb`, `media.video_disk_mb`, `media.video_via`, `media.video_max_mb` | своё | только в fedtail |
+| Картинки в тексте, где их поставил автор | есть | дальше | `media.inline_images` | ActivityPub-объект поста с сервера автора (`contentMap`, без токена) | Friendica, Hubzilla, Akkoma — у себя; через Mastodon-совместимый сервер картинки приходят сеткой в конце |
+| Память под картинки | есть | 0.2.0 | `media.image_cache_mb`, `media.image_decode` | своё | — |
+| Пометка на вложении, которое сервер не скачал | есть | 0.25.3 | `media.far_mark` | заметка GoToSocial «not downloaded» в тексте поста | ни у кого |
+| Вложения-файлы, текстовые читаются внутри | есть | 0.23.1 | — (файл — содержимое поста; открывается только щелчком) | `media_attachments` с типом `unknown` (Akkoma, Misskey, GoToSocial и другие принимают любые файлы) | веб Mastodon показывает ссылку на файл; прочесть внутри не умеет никто |
 
 <details><summary>Подробнее</summary>
 
@@ -1171,7 +1171,6 @@ fedtail — это окно Qt (KDE, Windows), окно GTK (GNOME), терми�
 | Что | Android | Почему |
 |---|---|---|
 | Видео без аппаратного декодера (по умолчанию) | · | декодирует сам телефон |
-| Картинки в тексте, где их поставил автор | ◐ | блоки уже приходят телефону; рисовать их он начнёт следом |
 | Память под картинки | · | памятью картинок ведает загрузчик Coil |
 
 ### Писать

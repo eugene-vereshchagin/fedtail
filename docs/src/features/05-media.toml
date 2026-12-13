@@ -152,13 +152,9 @@ details.en = "As soon as a poll brings new posts, their pictures are fetched to 
 
 [[feature]]
 id = "inline-images"
-status = "partly"
-android = "partly"
+status = "has"
+android = "has"
 since = "next"
-note.ru = "ядро уже собирает пост блоками; рисовать их интерфейсы начнут следом"
-note.en = "the core makes the blocks already; the interfaces draw them next"
-android_note.ru = "блоки уже приходят телефону; рисовать их он начнёт следом"
-android_note.en = "the phone gets the blocks already; it draws them next"
 name.ru = "Картинки в тексте, где их поставил автор"
 name.en = "Pictures in the text, where the author put them"
 config = "`media.inline_images`"

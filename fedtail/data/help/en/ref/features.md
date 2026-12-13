@@ -490,22 +490,22 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 
 ## Pictures and video
 
-| What | Status | Since | Config | API / protocol | Others | Note |
-|---|---|---|---|---|---|---|
-| Picture viewer | has | 0.1.0 | `media.image_viewer`, `media.image_upscale`, `media.image_height` | — | everyone | — |
-| Picture grid | has | 0.9.0 | `media.media_grid` | `meta.focus` | Mastodon web, Tusky, Phanpy, Elk | — |
-| Picture descriptions (alt) | has | 0.9.0 | `media.alt_text` | `description` | everyone | — |
-| Video, audio, gifs inside the window | has | 0.11.0 | `media.video_player`, `media.links_in_player`, `media.gifv`, `media.gifv_max`, `media.gifv_fps` | `media_attachments` | everyone | — |
-| Video without a hardware decoder (the default) | has | 0.16.0 | `media.video_decode` | — | only in fedtail | — |
-| A video your server wouldn't take: its picture from the author's server | has | 0.25.3 | `appearance.media_from_origin` | the post's ActivityPub object (`icon`, `duration`); the author's server's public `/api/v1/statuses/<id>` | — | — |
-| A video with no picture anywhere: a frame taken from the video itself, and the file's size | has | 0.25.3 | `appearance.frame_from_video` | `ffmpeg` on a computer, `MediaMetadataRetriever` on the phone; a `HEAD` of the file (`Content-Length`) | — | — |
-| Save a picture, video, gif | has | 0.2.0 | `media.save_dir` | — | Tusky, Ivory | — |
-| Search the web for a picture | has | 0.22.4 | `media.image_search` | none: a link opened in the browser | — | — |
-| Pictures and video ahead of time, a disk cache | has | 0.13.0 | `media.prefetch`, `media.image_disk_mb`, `media.video_disk_mb`, `media.video_via`, `media.video_max_mb` | own | only in fedtail | — |
-| Pictures in the text, where the author put them | partly | next | `media.inline_images` | the post's ActivityPub object from the author's server (`contentMap`, no token) | Friendica, Hubzilla, Akkoma — at home; through a Mastodon-like server the pictures come as a grid at the end | the core makes the blocks already; the interfaces draw them next |
-| Memory for pictures | has | 0.2.0 | `media.image_cache_mb`, `media.image_decode` | own | — | — |
-| A mark on an attachment the server didn't fetch | has | 0.25.3 | `media.far_mark` | GoToSocial's "not downloaded" note in the post's text | none | — |
-| Files attached, text ones read inside | has | 0.23.1 | — (the file is the post's own content; opened only on a click) | `media_attachments` of type `unknown` (Akkoma, Misskey, GoToSocial and others take any file) | Mastodon's web shows a link to the file; none reads it inside | — |
+| What | Status | Since | Config | API / protocol | Others |
+|---|---|---|---|---|---|
+| Picture viewer | has | 0.1.0 | `media.image_viewer`, `media.image_upscale`, `media.image_height` | — | everyone |
+| Picture grid | has | 0.9.0 | `media.media_grid` | `meta.focus` | Mastodon web, Tusky, Phanpy, Elk |
+| Picture descriptions (alt) | has | 0.9.0 | `media.alt_text` | `description` | everyone |
+| Video, audio, gifs inside the window | has | 0.11.0 | `media.video_player`, `media.links_in_player`, `media.gifv`, `media.gifv_max`, `media.gifv_fps` | `media_attachments` | everyone |
+| Video without a hardware decoder (the default) | has | 0.16.0 | `media.video_decode` | — | only in fedtail |
+| A video your server wouldn't take: its picture from the author's server | has | 0.25.3 | `appearance.media_from_origin` | the post's ActivityPub object (`icon`, `duration`); the author's server's public `/api/v1/statuses/<id>` | — |
+| A video with no picture anywhere: a frame taken from the video itself, and the file's size | has | 0.25.3 | `appearance.frame_from_video` | `ffmpeg` on a computer, `MediaMetadataRetriever` on the phone; a `HEAD` of the file (`Content-Length`) | — |
+| Save a picture, video, gif | has | 0.2.0 | `media.save_dir` | — | Tusky, Ivory |
+| Search the web for a picture | has | 0.22.4 | `media.image_search` | none: a link opened in the browser | — |
+| Pictures and video ahead of time, a disk cache | has | 0.13.0 | `media.prefetch`, `media.image_disk_mb`, `media.video_disk_mb`, `media.video_via`, `media.video_max_mb` | own | only in fedtail |
+| Pictures in the text, where the author put them | has | next | `media.inline_images` | the post's ActivityPub object from the author's server (`contentMap`, no token) | Friendica, Hubzilla, Akkoma — at home; through a Mastodon-like server the pictures come as a grid at the end |
+| Memory for pictures | has | 0.2.0 | `media.image_cache_mb`, `media.image_decode` | own | — |
+| A mark on an attachment the server didn't fetch | has | 0.25.3 | `media.far_mark` | GoToSocial's "not downloaded" note in the post's text | none |
+| Files attached, text ones read inside | has | 0.23.1 | — (the file is the post's own content; opened only on a click) | `media_attachments` of type `unknown` (Akkoma, Misskey, GoToSocial and others take any file) | Mastodon's web shows a link to the file; none reads it inside |
 
 <details><summary>In detail</summary>
 
@@ -1169,7 +1169,6 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | What | Android | Why |
 |---|---|---|
 | Video without a hardware decoder (the default) | · | the phone decodes by itself |
-| Pictures in the text, where the author put them | ◐ | the phone gets the blocks already; it draws them next |
 | Memory for pictures | · | the Coil loader looks after pictures' memory |
 
 ### Writing

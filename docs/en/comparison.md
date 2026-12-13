@@ -138,7 +138,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Save a picture, video, gif | ✓ |   | ✓ | ✓ |   |   |   |   |   |   |   |   |   |   |
 | Search the web for a picture | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Pictures and video ahead of time, a disk cache | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
-| Pictures in the text, where the author put them | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Pictures in the text, where the author put them | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | A mark on an attachment the server didn't fetch | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Files attached, text ones read inside | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 

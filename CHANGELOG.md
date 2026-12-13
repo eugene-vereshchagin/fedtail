@@ -7,14 +7,16 @@
 
 ## What's next
 
-- **Pictures in a post's text, where the author put them** (core; the interfaces draw them
-  next). Friendica, Hubzilla and Akkoma let an author put pictures between paragraphs;
-  Mastodon and GoToSocial give such a post with the pictures taken out and in a grid at the
+- **Pictures in a post's text, where the author put them** — in every interface. Friendica,
+  Hubzilla and Akkoma let an author put pictures between paragraphs; Mastodon and GoToSocial give such a post with the pictures taken out and in a grid at the
   end. For a post with pictures from a server in the new `media.inline_images` (default
   `friendica`, `hubzilla`, `akkoma`; `[]` — never) the core asks the author's server for the
   post's object once, without a token, cuts its text at the pictures into blocks, matches
-  them to your server's copies and keeps them with the post (`Post.blocks`, `blocks` in the
-  web page's and the phone's post JSON); the post is told as changed (`status_updated`).
+  them to your server's copies and keeps them with the post. The card then shows the text and
+  the pictures in turn; a picture opens the viewer among all of the post's pictures, the grid
+  under the text keeps only those not placed. The terminal draws a picture in its place in
+  half blocks or chafa's symbols (`tui.pictures`), or a `[picture N: description]` line.
+
 ## 0.25.4 — 2026-12-13
 
 - **The phone starts much faster.** It no longer waits for a whole round over every lane
