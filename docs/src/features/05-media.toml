@@ -151,6 +151,26 @@ details.ru = "Как только опрос принёс новые посты,
 details.en = "As soon as a poll brings new posts, their pictures are fetched to disk by background workers of their own — open a lane and everything is there. `\"previews\"` (the default) — previews (of videos too), avatars and link pictures; `\"all\"` — also originals, the videos themselves and gifs (videos one at a time, up to 300 MB each); `\"off\"` — only when a post is on screen. The picture cache keeps within `image_disk_mb` (1 GB), videos — in their own folder, `video_disk_mb` (10 GB); over the limit go the ones not opened the longest. A video opened once plays from disk the next time. A video or sound file bigger than `video_max_mb` (300 MB) isn't fetched: it opens in the browser. Through a proxy (`net.proxy` or the system's) a video is fetched to disk through it first and played from there: the windows' player (FFmpeg, GStreamer) doesn't go through a SOCKS proxy and waited for a blocked server directly (`media.video_via`: `auto`, `server` — always straight, `disk` — always from disk)."
 
 [[feature]]
+id = "inline-images"
+status = "partly"
+android = "partly"
+since = "next"
+note.ru = "ядро уже собирает пост блоками; рисовать их интерфейсы начнут следом"
+note.en = "the core makes the blocks already; the interfaces draw them next"
+android_note.ru = "блоки уже приходят телефону; рисовать их он начнёт следом"
+android_note.en = "the phone gets the blocks already; it draws them next"
+name.ru = "Картинки в тексте, где их поставил автор"
+name.en = "Pictures in the text, where the author put them"
+config = "`media.inline_images`"
+api.ru = "ActivityPub-объект поста с сервера автора (`contentMap`, без токена)"
+api.en = "the post's ActivityPub object from the author's server (`contentMap`, no token)"
+others.ru = "Friendica, Hubzilla, Akkoma — у себя; через Mastodon-совместимый сервер картинки приходят сеткой в конце"
+others.en = "Friendica, Hubzilla, Akkoma — at home; through a Mastodon-like server the pictures come as a grid at the end"
+clients = []
+details.ru = "Friendica, Hubzilla и Akkoma позволяют ставить картинки между абзацами, а Mastodon и GoToSocial отдают такой пост с картинками, вынутыми из текста: они лежат сеткой в конце. Для поста с картинками с сервера из `media.inline_images` (по умолчанию `friendica`, `hubzilla`, `akkoma`; `[]` — никогда) fedtail один раз спрашивает объект поста у сервера автора — без твоего токена, только для таких постов — и показывает текст как написал автор: абзацы и картинки вперемешку, с подписью и ссылкой, если автор их поставил. Картинки берутся с твоего сервера (по совпадению адресов, размерные суффиксы `-0`/`-1` в имени файла не мешают); не вошедшие в текст остаются в сетке. Правка поста сбрасывает результат, ответ «ничего» повторяется не чаще раза в сутки."
+details.en = "Friendica, Hubzilla and Akkoma let an author put pictures between paragraphs, while Mastodon and GoToSocial pass such a post on with the pictures taken out of the text, in a grid at the end. For a post with pictures from a server in `media.inline_images` (by default `friendica`, `hubzilla`, `akkoma`; `[]` — never) fedtail asks the author's server for the post's object once — without your token, only for such posts — and shows the text as the author wrote it: paragraphs and pictures in turn, with their description and link when the author gave them. The pictures are your server's copies (matched by address; a size suffix `-0`/`-1` in the file's name doesn't matter); those not placed in the text stay in the grid. An edit of the post drops the result, an answer of \"nothing\" is asked again once a day at the most."
+
+[[feature]]
 id = "image-memory"
 status = "has"
 android = "na"

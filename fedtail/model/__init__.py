@@ -147,6 +147,19 @@ class Media:
 
 
 @dataclass(frozen=True, slots=True)
+class Block:
+    """A piece of a post's text as its author laid it out (feed.inline_images): a stretch
+    of text between pictures, or a picture where the author put it."""
+    kind: str                      # "text" | "image"
+    html: str = ""                 # text: the HTML, safe and valid by itself
+    media: Media | None = None     # image: my server's copy when it has one (it is one of
+    #                                the post's `media`), else one made from the author's
+    #                                address (an empty ref.id) — interfaces draw one kind
+    alt: str = ""                  # image: the author's description (`media.alt` may be empty)
+    link: str = ""                 # image: where the author linked it (its photo page)
+
+
+@dataclass(frozen=True, slots=True)
 class PollOption:
     title: str
     votes: int | None = None       # None: the server hides counts until it ends
@@ -280,6 +293,10 @@ class Post:
     reply_to_author: str | None = None
     edited: datetime | None = None
     media: tuple[Media, ...] = ()
+    # the text as the author laid it out, pictures where they stand (feed.inline_images);
+    # () — the text is `text`, the pictures `media` in a grid after it. `media` stays
+    # complete either way: the viewer's gallery has every picture.
+    blocks: tuple[Block, ...] = ()
     poll: Poll | None = None
     card: Card | None = None
     quote: Quote | None = None
@@ -297,6 +314,14 @@ class Post:
     @property
     def id(self):
         return self.ref.id
+
+
+def loose_media(post):
+    """The post's media not placed in its blocks: what an interface still draws in the grid
+    (all of them when the post has no blocks)."""
+    placed = {b.media.ref.id for b in post.blocks
+              if b.kind == "image" and b.media is not None and b.media.ref.id}
+    return tuple(m for m in post.media if m.ref.id not in placed)
 
 
 @dataclass(frozen=True, slots=True)

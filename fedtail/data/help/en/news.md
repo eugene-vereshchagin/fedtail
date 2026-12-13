@@ -5,6 +5,10 @@ What's new in the latest versions, and the plans.
 ## What's new
 
 <!-- include: parts/whats-new -->
+**What's next:**
+
+- Pictures in the text, where the author put them
+
 **0.25.4:**
 
 - Copying the author's name and the post's time

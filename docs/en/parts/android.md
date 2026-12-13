@@ -34,6 +34,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | What | Android | Why |
 |---|---|---|
 | Video without a hardware decoder (the default) | · | the phone decodes by itself |
+| Pictures in the text, where the author put them | ◐ | the phone gets the blocks already; it draws them next |
 | Memory for pictures | · | the Coil loader looks after pictures' memory |
 
 ### Writing

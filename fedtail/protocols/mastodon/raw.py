@@ -118,6 +118,51 @@ def media_with(m, info):
     return out
 
 
+def media_urls(m):
+    """Every address an attachment is known by: here, on its author's server, its preview."""
+    return [u for u in (m.get("url"), m.get("remote_url"), m.get("preview_url"))
+            if isinstance(u, str) and u]
+
+
+def media_id(m):
+    """An attachment's id."""
+    return str(m.get("id") or "")
+
+
+def media_is_image(m):
+    """Is the attachment a picture?"""
+    return m.get("type") in ("image", "gifv")
+
+
+def edited_at(st):
+    """When the post was last edited ("" — never)."""
+    return st.get("edited_at") or ""
+
+
+def boost_like(sid):
+    """A LIKE pattern (ESCAPE '\\') for the stored boosts of the post: its text holds the
+    boosted post starting with its id, as the server writes it."""
+    esc = str(sid).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return '%"reblog": {"id": "' + esc + '"%'
+
+
+INLINE = "fedtail_inline"  # ours: what fedtail keeps with a post (core/inline.py)
+
+
+def inline(st):
+    """The pictures-in-the-text fedtail fetched for this post, or None."""
+    got = st.get(INLINE)
+    return got if isinstance(got, dict) else None
+
+
+def with_inline(st, data):
+    """The same status with that (None — without)."""
+    out = {k: v for k, v in st.items() if k != INLINE}
+    if data is not None:
+        out[INLINE] = data
+    return out
+
+
 def with_media(st, media):
     """The same status with these attachments."""
     return dict(st, media_attachments=media)

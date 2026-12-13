@@ -48,6 +48,7 @@ from .activity import ActivityMixin
 from .backup import BackupMixin
 from .counts import CountsMixin
 from .events import Events
+from .inline import InlineMixin
 from .lists import ListsMixin
 from .markers import MarkersMixin
 from .model import real
@@ -226,7 +227,7 @@ def _counted(before, got, what, on):
 class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, PushMixin,
            CountsMixin, ThreadSizeMixin, OriginMixin, OriginEmojiMixin, OriginMediaMixin,
            SyncMixin, UpdatesMixin, BackupMixin, ActivityMixin, ListsMixin, SilenceMixin,
-           TranslateMixin, SocialMixin, CoreState):
+           TranslateMixin, SocialMixin, InlineMixin, CoreState):
     """The core the frontends talk to: one account, its store, its rounds. Its parts
     live in modules of their own, mixed in here — poll.py (the rounds, the stream),
     people.py, thread_ops.py, writing.py, silence.py, lists.py, activity.py, syncing.py,
@@ -333,6 +334,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         self._parent_inflight = set()
         self.new_options = []  # options the user's config doesn't mention yet
         self._replies_inflight = set()
+        self._inline_inflight = set()  # posts whose pictures-in-text are being asked (inline.py)
         self._known_requests = None  # follow requests seen so far (None: not fetched yet)
         # what the last update that brought anything brought, per lane: {lane: {item id}}
         # (activity: notification ids, requests: account ids) — "of them new N" on a tile
@@ -2199,42 +2201,49 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
     def server_software(self, host):
         """What a server runs, from its nodeinfo (no token): "GoToSocial 0.17.3", or ""
         when it doesn't say. Kept a week per server (feed.server_info)."""
-        def job():
-            if not host or not self.cfg["feed"].get("server_info", True):
-                return ""
-            cache = self.store.kv_get("nodeinfo", {}) or {}
-            got = cache.get(host)
-            if got and time.time() - got[0] < self.NODEINFO_KEEP_S:
-                return got[1]
-            name = ""
-            try:
-                links = self._origin_get(f"https://{host}/.well-known/nodeinfo") or {}
-                href = next((x.get("href") for x in reversed(links.get("links") or [])
-                             if "nodeinfo" in (x.get("rel") or "")), None)
-                # the document itself on that same server: never an address it names
-                from urllib.parse import urlparse
-                if not isinstance(href, str) or \
-                        (urlparse(href).hostname or "").lower() != host.lower():
-                    href = None
-                info = self._origin_get(href) if href else None
-                sw = (info or {}).get("software") or {}
-                if sw.get("name"):
-                    pretty = {"gotosocial": "GoToSocial", "mastodon": "Mastodon",
-                              "akkoma": "Akkoma", "pleroma": "Pleroma", "misskey": "Misskey",
-                              "sharkey": "Sharkey", "lemmy": "Lemmy", "pixelfed": "Pixelfed",
-                              "peertube": "PeerTube", "friendica": "Friendica",
-                              "writefreely": "WriteFreely", "mobilizon": "Mobilizon",
-                              "iceshrimp": "Iceshrimp", "hometown": "Hometown"}
-                    n = str(sw["name"]).lower()
-                    name = f"{pretty.get(n, sw['name'])} {sw.get('version') or ''}".strip()
-            except Exception as e:  # noqa: BLE001 — their server, anything goes
-                log.debug("nodeinfo %s: %s", host, e)
-            cache[host] = (time.time(), name)
-            if len(cache) > 2000:
-                cache = dict(sorted(cache.items(), key=lambda kv: kv[1][0])[-1000:])
-            self.store.kv_set("nodeinfo", cache)
-            return name
-        return self.bg.submit(job)
+        return self.bg.submit(self.server_software_now, host)
+
+    def software_cached(self, host):
+        """What nodeinfo said of the server, as kept (a week), or None — not known yet."""
+        got = (self.store.kv_get("nodeinfo", {}) or {}).get(host)
+        return got[1] if got and time.time() - got[0] < self.NODEINFO_KEEP_S else None
+
+    def server_software_now(self, host):
+        """server_software, answered in this thread (for the pool's own jobs)."""
+        if not host or not self.cfg["feed"].get("server_info", True):
+            return ""
+        cache = self.store.kv_get("nodeinfo", {}) or {}
+        got = cache.get(host)
+        if got and time.time() - got[0] < self.NODEINFO_KEEP_S:
+            return got[1]
+        name = ""
+        try:
+            links = self._origin_get(f"https://{host}/.well-known/nodeinfo") or {}
+            href = next((x.get("href") for x in reversed(links.get("links") or [])
+                         if "nodeinfo" in (x.get("rel") or "")), None)
+            # the document itself on that same server: never an address it names
+            from urllib.parse import urlparse
+            if not isinstance(href, str) or \
+                    (urlparse(href).hostname or "").lower() != host.lower():
+                href = None
+            info = self._origin_get(href) if href else None
+            sw = (info or {}).get("software") or {}
+            if sw.get("name"):
+                pretty = {"gotosocial": "GoToSocial", "mastodon": "Mastodon",
+                          "akkoma": "Akkoma", "pleroma": "Pleroma", "misskey": "Misskey",
+                          "sharkey": "Sharkey", "lemmy": "Lemmy", "pixelfed": "Pixelfed",
+                          "peertube": "PeerTube", "friendica": "Friendica",
+                          "writefreely": "WriteFreely", "mobilizon": "Mobilizon",
+                          "iceshrimp": "Iceshrimp", "hometown": "Hometown"}
+                n = str(sw["name"]).lower()
+                name = f"{pretty.get(n, sw['name'])} {sw.get('version') or ''}".strip()
+        except Exception as e:  # noqa: BLE001 — their server, anything goes
+            log.debug("nodeinfo %s: %s", host, e)
+        cache[host] = (time.time(), name)
+        if len(cache) > 2000:
+            cache = dict(sorted(cache.items(), key=lambda kv: kv[1][0])[-1000:])
+        self.store.kv_set("nodeinfo", cache)
+        return name
 
     # ---- the command line (core/commands.py parses, the frontend runs) --------------
     def by_alias(self, alias):

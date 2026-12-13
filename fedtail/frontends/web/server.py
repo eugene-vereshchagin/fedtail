@@ -281,6 +281,27 @@ def media_json(m, cfg=None):
     return out
 
 
+def blocks_json(view, p):
+    """The post's text as its author laid it out (feed.inline_images), for the page and
+    the phone: [{kind: "text"|"image", html, media_id, index, src, alt, link}] — the
+    picture's media_id its id among the post's media (the grid's "media", `index` its place
+    there, -1: a picture of the author's server only), src for the page like media's url.
+    [] — the post has no layout of its own (html and the grid, as before)."""
+    where = {m.ref.id: i for i, m in enumerate(p.media) if m.ref.id}
+    out = []
+    for b in p.blocks:
+        if b.kind == "text":
+            out.append({"kind": "text", "html": _emoji(view.cfg, web_clean(
+                b.html, richtext_link_chars(view.cfg),
+                bool(view.cfg["feed"].get("text_markup", True))), p.emojis)})
+        elif b.media is not None:
+            m = b.media
+            out.append({"kind": "image", "media_id": m.ref.id, "index": where.get(m.ref.id, -1),
+                        "src": _pic(m.url or m.remote_url), "alt": b.alt or m.alt,
+                        "link": b.link if b.link.startswith(("https://", "http://")) else ""})
+    return out
+
+
 def poll_json(poll):
     if poll is None:
         return None
@@ -432,6 +453,7 @@ def post_json(view, entry, alias=None, unread=False, parent=None, number=None, d
                                                     markup), p.emojis),
                  "label": folded[1]} if folded else None,
         "url": _https(p.url or p.uri), "media": [media_json(m, view.cfg) for m in p.media],
+        "blocks": blocks_json(view, p),
         # thread: the Thread button's number (the whole thread's comments when known)
         "counts": {"replies": p.counts.replies, "thread": actions.thread_count(p),
                    "shares": p.counts.shares,

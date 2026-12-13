@@ -331,6 +331,7 @@ class ThreadsMixin(CoreState):
         # (_answers_in_open_threads), whichever interface has it open
         roots.update((str(st["id"]), str(root["id"])) for st in everything)
         self.store.put_statuses(everything)
+        self.ask_inline(everything)  # feed.inline_images
         # the Thread button's number under its cards, now that it is counted (threadsize.py)
         self.learn_thread_size(root["id"], [str(st["id"]) for st in everything], len(rest))
         if self.cfg["feed"]["honest_counters"]:

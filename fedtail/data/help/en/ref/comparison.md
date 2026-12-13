@@ -138,6 +138,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Save a picture, video, gif | ✓ |   | ✓ | ✓ |   |   |   |   |   |   |   |   |   |   |
 | Search the web for a picture | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Pictures and video ahead of time, a disk cache | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Pictures in the text, where the author put them | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | A mark on an attachment the server didn't fetch | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Files attached, text ones read inside | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
@@ -288,4 +289,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **83** features of the 224 compared.
+Only in fedtail — **84** features of the 225 compared.

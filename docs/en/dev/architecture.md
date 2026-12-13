@@ -101,6 +101,7 @@ fedtail/
     origin.py        other servers without my token: honest counts, profiles, public lanes
     origin_emoji.py  an emoji passed on without its picture: from the author's server's list
     origin_media.py  a video the server wouldn't take: its picture and length, from the author's
+    inline.py        pictures where the author put them in the text (Friendica…): the author's object, cut into blocks, kept in the post
     counts.py        the posts on screen (on_screen) asked again: fresh counts, threads woken
     threadsize.py    the Thread button's number: a thread's comments for the posts on screen
     state.py         the Core's working state declared: what each part keeps, its lock (CoreState)

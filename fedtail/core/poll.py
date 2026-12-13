@@ -762,6 +762,10 @@ class PollMixin(CoreState):
             self._warm_lanes()  # before the window hears: it finds them made
             new_statuses = self._new_statuses(new_by_source)
             self._ask_prefetch(new_statuses)
+            try:  # feed.inline_images: pictures where the author put them (inline.py)
+                self.ask_inline(new_statuses)
+            except Exception as e:  # noqa: BLE001 — never worth a round
+                log.debug("inline: %s", e)
             mine = [st["id"] for st in new_statuses if st["account"]["id"] == self.me["id"]]
             if first_run and fc["first_run_mark_read"]:
                 # what another client (fedtail on another machine, the server's web) has

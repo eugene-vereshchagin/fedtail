@@ -211,6 +211,9 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "fold_chars": 2000,
         "server_info": True,
         "long_form": True,
+        # servers whose posts show their pictures where the author put them in the text,
+        # fetched from the author's server (core/inline.py); [] — never
+        "inline_images": ["friendica", "hubzilla", "akkoma"],
         "text_markup": True,
         "follow_date_note": True,
         "forget_unfollowed": True,
@@ -808,7 +811,7 @@ FILE_LAYOUT = (
                           "links_in_player far_mark "
                           "video_decode gifv gifv_max gifv_fps image_upscale save_dir "
                           "image_search")
-     + _keys("feed", "prefetch")
+     + _keys("feed", "prefetch inline_images")
      + _keys("ui", "image_cache_mb image_decode image_disk_mb video_disk_mb video_via "
                          "video_max_mb "
                    "unload_hidden_minutes keep_hidden_lanes")),
@@ -1276,6 +1279,12 @@ def validate(user):
     else:
         from .custom import load as load_custom
         warnings += load_custom(cfg)[1]
+    if not isinstance(cfg["feed"]["inline_images"], list) or \
+            not all(isinstance(x, str) for x in cfg["feed"]["inline_images"]):
+        errors.append("feed.inline_images must be a list of server software names")
+    else:
+        cfg["feed"]["inline_images"] = list(dict.fromkeys(
+            x.strip().lower() for x in cfg["feed"]["inline_images"] if x.strip()))
     if not all(isinstance(x, str) for x in cfg["lanes"]["extra_bots"]):
         errors.append("lanes.extra_bots must be a list of strings")
     langs = [cfg["post"]["language"]] + cfg["post"]["languages"]

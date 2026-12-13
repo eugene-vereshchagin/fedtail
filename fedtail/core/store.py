@@ -726,6 +726,8 @@ class Store:
                 marks = ",".join("?" * len(part))
                 old.update(db.execute(f"SELECT id, data FROM statuses WHERE id IN ({marks})",
                                       part))
+            if any(raw.INLINE in v for v in old.values()):
+                rows = [self._keep_inline(r, old) for r in rows]
             changed = any(old.get(r[0]) != r[1] for r in rows)
             db.executemany("INSERT OR REPLACE INTO statuses (id, data, created_at, reply_to, "
                            "author, touched) VALUES (?, ?, ?, ?, ?, ?)", rows)
@@ -742,6 +744,53 @@ class Store:
             if self._people is not None:
                 for st in statuses:
                     self._count_people(raw.real(st))
+
+    @staticmethod
+    def _keep_inline(row, old):
+        """A row about to replace a stored one: what fedtail fetched of the post's pictures
+        in its text (core/inline.py) stays, unless the post was edited since — then it is
+        fetched anew. The server's own copy never has it. A boost's post is kept too."""
+        st = json.loads(row[1])
+        inner = raw.boosted(st)
+        mine = inner if isinstance(inner, dict) else st
+        if raw.inline(mine) is not None or mine.get("id") not in old:
+            return row
+        kept = json.loads(old[mine["id"]])
+        got = raw.inline(kept)
+        if got is None or raw.edited_at(kept) != raw.edited_at(mine):
+            return row
+        mine = raw.with_inline(mine, got)
+        st = raw.with_boosted(st, mine) if isinstance(inner, dict) else mine
+        return (row[0], json.dumps(st)) + tuple(row[2:])
+
+    def set_inline(self, sid, data):
+        """Keep what core/inline.py made of this post (None: take it away) inside the post
+        — and inside the boosts of it stored, which hold a copy of their own. True when
+        something changed."""
+        like = raw.boost_like(sid)
+        changed = False
+        with self._tx() as db:
+            row = db.execute("SELECT data FROM statuses WHERE id=?", (sid,)).fetchone()
+            if row is None:
+                return False
+            st = json.loads(row[0])
+            if raw.inline(st) != data:
+                db.execute("UPDATE statuses SET data=? WHERE id=?",
+                           (json.dumps(raw.with_inline(st, data)), sid))
+                changed = True
+            for wid, text in db.execute(
+                    "SELECT id, data FROM statuses WHERE data LIKE ? ESCAPE '\\' AND id != ?",
+                    (like, sid)).fetchall():
+                w = json.loads(text)
+                inner = raw.boosted(w)
+                if isinstance(inner, dict) and str(inner.get("id")) == str(sid) \
+                        and raw.inline(inner) != data:
+                    db.execute("UPDATE statuses SET data=? WHERE id=?", (
+                        json.dumps(raw.with_boosted(w, raw.with_inline(inner, data))), wid))
+                    changed = True
+            if changed:
+                self.status_version += 1
+        return changed
 
     def _count_tag(self, name):
         if not name or self._tags is None:

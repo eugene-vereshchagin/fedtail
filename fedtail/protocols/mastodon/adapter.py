@@ -15,6 +15,7 @@ from ...model import (
     Account,
     Activity,
     Announcement,
+    Block,
     Card,
     Counts,
     Emoji,
@@ -211,6 +212,26 @@ def media(raw, profile=""):
     )
 
 
+def blocks(raw, pictures, profile=""):
+    """The text laid out as its author wrote it (core/inline.py kept it with the post as
+    `fedtail_inline`): Blocks, () — none. `pictures`: the post's Media."""
+    inline = _dict(_dict(raw).get("fedtail_inline"))
+    by_id = {m.ref.id: m for m in pictures}
+    out = []
+    for b in _list(inline.get("blocks")):
+        b = _dict(b)
+        if b.get("kind") == "text" and _str(b.get("html")):
+            out.append(Block("text", html=_str(b["html"])))
+        elif b.get("kind") == "image" and _str(b.get("src")):
+            src = _str(b["src"])
+            m = by_id.get(_str(b.get("media_id")))
+            if m is None:
+                m = Media(ref=_ref(profile, ""), kind="image", url=src, remote_url=src,
+                          alt=_str(b.get("alt")))
+            out.append(Block("image", media=m, alt=_str(b.get("alt")), link=_str(b.get("link"))))
+    return tuple(out) if any(b.kind == "image" for b in out) else ()
+
+
 def poll(raw, profile=""):
     if not isinstance(raw, dict) or not isinstance(raw.get("options"), list) \
             or not raw["options"]:
@@ -321,6 +342,8 @@ def post(raw, profile="", _depth=0):
                      created=when(created_at), sort=sort, visibility=visibility)
     pleroma = _dict(raw.get("pleroma"))
     warn, hide = _filters(raw)
+    pictures = tuple(media(m, profile) for m in _list(raw.get("media_attachments"))
+                     if isinstance(m, dict))
     return Post(
         ref=_ref(profile, raw.get("id")),
         author=account(raw.get("account"), profile),
@@ -341,8 +364,8 @@ def post(raw, profile="", _depth=0):
         reply_to_author=str(raw["in_reply_to_account_id"])
         if raw.get("in_reply_to_account_id") else None,
         edited=when(raw.get("edited_at")),
-        media=tuple(media(m, profile) for m in _list(raw.get("media_attachments"))
-                    if isinstance(m, dict)),
+        media=pictures,
+        blocks=blocks(raw, pictures, profile),
         poll=poll(raw.get("poll"), profile),
         card=card(raw.get("card")),
         quote=quote(raw, profile, _depth),
