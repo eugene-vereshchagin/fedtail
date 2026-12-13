@@ -1700,10 +1700,9 @@ class FedtailApp(App, PostsMixin):
         if keep in keys and not first:
             at = keys.index(keep)
         else:
-            start = m.start_key(built.specs)
-            where = m.start(built.specs)[1] if built.specs else "end"
-            if start == SEPARATOR and keys.index(start) + 1 < len(keys):
-                start = keys[keys.index(start) + 1]  # the first new one, under the divider
+            start, where = m.start_row(built.specs) if built.specs else (None, "end")
+            if start is None:  # the newest end (or the divider with nothing under it)
+                start = m.start_key(built.specs)
             at = keys.index(start) if start in keys else \
                 keys.index(entries[self._start_index(entries, unread)][0]) if entries else 0
             # on top: the first new post, the read one with new ones under it — the

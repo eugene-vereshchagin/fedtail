@@ -719,6 +719,18 @@ class LaneModel:
         # the oldest of them: reading goes on to the newest from there
         return (fresh[-1], "bottom") if self.newest_first else (fresh[0], "top")
 
+    def start_row(self, specs):
+        """start(), stepped past the "new below" divider: (key, where) where `key` is the
+        divider's own row in start() only, here the first post or event row under it (None
+        when nothing is under it — the newest end). Every interface that has no divider
+        row of its own to stand on (the page, the phone, the terminal) reads this."""
+        key, where = self.start(specs)
+        if key == SEPARATOR:
+            line = next((i for i, x in enumerate(specs) if x.key == SEPARATOR), len(specs))
+            key = next((sp.key for sp in specs[line + 1:]
+                        if sp.entry is not None or sp.extra.get("event")), None)
+        return key, where
+
     def start_key(self, specs):
         """The card reading starts at (the ones around it are built first)."""
         if not specs:

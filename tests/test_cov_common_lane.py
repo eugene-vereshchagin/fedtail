@@ -133,6 +133,15 @@ class LaneModelTest(unittest.TestCase):
         nothing = [s for s in specs if not s.unread]
         self.assertEqual(m.start_key(nothing), "i1")  # the newest end, at the top here
 
+    def test_start_row_steps_past_the_divider(self):
+        v = View([("i1", post("1")), ("i2", post("2"))], unread={"2"}, name="home")
+        m = lane.LaneModel(v, "home")
+        specs = m.build(positioned=False).specs
+        self.assertEqual([s.key for s in specs], ["i1", lane.SEPARATOR, "i2"])
+        self.assertEqual(m.start(specs)[0], lane.SEPARATOR)
+        self.assertEqual(m.start_row(specs), ("i2", m.start(specs)[1]))
+        self.assertEqual(m.start_row(specs[:2])[0], None)  # nothing under the divider
+
     def test_start_without_a_divider_and_by_hand(self):
         v = View([("i1", post("1"))], unread={"1"}, name="home")
         m = lane.LaneModel(v, "home")

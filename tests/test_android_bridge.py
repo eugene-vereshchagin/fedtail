@@ -313,13 +313,13 @@ class BridgeTest(_Base):
         self.assertIn("103", ids)
         # window.thread_tools reaches the phone's header as "tools"; a word left out is false
         self.assertEqual(th["head"]["tools"], {"subscribe": True, "cw_all": True,
-                                               "next_new": True})
+                                               "next_new": True, "refresh": True})
         self.call("setting_set", "window", "thread_tools", '["refresh"]')
         self.call("settings_apply")
         self.call("open")
         off = self.call("thread", "101")["head"]
         self.assertEqual(off["tools"], {"subscribe": False, "cw_all": False,
-                                        "next_new": False})
+                                        "next_new": False, "refresh": True})
         self.assertFalse(off["next_new"])
         self.assertTrue(all("depth" in p and "number" in p and "text" in p for p in th["posts"]))
         self.assertGreater(max(p["depth"] for p in th["posts"]), 0)
@@ -554,6 +554,8 @@ class BridgeTest(_Base):
         self.assertTrue(all(u.startswith("fedtail:account/") for x in rows.values()
                             for _n, u in x["people"]))
         self.assertTrue(got["clear"])  # a lane of events only: "Clear"
+        # where reading starts is a row the phone has (LaneModel.start_row), never the divider
+        self.assertIn(got["start"], rows)
         # a like seen on screen: seen, the count goes down by it
         before = core.unread_count("activity")
         like = next(k for k, x in rows.items() if x["kind"] == "favourite")
