@@ -2,7 +2,7 @@
 
 [По-русски](/docs/ru/features.md)
 
-As of version **0.25.3 and what is done after it**. This is the full list of fedtail's features: what each one does,
+As of version **0.25.4**. This is the full list of fedtail's features: what each one does,
 what turns it on and off, since which version it's there, which API or protocol it stands on
 and how other clients do the same. The plans are here too, and what was turned down, with the
 reasons.
@@ -407,7 +407,7 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 | A post's character count | has | 0.23.1 | `card.char_count` | own | none: clients show the count only while writing |
 | A long post folded | has | 0.23.1 | `card.fold_chars` | own | Tusky and Phanpy fold long posts too; Mastodon's web doesn't |
 | The buttons under a post follow the lane and what the item is | has | 0.24.0 | `buttons` of a lane of rules; `card.bookmark_button`, `reading.read_button` | own | none |
-| Copying the author's name and the post's time | has | next | `card.post_parts` (the words `"handle"`, `"time"`); the menu items only on demand | own | — |
+| Copying the author's name and the post's time | has | 0.25.4 | `card.post_parts` (the words `"handle"`, `"time"`); the menu items only on demand | own | — |
 
 <details><summary>In detail</summary>
 
@@ -597,7 +597,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Which buttons and strips stand in the post editor | has | 0.25.3 | `post.editor_parts` | own | none |
 | The character counter: always, near the limit or never | has | 0.25.3 | `post.char_counter` | the server's limit (`max_characters`) | Tusky, Ivory: always shown |
 | Content warning (CW) | has | 0.2.0 | `post.cw_field`, `post.reply_warning` | `spoiler_text` | everyone |
-| Whom a reply mentions | has | next | `post.reply_mentions` | `status`, `in_reply_to_id` | Mastodon fills in everyone mentioned |
+| Whom a reply mentions | has | 0.25.4 | `post.reply_mentions` | `status`, `in_reply_to_id` | Mastodon fills in everyone mentioned |
 | Pictures: drag, paste, description, focus | has | 0.2.0 | `post.alt_reminder`, `post.focus_point` | `/api/v2/media`, `focus` | everyone (focus — Mastodon web, Ivory) |
 | Shrinking pictures to the server's limit | has | 0.14.0 | `post.resize_images` | `instance.configuration.media_attachments` | Fedilab |
 | Lighter pictures before the upload: WebP, size, no EXIF | has | 0.24.1 | `post.photo_format`, `post.photo_quality`, `post.photo_max_side`, `post.png_format`, `post.png_quality`, `post.png_max_side` | `instance.configuration.media_attachments.supported_mime_types` | Fedilab (compression, on or off), Tusky (to the server's limit) |
@@ -877,7 +877,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Window, tray, keys | has | 0.8.0 | `window.tray`, `window.close_to_tray`, `window.post_keys` | — | keys — Mastodon web, Phanpy, Elk, Ivory, tut |
 | The windows' status bar and tabs can go | has | 0.25.3 | `window.status_bar`, `window.tab_bar`, `window.tab_close` | — | none |
 | Looks: “full”, “standard” and “minimal” in one press | has | 0.25.3 | ≡ → Settings → “Look: Full · Standard · Minimal”; `fedtail --look full\|standard\|minimal`; a look has no key of its own — it writes the ordinary ones | — | none |
-| Settings in two levels: “Main” and “Advanced” | has | next | `window.settings_advanced`; ≡ → Settings → “Main · Advanced” | — | none |
+| Settings in two levels: “Main” and “Advanced” | has | 0.25.4 | `window.settings_advanced`; ≡ → Settings → “Main · Advanced” | — | none |
 | Keys of your own | has | 0.24.0 | `[keys]`, `tui.keys`, `web.keys` | own | tut |
 | Links to posts and profiles — inside | has | 0.2.0 | `card.links_in_app`, `card.link_chars` | `search?resolve=true` | Ivory, Phanpy, Elk, Megalodon, Fedilab |
 | Open a link in the running fedtail | has | 0.14.0 | `fedtail open URL`; `--install-desktop` installs a `web+ap://` handler | own | Megalodon (share a link into the app) |
@@ -886,7 +886,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Polling the server and the live stream | has | 0.9.0 | `server.interval_seconds`, `server.stream`, `server.stream_gap_seconds`, `server.slow_minutes` | streaming (WebSocket) | Mastodon web, Phanpy, Elk, Tokodon, Whalebird, Ice Cubes |
 | Errors in plain words and without spam | has | 0.13.0 | `server.error_repeat_minutes` | own | — |
 | Update check: a newer version as a row of Activity; "Check now" in About | has | 0.22.3 | `updates.check`, `updates.url`, `updates.every_hours`; `event = "release"` | own: the project's website, {"version": "X.Y.Z"} | — |
-| Back up your lists: follows, mutes, bookmarks, lists… from the server into a folder | has | next | `backup.dir`, `backup.days`, `backup.keep`, `backup.pause_ms`; `fedtail --backup [DIR]` | Mastodon: `/accounts/:id/following`, `/followers`, `/mutes`, `/blocks`, `/domain_blocks`, `/bookmarks`, `/lists`, `/followed_tags`, `/api/v2/filters` | — |
+| Back up your lists: follows, mutes, bookmarks, lists… from the server into a folder | has | 0.25.4 | `backup.dir`, `backup.days`, `backup.keep`, `backup.pause_ms`; `fedtail --backup [DIR]` | Mastodon: `/accounts/:id/following`, `/followers`, `/mutes`, `/blocks`, `/domain_blocks`, `/bookmarks`, `/lists`, `/followed_tags`, `/api/v2/filters` | — |
 | A detailed log for bug reports | has | 0.2.0 | `debug.mode`, `debug.level`, `debug.stats_minutes`, `debug.watchdog_seconds`, `debug.stall_ms`; the launch keys `--debug`, `--bug-report` | own | — |
 | A bug report straight into your private repository | has | 0.19.0 | `debug.report_repo`, `tools/selfcheck.py --send` | — | — |
 | Report a bug on GitHub — checked first | has | 0.19.0 | `debug.issue_repo` | — | Fedilab, Tusky (a mail to the developer) |

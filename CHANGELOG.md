@@ -5,7 +5,7 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
-## What's next
+## 0.25.4 — 2026-12-13
 
 - **A start no longer fails on the database's one-time clean-up.** Converting an older
   `state.db` to give freed space back could meet a statement still open for a moment and

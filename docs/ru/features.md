@@ -2,7 +2,7 @@
 
 [English](/docs/en/features.md)
 
-Состояние на версию **0.25.3 и то, что сделано после неё**. Это полный перечень возможностей fedtail: что делает
+Состояние на версию **0.25.4**. Это полный перечень возможностей fedtail: что делает
 каждая, чем включается и выключается, с какой версии есть, на каком API или протоколе стоит и
 как то же самое сделано у других клиентов. Здесь же — планы и то, от чего отказались, с
 причинами.
@@ -408,7 +408,7 @@
 | Число символов в посте | есть | 0.23.1 | `card.char_count` | своё | нет: число символов клиенты показывают только в редакторе |
 | Длинный пост под катом | есть | 0.23.1 | `card.fold_chars` | своё | Tusky и Phanpy сворачивают длинные посты сами; веб Mastodon — нет |
 | Кнопки под постом — по ленте и по тому, что за запись | есть | 0.24.0 | `buttons` у ленты из правил; `card.bookmark_button`, `reading.read_button` | своё | нет |
-| Скопировать имя автора и время поста | есть | дальше | `card.post_parts` (слова `"handle"`, `"time"`); пункты меню — только по просьбе | своё | — |
+| Скопировать имя автора и время поста | есть | 0.25.4 | `card.post_parts` (слова `"handle"`, `"time"`); пункты меню — только по просьбе | своё | — |
 
 <details><summary>Подробнее</summary>
 
@@ -598,7 +598,7 @@
 | Какие кнопки и полосы стоят в окне поста | есть | 0.25.3 | `post.editor_parts` | своё | нет |
 | Счётчик знаков: всегда, у предела или никогда | есть | 0.25.3 | `post.char_counter` | лимит сервера (`max_characters`) | Tusky, Ivory: счётчик всегда |
 | Предупреждение (CW) | есть | 0.2.0 | `post.cw_field`, `post.reply_warning` | `spoiler_text` | у всех |
-| Кого упоминает ответ | есть | дальше | `post.reply_mentions` | `status`, `in_reply_to_id` | Mastodon подставляет всех упомянутых |
+| Кого упоминает ответ | есть | 0.25.4 | `post.reply_mentions` | `status`, `in_reply_to_id` | Mastodon подставляет всех упомянутых |
 | Картинки: перетащить, вставить, подпись, фокус | есть | 0.2.0 | `post.alt_reminder`, `post.focus_point` | `/api/v2/media`, `focus` | у всех (фокус — Mastodon web, Ivory) |
 | Ужимать картинки под лимит сервера | есть | 0.14.0 | `post.resize_images` | `instance.configuration.media_attachments` | Fedilab |
 | Облегчать картинки перед отправкой: WebP, размер, без EXIF | есть | 0.24.1 | `post.photo_format`, `post.photo_quality`, `post.photo_max_side`, `post.png_format`, `post.png_quality`, `post.png_max_side` | `instance.configuration.media_attachments.supported_mime_types` | Fedilab (compression, on or off), Tusky (to the server's limit) |
@@ -878,7 +878,7 @@
 | Окно, трей, клавиши | есть | 0.8.0 | `window.tray`, `window.close_to_tray`, `window.post_keys` | — | клавиши — Mastodon web, Phanpy, Elk, Ivory, tut |
 | Строка состояния и вкладки окон — убираются | есть | 0.25.3 | `window.status_bar`, `window.tab_bar`, `window.tab_close` | — | нет |
 | Вид: «полный», «обычный» и «минимальный» одним нажатием | есть | 0.25.3 | ≡ → Настройки → «Вид: Полный · Обычный · Минимальный»; `fedtail --look full\|standard\|minimal`; ключей у вида нет — он пишет обычные | — | нет |
-| Настройки в два уровня: «Основные» и «Расширенные» | есть | дальше | `window.settings_advanced`; ≡ → Настройки → «Основные · Расширенные» | — | нет |
+| Настройки в два уровня: «Основные» и «Расширенные» | есть | 0.25.4 | `window.settings_advanced`; ≡ → Настройки → «Основные · Расширенные» | — | нет |
 | Свои клавиши | есть | 0.24.0 | `[keys]`, `tui.keys`, `web.keys` | своё | tut |
 | Ссылки на посты и профили — внутри | есть | 0.2.0 | `card.links_in_app`, `card.link_chars` | `search?resolve=true` | Ivory, Phanpy, Elk, Megalodon, Fedilab |
 | Открыть ссылку в запущенном fedtail | есть | 0.14.0 | `fedtail open URL`; `--install-desktop` ставит обработчик `web+ap://` | своё | Megalodon (поделиться ссылкой в приложение) |
@@ -887,7 +887,7 @@
 | Опрос сервера и живой поток | есть | 0.9.0 | `server.interval_seconds`, `server.stream`, `server.stream_gap_seconds`, `server.slow_minutes` | streaming (WebSocket) | Mastodon web, Phanpy, Elk, Tokodon, Whalebird, Ice Cubes |
 | Ошибки по-человечески и без спама | есть | 0.13.0 | `server.error_repeat_minutes` | своё | — |
 | Проверка обновлений: новая версия — строкой в Активности; «Проверить сейчас» в «О программе» | есть | 0.22.3 | `updates.check`, `updates.url`, `updates.every_hours`; `event = "release"` | своё: сайт проекта, {"version": "X.Y.Z"} | — |
-| Копия списков: подписки, заглушённые, закладки, списки… — с сервера в папку | есть | дальше | `backup.dir`, `backup.days`, `backup.keep`, `backup.pause_ms`; `fedtail --backup [DIR]` | Mastodon: `/accounts/:id/following`, `/followers`, `/mutes`, `/blocks`, `/domain_blocks`, `/bookmarks`, `/lists`, `/followed_tags`, `/api/v2/filters` | — |
+| Копия списков: подписки, заглушённые, закладки, списки… — с сервера в папку | есть | 0.25.4 | `backup.dir`, `backup.days`, `backup.keep`, `backup.pause_ms`; `fedtail --backup [DIR]` | Mastodon: `/accounts/:id/following`, `/followers`, `/mutes`, `/blocks`, `/domain_blocks`, `/bookmarks`, `/lists`, `/followed_tags`, `/api/v2/filters` | — |
 | Подробный журнал для отчётов об ошибках | есть | 0.2.0 | `debug.mode`, `debug.level`, `debug.stats_minutes`, `debug.watchdog_seconds`, `debug.stall_ms`; the launch keys `--debug`, `--bug-report` | своё | — |
 | Отчёт сразу в свой закрытый репозиторий | есть | 0.19.0 | `debug.report_repo`, `tools/selfcheck.py --send` | — | — |
 | Сообщить об ошибке на GitHub — с проверкой | есть | 0.19.0 | `debug.issue_repo` | — | Fedilab, Tusky (письмо разработчику) |
