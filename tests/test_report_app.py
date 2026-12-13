@@ -271,13 +271,12 @@ class TranslateTest(FreeBase):
         self.assertNotIn("[en]", view.entry(raw).text)  # off
         core.cfg["feed"]["translate_auto"] = True
         self.assertNotIn("[en]", view.entry(raw).text)  # asked for, not there yet
-        for _i in range(200):
-            if ("status_updated", raw) in self.events or \
-                    any(n == "status_updated" for n, _p in self.events):
+        import time
+        for _i in range(300):  # the translation itself: other status_updated come too
+            text = view.entry(raw).text  # (a post's origin learned, core/software.py)
+            if "[en]" in text:
                 break
-            import time
             time.sleep(0.01)
-        text = view.entry(raw).text
         self.assertIn("[en] hola amigos", text)
         self.assertIn("translated from xx", text)
         core.cfg["post"]["languages"] = ["es"]  # a language I write: left as it is
