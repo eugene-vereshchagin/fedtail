@@ -648,11 +648,14 @@ class Card(Gtk.Box):
                     self.text_box.append(self._media(p, [part.media], lay.viewer))
         else:
             self.text_box.append(self._text_part(p, p.text))
+        self.media_box = None  # the grid under the text (tests and a look reach it here)
         if lay is not None:
             if lay.loose:
-                self.media_slot.append(self._media(p, lay.loose, lay.viewer))
+                self.media_box = self._media(p, lay.loose, lay.viewer)
         elif p.media:
-            self.media_slot.append(self._media(p))
+            self.media_box = self._media(p)
+        if self.media_box is not None:
+            self.media_slot.append(self.media_box)
         self.media_slot.set_visible(self.media_slot.get_first_child() is not None)
 
     def _text_part(self, p, html):
