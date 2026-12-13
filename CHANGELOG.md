@@ -5,6 +5,8 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
+## What's next
+
 ## 0.25.4 — 2026-12-13
 
 - **The phone starts much faster.** It no longer waits for a whole round over every lane
