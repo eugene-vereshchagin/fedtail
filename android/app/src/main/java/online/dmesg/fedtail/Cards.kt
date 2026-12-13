@@ -65,6 +65,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -513,12 +514,18 @@ suspend fun holdPlace(state: LazyListState, index: Int, bottom: Boolean,
                 info.visibleItemsInfo.firstOrNull { it.index == index }?.let {
                     Triple(it.offset, it.size, info.viewportEndOffset)
                 }
-            }.takeWhile { !moved && !stop() }.collect { pos ->  // a drag, "to the new": let go
+            }.takeWhile { !moved && !stop() }.collect { _ ->  // a drag, "to the new": let go
                 if (stop()) return@collect
-                if (pos == null) { state.scrollToItem(index); return@collect }
-                val (offset, size, end) = pos
-                val want = if (bottom) end - 8 - size else 0
-                if (abs(offset - want) > 2) state.scrollBy((offset - want).toFloat())
+                // at the next frame's start, not here: the flow may wake in the middle of
+                // the list's own layout, and a scroll there threw "performMeasureAndLayout
+                // called during measure layout" (13.12, an API 30 emulator, 1 run in 15)
+                withFrameNanos { }
+                if (moved || stop()) return@collect
+                val info = state.layoutInfo
+                val card = info.visibleItemsInfo.firstOrNull { it.index == index }
+                if (card == null) { state.scrollToItem(index); return@collect }
+                val want = if (bottom) info.viewportEndOffset - 8 - card.size else 0
+                if (abs(card.offset - want) > 2) state.scrollBy((card.offset - want).toFloat())
             }
         }
         watch.cancel()

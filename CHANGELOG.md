@@ -7,6 +7,9 @@
 
 ## What's next
 
+- **The phone no longer closes now and then as a lane opens.** While the pictures came in, the
+  lane held its place by scrolling from inside the list's own layout, and Android threw
+  (seen once in 15 test runs on Android 11); it now scrolls at the next frame.
 - **The phone starts its core once.** A background round the system woke together with the
   app could see no core yet while the screen was making one, and made a second one over
   it — the first thrown away, its requests made twice; the round now waits for that start.
