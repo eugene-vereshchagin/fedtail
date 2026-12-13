@@ -12,6 +12,7 @@ command line and new (not reply) posts belong to the main account.
 """
 
 import logging
+import threading
 from concurrent.futures import Future
 
 from . import lanes as lanes_module
@@ -47,13 +48,39 @@ class MergedCore:
         self.others = dict(others)
         self.events = Events()
         self.store = _Store(self)
-        primary.events.on("*", lambda n, p: self.events.emit(n, p))
+        self._lists_timer = None
+        self._lists_lock = threading.Lock()
+        primary.events.on("*", self._from_primary)
         from . import presets
         for core in self.others.values():
             core.follow_lanes_of(primary.cfg)  # the window's lanes exist on every account
         presets.use(primary.cfg)  # (each Core's start set the words at work: the main one's)
         for tag, core in self.others.items():
             core.events.on("*", lambda n, p, t=tag: self._from_other(t, n, p))
+
+    LISTS_BURST = 0.05  # seconds: the lists_changed of all accounts within it are one
+
+    def _from_primary(self, name, payload):
+        if name == "lists_changed":
+            self._lists_burst()
+        else:
+            self.events.emit(name, payload)
+
+    def _lists_burst(self):
+        """Every account's Core says lists_changed on its own (at start, on a list's
+        edit); the window redraws its sidebar and every lane per event, so N accounts
+        meant N full redraws. One event after the burst, with the lists of all."""
+        with self._lists_lock:
+            if self._lists_timer is not None:
+                return
+            t = self._lists_timer = threading.Timer(self.LISTS_BURST, self._lists_flush)
+            t.daemon = True
+            t.start()
+
+    def _lists_flush(self):
+        with self._lists_lock:
+            self._lists_timer = None
+        self.events.emit("lists_changed", self.lists)
 
     # anything not merged is the main account's
     def __getattr__(self, name):
@@ -186,10 +213,12 @@ class MergedCore:
                      if not (isinstance(x, dict) and "type" in x)]  # their events: theirs
             if items:
                 self.events.emit(name, items)
-        elif name in ("parents", "lists_changed", "subs_changed", "sound", "poll_state"):
+        elif name == "lists_changed":
+            self._lists_burst()
+        elif name in ("parents", "subs_changed", "sound", "poll_state"):
             self.events.emit(name, payload)
         elif name == "ready":
-            self.events.emit("lists_changed", self.lists)
+            self._lists_burst()
             self.events.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
         elif name == "error":
             self.events.emit(name, f"{self.via(tag)}: {payload}")

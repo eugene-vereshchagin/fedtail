@@ -7,6 +7,9 @@
 
 ## What's next
 
+- **Several accounts in one window: one redraw for the lists** — every account's Core said
+  `lists_changed` on its own and the window rebuilt the sidebar and redrew every lane per
+  account; `MergedCore` now gives one event per burst, with the lists of all accounts.
 - **Friendica, in the core** — a server whose version says "Friendica" is recognised
   (`protocols/friendica/`, a thin protocol on top of Mastodon's): no stream, no filters, edit
   history or trends offered, and its own: dislikes (`Core.dislike`/`undislike`, who

@@ -161,10 +161,11 @@ class MergedRoutingTest(TmpDir):
         n = len(self.emitted("notify"))
         ev.emit("notify", [("requests", {"id": "x", "type": "follow_request"})])  # main's only
         self.assertEqual(len(self.emitted("notify")), n)
-        for name in ("parents", "lists_changed", "subs_changed", "sound"):
+        for name in ("parents", "subs_changed", "sound"):
             ev.emit(name, {"p": 1})
             self.assertEqual(self.emitted(name)[-1], {"p": 1})
         ev.emit("ready", None)
+        self.wait_lists()
         self.assertTrue(self.emitted("lists_changed"))
         ev.emit("error", "boom")
         self.assertEqual(self.emitted("error")[-1], "@w@work.example: boom")
@@ -173,6 +174,27 @@ class MergedRoutingTest(TmpDir):
         self.assertEqual(len(self.events), before)
         self.p.events.emit("custom", 1)  # the main account's: as they are
         self.assertEqual(self.emitted("custom"), [1])
+
+    def wait_lists(self):
+        import time
+        time.sleep(self.m.LISTS_BURST * 4)
+
+    def test_lists_changed_of_all_accounts_is_one_redraw(self):
+        """Each Core says lists_changed on its own; the window gets one per burst,
+        with the lists of every account."""
+        self.wait_lists()
+        self.events.clear()
+        for _ in range(3):
+            self.p.events.emit("lists_changed", [])
+            self.w.events.emit("lists_changed", [])
+        self.wait_lists()
+        got = self.emitted("lists_changed")
+        self.assertEqual(len(got), 1)
+        self.assertEqual({x["id"] for x in got[0]}, {x["id"] for x in self.m.lists})
+        self.assertIn("work~WL", {x["id"] for x in got[0]})
+        self.p.events.emit("lists_changed", [])  # the next burst is one more
+        self.wait_lists()
+        self.assertEqual(len(self.emitted("lists_changed")), 2)
 
     # ---- lanes ---------------------------------------------------------------------
     def test_lists_of_the_other_account_are_lanes(self):
