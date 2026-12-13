@@ -469,6 +469,64 @@ class WebTest(TmpDir):
                            timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    def test_cookie_age_by_bind(self):
+        """Loopback keeps web.login_days; a page on a network is capped by
+        web.lan_login_days; behind a container's port map the plain days count."""
+        wc = {"login_days": 400, "lan_login_days": 1}
+        self.assertEqual(web.login_days(wc, "127.0.0.1"), 400)
+        self.assertEqual(web.login_days(wc, "::1"), 400)
+        self.assertEqual(web.login_days(wc, "0.0.0.0"), 1)
+        self.assertEqual(web.login_days(wc, "192.168.1.5"), 1)
+        self.assertEqual(web.login_days({"login_days": 3, "lan_login_days": 9}, "0.0.0.0"), 3)
+        with mock.patch.dict(os.environ, {"FEDTAIL_BEHIND_PORT_MAP": "1"}):
+            self.assertEqual(web.login_days(wc, "0.0.0.0"), 400)
+        # …and on the wire, from a server really bound to every address
+        srv = web.make_server(self.core, "0.0.0.0", 0, self.key)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        try:
+            urllib.request.build_opener(NoRedirect).open(
+                f"http://127.0.0.1:{srv.server_address[1]}/?k={self.key}", timeout=10)
+            self.fail("expected a redirect")
+        except urllib.error.HTTPError as e:
+            self.assertIn(f"Max-Age={24 * 3600}", e.headers["Set-Cookie"])
+            self.assertNotIn("Secure", e.headers["Set-Cookie"])  # plain HTTP: it'd break
+
+    def _run_start(self, host, env=None):
+        import io
+        from contextlib import redirect_stdout
+
+        from fedtail.frontends import web as web_ui
+        core, _w = self.make()  # run() ends by shutting its core down
+        core.cfg["web"].update(host=host, port=0, open_browser=False)
+        threading_ = mock.Mock()
+        threading_.Event.return_value.wait.side_effect = lambda _t: time.sleep(0.3) or True
+        threading_.Thread, threading_.Timer = threading.Thread, threading.Timer
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, env or {}), redirect_stdout(out), \
+                mock.patch.object(web_ui, "threading", threading_), \
+                mock.patch.object(web_ui.signal, "signal"), \
+                mock.patch.object(core, "start_polling"), \
+                self.assertLogs("fedtail.frontends.web", "INFO") as lg:
+            web_ui.run(core, None, [])
+        return out.getvalue(), lg.output
+
+    def test_start_warns_about_a_network_bind(self):
+        out, logs = self._run_start("0.0.0.0")
+        self.assertIn("WARNING", out)
+        self.assertIn("15 minutes", out)
+        self.assertTrue(any(line.startswith("WARNING") and "controls your account" in line
+                            for line in logs), logs)
+
+    def test_start_loopback_and_container_do_not_warn(self):
+        out, _logs = self._run_start("127.0.0.1")
+        self.assertNotIn("WARNING", out)
+        out, logs = self._run_start("0.0.0.0", {"FEDTAIL_BEHIND_PORT_MAP": "1"})
+        self.assertNotIn("WARNING", out)
+        self.assertIn("127.0.0.1:8765:8765", out)
+        self.assertFalse(any(line.startswith("WARNING") for line in logs), logs)
+
     def test_key_file_and_login_link(self):
         path = self.core.paths.data_dir / "web.key"
         self.assertEqual(web.load_key(self.core.paths.data_dir), self.key)  # kept

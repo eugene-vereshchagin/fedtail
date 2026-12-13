@@ -223,6 +223,26 @@ def account_json(acc, cfg=None):
     return out
 
 
+def is_loopback(host):
+    """Is `host` (a bind address) reachable from this computer only?"""
+    return host in ("localhost", "::1", "::ffff:127.0.0.1") or str(host).startswith("127.")
+
+
+def behind_port_map():
+    """Inside a container whose port is published by the runtime (the image sets this): the
+    address in there is 0.0.0.0, the outside one is what `-p` says."""
+    return bool(os.environ.get("FEDTAIL_BEHIND_PORT_MAP"))
+
+
+def login_days(wcfg, host):
+    """How many days the cookie of a login lives: web.login_days on this computer only,
+    no more than web.lan_login_days when the page listens on a network."""
+    days = max(1, int(wcfg.get("login_days", 400)))
+    if is_loopback(host) or behind_port_map():
+        return days
+    return min(days, max(1, int(wcfg.get("lan_login_days", 1))))
+
+
 def web_clean(html, link_chars=40, markup=False):
     """Server HTML, cleaned (richtext.clean; markup: ~~text~~ struck, feed.text_markup) —
     minus the inline styles meant for Qt, which the page's CSP refuses anyway."""
@@ -3004,7 +3024,7 @@ class Handler(BaseHTTPRequestHandler):
             # for links people kept from before — both end in the cookie and "/"
             if self.web.use_link(q["t"]) if "t" in q else \
                     hmac.compare_digest(q["k"].encode(), self.web.key.encode()):
-                days = max(1, int(self.web.core.cfg["web"].get("login_days", 400)))
+                days = login_days(self.web.core.cfg["web"], self.server.server_address[0])
                 cookie = f"{self._cookie()}={self.web.key}; HttpOnly; SameSite=Strict; Path=/; " \
                          f"Max-Age={days * 24 * 3600}"
                 self._send(HTTPStatus.SEE_OTHER, b"", "text/plain",

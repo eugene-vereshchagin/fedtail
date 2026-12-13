@@ -16,7 +16,14 @@ log = logging.getLogger(__name__)
 
 
 def run(core, instance, argv):
-    from .server import load_key, make_server
+    from .server import (
+        LINK_SECONDS,
+        behind_port_map,
+        is_loopback,
+        load_key,
+        login_days,
+        make_server,
+    )
     wcfg = core.cfg["web"]
     # a profile not logged in yet: the page itself asks for the server and the code (the
     # "login" place), then goes on as any — polling starts once it is in (Web.me)
@@ -38,8 +45,13 @@ def run(core, instance, argv):
     # and out of the browser's history, the terminal and journald
     url = srv.web.login_link(base)
     print("fedtail: " + _("web_open", url=url), flush=True)
-    if host not in ("127.0.0.1", "localhost", "::1"):
-        print("fedtail: " + _("web_lan", host=host), flush=True)
+    if behind_port_map():
+        print("fedtail: " + _("web_mapped"), flush=True)
+    elif not is_loopback(host):
+        said = _("web_lan", host=host, minutes=LINK_SECONDS // 60,
+                 days=login_days(wcfg, host))
+        log.warning("web: %s", said)
+        print("fedtail: " + said, flush=True)
     log.info("web: listening on %s:%s", host, port)
     if instance is not None:  # started again: a fresh link, opened here
         instance.listen(lambda _m: webbrowser.open(srv.web.login_link(base)))

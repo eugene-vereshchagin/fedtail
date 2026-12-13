@@ -491,6 +491,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "port": 8765,
         "open_browser": True,
         "login_days": 400,  # how long a browser stays logged in (its cookie's age)
+        "lan_login_days": 1,  # the same, when the page listens beyond this computer
         "keys": [],  # the page's own keys by their names: ["new = c", "refresh = g"]
     },
     "phone": {
@@ -653,6 +654,7 @@ MINIMUM = {
     ("post", "photo_max_side"): 0, ("post", "png_max_side"): 0,
     ("ui", "video_max_mb"): 1,
     ("web", "login_days"): 1,
+    ("web", "lan_login_days"): 1,
     ("lanes", "browse_start_hours"): 1,
     ("lanes", "browse_fill_pages"): 0,
     ("lanes", "funnel_fill_pages"): 0,
@@ -863,7 +865,7 @@ FILE_LAYOUT = (
     ("tui", _keys("tui", "theme sound lanes_width cursor mouse pictures "
                          "picture_rows viewer video key_hints keys")),
     ("tv", _keys("tv", "theme beside shadows desk frames")),
-    ("web", _keys("web", "host port open_browser login_days keys")),
+    ("web", _keys("web", "host port open_browser login_days lan_login_days keys")),
     ("phone", _keys("phone", "overview layout to_new hold_text free_memory lane_strip "
                              "thread_reply_bar push stream")),
 )

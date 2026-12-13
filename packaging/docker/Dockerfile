@@ -5,6 +5,8 @@
 #   docker logs fedtail        # the one-time link (15 minutes); log in on the page
 #
 # The release puts it on ghcr.io/eugene-vereshchagin/fedtail (CI's `docker` job).
+# The page listens on 0.0.0.0 inside; FEDTAIL_BEHIND_PORT_MAP=1 tells it so: a calm note
+# instead of the network warning, and web.login_days for the cookie (-p says who may come).
 # Everything between the browser and the container is plain HTTP: a TLS proxy or a VPN
 # in front of it for anything beyond this computer (docs: the web interface).
 
@@ -26,7 +28,7 @@ RUN pip install --no-cache-dir /whl/*.whl "cryptography>=3.4" "langdetect>=1.0.9
 COPY packaging/docker/entrypoint.sh /usr/local/bin/fedtail-web
 USER fedtail
 ENV XDG_CONFIG_HOME=/data/config XDG_DATA_HOME=/data/data XDG_CACHE_HOME=/data/cache \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 FEDTAIL_BEHIND_PORT_MAP=1
 VOLUME /data
 EXPOSE 8765
 ENTRYPOINT ["fedtail-web"]

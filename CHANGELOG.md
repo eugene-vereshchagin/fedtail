@@ -7,6 +7,12 @@
 
 ## What's next
 
+- **The web page on a network says so, and keeps a login for a day** — when `web.host` is not
+  loopback, start prints (and logs as a warning) that the page controls the account and
+  listens on the network, and that its link is one-time, 15 minutes; the browser's cookie
+  lives `web.lan_login_days` (1) at most instead of `web.login_days`. The Docker image
+  (0.0.0.0 inside, the port published by `-p`) says a calm note instead and keeps
+  `login_days` — `FEDTAIL_BEHIND_PORT_MAP`.
 - **A feed with a DTD is not a feed** — RSS/Atom and WebDAV listings are parsed by one small
   module (`core/xmlsafe`) that refuses any DTD or entity before expat expands it.
 - **Help: a refused link is drawn as its text** — GTK's help/preview no longer shows a link

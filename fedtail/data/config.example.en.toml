@@ -3216,6 +3216,11 @@ open_browser = true
 # link with the key is needed again.
 login_days = 400
 
+# The same when the page listens beyond this computer (web.host is not 127.0.0.1): the
+# cookie lives no longer than this, whatever login_days says. Plain HTTP on a network
+# is open to anyone who sees the traffic, so the browser is asked for the link again soon.
+lan_login_days = 1
+
 # The page's own keys by their names, beside the posts' keys of [keys]: new (a new post,
 # n), profile (the author's, p), all_read (x), refresh (Shift+R), quote (q), search (/),
 # command (the command line, :). A name, "=", the keys as in [keys]. For example:

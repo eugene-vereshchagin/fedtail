@@ -497,8 +497,13 @@ _STRINGS = {
         "web_lanes": "Ленты", "web_edited": "изменён",
         "web_requested": "Заявка отправлена", "lang_label": "Язык (ru, en…)",
         "web_open": "fedtail в браузере (ссылка одноразовая, 15 минут): {url}",
-        "web_lan": "Открыто для сети ({host}) без шифрования: вход и всё, что ты делаешь, "
-        "видно по дороге — только для своей сети; снаружи — через VPN или прокси с TLS.",
+        "web_lan": "ВНИМАНИЕ: страница управляет твоим аккаунтом и открыта для сети ({host}) "
+        "без шифрования: вход и всё, что ты делаешь, видно по дороге — только для своей сети; "
+        "снаружи — через VPN или прокси с TLS. Ссылка выше одноразовая, {minutes} минут; "
+        "браузер остаётся вошедшим {days} дн. (web.lan_login_days).",
+        "web_mapped": "В контейнере: страница слушает все адреса внутри него; публикуй порт "
+        "только на 127.0.0.1 (-p 127.0.0.1:8765:8765) — иначе она открыта для сети без "
+        "шифрования и управляет твоим аккаунтом. Ссылка выше одноразовая, 15 минут.",
         "featured_tags": "Часто пишет о:", "featured_people": "Рекомендует:",
         "announce_title": "Объявление сервера", "announce_ok": "Понятно",
         "tip_announce_ok": "Больше не показывать (сервер запомнит и для других клиентов)",
@@ -2556,8 +2561,15 @@ _STRINGS = {
         "web_lanes": "Lanes", "web_edited": "edited",
         "web_requested": "Request sent", "lang_label": "Language (ru, en…)",
         "web_open": "fedtail in the browser (a one-time link, 15 minutes): {url}",
-        "web_lan": "Open to the network ({host}) without encryption: the login and all you do "
-        "can be seen on the way — your own network only; from outside, a VPN or a TLS proxy.",
+        "web_lan": "WARNING: the page controls your account and is open to the network ({host}) "
+        "without encryption: the login and all you do can be seen on the way — your own "
+        "network only; from outside, a VPN or a TLS proxy. The link above is one-time, "
+        "good for {minutes} minutes; a browser stays logged in for {days} day(s) "
+        "(web.lan_login_days).",
+        "web_mapped": "In a container: the page listens on every address inside it; publish "
+        "the port on 127.0.0.1 only (-p 127.0.0.1:8765:8765) — otherwise it is open to the "
+        "network without encryption and controls your account. The link above is one-time, "
+        "good for 15 minutes.",
         "featured_tags": "Often writes about:", "featured_people": "Recommends:",
         "announce_title": "Server announcement", "announce_ok": "Got it",
         "tip_announce_ok": "Don't show it again (the server remembers it for other apps too)",
