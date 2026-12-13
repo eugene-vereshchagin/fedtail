@@ -746,6 +746,9 @@ class BridgeTest(_Base):
         self.assertEqual([n for n, _w in got["looks"]], ["full", "standard", "minimal"])
         self.assertEqual(got["look"], "full")
         self.assertTrue(got["look_label"] and got["look_tip"])
+        # the core says over which chapter they stand: the main level's Presets, no other
+        self.assertEqual([c["looks"] for c in got["main"]][:1], [True])
+        self.assertEqual(sum(c["looks"] for c in got["main"] + got["advanced"]), 1)
         before = self.bridge._s["core"]
         done = self.call("settings_look", "minimal")
         self.assertEqual(done["look"], "minimal")

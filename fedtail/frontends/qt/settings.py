@@ -402,10 +402,11 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
                     v.addWidget(self._card(o))
         else:
             ch = next((c for c in self.shown() if c.key == self.current), None)
-            if ch is not None and ch.key == "lane_sets":  # the lanes' own window
-                edit = QPushButton(_("settings_edit_lanes"))
+            act = model_of.chapter_action(ch.key) if ch is not None else None
+            if act is not None:  # the lanes' own window
+                edit = QPushButton(_(act[1]))
                 edit.setObjectName("tool")
-                edit.setToolTip(_("settings_edit_lanes_tip"))
+                edit.setToolTip(_(act[2]))
                 edit.clicked.connect(lambda: self.win.open_place("lanes"))
                 v.addWidget(edit, 0, Qt.AlignmentFlag.AlignLeft)
             group = None
@@ -418,7 +419,7 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         self.scroll.setWidget(page)
         self._drawn = self._what()
         # the looks stand over the Presets page (and nowhere else)
-        self.looks_bar.setVisible(not q and self.level == "main" and self.current == "presets")
+        self.looks_bar.setVisible(model_of.looks_shown(self.level, self.current, q))
         QTimer.singleShot(0, self, lambda: bar.setValue(keep))
 
     def _what(self):

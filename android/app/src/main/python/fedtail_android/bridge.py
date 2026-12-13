@@ -1630,7 +1630,9 @@ def settings():
                          "group": o.group, "minimum": o.minimum}
                         for o in ch.options if _on_phone(o)]
                 if opts:
-                    out.append({"title": ch.title, "options": opts})
+                    # "looks": the Presets chapter at the main level carries the looks
+                    out.append({"title": ch.title, "options": opts,
+                                "looks": common.looks_shown(level, ch.key)})
             return out
         # a new version's options the file doesn't have yet: the page offers to write
         # them in (no terminal on a phone for --update-config: 01.12)

@@ -971,7 +971,7 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
             ch = next((c for c in chapters if c.key == tab), chapters[0])
             page.tab = mark + ch.key
             options = ch.options
-            if level == "main" and ch.key == "presets":
+            if settings.looks_shown(level, ch.key):
                 # the looks: a group of the display's keys at once (core/looks), the current
                 # one marked — over the sets of lanes
                 now = settings.look_now(self.view)
@@ -981,11 +981,11 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
                     key="_look", buttons=tuple(
                         self._btn(("✓ " if n == now else "") + w, "settings", "look", n,
                                   tip=_("look_tip")) for n, w in settings.look_names())))
-            elif ch.key == "lane_sets":  # the lanes' own place
-                page.rows.append(Row("item", _("settings_edit_lanes"), _("settings_edit_lanes_tip"),
+            elif (act := settings.chapter_action(ch.key)) is not None:  # the lanes' own place
+                page.rows.append(Row("item", _(act[1]), _(act[2]),
                                      key="_lanes", buttons=(self._btn(
-                                         _("settings_edit_lanes"), "settings", "lanes", "",
-                                         tip=_("settings_edit_lanes_tip")),)))
+                                         _(act[1]), "settings", "lanes", "",
+                                         tip=_(act[2])),)))
         for o in options:
             if o.changed:
                 page.rows.append(Row("item", o.title, f"{o.name} = {o.shown()}", key=o.name,

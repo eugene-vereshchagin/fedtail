@@ -65,7 +65,8 @@ data class Setting(
     val choices: List<Pair<String, String>>, val changed: Boolean, val group: String,
 )
 
-data class SettingsChapter(val title: String, val options: List<Setting>)
+data class SettingsChapter(val title: String, val options: List<Setting>,
+                           val looks: Boolean = false)
 
 data class LaneItem(val name: String, val title: String, val unread: Int, val group: String?)
 
@@ -1957,7 +1958,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                         jsonText(pair.opt(0)) to pair.optString(1)
                     },
                     o.optBoolean("changed"), o.optString("group"))
-            })
+            }, c.optBoolean("looks"))
         }
     }
 

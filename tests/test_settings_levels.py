@@ -172,3 +172,22 @@ name = "home"
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SharedRules(unittest.TestCase):
+    """The rules every interface reads from common/settings, not codes by itself."""
+
+    def test_looks_shown_only_on_main_presets_without_a_search(self):
+        from fedtail.frontends.common import settings as s
+        self.assertTrue(s.looks_shown("main", "presets"))
+        self.assertTrue(s.looks_shown("main", "presets", "  "))
+        self.assertFalse(s.looks_shown("main", "presets", "theme"))
+        self.assertFalse(s.looks_shown("advanced", "presets"))
+        self.assertFalse(s.looks_shown("main", "lane_sets"))
+
+    def test_chapter_action_is_the_lane_editor_on_lane_sets_only(self):
+        from fedtail.frontends.common import settings as s
+        kind, label, tip = s.chapter_action("lane_sets")
+        self.assertEqual(kind, "lanes")
+        self.assertTrue(label and tip)
+        self.assertIsNone(s.chapter_action("presets"))

@@ -755,6 +755,18 @@ keys = ["settings", "settings_changed_outside", "settings_default", "settings_op
         "settings_restart", "settings_restart_tip", "settings_search", "restart_apply"]
 
 [[capability]]
+id = "settings-edit-lanes"
+area = "app"
+android = "no"
+name.ru = "«Править ленты…» в настройках (главе «Свои наборы лент»)"
+name.en = "“Edit the lanes…” in the settings (the “Own lane sets” chapter)"
+note.ru = "Окно лент (порядок, наборы, правила каждой ленты) есть в Qt, GTK, терминале и на веб-странице."
+note.en = "The lanes' window (the order, the sets, the rules of each lane) is in Qt, GTK, the terminal and the web page."
+android_note.ru = "На телефоне правят одну ленту за раз (меню ленты → «Править»); общего окна лент там нет, кнопке в настройках вести некуда."
+android_note.en = "The phone edits one lane at a time (a lane's menu → Edit); it has no window of all the lanes, so a button in the settings would lead nowhere."
+keys = ["settings_edit_lanes"]
+
+[[capability]]
 id = "themes"
 area = "app"
 android = "partly"

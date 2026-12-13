@@ -75,22 +75,6 @@ fun SettingsPlace(model: AppModel, snack: SnackbarHostState) {
                     }
                 }
             }
-            // the looks: a group of keys at once, over the Presets of the main level
-            if (model.settingsLooks.isNotEmpty() && model.settingsLevel == "main" &&
-                find.isBlank()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(model.settingsLookLabel, Modifier.weight(1f))
-                    model.settingsLooks.forEach { (name, words) ->
-                        if (name == model.settingsLook) {
-                            Button(onClick = { model.applyLook(name) }) { Text(words) }
-                        } else {
-                            OutlinedButton(onClick = { model.applyLook(name) }) { Text(words) }
-                        }
-                    }
-                }
-            }
             if (model.settingsNews.isNotEmpty()) {  // a new version's options, not in the file
                 OutlinedButton(onClick = { model.updateConfig() },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -113,6 +97,9 @@ fun SettingsPlace(model: AppModel, snack: SnackbarHostState) {
                     item(key = "c-" + c.title) {
                         SmallHead(c.title, Modifier.padding(start = 16.dp, end = 16.dp,
                             top = 20.dp, bottom = 4.dp))
+                    }
+                    if (c.looks && q.isEmpty() && model.settingsLooks.isNotEmpty()) {
+                        item(key = "looks") { LooksRow(model) }
                     }
                     items(c.options, key = { it.section + "." + it.key }) { opt ->
                         OptionCard(opt) { json -> model.setSetting(opt, json) }
@@ -234,4 +221,21 @@ private fun shown(json: String): String = try {
     }
 } catch (e: Exception) {
     json
+}
+
+/** The looks: a group of keys at once (core/looks), over the chapter the core marks "looks". */
+@Composable
+private fun LooksRow(model: AppModel) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(model.settingsLookLabel, Modifier.weight(1f))
+        model.settingsLooks.forEach { (name, words) ->
+            if (name == model.settingsLook) {
+                Button(onClick = { model.applyLook(name) }) { Text(words) }
+            } else {
+                OutlinedButton(onClick = { model.applyLook(name) }) { Text(words) }
+            }
+        }
+    }
 }

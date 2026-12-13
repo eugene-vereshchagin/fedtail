@@ -343,9 +343,10 @@ class SettingsWindow(Gtk.Window):
                     page.append(self._card(o))
         else:
             ch = next((c for c in self.shown() if c.key == self.current), None)
-            if ch is not None and ch.key == "lane_sets":  # the lanes' own window
-                edit = Gtk.Button(label=_("settings_edit_lanes"),
-                                  tooltip_text=_("settings_edit_lanes_tip"), halign=Gtk.Align.START)
+            act = model_of.chapter_action(ch.key) if ch is not None else None
+            if act is not None:  # the lanes' own window
+                edit = Gtk.Button(label=_(act[1]),
+                                  tooltip_text=_(act[2]), halign=Gtk.Align.START)
                 edit.connect("clicked", lambda _b: self.win.open_place("lanes"))
                 page.append(edit)
             group = None
@@ -356,7 +357,7 @@ class SettingsWindow(Gtk.Window):
                 page.append(self._card(o))
         self.scroll.set_child(page)
         # the looks stand over the Presets page (and nowhere else)
-        self.looks_bar.set_visible(not q and self.level == "main" and self.current == "presets")
+        self.looks_bar.set_visible(model_of.looks_shown(self.level, self.current, q))
         self._drawn = what
         GLib.idle_add(lambda: (adj.set_value(keep), False)[1])
 

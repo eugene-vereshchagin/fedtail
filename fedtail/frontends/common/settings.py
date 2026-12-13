@@ -573,6 +573,20 @@ def save(view, changes):
     return words
 
 
+def looks_shown(level, chapter, query=""):
+    """Whether the looks ("Look: Full / Standard / Minimal") are drawn: at the main level, over
+    the Presets chapter, and not while searching (the one rule of every interface)."""
+    return not (query or "").strip() and level == "main" and chapter == "presets"
+
+
+def chapter_action(chapter):
+    """The button a chapter carries above its options: (kind, label key, tip key) or None.
+    "lane_sets" gets "Edit the lanes…" (kind "lanes": the lane editor's window or place)."""
+    if chapter == "lane_sets":
+        return ("lanes", "settings_edit_lanes", "settings_edit_lanes_tip")
+    return None
+
+
 def look_names():
     """[(name, words)] of the looks (core/looks): the buttons of every settings window."""
     return [("full", _("look_full")), ("standard", _("look_standard")),
