@@ -270,6 +270,9 @@ class Store:
         self.lock = threading.RLock()
         self.db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
         self.db.execute("PRAGMA busy_timeout=5000")
+        # before WAL: switching the journal writes the file's header, and a new file's
+        # vacuum mode is fixed then — every new state.db was VACUUMed at once (13.12)
+        self.db.execute("PRAGMA auto_vacuum=INCREMENTAL")
         self.db.execute("PRAGMA journal_mode=WAL")
         # bumped on every change, so callers can cache what they derive from the store
         self.items_version = {}

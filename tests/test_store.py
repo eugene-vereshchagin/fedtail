@@ -234,6 +234,18 @@ class MigrationV5Test(unittest.TestCase):
                 store.close()
 
 
+    def test_a_new_file_is_made_incremental_without_a_vacuum(self):
+        """13.12: WAL was switched on first, the new file's vacuum mode was fixed by then,
+        and every new state.db went through the old files' VACUUM."""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            with self.assertNoLogs("fedtail.core.store", "INFO"):
+                store = Store(Path(d) / "new.db")
+            try:
+                with store.lock:
+                    self.assertEqual(store.db.execute("PRAGMA auto_vacuum").fetchone()[0], 2)
+            finally:
+                store.close()
+
     def test_a_vacuum_that_cannot_run_now_waits_for_the_next_start(self):
         """13.12: "cannot VACUUM - SQL statements in progress" (a cursor held for a
         moment elsewhere: the leaks census) made the start fail — on the phone its error
