@@ -354,6 +354,7 @@ _STRINGS = {
                              "только {langs}: скрыто {n} поста на других языках",
                              "только {langs}: скрыто {n} постов на других языках"],
         "tui_view_mark": "картинки — v",
+        "tui_inline_pic": "[картинка {n}]", "tui_inline_pic_alt": "[картинка {n}: {alt}]",
         "tui_viewer_missing": "Картинки здесь — крупными блоками: для настоящего размера и "
                               "цвета поставь chafa (sudo apt install chafa) — Konsole, kitty, "
                               "WezTerm, foot их покажут",
@@ -2406,6 +2407,7 @@ _STRINGS = {
         "lang_hidden_info": ["{langs} only: {n} post in other languages hidden",
                              "{langs} only: {n} posts in other languages hidden"],
         "tui_view_mark": "pictures — v",
+        "tui_inline_pic": "[picture {n}]", "tui_inline_pic_alt": "[picture {n}: {alt}]",
         "tui_viewer_missing": "Pictures here are coarse blocks: for their real size and "
                               "colours install chafa (sudo apt install chafa) — Konsole, "
                               "kitty, WezTerm, foot show them",

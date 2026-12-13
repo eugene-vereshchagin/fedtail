@@ -168,3 +168,45 @@ class TuiModelCornersTest(TmpDir):
         cfg["start_lane"] = first
         self.assertEqual(sidebar.start_lane(self.view, [first, "local"]), first)
         cfg["start_lane"] = "none"
+
+
+def laid_out(st):
+    """A status whose author put a picture between two paragraphs (feed.inline_images)."""
+    st["media_attachments"] = [{"id": "m1", "type": "image", "url": "https://x/a.png",
+                                "description": "a lake"},
+                               {"id": "m2", "type": "image", "url": "https://x/b.png"}]
+    st["fedtail_inline"] = {"version": 1, "blocks": [
+        {"kind": "text", "html": "<p>before</p>"},
+        {"kind": "image", "media_id": "m1", "src": "https://x/a.png", "alt": "a lake",
+         "link": ""},
+        {"kind": "text", "html": "<p>after</p>"}]}
+    return st
+
+
+class TuiLayoutTest(TmpDir):
+    make = test_cli.CliTest.make
+
+    def setUp(self):
+        super().setUp()
+        i18n.setup("en")
+        core, _w = self.make()
+        self.view = View(core)
+
+    def test_a_post_with_a_layout_shows_its_text_in_order_with_a_line_for_the_picture(self):
+        st = to_post(laid_out(status("010", BOB, minute=1, text="before after")))
+        shown = model.show_post(self.view, st, width=60)
+        self.assertEqual(shown.body, ["before", "[picture 1: a lake]", "after"])
+        self.assertEqual([(line, m.ref.id) for line, m in shown.pics],
+                         [("[picture 1: a lake]", "m1")])
+
+    def test_a_post_without_a_layout_is_as_before(self):
+        st = to_post(with_media(status("011", BOB, minute=1, text="plain")))
+        shown = model.show_post(self.view, st, width=60)
+        self.assertEqual((shown.body, shown.pics), (["plain"], []))
+
+    def test_only_the_pictures_not_placed_are_loose(self):
+        from fedtail.frontends.tui.app import first_picture
+        st = to_post(laid_out(status("012", BOB, minute=1, text="x")))
+        self.assertEqual(first_picture(st).ref.id, "m2")  # the one the layout lacks
+        self.assertEqual(model.inline_pictures(st)[0][0], "[picture 1: a lake]")
+        self.assertEqual(model.picture_line(2), "[picture 2]")

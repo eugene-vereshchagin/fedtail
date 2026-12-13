@@ -85,6 +85,55 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             await self.wait(pilot, lambda: len(app.screen_stack) == 1)
         self.assertIsNone(app._exception)
 
+    async def _layout_item(self, how, then):
+        """A lane with one post laid out (feed.inline_images) under tui.pictures = how:
+        then(pilot, its PostItem)."""
+        from concurrent.futures import Future
+        from io import BytesIO
+        from unittest import mock
+
+        from PIL import Image
+        from textual.widgets import ListView
+
+        from fedtail.frontends.tui.app import FedtailApp
+
+        from .test_cov_tui_model import laid_out
+        buf = BytesIO()
+        Image.new("RGB", (8, 8), (200, 30, 30)).save(buf, "PNG")
+
+        def bytes_of(*_a, **_k):
+            f = Future()
+            f.set_result(buf.getvalue())
+            return f
+        core, w = self.make(tui={"pictures": how}, feed={"first_run_mark_read": False})
+        w.add(laid_out(status("030", BOB, minute=30, text="before after", vis="public")),
+              home=True)
+        core.poll_once()
+        app = FedtailApp(core)
+        with mock.patch("fedtail.core.view.View.media_bytes", side_effect=bytes_of):
+            async with app.run_test(size=(120, 40)) as pilot:
+                await self.wait(pilot, lambda: app.lane == "home" and
+                                len(app.query_one("#posts").children) >= 1)
+                await then(pilot, app.query_one("#posts", ListView).children[0])
+
+    async def test_a_layout_puts_the_picture_where_the_author_did(self):
+        """A post with a layout (feed.inline_images): the text in order, the picture drawn
+        in the place of its line."""
+        async def then(pilot, item):
+            await self.wait(pilot, lambda: item.inline)
+            plain = item.composed().plain
+            self.assertNotIn("[picture 1", plain)  # drawn instead of its line
+            lines = plain.split("\n")
+            self.assertGreater(lines.index("after") - lines.index("before"), 2)
+        await self._layout_item("blocks", then)
+
+    async def test_a_layout_with_pictures_off_leaves_their_lines(self):
+        async def then(pilot, item):
+            await pilot.pause(0.3)
+            self.assertIn("[picture 1: a lake]", item.composed().plain)
+            self.assertEqual(item.inline, {})
+        await self._layout_item("off", then)
+
     async def test_a_lane_is_read_as_it_opens(self):
         """read.mark_read = "on_open": the windows, the page and the phone read a lane as
         it opens; the terminal read only while scrolling (21.11)."""

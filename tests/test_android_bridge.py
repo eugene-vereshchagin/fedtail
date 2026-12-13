@@ -475,6 +475,20 @@ class BridgeTest(_Base):
         self.assertIn("look at this", p["text"])
         self.assertEqual(p["words"]["quote_inner"]["link"], "fedtail:thread/100")
 
+    def test_a_posts_layout_reaches_the_phone_as_blocks(self):
+        """feed.inline_images: the post JSON the phone gets carries the text laid out with
+        its picture in place (blocks), [] for a post without; the media keep the picture's
+        place (index) for the viewer, and a layout that comes later changes the post."""
+        self.demo()
+        posts = self.call("lane", "home", True)["posts"]
+        mountains = next(x for x in posts if x["sid"] == "104")
+        self.assertEqual([b["kind"] for b in mountains["blocks"]], ["text", "image", "text"])
+        image = mountains["blocks"][1]
+        self.assertEqual(mountains["media"][image["index"]]["alt"], image["alt"])
+        self.assertIn("Горный хребет", image["alt"])
+        self.assertIn("<p>", mountains["blocks"][0]["html"])
+        self.assertTrue(all(x["blocks"] == [] for x in posts if x["sid"] != "104"))
+
     def test_the_phones_frame_grabber_is_only_where_java_is(self):
         """core/videoframe on the phone: the system's decoder (MediaMetadataRetriever) —
         installed only where Java is; here (no Java) the core keeps its own, and the

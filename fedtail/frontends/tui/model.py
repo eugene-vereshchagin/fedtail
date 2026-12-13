@@ -25,6 +25,8 @@ class Shown:
     foot: str = ""
     above: list = field(default_factory=list)  # [(kind, text)] over the head: boosted
     colors: dict = field(default_factory=dict)  # {kind: "#rrggbb"}: my colour for a name
+    pics: list = field(default_factory=list)   # [(line, Media)]: the body's lines that stand
+    #                                            for a picture the author put in the text
     below: list = field(default_factory=list)  # [(kind, text)] under the text: a quote,
     #                                            reactions, "you replied", a conversation
 
@@ -35,6 +37,23 @@ def when(t):
     dt = t.astimezone()
     today = datetime.now().astimezone().date()
     return dt.strftime("%H:%M") if dt.date() == today else dt.strftime("%d.%m %H:%M")
+
+
+def picture_line(n, alt=""):
+    """The line that stands for a post's n-th picture inside its text (feed.inline_images):
+    where the terminal draws it, or, with tui.pictures off / key, all there is of it."""
+    alt = " ".join((alt or "").split())
+    return _("tui_inline_pic_alt", n=n, alt=alt) if alt else _("tui_inline_pic", n=n)
+
+
+def inline_pictures(post):
+    """[(line, Media)] of the pictures a post holds between its paragraphs, in order."""
+    out, n = [], 0
+    for b in post.blocks:
+        if b.kind == "image" and b.media is not None:
+            n += 1
+            out.append((picture_line(n, b.alt or b.media.alt), b.media))
+    return out
 
 
 def poll_line(poll, date=None):
@@ -135,8 +154,11 @@ def show_post(core, entry, alias=None, unread=False, number=None, width=80, pare
         long = fold(text, core.cfg, in_thread=number is not None)
         from ..common.cardtext import emoji_cut  # feed.emoji off: none, as the windows
         shown = emoji_cut(core.cfg, long[0] if long else text, p.emojis)
-        for para in html_to_text(shown).split("\n"):
-            out.body += textwrap.wrap(para, max(20, width)) or [""]
+        if p.blocks and not long:
+            _blocks_body(core, p, out, width)  # the text as its author laid it out
+        else:
+            for para in html_to_text(shown).split("\n"):
+                out.body += textwrap.wrap(para, max(20, width)) or [""]
         while out.body and not out.body[-1]:
             out.body.pop()
         if long:
@@ -202,6 +224,22 @@ def show_post(core, entry, alias=None, unread=False, number=None, width=80, pare
         if words.thread_news is not None:
             out.below.append(("newcomer", words.thread_news.text))
     return out
+
+
+def _blocks_body(core, p, out, width):
+    """out.body of a post with a layout (Post.blocks): its pieces of text as the text is
+    shown, a line in the place of each picture (out.pics says which)."""
+    from ..common.cardtext import emoji_cut
+    n = 0
+    for b in p.blocks:
+        if b.kind == "text":
+            for para in html_to_text(emoji_cut(core.cfg, b.html, p.emojis)).split("\n"):
+                out.body += textwrap.wrap(para, max(20, width)) or [""]
+        elif b.media is not None:
+            n += 1
+            line = picture_line(n, b.alt or b.media.alt)
+            out.body.append(line)
+            out.pics.append((line, b.media))
 
 
 def _via(core, entry):

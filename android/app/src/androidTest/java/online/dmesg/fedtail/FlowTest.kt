@@ -801,4 +801,36 @@ class FlowTest {
             compose.onAllNodes(hasText("reader0@", substring = true)).fetchSemanticsNodes()
                 .none { it.boundsInRoot.top > 0f })
     }
+
+    @Test
+    fun aPictureStandsWhereTheAuthorPutIt() {
+        // feed.inline_images: the mountain post (demo) has its picture between two
+        // sentences — text, the picture, text, top to bottom; the grid holds nothing more
+        launch()
+        overview()
+        compose.onAllNodesWithText("Home").onFirst().performClick()
+        waitDescription("open now", substring = true)
+        // each a whole text node: a reply's context line quotes the post, cut
+        val before = hasText("Есть в горах точки, откуда видно сразу три страны и весь хребет.")
+        val after = hasText("Высота 2600 метров, дорога — только на полном приводе.")
+        waitFor("the mountain post", 90_000) {
+            runCatching { compose.onAllNodes(hasScrollToNodeAction()).onFirst()
+                .performScrollToNode(before) }.isSuccess
+        }
+        compose.waitForIdle()
+        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(after)
+        compose.waitForIdle()
+        fun top(m: androidx.compose.ui.test.SemanticsMatcher) =
+            compose.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes()
+                .firstOrNull()?.boundsInRoot?.top
+        val picture = androidx.compose.ui.test.hasContentDescription(
+            "Горный хребет на закате", substring = true)
+        waitFor("the three in view", 30_000) {
+            top(before) != null && top(picture) != null && top(after) != null
+        }
+        val (a, b, c) = Triple(top(before)!!, top(picture)!!, top(after)!!)
+        assertTrue("text, picture, text: $a $b $c", a < b && b < c)
+        assertTrue("one picture, not two (a layout's grid holds the loose ones only)",
+            compose.onAllNodes(picture, useUnmergedTree = true).fetchSemanticsNodes().size == 1)
+    }
 }

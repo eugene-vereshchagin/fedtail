@@ -1005,26 +1005,45 @@ private fun Body(p: PostItem, act: CardActions, hideSensitive: Boolean) {
         }
     }
     if (!open) return
-    if (p.text.isNotBlank()) {
-        val color = MaterialTheme.colorScheme.primary
-        // feed.fold_chars: a long post's beginning (the core's cut), the whole on a press
-        var whole by rememberSaveable(p.key) { mutableStateOf(false) }
-        val html = if (p.foldHtml.isNotEmpty() && !whole) p.foldHtml else p.html
+    val color = MaterialTheme.colorScheme.primary
+    // feed.fold_chars: a long post's beginning (the core's cut), the whole on a press
+    var whole by rememberSaveable(p.key) { mutableStateOf(false) }
+    val cut = p.foldHtml.isNotEmpty() && !whole
+    // feed.inline_images: the text with its pictures where the author put them; the cut
+    // beginning is plain text, then the grid holds all of them
+    val laid = p.blocks.isNotEmpty() && !cut
+    // files (no picture, video, sound) as lines under the pictures: "📄 notes.txt" — a text
+    // one read here, any other in the browser; the grid gets the pictures only
+    val (files, visual) = p.media.partition { it.file.isNotEmpty() }
+    if (laid) {
+        p.blocks.forEach { b ->
+            if (b.kind == "text") {
+                val words = remember(b.html, color) { postText(b.html, "", color) }
+                if (words.isNotEmpty()) {
+                    PostWords(words, act.link, act.runLink, act.tagMenu, act.holdSelects) { act.open(p) }
+                }
+            } else {
+                InlinePicture(p, b, visual, act, blurred = hideSensitive && p.sensitive)
+            }
+        }
+    } else if (p.text.isNotBlank()) {
+        val html = if (cut) p.foldHtml else p.html
         val words = remember(html, p.text, color) { postText(html, p.text, color) }
         PostWords(words, act.link, act.runLink, act.tagMenu, act.holdSelects) { act.open(p) }
-        if (p.foldHtml.isNotEmpty() && !whole) {
+        if (cut) {
             TextButton(onClick = { whole = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
                 Text(p.foldLabel, fontSize = 14.sp, color = color)
             }
         }
     }
-    // files (no picture, video, sound) as lines under the pictures: "📄 notes.txt" — a text
-    // one read here, any other in the browser; the grid gets the pictures only
-    val (files, visual) = p.media.partition { it.file.isNotEmpty() }
-    if (visual.isNotEmpty()) {
-        MediaGrid(visual, blurred = hideSensitive && p.sensitive, look = act.mediaLook,
-            menu = act.mediaMenu?.let { f -> val m: suspend (Int) -> JSONArray = { i -> f(p, visual[i].index) }; m },
-            browser = act.browser) { i -> act.media(visual, i) }
+    // the grid: the pictures the layout didn't place (all of them without a layout)
+    val placed = if (laid) p.blocks.filter { it.kind == "image" && it.index >= 0 }
+        .map { it.index }.toSet() else emptySet()
+    val loose = visual.filter { it.index !in placed }
+    if (loose.isNotEmpty()) {
+        MediaGrid(loose, blurred = hideSensitive && p.sensitive, look = act.mediaLook,
+            menu = act.mediaMenu?.let { f -> val m: suspend (Int) -> JSONArray = { i -> f(p, loose[i].index) }; m },
+            browser = act.browser) { i -> act.media(visual, visual.indexOf(loose[i])) }
     }
     files.forEach { m ->
         Text(m.file, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary,
@@ -1165,6 +1184,26 @@ private fun Link(c: LinkCard, act: CardActions) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (c.provider.isNotBlank()) Small(c.provider)
+        }
+    }
+}
+
+/** A picture of a post's layout (PostBlock): one picture at the card's width, by its own
+ *  proportions as the single picture of the grid (within reason), where the author put it;
+ *  a tap opens the viewer at it among the post's pictures. A picture only the author's
+ *  server holds (index -1) opens alone, without a menu. */
+@Composable
+private fun InlinePicture(p: PostItem, b: PostBlock, visual: List<MediaItem>, act: CardActions,
+                          blurred: Boolean) {
+    val mine = visual.firstOrNull { it.index == b.index && b.index >= 0 }
+    val m = (mine ?: MediaItem("image", b.src, b.src, "", 0, 0, index = -1))
+        .let { if (b.alt.isNotBlank() && it.alt.isBlank()) it.copy(alt = b.alt) else it }
+    Box(Modifier.padding(vertical = 4.dp)) {
+        MediaGrid(listOf(m), blurred = blurred, look = act.mediaLook,
+            menu = if (mine != null) act.mediaMenu?.let { f ->
+                val menu: suspend (Int) -> JSONArray = { _ -> f(p, mine.index) }; menu } else null,
+            browser = act.browser) { _ ->
+            if (mine != null) act.media(visual, visual.indexOf(mine)) else act.media(listOf(m), 0)
         }
     }
 }

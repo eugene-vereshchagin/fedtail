@@ -134,6 +134,14 @@ data class EventItem(
     val peopleHtml: List<String> = emptyList(),   // each name with its :emoji: (people_html)
 )
 
+/** A piece of a post's text as its author laid it out (feed.inline_images; the post's JSON
+ *  "blocks"): a stretch of text (html), or a picture (index: its place among the post's
+ *  media, -1 — a picture of the author's server only, src). */
+data class PostBlock(
+    val kind: String, val html: String = "", val index: Int = -1, val src: String = "",
+    val alt: String = "", val link: String = "",
+)
+
 data class LinkCard(
     val url: String, val title: String, val provider: String, val image: String,
     val description: String = "",
@@ -197,6 +205,7 @@ data class PostItem(
     // not a post but an event's row of the lane (likes, follows, a follow request…): its
     // key "event:<id>" — seen on screen as a post is (Core.read)
     val event: EventItem? = null,
+    val blocks: List<PostBlock> = emptyList(),  // the text with its pictures in their places; none — the grid
 )
 
 /** A lane's switches from its header (common/lane.py, the windows' and the page's). */
@@ -3024,6 +3033,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             buttons = o.optJSONArray("buttons")?.let { a -> List(a.length()) { a.optString(it) } }
                 ?: listOf("reply", "like", "boost", "bookmark"),
             chars = str(o, "chars"),
+            blocks = o.optJSONArray("blocks")?.let { a ->
+                (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { b ->
+                    PostBlock(str(b, "kind"), str(b, "html"), b.optInt("index", -1), str(b, "src"),
+                        str(b, "alt"), str(b, "link"))
+                }.filter { it.kind == "text" && it.html.isNotBlank() ||
+                           it.kind == "image" && (it.index >= 0 || it.src.isNotBlank()) }
+            } ?: emptyList(),
             foldHtml = str(o.optJSONObject("fold"), "html"),
             foldLabel = str(o.optJSONObject("fold"), "label"),
             nameHtml = str(acc, "name_html"),

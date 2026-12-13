@@ -60,10 +60,18 @@ def world():
     pic = status("104", ARSEN, minute=t(12), vis="public",
                  text="Есть в горах точки, откуда видно сразу три страны и весь хребет. "
                       "Высота 2600 метров, дорога — только на полном приводе.")
-    pic["media_attachments"] = [{"type": "image", "url": "https://img.example/full/mountains",
+    pic["media_attachments"] = [{"id": "m104", "type": "image",
+                                 "url": "https://img.example/full/mountains",
                                  "preview_url": "https://img.example/small/mountains",
                                  "description": "Горный хребет на закате",
                                  "meta": {"original": {"width": 1600, "height": 900}}}]
+    # the author put the picture between the two sentences (feed.inline_images)
+    pic["fedtail_inline"] = {"version": 1, "blocks": [
+        {"kind": "text", "html": "<p>Есть в горах точки, откуда видно сразу три страны и "
+                                 "весь хребет.</p>"},
+        {"kind": "image", "media_id": "m104", "src": "https://img.example/full/mountains",
+         "alt": "Горный хребет на закате", "link": ""},
+        {"kind": "text", "html": "<p>Высота 2600 метров, дорога — только на полном приводе.</p>"}]}
     pic["favourites_count"], pic["favourited"], pic["reblogs_count"] = 5, True, 1
     w.add(pic, home=True)
     # a post laid out as its author wrote it (feed.inline_images): text, a picture, text,

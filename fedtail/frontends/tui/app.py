@@ -33,7 +33,7 @@ from textual.widgets import Input, Label, ListItem, ListView, Static
 from ... import sysenv
 from ...core.view import View
 from ...i18n import _
-from ...model import Share, only_private, real
+from ...model import Share, loose_media, only_private, real
 from ...model.text import html_to_text, snippet
 from ...version import NAME
 from ..common import backup, lanetools, sidebar, timed
@@ -49,6 +49,7 @@ from .model import (
     Commands,
     DeleteGuard,
     event_lines,
+    inline_pictures,
     show_post,
 )
 
@@ -259,14 +260,39 @@ class PostItem(ListItem):
         # setting's — threads.open_at)
         self.text = text
         self.has_picture = False
+        self.pic = None        # the first loose picture, in half blocks, under the text
+        self.inline = {}       # a placeholder line of the text -> its picture drawn in text
         self.graphic = None
         self.unread = False  # a lane's row: its ● (read_changed takes it off in place)
         self.redraw = None   # unread → its text anew (the lane's builder sets it)
 
+    def composed(self):
+        """The text with the pictures drawn so far: each in the place of its line
+        (the post's layout, feed.inline_images), the loose one under it."""
+        t = self.text
+        for line, drawn in self.inline.items():
+            at = t.plain.find("\n" + line)
+            if at < 0:
+                continue
+            at += 1
+            head, _mid, tail = t.divide([at, at + len(line)])
+            t = Text().append_text(head).append_text(drawn).append_text(tail)
+        return t + Text("\n") + self.pic if self.pic is not None else t
+
+    def refresh_body(self):
+        self.body.update(self.composed())
+
     def set_picture(self, pic):
-        """The post's first picture under its text, in half blocks."""
-        self.has_picture = pic is not None
-        self.body.update(self.text + Text("\n") + pic if pic is not None else self.text)
+        """The post's first loose picture under its text, in half blocks."""
+        self.pic = pic
+        self.has_picture = pic is not None or bool(self.inline)
+        self.refresh_body()
+
+    def set_inline(self, line, drawn):
+        """A picture of the post's layout, in half blocks in the place of its line."""
+        self.inline[line] = drawn
+        self.has_picture = True
+        self.refresh_body()
 
     def set_graphic(self, widget):
         """The post's first picture under its text for real (sixel, kitty): a widget of
@@ -312,11 +338,13 @@ class EventItem(ListItem):
 
 
 PLAYABLE = ("video", "gifv")
+INLINE_MAX = 6  # the pictures of one post's layout drawn in a lane (the rest: their lines)
 
 
 def first_picture(entry):
-    """The first picture of a post (Post or Share) worth drawing, or None."""
-    for m in real(entry).media:
+    """The first picture of a post (Post or Share) worth drawing under its text, or None:
+    one the post's layout puts in its text is drawn there (PostItem.inline)."""
+    for m in loose_media(real(entry)):
         if m.kind in ("image", "gifv", "video") and (m.preview or m.url):
             return m
     return None
@@ -1730,6 +1758,8 @@ class FedtailApp(App, PostsMixin):
         for item in items:
             if not isinstance(item, PostItem):
                 continue
+            for line, pm in inline_pictures(real(item.entry))[:INLINE_MAX]:
+                self._draw_inline(item, line, pm, cols, rows)
             m = first_picture(item.entry)
             if m is None:
                 continue
@@ -1774,6 +1804,39 @@ class FedtailApp(App, PostsMixin):
             self.core.media_bytes(url, elsewhere=m.remote_url).add_done_callback(done)
         log.debug("tui pictures: %d of %d rows have one (%s)", asked, len(items),
                   "real" if real_ones else "drawn in text")
+
+    def _draw_inline(self, item, line, m, cols, rows):
+        """A picture of the post's layout (feed.inline_images) drawn in text — half blocks
+        or chafa's symbols, whatever the terminal: it stands in the place of its line, and
+        a sixel one can't (the text is one widget)."""
+        if m.kind != "image":
+            return
+        url = m.preview or m.url
+        if not url:
+            return
+        key = (url, cols, rows)
+        if key in self._pictures:
+            item.set_inline(line, self._pictures[key])
+            return
+
+        def done(f):
+            try:
+                drawn = pictures.text(f.result(), cols, rows)
+            except Exception as e:  # noqa: BLE001 — no picture, its line stays
+                log.debug("tui picture %s: %s", url, e)
+                return
+            if drawn is None:
+                return
+            if len(self._pictures) > 400:
+                self._pictures.clear()
+            self._pictures[key] = drawn
+            self.in_ui(self._picture_in, self._put_inline, item, line, drawn)
+        self.core.media_bytes(url, elsewhere=m.remote_url).add_done_callback(done)
+
+    @staticmethod
+    def _put_inline(item, line, drawn):
+        if item.is_attached:
+            item.set_inline(line, drawn)
 
     @staticmethod
     def _put_picture(item, drawn):
@@ -2220,8 +2283,7 @@ class FedtailApp(App, PostsMixin):
                     (it.entry.id in ids or real(it.entry).id in ids):
                 it.unread = False
                 it.text = it.redraw(False)
-                if not it.has_picture or it.graphic is not None:
-                    it.body.update(it.text)  # a half-block picture redrawn with the lane
+                it.refresh_body()
         # the counts on the left: on "counts_ready", made by the core meanwhile
 
     async def post_changed(self, post):
@@ -2236,14 +2298,21 @@ class FedtailApp(App, PostsMixin):
             lv = self._main("#posts", ListView)
         except Exception:  # noqa: BLE001 — no lane on screen (starting, closing)
             lv = None
+        relaid = []
         for it in (lv.children if lv is not None else ()):
             if isinstance(it, PostItem) and it.redraw is not None and \
                     real(it.entry).id == pid:
+                before = real(it.entry).blocks
                 it.entry = replace(it.entry, post=real(post)) if isinstance(it.entry, Share) \
                     else real(post)
                 it.text = it.redraw(it.unread, it.entry)
-                if not it.has_picture or it.graphic is not None:
-                    it.body.update(it.text)
+                if real(it.entry).blocks != before:  # a layout came later
+                    it.inline.clear()
+                    it.has_picture = it.pic is not None
+                    relaid.append(it)
+                it.refresh_body()
+        if relaid:
+            self.load_pictures(relaid)
         for screen in self.screen_stack:
             if isinstance(screen, ThreadScreen) and any(
                     n.post.id == pid for n in screen.nodes):
