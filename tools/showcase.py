@@ -66,7 +66,7 @@ def world():
                                  "description": "Горный хребет на закате",
                                  "meta": {"original": {"width": 1600, "height": 900}}}]
     # the author put the picture between the two sentences (feed.inline_images)
-    pic["fedtail_inline"] = {"version": 1, "blocks": [
+    pic["fedtail_inline"] = {"v": 1, "edited": "", "blocks": [
         {"kind": "text", "html": "<p>Есть в горах точки, откуда видно сразу три страны и "
                                  "весь хребет.</p>"},
         {"kind": "image", "media_id": "m104", "src": "https://img.example/full/mountains",

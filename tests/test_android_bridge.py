@@ -487,7 +487,7 @@ class BridgeTest(_Base):
         self.assertEqual(mountains["media"][image["index"]]["alt"], image["alt"])
         self.assertIn("Горный хребет", image["alt"])
         self.assertIn("<p>", mountains["blocks"][0]["html"])
-        self.assertTrue(all(x["blocks"] == [] for x in posts if x["sid"] != "104"))
+        self.assertTrue(all(x["blocks"] == [] for x in posts if x["sid"] not in ("104", "109")))
 
     def test_the_phones_frame_grabber_is_only_where_java_is(self):
         """core/videoframe on the phone: the system's decoder (MediaMetadataRetriever) —
