@@ -547,6 +547,31 @@ def picture_editor(page, out):
         page.screenshot(path=str(out / "desktop-05f-picture-edited.png"))
 
 
+def walk_keys(page, core, at_top, steps_from, where_now):
+    """j, k and the config's own key for the next post, walked from the lane's first
+    post (keys_and_title)."""
+    start = at_top()
+    page.keyboard.press("j")
+    page.keyboard.press("j")
+    if (got := steps_from(start)) != 2:
+        ERRORS.append(f"keys: j twice from the first post went {got} posts, not 2 "
+                      f"({where_now(start)})")
+    page.keyboard.press("k")
+    if steps_from(start) != 1:
+        ERRORS.append("keys: k didn't go one post back")
+    # another's own letter does it, the old doesn't (the page asks /api/me anew)
+    core.cfg["keys"]["next_post"] = "n"
+    core.cfg["web"]["keys"] = ["new = c"]
+    page.evaluate("async () => { state.me = await api('/api/me'); }")
+    start = at_top()
+    page.keyboard.press("j")
+    if steps_from(start) != 0:
+        ERRORS.append("keys: j still moves after [keys] next_post = \"n\"")
+    page.keyboard.press("n")
+    if steps_from(start) != 1:
+        ERRORS.append("keys: the config's own key (n) for the next post does nothing")
+
+
 def keys_and_title(page, core):
     """What came on 23.11, done as a person does, in the real browser: the posts' keys
     are the config's ([keys] — the server says what a key means) and the page's own are
@@ -566,26 +591,58 @@ def keys_and_title(page, core):
             ERRORS.append(f"the page asked for {core.hand_refreshes - before} round(s) of its "
                           "own after the core's news")
     page.locator("#posts").focus()
-    page.evaluate("() => setCursor(0)")
-    page.keyboard.press("j")
-    page.keyboard.press("j")
-    at = page.evaluate("() => state.cursor")
-    if at != 2:
-        ERRORS.append(f"keys: j twice from the first post stands at {at}, not 2")
-    page.keyboard.press("k")
-    if page.evaluate("() => state.cursor") != 1:
-        ERRORS.append("keys: k didn't go one post back")
-    # another's own letter does it, the old doesn't (the page asks /api/me anew)
+
+    def at_top():
+        """The cursor on the first post, settled: on your account the top loads older
+        posts above it, and the cursor's number moves with them (13.12: "j twice stands
+        at 217") — the steps are counted from the post it stands on, not from 0."""
+        page.evaluate("() => setCursor(0)")
+        # till the lane stops growing: a second with the same posts and the same cursor
+        # (up to 15 s — on a slow server older ones keep coming)
+        last, still = None, 0
+        for _ in range(60):
+            page.wait_for_timeout(250)
+            now = page.evaluate("() => [state.posts.length, state.cursor]")
+            still = still + 1 if now == last else 0
+            last = now
+            if still >= 4:
+                break
+        # the posts as they stand now: in a lane of unread only (your account's) a post
+        # read on the way goes from state.posts, and counting there missed a step
+        return page.evaluate("() => state.posts.map((p) => p.id)"), page.evaluate(
+            "() => state.posts[state.cursor] && state.posts[state.cursor].id")
+
+    def steps_from(start):
+        ids, pid = start
+        now = page.evaluate("() => state.posts[state.cursor] && state.posts[state.cursor].id")
+        return ids.index(now) - ids.index(pid) if now in ids and pid in ids else None
+
+    def where_now(start):
+        """For the report: where the cursor stands against the posts it started on."""
+        ids, pid = start
+        now = page.evaluate("() => [state.cursor, state.posts.length, state.lane, "
+                            "state.posts.slice(0, 4).map((p) => p.id), "
+                            "state.posts[state.cursor] && state.posts[state.cursor].id]")
+        return (f"started on {pid} of {len(ids)} {ids[:4]}; now cursor {now[0]} of "
+                f"{now[1]} in {now[2]}, on {now[4]}, the first {now[3]}")
+
+    # a lane with posts to walk: on your account the one open may be empty (unread only,
+    # all read: "went None posts", 13.12)
+    if page.evaluate("() => state.posts.length") < 3:
+        for name in page.eval_on_selector_all("#lanes a[data-lane]",
+                                              "els => els.map(e => e.dataset.lane)"):
+            page.evaluate("(n) => selectLane(n)", name)
+            page.wait_for_timeout(1500)
+            if page.evaluate("() => state.posts.length") >= 3:
+                break
+        page.locator("#posts").focus()
+    if page.evaluate("() => state.posts.length") < 3:
+        NOTES.append("keys: no lane with 3 posts to walk — j/k not checked")
+    else:
+        walk_keys(page, core, at_top, steps_from, where_now)
     core.cfg["keys"]["next_post"] = "n"
     core.cfg["web"]["keys"] = ["new = c"]
     page.evaluate("async () => { state.me = await api('/api/me'); }")
-    page.evaluate("() => setCursor(0)")
-    page.keyboard.press("j")
-    if page.evaluate("() => state.cursor") != 0:
-        ERRORS.append("keys: j still moves after [keys] next_post = \"n\"")
-    page.keyboard.press("n")
-    if page.evaluate("() => state.cursor") != 1:
-        ERRORS.append("keys: the config's own key (n) for the next post does nothing")
     page.keyboard.press("c")  # web.keys: new = c — the editor
     page.wait_for_timeout(300)
     if not page.evaluate("() => document.querySelector('#compose').open"):

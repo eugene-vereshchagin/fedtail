@@ -115,7 +115,10 @@ def frame_contrast(w):
     # the surface right outside the frame (3 device px out), not 6 px: a field beside a
     # row of buttons (bnw's compose, its formatting bar 4 px away; at 200 % the wider
     # buttons' own edges) was measured against a button (13.12)
-    ground = px.at(px.width // 2 - 3, y)
+    gi = px.width // 2 - 3
+    ground = px.at(gi, y)
+    if any(palette.contrast(px.at(i, y), ground) > 1.1 for i in range(gi)):
+        return None  # no plain surface left of it: words or a button's edge come up close
     edge = [px.at(x, y) for x in range(px.width // 2 - 2, px.width)]
     return max(palette.contrast(c, ground) for c in edge)
 
