@@ -499,6 +499,22 @@ class BridgeTest(_Base):
         with mock.patch.dict("sys.modules", {"java": mock.Mock()}):
             self.assertIs(self.bridge._frame_grabber(), self.bridge._grab_frame)
 
+    def test_the_phones_grabber_takes_a_file_never_an_address(self):
+        """The decoder would open the network on its own, past remote's checks: an
+        address (or a missing file) is refused before Java is asked anything."""
+        java = mock.MagicMock()
+        video = self.files / "v.vid"
+        video.write_bytes(b"x")
+        with mock.patch.dict("sys.modules", {"java": java}):
+            for bad in ("https://v.example/a.mp4", "http://127.0.0.1/a.mp4",
+                        str(self.files / "nothing")):
+                self.assertFalse(self.bridge._grab_frame(bad, self.files / "x"))
+            java.jclass.assert_not_called()
+            self.bridge._grab_frame(str(video), self.files / "x")  # a file: Java is asked
+            java.jclass.assert_called()
+        retriever = java.jclass.return_value.return_value
+        retriever.setDataSource.assert_called_once_with(str(video))  # a path, no headers
+
     def test_a_video_my_server_wouldnt_take_is_a_video_for_the_phone(self):
         """feed.media_from_origin: the phone draws from the page's JSON — a video with the
         picture from its author's server and its own address to play, not a file line;

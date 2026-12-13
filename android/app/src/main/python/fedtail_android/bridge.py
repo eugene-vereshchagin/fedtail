@@ -196,20 +196,19 @@ def _device_on():
     backends.CONTENT_TREE = _SafTree  # sync.folder chosen by the system's picker
 
 
-def _grab_frame(url, out_path):
+def _grab_frame(video_path, out_path):
     """core/videoframe's grabber on the phone: the system's own decoder takes a frame of
-    the video at url (a second in), scaled to 640 px across, into out_path as a JPEG. The
-    core has checked the address (https, public) before it calls; False on any failure."""
+    the video file at video_path (a second in), scaled to 640 px across, into out_path as
+    a JPEG. A file, never an address: the core downloaded it through remote.open_url (the
+    decoder would resolve and follow redirects past every check); False on any failure."""
     r = None
     try:
+        if "://" in str(video_path) or not os.path.isfile(str(video_path)):
+            return False
         from java import jclass
-
-        from fedtail.version import USER_AGENT
         retriever = jclass("android.media.MediaMetadataRetriever")
         r = retriever()
-        headers = jclass("java.util.HashMap")()
-        headers.put("User-Agent", USER_AGENT)
-        r.setDataSource(url, headers)
+        r.setDataSource(str(video_path))  # a path: no network, no headers
         bmp = r.getFrameAtTime(1_000_000, retriever.OPTION_CLOSEST_SYNC)
         if bmp is None:
             return False

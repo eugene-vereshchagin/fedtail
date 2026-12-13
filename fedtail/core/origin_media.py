@@ -275,9 +275,14 @@ class OriginMediaMixin(CoreState):
         if path.exists():
             return True
         part = path.with_name(path.name + ".grab")
+        video = path.with_name(path.name + ".vid")  # the video's head: the grabber's input
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            if not (self.frame_grabber(url, part) and part.stat().st_size > 0):
+            # the network is ours (remote.open_url: redirects checked, pinned, capped);
+            # the decoder only ever gets a local file
+            if not videoframe.download(url, video):
+                return False
+            if not (self.frame_grabber(str(video), part) and part.stat().st_size > 0):
                 return False
             from . import imagesniff
             if imagesniff.readable(part.read_bytes())[0] is None:
@@ -289,6 +294,7 @@ class OriginMediaMixin(CoreState):
             return False
         finally:
             part.unlink(missing_ok=True)
+            video.unlink(missing_ok=True)
 
     def _origin_api_json(self, url):
         """A stranger's public API: no token, short timeout, public https addresses only,
@@ -296,7 +302,7 @@ class OriginMediaMixin(CoreState):
         from ..version import USER_AGENT
         return remote.get_json(url, headers={"User-Agent": USER_AGENT,
                                              "Accept": "application/json"},
-                               own_hosts=self._own_hosts())
+                               own_hosts=self._own_origins())
 
     def _ask_origin_media(self, uri, wanted):
         state = self._origin_media

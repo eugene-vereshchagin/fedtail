@@ -4,6 +4,7 @@
 import hashlib
 import io
 import os
+import socket
 import subprocess
 import unittest
 from types import SimpleNamespace
@@ -25,22 +26,36 @@ def jpeg_bytes():
     return out.getvalue()
 
 
-class FrameTest(OriginFixture):
-    """The author's server knows nothing of the video: a frame is taken from it."""
+class _Frames(OriginFixture):
 
     def make(self, rules=(), grabber=True):
         core, w = super().make(rules)
         self.docs.clear()
         self.api_docs.clear()
-        self.grabbed, self.headed = [], []
+        self.grabbed, self.headed, self.downloaded = [], [], []
 
-        def grab(url, out):
-            self.grabbed.append(url)
+        def download(url, dest, **kw):
+            self.downloaded.append(url)
+            with open(dest, "wb") as f:
+                f.write(b"\x00\x00\x00\x18ftypmp42")
+            return 12
+
+        def grab(path, out):
+            self.grabbed.append(self.downloaded[-1])  # (the file's address, for the asserts)
+            assert os.path.isfile(path) and "://" not in str(path)  # a file, not an address
             with open(out, "wb") as f:
                 f.write(jpeg_bytes())
             return True
         core.frame_grabber = grab if grabber else None
+        self.enterContext(mock.patch.object(videoframe, "download", download))
         self.enterContext(mock.patch.object(core.frames, "submit", lambda f, *a: f(*a)))
+        real = socket.getaddrinfo
+
+        def resolve(host, port, *a, **k):  # (an unresolvable name is refused now)
+            if host.endswith(".example"):
+                return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+            return real(host, port, *a, **k)
+        self.enterContext(mock.patch("socket.getaddrinfo", resolve))
 
         def head(url, own_hosts=()):
             self.headed.append(url)
@@ -51,6 +66,10 @@ class FrameTest(OriginFixture):
     def cached(self, core, url):
         name = hashlib.sha1(videoframe.frame_key(url).encode()).hexdigest()
         return core.paths.cache_dir / name
+
+
+class FrameTest(_Frames):
+    """The author's server knows nothing of the video: a frame is taken from it."""
 
     def test_the_frame_lands_in_the_shared_cache_and_is_the_preview(self):
         core, _w = self.make()
@@ -104,7 +123,7 @@ class FrameTest(OriginFixture):
 
     def test_a_failure_is_not_tried_again_within_a_day(self):
         core, _w = self.make()
-        core.frame_grabber = lambda url, out: self.grabbed.append(url) or False
+        core.frame_grabber = lambda path, out: self.grabbed.append(MA_FILE) or False
         st = post(MA_URI, unknown(MA_FILE))
         core.media_filled(st)
         core.media_filled(st)
@@ -127,6 +146,62 @@ class FrameTest(OriginFixture):
             ["media_attachments"][0]["preview_url"], MA_PIC)
 
 
+class RealDownloadTest(_Frames):
+    """_grab_frame with the real download: the network stays in remote.open_url."""
+
+    def make(self, rules=(), grabber=True):
+        core, w = super().make(rules, grabber)
+        self.enterContext(mock.patch.object(videoframe, "download", self._real_download))
+        return core, w
+
+    _real_download = staticmethod(videoframe.download)
+
+    def test_a_redirect_into_the_home_network_is_refused_and_ffmpeg_never_runs(self):
+        core, _w = self.make()
+        ran = mock.Mock()
+        core.frame_grabber = ran
+        from fedtail.core import remote
+
+        def refuse(session, url, **kw):
+            self.assertEqual(kw["schemes"], ("https",))
+            self.assertEqual(tuple(kw["own_hosts"]), ())  # my own server is no exception
+            remote.check("http://127.0.0.1/")  # what the redirect's turn does
+        with mock.patch.object(remote, "open_url", refuse):
+            self.assertFalse(core._grab_frame(MA_FILE))
+        ran.assert_not_called()
+        self.assertEqual(os.listdir(core.paths.cache_dir), [])  # no .vid left behind
+
+    def test_the_video_comes_to_a_private_file_cut_at_the_cap(self):
+        import tempfile
+
+        from fedtail.core import remote
+
+        class R:
+            status_code = 200
+            headers = {}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def iter_content(self, n):
+                yield from (b"x" * 1000 for _ in range(10))
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(remote, "open_url", lambda *a, **k: R()):
+            dest = os.path.join(d, "v.vid")
+            self.assertEqual(videoframe.download("https://v.example/a.mp4", dest,
+                                                 limit=2500), 2500)
+            self.assertEqual(os.path.getsize(dest), 2500)
+            self.assertEqual(os.stat(dest).st_mode & 0o777, 0o600)
+        R.status_code = 404
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(remote, "open_url", lambda *a, **k: R()), \
+                self.assertRaises(remote.Refused):
+            videoframe.download("https://v.example/a.mp4", os.path.join(d, "v.vid"))
+
+
 class GrabberTest(unittest.TestCase):
     def test_no_ffmpeg_no_grabber(self):
         with mock.patch("shutil.which", return_value=None):
@@ -147,15 +222,21 @@ class GrabberTest(unittest.TestCase):
                 mock.patch.object(subprocess, "run", run):
             grab = videoframe.ffmpeg_grabber()
             out = os.path.join(d, "x")
-            self.assertTrue(grab("https://v.example/a.mp4", out))
+            video = os.path.join(d, "v.vid")
+            with open(video, "wb") as f:
+                f.write(b"\x00\x00\x00\x18ftypmp42")
+            self.assertTrue(grab(video, out))
             with open(out, "rb") as f:
                 self.assertEqual(f.read(), b"jpeg")
-            self.assertEqual(os.listdir(d), ["x"])  # no part file left
+            self.assertEqual(sorted(os.listdir(d)), ["v.vid", "x"])  # no part file left
         self.assertEqual(len(calls), 2)  # nothing at 1 s: again at 0
         argv, kw = calls[0]
         self.assertEqual(argv[0], "/usr/bin/ffmpeg")
-        self.assertEqual(argv[argv.index("-protocol_whitelist") + 1], "https,tls,tcp")
-        self.assertEqual(argv[argv.index("-i") + 1], "https://v.example/a.mp4")
+        self.assertEqual(argv[argv.index("-protocol_whitelist") + 1], "file")
+        self.assertEqual(argv[argv.index("-i") + 1], video)
+        self.assertEqual(argv[argv.index("-f") + 1], "mov,mp4,m4a,3gp,3g2,mj2")
+        self.assertFalse([a for a in argv if "://" in a])  # no address anywhere
+        self.assertNotIn("-user_agent", argv)
         self.assertIn("-nostdin", argv)
         self.assertNotIn("shell", kw)
         self.assertLessEqual(kw["timeout"], 30)
@@ -166,9 +247,37 @@ class GrabberTest(unittest.TestCase):
                 mock.patch("shutil.which", return_value="/usr/bin/ffmpeg"), \
                 mock.patch.object(subprocess, "run",
                                   side_effect=subprocess.TimeoutExpired("ffmpeg", 25)):
-            self.assertFalse(videoframe.ffmpeg_grabber()("https://v.example/a.mp4",
-                                                        os.path.join(d, "x")))
-            self.assertEqual(os.listdir(d), [])
+            video = os.path.join(d, "v.vid")
+            with open(video, "wb") as f:
+                f.write(b"\x1aE\xdf\xa3 webm")
+            self.assertFalse(videoframe.ffmpeg_grabber()(video, os.path.join(d, "x")))
+            self.assertEqual(os.listdir(d), ["v.vid"])
+
+    def test_a_grabber_given_an_address_or_a_playlist_never_runs_ffmpeg(self):
+        import tempfile
+        run = mock.Mock()
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch("shutil.which", return_value="/usr/bin/ffmpeg"), \
+                mock.patch.object(subprocess, "run", run):
+            grab = videoframe.ffmpeg_grabber()
+            self.assertFalse(grab("https://v.example/a.mp4", os.path.join(d, "x")))
+            self.assertFalse(grab("file:///etc/passwd", os.path.join(d, "x")))
+            self.assertFalse(grab(os.path.join(d, "missing"), os.path.join(d, "x")))
+            for body in (b"#EXTM3U\nhttps://127.0.0.1/\n",
+                         b"ffconcat version 1.0\nfile /etc/passwd", b"<html>"):
+                video = os.path.join(d, "p")
+                with open(video, "wb") as f:
+                    f.write(body)
+                self.assertFalse(grab(video, os.path.join(d, "x")))
+        run.assert_not_called()
+
+    def test_the_containers_we_hand_over(self):
+        self.assertEqual(videoframe.container(b"\0\0\0\x20ftypisom"), "mov,mp4,m4a,3gp,3g2,mj2")
+        self.assertEqual(videoframe.container(b"\x1aE\xdf\xa3"), "matroska,webm")
+        self.assertEqual(videoframe.container(b"OggS"), "ogg")
+        self.assertEqual(videoframe.container(b"RIFF\0\0\0\0AVI LIST"), "avi")
+        self.assertEqual(videoframe.container(b"FLV\x01"), "flv")
+        self.assertEqual(videoframe.container(b"#EXTM3U"), "")
 
     def test_the_frames_name(self):
         self.assertEqual(videoframe.frame_key("https://a.example/v.mp4"),

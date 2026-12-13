@@ -18,6 +18,14 @@
 - **Help: a refused link is drawn as its text** — GTK's help/preview no longer shows a link
   whose address `safe_href` refused (a `javascript:` one) as a link.
 - **Image prefetch forgets the older half** — at the cap of remembered addresses, not all of them.
+- **Security: a video's frame never goes through ffmpeg's network** — the frame of a video
+  (`feed.frame_from_video`) was taken by `ffmpeg -i https://…`, which resolves and follows
+  redirects and playlists on its own, past the address checks. Now the video's first 64 MB
+  are downloaded through the same checked path as pictures (every redirect checked and
+  pinned, a 0600 temp file) and `ffmpeg` gets only that local file (`-protocol_whitelist
+  file`, the container forced by its first bytes, so a playlist is never read as one); the
+  phone's grabber takes a file path too. A video whose index sits at its end gets no frame
+  from the first 64 MB (tried again next day).
 - **Several accounts in one window: one redraw for the lists** — every account's Core said
   `lists_changed` on its own and the window rebuilt the sidebar and redrew every lane per
   account; `MergedCore` now gives one event per burst, with the lists of all accounts.
