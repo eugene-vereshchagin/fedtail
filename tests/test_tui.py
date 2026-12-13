@@ -17,8 +17,6 @@ from .fakes import BOB, ME, status
 from .test_core import TmpDir
 
 
-@unittest.skipUnless(HAVE_TEXTUAL, "Textual is not installed")
-
 def _outcome(future, timeout=5):
     """What a future came to, in words (a test's failure message)."""
     try:
@@ -27,6 +25,8 @@ def _outcome(future, timeout=5):
     except Exception as e:  # noqa: BLE001 — said, not raised
         return f"{type(e).__name__}: {e}"
 
+
+@unittest.skipUnless(HAVE_TEXTUAL, "Textual is not installed")
 class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
     make = test_cli.CliTest.make
 
