@@ -2115,12 +2115,13 @@ class MainWindow(QMainWindow):
         self._add_tab(w, title)
 
     def open_reactions(self, st, kind):
-        """Who liked (kind="favourited_by") or boosted ("reblogged_by") a post: as my
-        server knows, then — for a post from elsewhere — as its own server knows."""
+        """Who liked (kind="favourited_by"), disliked ("disliked_by") or boosted
+        ("reblogged_by") a post: as my server knows, then — for a post from elsewhere — as
+        its own server knows."""
         title = _("who_" + kind, text=snippet(st, 30))
         host = self.ctx.view.origin_host(st)
         kw = {}
-        if host and self.cfg["feed"].get("remote_people", True):
+        if host and kind != "disliked_by" and self.cfg["feed"].get("remote_people", True):
             kw = {"origin": lambda have: self.ctx.view.who_reacted_from_origin(st, kind, have),
                   "origin_label": _("people_more_from", host=host)}
         self.open_accounts(f"{kind}:{st.id}", title,

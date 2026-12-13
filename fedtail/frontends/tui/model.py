@@ -22,6 +22,7 @@ class Shown:
     context: str = ""
     body: list = field(default_factory=list)   # [str]
     cw: str = ""
+    title: str = ""                            # a post's title (Friendica): bold over the text
     foot: str = ""
     above: list = field(default_factory=list)  # [(kind, text)] over the head: boosted
     colors: dict = field(default_factory=dict)  # {kind: "#rrggbb"}: my colour for a name
@@ -114,7 +115,7 @@ def show_post(core, entry, alias=None, unread=False, number=None, width=80, pare
         if words.newcomer is not None:  # someone new in a private talk
             out.above.append(("newcomer", words.newcomer.text))
         for b in words.meta:
-            if b.kind in ("edited", "old", "deleted", "late"):
+            if b.kind in ("edited", "old", "deleted", "late", "origin"):  # origin: a quiet word
                 out.head.append(("muted", b.text))
     elif isinstance(entry, Share):
         out.head.append(("boost", "♻ @" + (entry.by.handle or "?")))
@@ -143,6 +144,8 @@ def show_post(core, entry, alias=None, unread=False, number=None, width=80, pare
         out.cw = words.warning
     elif p.warning:
         out.cw = "⚠ " + p.warning
+    if words is not None:
+        out.title = words.title
     folded = words is not None and words.folded
     if (not p.warning and not folded) or ((config.expand_cw(core.cfg) or open_cw)
                                           and not folded):
@@ -197,6 +200,11 @@ def show_post(core, entry, alias=None, unread=False, number=None, width=80, pare
                 foot.append(f"{mark} {n}")
         elif mine:
             foot.append(mark)
+    if "like" in shown and (p.dislikes or p.disliked):  # Friendica's 👎, after the ☆
+        if counts and p.dislikes:
+            foot.append(f"👎 {p.dislikes}")
+        elif p.disliked:
+            foot.append("👎")
     if p.mine.bookmarked:
         foot.append("🔖")
     via = _via(core, entry)

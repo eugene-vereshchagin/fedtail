@@ -127,6 +127,9 @@
     <string name="direct_badge">DM</string>
     <string name="poll_vote">Vote</string>
     <string name="edit_post">Edit post</string>
+    <string name="dislike">Dislike</string>
+    <string name="undislike">Undo dislike</string>
+    <string name="title_label">Title</string>
     <string name="cw_label">Content warning</string>
     <string name="cw_add">Warning</string>
     <string name="attach">Pictures</string>

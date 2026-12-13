@@ -389,3 +389,92 @@ class ClientTest(unittest.TestCase):
                                              "friendica": {"title": "T"}})
         a.post_status("hi", "public")
         self.assertNotIn("friendica", s.last[2]["json"])
+
+
+class CommonPartsTest(Base):
+    """What every interface draws is decided in frontends/common: the dislike button next
+    to the like, the origin word, the title line, the editor's title and circles."""
+
+    def card(self, core, sid, **kw):
+        from fedtail.frontends.common import actions
+        view = View(core)
+        entry = view.by_id(sid)
+        ctx = actions.Ctx(cfg=core.cfg, me_id=None, supports=view.supports,
+                          can_dislike=view.can_dislike, **kw)
+        return view, entry, ctx
+
+    def test_the_dislike_button_stands_after_the_like(self):
+        from fedtail.frontends.common import actions
+        core, w = self.make()
+        w.add(friendica_status("100", BOB, dislikes=2, minute=1), home=True)
+        w.add(friendica_status("101", BOB, platform="mastodon", minute=2), home=True)
+        core.poll_once()
+        view, entry, ctx = self.card(core, "100")
+        words = actions.button_words(entry, ctx)
+        self.assertEqual(words[words.index("like") + 1], "dislike")
+        done = {b.action: b for b in actions.buttons(entry, ctx)}
+        self.assertEqual((done["dislike"].glyph, done["dislike"].count, done["dislike"].active),
+                         ("👎", " · 2", False))
+        self.assertTrue(done["dislike"].url.endswith("dislike/100"))
+        _v, other, ctx2 = self.card(core, "101")  # a post of Mastodon: no button
+        self.assertNotIn("dislike", actions.button_words(other, ctx2))
+        view.dislike(entry).result()
+        again = {b.action: b for b in actions.buttons(view.by_id("100"), ctx)}
+        self.assertEqual((again["dislike"].count, again["dislike"].active), (" · 3", True))
+
+    def test_no_button_on_a_mastodon_account(self):
+        from fedtail.frontends.common import actions
+        core, w = self.make(api_class=FakeApi)
+        w.add(status("100", BOB, minute=1), home=True)
+        core.poll_once()
+        _v, entry, ctx = self.card(core, "100")
+        self.assertNotIn("dislike", actions.button_words(entry, ctx))
+
+    def test_the_menu_lists_who_disliked(self):
+        from fedtail.frontends.common import actions
+        core, w = self.make()
+        w.add(friendica_status("100", BOB, dislikes=2, minute=1), home=True)
+        core.poll_once()
+        _v, entry, ctx = self.card(core, "100")
+        urls = [i.url for i in actions.menu(entry, ctx)]
+        self.assertIn("fedtail:disliked_by/100", urls)
+
+    def test_the_origin_word_and_the_title_line(self):
+        from fedtail.frontends.common.cardtext import card_words, origin_name
+        from fedtail.frontends.common.lane import CardSpec
+        core, w = self.make()
+        w.add(friendica_status("100", BOB, title="A heading", minute=1), home=True)
+        core.poll_once()
+        view = View(core)
+        spec = CardSpec(key="100", entry=view.by_id("100"))
+        words = card_words(spec, core.cfg, str)
+        mark = [b for b in words.meta if b.kind == "origin"][0]
+        self.assertEqual(mark.text, "Friendica")
+        self.assertIn("Friendica", mark.tip)
+        self.assertEqual(words.title, "A heading")
+        core.cfg["ui"]["origin_mark"] = False
+        self.assertFalse([b for b in card_words(spec, core.cfg, str).meta if b.kind == "origin"])
+        self.assertEqual((origin_name("gotosocial"), origin_name("Lemmy"), origin_name("zzz")),
+                         ("GoToSocial", "Lemmy", "zzz"))
+
+    def test_a_title_that_is_the_warning_is_not_a_title(self):
+        from types import SimpleNamespace as P
+
+        from fedtail.frontends.common.cardtext import post_title
+        self.assertEqual(post_title(P(title="T", warning="T")), "")
+        self.assertEqual(post_title(P(title="T", warning="W")), "T")
+        self.assertEqual(post_title(P(title="", warning="W")), "")
+
+    def test_the_editor_offers_title_and_circles_where_the_server_has_them(self):
+        from fedtail.frontends.common import compose
+        core, w = self.make()
+        w.lists["9"] = {"title": "Close", "exclusive": False, "members": set()}
+        core.lists = [{"id": "9", "title": "Close", "exclusive": False}]
+        view = View(core)
+        self.assertTrue(compose.title_field(view))
+        self.assertEqual(compose.visibility_args("circle:9"), ("followers", {"circle": "9"}))
+        self.assertEqual(compose.visibility_args("public"), ("public", {}))
+        self.assertEqual(compose.circle_choices(view), [("circle:9", "Circle: Close")])
+        mastodon, _w = self.make(api_class=FakeApi)
+        self.assertFalse(compose.title_field(View(mastodon)))
+        self.assertEqual(compose.circle_choices(View(mastodon)), [])

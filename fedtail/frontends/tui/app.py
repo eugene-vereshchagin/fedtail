@@ -148,6 +148,8 @@ def render(shown):
         t.append("\n" + shown.context, style="italic dim")
     if shown.cw:
         t.append("\n" + shown.cw, style="yellow")
+    if getattr(shown, "title", ""):
+        t.append("\n" + shown.title, style="bold")
     for line in shown.body:
         t.append("\n" + line)
     if shown.foot:
@@ -622,6 +624,11 @@ class PostsMixin(Ui):
         if st:
             self.later(self.app.core.like(st), ok=self.status_changed)
 
+    def action_dislike(self):
+        st = self.current()
+        if st:
+            self.app.post_dislike(st, self)
+
     def action_boost(self):
         st = self.current()
         if st and real(st).visibility in ("public", "unlisted"):
@@ -689,6 +696,7 @@ class ThreadScreen(Screen, PostsMixin):
     BINDINGS = named([Binding("escape,q", "app.pop_screen", _("tui_back")),
                 Binding("j", "cursor_down", show=False), Binding("k", "cursor_up", show=False),
                 Binding("r", "reply", _("reply")), Binding("f", "fav", _("fav")),
+                Binding("z", "dislike", _("dislike"), show=False),
                 Binding("b", "boost", _("boost")), Binding("m", "bookmark", _("bookmark")),
                 Binding("right_square_bracket", "top_comment(1)", show=False),
                 Binding("left_square_bracket", "top_comment(-1)", show=False),
@@ -930,6 +938,7 @@ class ProfileScreen(Screen, PostsMixin):
                 Binding("j", "cursor_down", show=False), Binding("k", "cursor_up", show=False),
                 Binding("F", "follow", _("follow")),
                 Binding("r", "reply", _("reply")), Binding("f", "fav", _("fav")),
+                Binding("z", "dislike", _("dislike"), show=False),
                 Binding("b", "boost", _("boost")), Binding("m", "bookmark", _("bookmark")),
                 Binding("o", "browser", _("open_browser"), show=False),
                 Binding("v", "pictures", _("tui_picture"), show=False),
@@ -1266,6 +1275,7 @@ class FedtailApp(App, PostsMixin):
     BINDINGS = named([Binding("q", "quit", _("quit")),
                 Binding("j", "cursor_down", show=False), Binding("k", "cursor_up", show=False),
                 Binding("r", "reply", _("reply")), Binding("f", "fav", _("fav")),
+                Binding("z", "dislike", _("dislike"), show=False),
                 Binding("b", "boost", _("boost")), Binding("m", "bookmark", _("bookmark")),
                 Binding("n", "new", _("write")), Binding("x", "all_read", _("tui_all_read")),
                 Binding("R", "refresh", _("refresh"), show=False),
@@ -2545,6 +2555,13 @@ class FedtailApp(App, PostsMixin):
     def post_fav(self, st, where=None):
         self.later(self.core.like(st), ok=lambda _s: (where or self).status_changed(_s))
 
+    def post_dislike(self, st, where=None):
+        """z: Friendica's thumb down, a toggle like the star (View.can_dislike decides)."""
+        if not self.core.can_dislike(st):
+            return
+        call = self.core.undislike if real(st).disliked else self.core.dislike
+        self.later(call(st), ok=lambda _s: (where or self).status_changed(_s))
+
     def post_boost(self, st, where=None):
         if real(st).visibility in ("public", "unlisted"):
             self.later(self.core.share(st), ok=lambda _s: (where or self).status_changed(_s))
@@ -2562,6 +2579,7 @@ class FedtailApp(App, PostsMixin):
                            translate=bool(getattr(core.caps, "translation", False)),
                            translates=getattr(core, "translation_languages", None),
                            quote_reply=True, in_thread=in_thread,
+                           can_dislike=core.can_dislike,
                            # all accounts in one: ★ ♻ ↩ from another of them (ui.act_as)
                            act_as=actions.act_as_of(core, core.cfg))
 

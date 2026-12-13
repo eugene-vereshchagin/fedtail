@@ -205,7 +205,7 @@ help = "reading.md#карточка-поста"
 
 [dislike]
 text = "Дизлайк (Friendica). Правый клик — кто дизлайкнул. Ещё раз — снять."
-help = "reading.md#the-post-card"
+help = "reading.md#карточка-поста"
 
 [boost]
 text = "Продвинуть пост своим подписчикам. Правый клик — кто продвинул. Клавиша b."

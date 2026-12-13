@@ -638,6 +638,12 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
                             onClick = { model.composeVisibility = word },
                             label = { Text(stringResource(label)) })
                     }
+                    // Friendica: my circles ("Circle: name"), the core's list
+                    model.circles().forEach { (word, label) ->
+                        FilterChip(selected = model.composeVisibility == word,
+                            onClick = { model.composeVisibility = word },
+                            label = { Text(label) })
+                    }
                 }
                 if (place.replyTo != null && model.composeVisibility == null) {
                     Text(stringResource(R.string.vis_as_parent), style = MaterialTheme.typography.bodySmall,
@@ -655,6 +661,11 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
                             onClick = { model.composeFrom = key }, label = { Text(words) })
                     }
                 }
+            }
+            if (model.titleOn() && !editing) {  // Friendica: the post's title over the text
+                OutlinedTextField(value = model.composeTitle, onValueChange = { model.composeTitle = it },
+                    label = { Text(stringResource(R.string.title_label)) }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth())
             }
             if (model.composeCwOn) {
                 OutlinedTextField(value = model.composeCw, onValueChange = { model.composeCw = it },

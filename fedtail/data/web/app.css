@@ -303,6 +303,7 @@ dialog#compose::backdrop { background: rgba(0, 0, 0, .4); }
   border-radius: 8px; padding: 8px 10px; }
 #compose textarea { resize: vertical; min-height: 140px; }
 #cw { border-color: var(--warn) !important; }
+#title { font-weight: bold; }
 .dlg-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .dlg-foot #vis { padding: 6px 8px; }
 .dlg-foot #lang { width: 5em; padding: 6px 8px; }
@@ -444,6 +445,8 @@ dialog#info.file #info-text { font-family: monospace; font-size: 13px; max-heigh
 .post .quote-line { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; }
 .post .reactions { font-size: 13px; margin-top: 4px; }
 .post .meta .mark { color: var(--muted); }
+.post .meta .origin { font-size: .85em; opacity: .8; }
+.post .post-title { font-weight: bold; margin-bottom: 2px; }
 
 /* ---- the editor's extras ---------------------------------------------------------------- */
 #attached { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }

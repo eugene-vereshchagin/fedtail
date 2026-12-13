@@ -142,6 +142,7 @@ object GifLoops { var playing by mutableIntStateOf(0) }
 
 class CardActions(
     val open: (PostItem) -> Unit, val reply: (PostItem) -> Unit, val like: (PostItem) -> Unit,
+    val act: (PostItem, String) -> Unit = { _, _ -> },  // dislike / undislike (Friendica)
     val media: (List<MediaItem>, Int) -> Unit,
     val textFile: (PostItem, MediaItem) -> Unit = { _, _ -> },  // a text file: read here
     val link: (String) -> Unit,     // a link in a post: a thread here if my server knows it
@@ -188,7 +189,7 @@ class CardActions(
 
 fun AppModel.cardActions(openBrowser: (String) -> Unit, cwOpen: Boolean = false) = CardActions(
     fold = { toggleFold(it.id) }, folded = threadFolded,
-    open = { openThread(it.sid, it.openAt) }, reply = { compose(it) }, like = { act(it, "like") },
+    open = { openThread(it.sid, it.openAt) }, reply = { compose(it) }, like = { act(it, "like") }, act = { p, a -> act(p, a) },
     media = { list, i ->  // ui.image_viewer = "browser": a picture opens there
         if (mediaLook.viewerOutside && list[i].kind == "image") openBrowser(list[i].url)
         else openMedia(list, i)
@@ -1012,6 +1013,7 @@ private fun Body(p: PostItem, act: CardActions, hideSensitive: Boolean) {
     // feed.inline_images: the text with its pictures where the author put them; the cut
     // beginning is plain text, then the grid holds all of them
     val laid = p.blocks.isNotEmpty() && !cut
+    if (p.title.isNotBlank()) Text(p.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)  // Friendica
     // files (no picture, video, sound) as lines under the pictures: "📄 notes.txt" — a text
     // one read here, any other in the browser; the grid gets the pictures only
     val (files, visual) = p.media.partition { it.file.isNotEmpty() }
@@ -1404,6 +1406,15 @@ private fun Actions(p: PostItem, act: CardActions, menu: Boolean, setMenu: (Bool
                     Modifier.size(18.dp),
                     tint = if (p.liked) MaterialTheme.colorScheme.secondary else grey)
                 if (act.showCounts && p.likes > 0) Text(" ${p.likes}", fontSize = 13.sp, color = grey)
+            }
+            // Friendica's 👎 (the core says where: p.buttons), the like's twin
+            "dislike" -> TextButton(onClick = { act.act(p, if (p.disliked) "undislike" else "dislike") },
+                contentPadding = PaddingValues(horizontal = 8.dp)) {
+                val lit = if (p.disliked) MaterialTheme.colorScheme.secondary else grey
+                val said = stringResource(if (p.disliked) R.string.undislike else R.string.dislike)
+                Text("👎", fontSize = 16.sp, color = lit, modifier = Modifier.semantics {
+                    contentDescription = said })
+                if (act.showCounts && p.dislikes > 0) Text(" ${p.dislikes}", fontSize = 13.sp, color = lit)
             }
             "bookmark" -> TextButton(onClick = { act.bookmark(p) },
                 contentPadding = PaddingValues(horizontal = 8.dp)) {

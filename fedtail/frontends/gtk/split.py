@@ -481,6 +481,13 @@ class InputDock(Gtk.Box):
             b.connect("clicked", lambda _b, x=v: (self.set_visibility(x),
                                                   self.vis_btn.popdown()))
             pop_box.append(b)
+        self._circles = dict(rules.circle_choices(view))  # Friendica: my circles
+        for value, label in self._circles.items():
+            b = Gtk.Button(label=label)
+            b.add_css_class("flat")
+            b.connect("clicked", lambda _b, x=value: (self.set_visibility(x),
+                                                      self.vis_btn.popdown()))
+            pop_box.append(b)
         pop = Gtk.Popover()
         pop.set_child(pop_box)
         self.vis_btn.set_popover(pop)
@@ -722,7 +729,8 @@ class InputDock(Gtk.Box):
         self.face.set_visible(self.face.get_first_child() is not None)
 
     def _say(self):
-        self.about.set_text(split.about_line(self._about, self.visibility))
+        self.about.set_text(split.about_line(
+            self._about, rules.visibility_args(self.visibility)[0]))
 
     def set_visibility(self, vis):
         self.visibility = vis
@@ -732,9 +740,10 @@ class InputDock(Gtk.Box):
     def _show_visibility(self):
         from ..common.actions import vis_picture
         from . import icons
-        icons.dress(self.vis_btn, vis_picture(self.visibility), self.win.theme, words="▾",
-                    glyph=vis_word(self.visibility).split(" ", 1)[0])
-        tip(self.vis_btn, f"{_('web_visibility')}: {vis_word(self.visibility)}")
+        name = self._circles.get(self.visibility) or vis_word(self.visibility)
+        icons.dress(self.vis_btn, vis_picture(rules.visibility_args(self.visibility)[0]),
+                    self.win.theme, words="▾", glyph=name.split(" ", 1)[0])
+        tip(self.vis_btn, f"{_('web_visibility')}: {name}")
 
     def dress(self):
         """Pictures on the buttons, or words (ui.additional_icons); again after a theme."""
@@ -1048,7 +1057,8 @@ class InputDock(Gtk.Box):
             self._sending = False
             self._count()
             win.error(err)
-        win.call(win.view.post(text, self.visibility, target, warning, **kw), sent, failed)
+        vis, vis_kw = rules.visibility_args(self.visibility)  # a circle: its id
+        win.call(win.view.post(text, vis, target, warning, **kw, **vis_kw), sent, failed)
 
 
 # ---- over a lane: the author of the post under the pointer ------------------------------

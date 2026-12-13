@@ -1504,3 +1504,82 @@ class CssTest(unittest.TestCase):
         rule = re.search(r"\.post \.ctx \{([^}]*)\}", css).group(1)
         self.assertIn("display: block", rule)
 
+
+
+class FriendicaWebTest(TmpDir):
+    """The page on a Friendica account: the 👎 beside the ★ (and not on a Mastodon one), the
+    post's title and origin, the editor's title and circles, a post sent with both."""
+    req = WebTest.req
+
+    def start(self, api_class):
+        from fedtail.core import auth, config, paths
+        from fedtail.core.app import Core
+
+        from . import fakes
+        fakes.FakeApi.world = self.w = fakes.World()
+        cfg, _ = config.validate({"feed": {"first_run_mark_read": False},
+                                  "ui": {"language": "en"},
+                                  "lanes": {"enabled": fakes.CLASSIC_LANES}})
+        p = paths.resolve("t", config=str(self.tmp / "c.toml"), data=str(self.tmp / "d"))
+        auth.save(p.auth_file, {"server": "https://example.test", "token": "tok"})
+        self.core = Core(cfg, p, api_class=api_class)
+        self.core._origin_json = lambda url: None
+        self.addCleanup(self.core.shutdown)
+        st = status("010", BOB, minute=2, text="hello")
+        st["friendica"] = {"title": "A title", "dislikes_count": 2, "disliked": False,
+                           "platform": "friendica", "network": "dfrn"}
+        self.w.add(st, home=True)
+        self.w.lists["1"] = {"title": "Friends", "exclusive": False, "members": set(),
+                             "replies_policy": "list"}
+        self.core.connect().result()
+        self.core.poll_once()
+        self.key = web.load_key(self.core.paths.data_dir)
+        self.srv = web.make_server(self.core, "127.0.0.1", 0, self.key)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+
+    def card(self):
+        from fedtail.core.view import View
+        view = View(self.core)
+        return web.post_json(view, view.entry(self.core.store.get_status("010")))
+
+    def test_friendica_card_and_actions(self):
+        from .fakes import FakeFriendicaApi
+        self.start(FakeFriendicaApi)
+        c = self.card()
+        self.assertEqual(c["buttons"][:3], ["reply", "like", "dislike"])
+        self.assertEqual((c["title"], c["dislikes"], c["origin"], c["can_dislike"]),
+                         ("A title", 2, "friendica", True))
+        code, _h, text = self.req("/api/act", {"action": "dislike", "id": "010"})
+        self.assertEqual(code, 200, text)
+        got = json.loads(text)
+        self.assertEqual((got["disliked"], got["dislikes"]), (True, 3))
+        got = json.loads(self.req("/api/act", {"action": "undislike", "id": "010"})[2])
+        self.assertEqual((got["disliked"], got["dislikes"]), (False, 2))
+        ed = json.loads(self.req("/api/me")[2])["editor"]
+        self.assertIs(ed["title"], True)
+        self.assertIn("circles", ed)
+
+    def test_the_editor_sends_the_title_and_a_circle(self):
+        from .fakes import FakeFriendicaApi
+        self.start(FakeFriendicaApi)
+        ed = json.loads(self.req("/api/me")[2])["editor"]
+        self.assertEqual(ed["circles"], [["circle:1", "Circle: Friends"]])
+        code, _h, text = self.req("/api/post", {"text": "hi there", "visibility": "public",
+                                                "title": "Head"})
+        self.assertEqual(code, 200, text)
+        self.assertEqual(self.w.friendica_posts[-1], ("Head", "public"))
+        code, _h, text = self.req("/api/post", {"text": "to friends", "visibility": "circle:1"})
+        self.assertEqual(code, 200, text)
+        self.assertEqual(self.w.friendica_posts[-1], ("", "1"))  # the circle's id
+
+    def test_a_mastodon_account_has_none_of_it(self):
+        from .fakes import FakeApi
+        self.start(FakeApi)
+        c = self.card()
+        self.assertNotIn("dislike", c["buttons"])
+        self.assertIs(c["can_dislike"], False)
+        ed = json.loads(self.req("/api/me")[2])["editor"]
+        self.assertEqual((ed["title"], ed["circles"]), (False, []))

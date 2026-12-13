@@ -11,7 +11,7 @@ from ...i18n import _
 from ...model import Post, Share, real
 from ...model.text import snippet
 from .. import pango, richtext
-from ..common import actions, cardparts, postlayout
+from ..common import actions, cardparts, cardtext, postlayout
 from ..common.cardtext import (
     bot_mark,
     context_chars,
@@ -458,8 +458,14 @@ class Card(Gtk.Box):
             days = age_days(p, ctx.cfg)
             if days:
                 meta.append(GLib.markup_escape_text(_("old_post", n=days)))
+            mark = cardtext.origin_bit(p, ctx.cfg)  # which software the post's server runs
+            if mark is not None:
+                meta.append(GLib.markup_escape_text(mark.text))
             info = _label(" · ".join(meta), ("ft-muted",), markup=True, selectable=True)
+            self.origin_label = info if mark is not None else None
             tips = [actions.vis_word(p.visibility)] if vis_on else []
+            if mark is not None:
+                tips.append(mark.tip)
             if p.edited:
                 tips.append(_("edited_tip", when=ctx.theme.date(p.edited)))
             if days:
@@ -492,6 +498,11 @@ class Card(Gtk.Box):
             tip(new_lab, new.tip)
             col.append(new_lab)
 
+        title = cardtext.post_title(p)  # a post's title (Friendica): bold, over its text
+        if title:
+            self.title_label = _label("<b>" + GLib.markup_escape_text(title) + "</b>", (),
+                                      markup=True, wrap=True, selectable=True)
+            col.append(self.title_label)
         inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         # the text in a box of its own: a translation takes its place and gives it back;
         # the pictures' grid under it (the author's layout, feed.inline_images, puts the
@@ -1095,7 +1106,8 @@ class Card(Gtk.Box):
                            quote_reply=self._can_quote(),
                            # all accounts in one: ★ ♻ ↩ from another of them (ui.act_as),
                            # as Qt's and the page's — GTK had no such item (21.11)
-                           act_as=actions.act_as_of(c.view, c.cfg))
+                           act_as=actions.act_as_of(c.view, c.cfg),
+                           can_dislike=c.view.can_dislike)
 
     def _fill_actions(self):
         if not hasattr(self, "actions"):

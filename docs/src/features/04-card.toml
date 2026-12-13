@@ -588,13 +588,9 @@ details.en = "The author's name, handle and time in a card's head are selected w
 
 [[feature]]
 id = "dislikes"
-status = "partly"
-android = "partly"
-android_note.ru = "ядро и JSON поста готовы; экраны телефона придут позже"
-android_note.en = "the core and the post's JSON are ready; the phone's screens come later"
+status = "has"
+android = "has"
 since = "next"
-status_note.ru = "ядро и JSON страницы — есть; окна, терминал и телефон нарисуют позже"
-status_note.en = "the core and the page's JSON have it; the windows, the terminal and the phone draw it later"
 name.ru = "Дизлайки (Friendica, Hubzilla)"
 name.en = "Dislikes (Friendica, Hubzilla)"
 config = "—"
@@ -603,18 +599,14 @@ api.en = "`POST /api/friendica/statuses/{id}/dislike`, `undislike`, `GET …/dis
 others.ru = "Raccoon for Friendica"
 others.en = "Raccoon for Friendica"
 clients = []
-details.ru = "Если твой аккаунт на Friendica, ядро умеет поставить пост дизлайк и снять его, считает чужие дизлайки (`friendica.dislikes_count`) и отдаёт список тех, кто поставил (`disliked_by`). Предлагается только для постов оттуда, где дизлайки есть (Friendica, Hubzilla): решает ядро (`View.can_dislike`), а не окна. На Mastodon и GoToSocial дизлайков нет — ни показать, ни поставить. Страница и телефон зовут `/api/act` с действием `dislike` / `undislike`; в JSON поста — `dislikes`, `disliked`, `can_dislike`."
-details.en = "When your account is on Friendica, the core can dislike a post and take it back, counts the others' dislikes (`friendica.dislikes_count`) and gives the list of who did (`disliked_by`). It is offered only for posts from software that has dislikes (Friendica, Hubzilla): the core decides (`View.can_dislike`), not each window. Mastodon and GoToSocial have none — nothing to show or send. The page and the phone call `/api/act` with the action `dislike` / `undislike`; the post's JSON has `dislikes`, `disliked`, `can_dislike`."
+details.ru = "Если твой аккаунт на Friendica, у поста из Friendica или Hubzilla рядом с лайком стоит 👎 с числом, нажатое подсвечено; правый клик (меню ⋯ → «Кто дизлайкнул» там, где правого клика нет) — список, кто поставил. В терминале — клавиша `z`. Предлагает ядро (`View.can_dislike`), а не окна: на Mastodon и GoToSocial кнопки нет. Окна, терминал, страница и телефон — все."
+details.en = "When your account is on Friendica, a post from Friendica or Hubzilla has a 👎 with its count next to the like, lit when pressed; a right click (⋯ → “Who disliked” where there is no right click) lists who did. In the terminal — the `z` key. The core offers it (`View.can_dislike`), not each window: no button on Mastodon or GoToSocial. Windows, terminal, page and phone alike."
 
 [[feature]]
 id = "origin-mark"
-status = "partly"
-android = "partly"
-android_note.ru = "ядро и JSON поста готовы; экраны телефона придут позже"
-android_note.en = "the core and the post's JSON are ready; the phone's screens come later"
+status = "has"
+android = "has"
 since = "next"
-status_note.ru = "ядро и JSON страницы — есть; окна, терминал и телефон нарисуют позже"
-status_note.en = "the core and the page's JSON have it; the windows, the terminal and the phone draw it later"
 name.ru = "Пометка, с какого софта пост"
 name.en = "A mark of which software a post comes from"
 config = "`card.origin_mark`"
@@ -623,5 +615,5 @@ api.en = "`friendica.platform` on Friendica; elsewhere the author's server's nod
 others.ru = "ни у кого"
 others.en = "none"
 clients = []
-details.ru = "У поста есть `origin` — что крутит сервер, откуда он пришёл (friendica, mastodon, gotosocial, hubzilla, misskey…). Friendica говорит это сама; для остальных ядро берёт nodeinfo сервера автора (без токена, по несколько серверов за раз, помнится неделю), в фоне, и перерисовывает посты, когда узнало. `card.origin_mark = false` — без пометки и без запросов (`feed.server_info = false` тоже запрещает запросы)."
-details.en = "A post has an `origin` — what the server it comes from runs (friendica, mastodon, gotosocial, hubzilla, misskey…). Friendica says it itself; for the rest the core takes the author's server's nodeinfo (no token, a few servers at a time, kept a week), in the background, and redraws the posts once it knows. `card.origin_mark = false` — no mark and no asking (`feed.server_info = false` stops the asking too)."
+details.ru = "У поста есть `origin` — что крутит сервер, откуда он пришёл (friendica, mastodon, gotosocial, hubzilla, misskey…). В шапке карточки — тихое слово с названием софта (подсказка: «Пост пришёл с сервера Friendica (example.org)»); названия одни для всех интерфейсов. Friendica говорит это сама; для остальных ядро берёт nodeinfo сервера автора (без токена, по несколько серверов за раз, помнится неделю), в фоне, и перерисовывает посты, когда узнало. `card.origin_mark = false` — без слова и без запросов (`feed.server_info = false` тоже запрещает запросы). У телефона слова без подсказки."
+details.en = "A post has an `origin` — what the server it comes from runs (friendica, mastodon, gotosocial, hubzilla, misskey…). The card's head shows a quiet word naming the software (tip: “From a Friendica server (example.org)”); the names are the same in every interface. Friendica says it itself; for the rest the core takes the author's server's nodeinfo (no token, a few servers at a time, kept a week), in the background, and redraws the posts once it knows. `card.origin_mark = false` — no word and no asking (`feed.server_info = false` stops the asking too). The phone's word has no tip."

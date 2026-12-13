@@ -1322,3 +1322,112 @@ class TuiCurtainTest(test_cov_tui_host.Base):
             self.assertGreaterEqual(card.region.y, view.y)
             self.assertLessEqual(card.region.y + card.region.height, view.y + view.height)
             await pilot.press("q")
+
+
+@unittest.skipUnless(HAVE_TEXTUAL, "Textual is not installed")
+class TuiFriendicaTest(TmpDir, unittest.IsolatedAsyncioTestCase):
+    """Friendica in the terminal: the 👎 (z) where the core says it may be, the software's
+    word in the card's head, a post's title, the editor's title field and circles."""
+
+    def setUp(self):
+        TmpDir.setUp(self)
+        i18n.setup("en")
+
+    wait = TuiTest.wait
+
+    def make(self, api_class=fakes.FakeFriendicaApi, **over):
+        from fedtail.core import auth, paths
+        from fedtail.core.app import Core
+        fakes.FakeApi.world = fakes.World()
+        user = {"feed": {"first_run_mark_read": False},
+                "ui": {"language": "en", "start_lane": "last"},
+                "lanes": {"enabled": fakes.CLASSIC_LANES}}
+        for k, v in over.items():
+            user.setdefault(k, {}).update(v)
+        cfg, _ = config.validate(user)
+        p = paths.resolve("t", config=str(self.tmp / "c.toml"), data=str(self.tmp / "d"))
+        auth.save(p.auth_file, {"server": "https://example.test", "token": "tok"})
+        core = Core(cfg, p, api_class=api_class)
+        core._origin_json = lambda url: None
+        self.addCleanup(core.shutdown)
+        return core, fakes.FakeApi.world
+
+    def friendica_post(self, w, title="A heading", dislikes=2):
+        from .test_friendica import friendica_status
+        w.add(friendica_status("001", BOB, title=title, dislikes=dislikes, minute=1,
+                               vis="public", text="body text"), home=True)
+
+    async def test_the_card_says_where_it_comes_from_and_its_title(self):
+        from fedtail.frontends.tui.app import render
+        from fedtail.frontends.tui.model import show_post
+        core, w = self.make()
+        self.friendica_post(w)
+        from fedtail.core.view import View
+        core = View(core)
+        core.connect().result()
+        core.poll_once()
+        from fedtail.frontends.common.lane import CardSpec
+        entry = core.entries("home")[0][1]
+        spec = CardSpec(key="001", entry=entry)
+        show = lambda: render(show_post(core, entry, spec=spec)).plain  # noqa: E731
+        text = show()
+        self.assertIn("Friendica", text)
+        self.assertIn("A heading", text.split("\n")[1])  # the first line of the body
+        self.assertIn("👎 2", text)
+        core.cfg["ui"]["origin_mark"] = False
+        self.assertNotIn("Friendica", show())
+
+    async def test_the_dislike_key_toggles_and_a_mastodon_account_has_none(self):
+        from fedtail.frontends.tui.app import FedtailApp, LaneItem
+        core, w = self.make()
+        self.friendica_post(w)
+        app = FedtailApp(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            core.poll_once()
+            await self.wait(pilot, lambda: any(isinstance(i, LaneItem)
+                                               for i in app.query_one("#lanes").children))
+            app.query_one("#posts").focus()
+            await self.wait(pilot, lambda: app.current() is not None)
+            await pilot.press("z")
+            await self.wait(pilot, lambda: w.dislike_calls == [("001", True)])
+            await pilot.press("z")
+            await self.wait(pilot, lambda: w.dislike_calls[-1] == ("001", False))
+        core2, w2 = self.make(api_class=fakes.FakeApi)
+        w2.add(status("001", BOB, minute=1, vis="public"), home=True)
+        app = FedtailApp(core2)
+        async with app.run_test(size=(120, 40)) as pilot:
+            core2.poll_once()
+            await self.wait(pilot, lambda: any(isinstance(i, LaneItem)
+                                               for i in app.query_one("#lanes").children))
+            app.query_one("#posts").focus()
+            await self.wait(pilot, lambda: app.current() is not None)
+            await pilot.press("z")
+            await pilot.pause(0.3)
+            self.assertEqual(w2.dislike_calls, [])
+
+    async def test_the_editor_sends_a_title_and_a_circle(self):
+        from textual.widgets import Input, Select, TextArea
+
+        from fedtail.frontends.tui.app import FedtailApp, LaneItem
+        from fedtail.frontends.tui.screens import ComposeScreen
+        core, w = self.make()
+        w.lists = {"7": {"id": "7", "title": "Friends", "exclusive": False, "members": set()}}
+        self.friendica_post(w)
+        app = FedtailApp(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            core.poll_once()
+            await self.wait(pilot, lambda: any(isinstance(i, LaneItem)
+                                               for i in app.query_one("#lanes").children))
+            app.query_one("#posts").focus()
+            await pilot.press("w")
+            await self.wait(pilot, lambda: isinstance(app.screen, ComposeScreen))
+            ed = app.screen
+            ed.query_one("#c-post-title", Input).value = "My title"
+            ed.query_one("#c-text", TextArea).text = "hello"
+            vis = ed.query_one("#c-vis", Select)
+            self.assertIn("Circle: Friends", [str(label) for label, _v in vis._options])
+            vis.value = "circle:7"
+            ed.action_send()
+            await self.wait(pilot, lambda: w.friendica_posts)
+            self.assertEqual(w.friendica_posts[-1], ("My title", "7"))
+            await self.wait(pilot, lambda: app.screen is not ed)  # the editor closed

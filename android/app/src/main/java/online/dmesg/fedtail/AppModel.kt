@@ -157,6 +157,9 @@ data class PostItem(
     val unread: Boolean, val sharedBy: String, val contextHandle: String,
     val contextText: String, val replies: Int, val shares: Int, val likes: Int,
     val liked: Boolean, val number: Int?, val depth: Int,
+    val dislikes: Int = 0,           // Friendica's 👎: the count, and did I (the button is there
+    val disliked: Boolean = false,   // only when p.buttons says "dislike": the core decides)
+    val title: String = "",          // a post's title (Friendica): the bold line over its text
     val branch: List<String> = emptyList(),      // a top comment's branch in a thread: the ids under it
     val indent: Int = 0,                         // how far in it is drawn: the model's, as everywhere
     val accountId: String = "",
@@ -1651,6 +1654,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             } else {
                 (p.replyTo?.sid ?: replyToId)?.let { body.put("reply_to", it) }
                 composeVisibility?.let { body.put("visibility", it) }
+                if (titleOn() && composeTitle.isNotBlank()) body.put("title", composeTitle.trim())
                 if (composeLang.isNotBlank()) body.put("lang", composeLang)
                 if (composePictures.isNotBlank()) body.put("pictures", composePictures)
                 quoteId?.let { body.put("quote", it) }
@@ -1771,7 +1775,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             val now = parsePost(got)
             val swap = { x: PostItem ->
                 if (x.sid == p.sid) x.copy(liked = now.liked, likes = now.likes, shared = now.shared,
-                    shares = now.shares, bookmarked = now.bookmarked) else x
+                    shares = now.shares, bookmarked = now.bookmarked, dislikes = now.dislikes,
+                    disliked = now.disliked) else x
             }
             swapEverywhere(swap)
         }
@@ -2314,6 +2319,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     // ---- the editor: words, a warning, the language, pictures, a poll; an edit, a quote --
     var composeCw by mutableStateOf("")
+    var composeTitle by mutableStateOf("")  // Friendica: the post's title
+
+    /** Does the account take a title (the core's word: caps "title")? */
+    fun titleOn(): Boolean = editorFacts?.optBoolean("title") ?: false
+
+    /** My circles as extra visibilities (Friendica): (value, "Circle: name"); none — []. */
+    fun circles(): List<Pair<String, String>> {
+        val arr = editorFacts?.optJSONArray("circles") ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONArray(it) }.map { it.optString(0) to it.optString(1) }
+    }
     var composeCwOn by mutableStateOf(false)
     var composeLang by mutableStateOf("")
     /** This post's pictures (post.picture_presets): a preset's name, one's own
@@ -2460,6 +2475,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         composeText = ""
         composeCursor = -1
         composeCw = ""
+        composeTitle = ""
         composeCwOn = cwAtStart()  // post.cw_field: the warning's field open from the start
         composeLang = editorFacts?.optString("language") ?: ""
         composePictures = ""
@@ -3009,6 +3025,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             // the whole thread's comments when known (common/actions.thread_count)
             replies = counts.optInt("thread", counts.optInt("replies")), shares = counts.optInt("shares"),
             likes = counts.optInt("likes"), liked = mine.optBoolean("liked"),
+            dislikes = o.optInt("dislikes"), disliked = o.optBoolean("disliked"),
+            title = o.optJSONObject("words")?.let { str(it, "title") } ?: str(o, "title"),
             number = if (o.has("number") && !o.isNull("number")) o.optInt("number") else null,
             depth = o.optInt("depth"),
             branch = o.optJSONArray("branch")?.let { a -> (0 until a.length()).map { a.optString(it) } }

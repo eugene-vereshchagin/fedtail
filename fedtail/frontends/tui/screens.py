@@ -304,6 +304,7 @@ class PlaceScreen(Screen):
                 *[Binding(str(i), f"press({i})", show=False) for i in range(1, 10)],
                 Binding("r", "reply", _("reply"), show=False),
                 Binding("f", "fav", _("fav"), show=False),
+                Binding("z", "dislike", _("dislike"), show=False),
                 Binding("b", "boost", _("boost"), show=False),
                 Binding("m", "bookmark", _("bookmark"), show=False),
                 Binding("p", "profile", _("tui_profile"), show=False),
@@ -635,6 +636,9 @@ class PlaceScreen(Screen):
     def action_fav(self):
         self._post_key("fav")
 
+    def action_dislike(self):
+        self._post_key("dislike")
+
     def action_boost(self):
         self._post_key("boost")
 
@@ -934,7 +938,9 @@ class ComposeScreen(Screen):
                 yield Select([(_("post_from", acct=h), k) for k, h in self.accounts],
                              value=first if first in [k for k, _h in self.accounts] else "",
                              allow_blank=False, id="c-from")
-            pick_vis = Select([(_(VIS_WORD[v]), v) for v in VISIBILITIES],
+            circles = cc.circle_choices(core) if self.edit is None else []  # Friendica's
+            pick_vis = Select([(_(VIS_WORD[v]), v) for v in VISIBILITIES]
+                              + [(label, v) for v, label in circles],
                               value=vis if vis in VISIBILITIES else "followers",
                               allow_blank=False, id="c-vis")
             pick_vis.display = self.parts["visibility"]  # (left out: still holds the value)
@@ -947,6 +953,9 @@ class ComposeScreen(Screen):
             lang_in = Input(value=st.language or "", placeholder=_("lang_label"), id="c-lang")
             lang_in.display = self.parts["language"]
             yield lang_in
+        if self.edit is None and cc.title_field(core):  # Friendica: the post's title
+            yield Input(placeholder=_("compose_title"), id="c-post-title",
+                        tooltip=_("compose_title_tip"))
         pics = self.edit is None and cc.picture_choice_on(core.cfg)  # post.picture_choice
         tools = Horizontal(id="c-tools")
         tools.display = self.parts["emoji"] or self.parts["more"] or pics
@@ -1118,6 +1127,7 @@ class ComposeScreen(Screen):
                 account = None
         limit = core.post_limit(account, self.reply_to) if hasattr(core, "post_limit") \
             else int(getattr(core.caps, "max_characters", 500) or 500)
+        vis = cc.visibility_args(vis)[0]
         c = cc.count(text, cw, limit,
                      core.cfg, reply_to=self.reply_to, visibility=vis if isinstance(vis, str)
                      else "", me=getattr(core, "me", None))
@@ -1602,8 +1612,13 @@ class ComposeScreen(Screen):
             fut = core.edit(self.edit, text, cw, media=changed) if changed else \
                 core.edit(self.edit, text, cw)
         else:
+            vis, extra = cc.visibility_args(vis)  # a circle: private, to that circle
+            title = self.query_one("#c-post-title", Input).value.strip() \
+                if self.query("#c-post-title") else ""
+            if title:
+                extra["title"] = title
             fut = core.post(text, vis, self.reply_to, cw, language=lang or None,
-                            quote=self.quote, draft_key=self.key,
+                            quote=self.quote, draft_key=self.key, **extra,
                             # a picture bigger than the server takes made to fit
                             # (post.resize_images, Pillow), as the windows send it
                             media=cc.fit_media(self._media_out(), core.cfg, core.caps,

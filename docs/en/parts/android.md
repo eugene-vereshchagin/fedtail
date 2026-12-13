@@ -28,8 +28,6 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | No emoji at all | ◐ | the setting is there; the phone's own emoji are drawn by its font |
 | The post under the mouse lit | · | a phone has no mouse |
 | Tools over the post instead of a long menu | · | a phone has no mouse: all of it in the ⋯ menu |
-| Dislikes (Friendica, Hubzilla) | ◐ | the core and the post's JSON are ready; the phone's screens come later |
-| A mark of which software a post comes from | ◐ | the core and the post's JSON are ready; the phone's screens come later |
 
 ### Pictures and video
 
@@ -44,8 +42,6 @@ The features of the list above that the Android app lacks or has in part (◐ �
 |---|---|---|
 | The editor by one idea: what is in the post by the text, how it goes at the bottom | · | the phone has an editor screen of its own |
 | Spell checking in the compose panel | ◐ | the phone's keyboard checks; no checking of fedtail's own |
-| A post's title (Friendica) | ◐ | the core and the post's JSON are ready; the phone's screens come later |
-| Posting to a circle (Friendica) | ◐ | the core and the post's JSON are ready; the phone's screens come later |
 
 ### Several accounts
 

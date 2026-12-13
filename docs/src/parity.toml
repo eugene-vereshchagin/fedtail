@@ -1253,6 +1253,21 @@ lacks = ["spell"]
 note.ru = "Орфографию на телефоне проверяет клавиатура системы — своя проверка не нужна."
 note.en = "On the phone the system's keyboard checks the spelling — one of our own isn't needed."
 
+[[capability]]
+id = "friendica-bits"
+area = "writing"
+android = "partly"
+android_note.ru = "У слова об источнике поста нет подсказки; «кто дизлайкнул» — в меню ⋮ карточки, без долгого нажатия на 👎."
+android_note.en = "The word naming a post's software has no tip; “who disliked” is in the card's ⋮ menu, with no long press on the 👎."
+qt = "partly"
+gtk = "partly"
+tui = "partly"
+web = "partly"
+name.ru = "Friendica: дизлайк, заголовок, круг"
+name.en = "Friendica: dislike, title, circle"
+note.ru = "Везде, кроме строки быстрого ввода (Qt, GTK: одна строка, поля заголовка и круга нет — они в полном редакторе из ⋯), и черновика: заголовок и круг в нём не хранятся (круг при восстановлении становится «для подписчиков»). В терминале кнопок под постом нет: дизлайк — клавиша `z` и счётчик внизу карточки, «кто дизлайкнул» — ⋯ → Ещё. На странице «кто дизлайкнул» — только из меню ⋯ (правого клика по кнопке там нет)."
+note.en = "Everywhere except the quick input line (Qt, GTK: one line, no title or circle field — they are in the full editor from ⋯) and the draft: the title and the circle aren't kept in it (a circle comes back as “followers”). The terminal has no buttons under a post: a dislike is the `z` key and the count at the card's foot, “who disliked” — ⋯ → More. On the page “who disliked” is in the ⋯ menu only (no right click on the button there)."
+
 # ---- a lane's head and a thread's, interface by interface ------------------------------------
 # The same check (tools/parity.py LANE_PARTS, THREAD_PARTS) for what stands over a lane —
 # the quick filters, the media funnel, feed / conversations, "to the first new", "all read",

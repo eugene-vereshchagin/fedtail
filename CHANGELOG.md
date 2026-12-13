@@ -16,7 +16,10 @@
   says it; for the rest the author's server's nodeinfo, in the background) — and the new
   `card.origin_mark` (on) turns the asking and the mark off. The page's post JSON has `title`,
   `dislikes`, `disliked`, `origin`, `can_dislike`; `/api/act` takes `dislike`/`undislike`.
-  The windows, the terminal and the phone draw it in a later step.
+  Every interface draws it: a 👎 with its count next to the like where the core allows it
+  (a right click or ⋯ — who disliked; `z` in the terminal), a quiet word in the card's head
+  naming the post's software (`card.origin_mark`), a post's title as a bold line, the editor's
+  Title field and "Circle: name" among the visibilities (not in the quick input line).
 - **Pictures in a post's text, where the author put them** — in every interface. Friendica,
   Hubzilla and Akkoma let an author put pictures between paragraphs; Mastodon and GoToSocial
   give such a post with the pictures taken out and in a grid at the end. For a post with

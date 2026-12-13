@@ -54,7 +54,7 @@ In detail → [Threads](ref/features.md#threads)
 
 ## The post card
 
-Under a post — reply, like, boost, thread, bookmark and the ⋯ menu with everything else: quote,
+Under a post — reply, like (on a Friendica account also dislike 👎, a right click — who), boost, thread, bookmark and the ⋯ menu with everything else: quote,
 translate, mute the thread, copy the handle, to a list, "from another account". A right click on
 a post's text opens the same menu.
 

@@ -217,7 +217,8 @@ function renderPost(p, inThread) {
   if (wd) {  // who sees it: the mark above (🔒 ✉ 🔓), the word in its tip
     wd.meta.filter((b) => b.kind !== "vis").forEach((b, i) => {
       if (i) meta.append(" · ");
-      meta.append(bitEl(b, b.kind === "time" ? "time" : "mark"));
+      // the software of the post's server: a quiet word (ui.origin_mark, the core's text)
+      meta.append(bitEl(b, b.kind === "time" ? "time" : b.kind === "origin" ? "mark origin" : "mark"));
     });
   } else {
     if (partOn("time")) {
@@ -238,6 +239,8 @@ function renderPost(p, inThread) {
   }
   if (wd && wd.newcomer) card.append(bitEl(wd.newcomer, "newcomer"));
   const content = el("div", "content");
+  const title = (wd ? wd.title : p.title) || "";  // a post's title (Friendica), over its text
+  if (title) content.append(el("div", "post-title", title));
   const body = el("div", "body");
   // cleaned on the server: allowed tags, safe links, https pictures; a long post (feed.
   // fold_chars) its beginning, the whole on "Show all"
@@ -672,6 +675,9 @@ function renderActions(p, inThread) {
     reply: () => btn("↩", w("reply"), false, () => compose(p)),
     like: () => btn(p.mine.liked ? "★" : "☆", p.mine.liked ? w("faved") : w("fav"),
                     p.mine.liked, () => act("like", p), p.counts.likes),
+    // Friendica's 👎: the core says where (can_dislike), the word is in p.buttons
+    dislike: () => btn("👎", p.disliked ? w("disliked") : w("dislike"), p.disliked,
+                       () => act(p.disliked ? "undislike" : "dislike", p), p.dislikes),
     boost: () => btn("♻", p.mine.shared ? w("boosted") : w("boost"), p.mine.shared,
                      () => act("share", p), p.counts.shares),
     bookmark: () => btn("🔖", p.mine.bookmarked ? w("unbookmark") : w("bookmark"),
@@ -694,7 +700,8 @@ function renderActions(p, inThread) {
 }
 
 function redraw(p) {  // a post came back changed: every card of it, here and in the side
-  const fresh = { mine: p.mine, counts: p.counts, poll: p.poll };
+  const fresh = { mine: p.mine, counts: p.counts, poll: p.poll, dislikes: p.dislikes,
+                  disliked: p.disliked, buttons: p.buttons };
   state.posts = state.posts.map((x) => (x.sid === p.sid ? Object.assign({}, x, fresh) : x));
   for (const card of document.querySelectorAll(".post")) {
     const old = card._post;
@@ -3456,6 +3463,7 @@ function discard() {
   state.draftTimer = 0;
   if (state.draftKey) api("/api/draft_drop", { key: state.draftKey }).catch(() => {});
   $("#text").value = "";
+  $("#title").value = "";
   state.media = [];
   state.poll = null;
   closeCompose();
@@ -3465,6 +3473,7 @@ function postBody(extra) {
   return Object.assign({
     text: $("#text").value.trim(), reply_to: state.replyTo ? state.replyTo.sid : null,
     visibility: $("#vis").value, cw: $("#cw").hidden ? "" : $("#cw").value,
+    title: $("#title").hidden ? "" : $("#title").value,
     lang: $("#lang").value, edit: state.edit, quote: state.quote, pictures: picsChoice(),
     media: state.media.map((m) => ({ token: m.token, alt: m.alt, focus: m.focus || null,
                                      cover: m.cover ? m.cover.token : null })),
@@ -4666,8 +4675,16 @@ async function start() {
     o.value = v;
     vis.append(o);
   }
+  for (const [v, label] of (me.editor || {}).circles || []) {  // Friendica: my circles
+    const o = el("option", "", label);
+    o.value = v;
+    vis.append(o);
+  }
   vis.value = me.visibility;
   vis.title = w("web_visibility");
+  $("#title").hidden = !(me.editor || {}).title;  // Friendica: the post's title
+  $("#title").placeholder = w("compose_title");
+  $("#title").title = w("compose_title_tip");
   $("#viewer").onclick = (e) => {
     if (e.target.id !== "viewer-open" && e.target.id !== "viewer-save" &&
         e.target.id !== "viewer-img" && !e.target.closest(".nav-btn")) closeViewer();

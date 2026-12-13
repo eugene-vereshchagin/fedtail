@@ -292,6 +292,13 @@ class Compose(QDialog):
         self.cw.setVisible(False)
         lay.addWidget(self.cw)
 
+        # Friendica: an optional one-line title above the text (capability "title")
+        self.title = QLineEdit()
+        self.title.setPlaceholderText(_("compose_title"))
+        self.title.setToolTip(_("compose_title_tip"))
+        self.title.setVisible(rules.title_field(self.core) and not self.edit)
+        lay.addWidget(self.title)
+
         self.text = QPlainTextEdit()
         # pictures dropped or pasted into the text become attachments
         self.text.installEventFilter(self)
@@ -458,6 +465,9 @@ class Compose(QDialog):
         self.vis.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         for v in VISIBILITIES:
             self.vis.addItem(_("vis_" + VIS_KEY.get(v, v)), v)
+        if not self.edit:  # Friendica: my circles after the visibilities
+            for value, label in rules.circle_choices(self.core):
+                self.vis.addItem(label, value)
         self._row_or_away(row, self.vis, "visibility")
         self.lang = QComboBox()
         self.lang.setToolTip(_("lang_tip"))
@@ -1423,8 +1433,12 @@ class Compose(QDialog):
                                  **({"media": changed} if changed else {}))
             self.win.bridge.call(fut, ok=self._edited, fail=self._failed)
             return
-        fut = self.core.post(text, self.vis.currentData(), self.reply_to,
+        vis, extra = rules.visibility_args(self.vis.currentData())
+        if not self.title.isHidden() and self.title.text().strip():
+            extra["title"] = self.title.text().strip()
+        fut = self.core.post(text, vis, self.reply_to,
                              self.cw.text().strip(), media=media, draft_key=self.key,
+                             **extra,
                              language=self._language(),
                              sensitive=self.sensitive_btn.isChecked(), poll=self.poll_data(),
                              quote=self.quote, scheduled_at=scheduled_at,

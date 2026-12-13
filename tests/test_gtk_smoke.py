@@ -62,6 +62,7 @@ def pump(until=None, timeout=3.0):
 @unittest.skipUnless(HAVE_GTK, "no GTK 4 or no display")
 class _GtkBase(unittest.TestCase):
     UI = {}  # more of [ui] for a test class of its own (the split layout)
+    API = FakeApi  # the server's fake (a Friendica one in tests/test_gtk_friendica.py)
     START = True  # False: the window made and shown, start() left to the test
 
     def setUp(self):
@@ -83,13 +84,14 @@ class _GtkBase(unittest.TestCase):
         reply["spoiler_text"] = "осторожно"
         w.add(reply, home=True, mention=True)
         self.world = w
+        self.extra_posts(w)
         cfg, _ = config.validate({"feed": {"first_run_mark_read": False},
                                   "ui": {"start_lane": "home", "arts_mode": False,
                                          "frontend": "gtk", "adwaita": "off",
                                          "command_line": True, **self.UI}})
         p = paths.resolve("t", config=str(tmp / "c.toml"), data=str(tmp / "d"))
         auth.save(p.auth_file, {"server": "https://example.test", "token": "tok"})
-        self.core = Core(cfg, p, api_class=FakeApi)
+        self.core = Core(cfg, p, api_class=self.API)
         self.core._origin_json = lambda url: None
         self.view = View(self.core)
         self.bridge = Bridge(self.view)
@@ -104,6 +106,9 @@ class _GtkBase(unittest.TestCase):
         self.assertTrue(pump(lambda: self.win.lane_rows, 5), "never connected")
         self.core.poll_once()
         pump(lambda: self._lane("home") and self._lane("home").rows, 5)
+
+    def extra_posts(self, world):
+        """More posts of a test class's own, before the core starts."""
 
     def tearDown(self):
         self.assertEqual(self.errors, [], "a handler failed")
@@ -2406,6 +2411,9 @@ class GtkSmokeTest(_GtkBase):
         names = sorted(f.stem for f in (Path(__file__).resolve().parent.parent /
                                         "fedtail" / "data" / "themes").glob("*.toml"))
         self.win.set_default_size(1100, 800)
+        # the software's word (ui.origin_mark) widens the head, and the tools stand left
+        # of the #abc: the lane here is narrow, so the geometry is checked without it
+        self.win.ctx.cfg["ui"]["origin_mark"] = False
         for name in names:
             self.win.try_theme(name)
             pump(timeout=0.3)

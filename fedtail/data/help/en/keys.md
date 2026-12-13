@@ -31,6 +31,7 @@ hit by mistake.
 | `r` | reply |
 | `f` | like |
 | `b` | boost |
+| `z` | dislike (on a Friendica account, for posts from Friendica or Hubzilla; the terminal) |
 | `m` | bookmark |
 | `o`, `Enter` | open the thread |
 | `]` / `[` | in a thread: the next / previous top-level comment |

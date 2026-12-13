@@ -101,6 +101,10 @@ class ComposeWindow(Gtk.Box):
         self.cw = Gtk.Entry(placeholder_text=_("cw_placeholder"))
         self.cw.set_visible(False)
         box.append(self.cw)
+        self.title_entry = Gtk.Entry(placeholder_text=_("compose_title"))  # Friendica's title
+        tip(self.title_entry, _("compose_title_tip"))
+        self.title_entry.set_visible(rules.title_field(self.view))
+        box.append(self.title_entry)
         self.text = Gtk.TextView()
         self.text.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
         self.text.set_vexpand(True)
@@ -231,8 +235,9 @@ class ComposeWindow(Gtk.Box):
                         self.from_drop.get_selected()][1]))
             self.from_drop.connect("notify::selected", said)
             bar.append(self.from_drop)
+        self._circles = rules.circle_choices(self.view)  # Friendica: my circles, as visibilities
         self.vis = Gtk.DropDown.new_from_strings(
-            [vis_word(v) for v in VISIBILITIES])
+            [vis_word(v) for v in VISIBILITIES] + [lab for _v, lab in self._circles])
         tip(self.vis, _("web_visibility"))
         if editorparts.part_on(self.cfg, "visibility"):
             bar.append(self.vis)
@@ -842,7 +847,11 @@ class ComposeWindow(Gtk.Box):
         self.cw.set_visible(shown)
 
     def _set_vis(self, vis):
-        self.vis.set_selected(VISIBILITIES.index(vis) if vis in VISIBILITIES else 2)
+        if vis in VISIBILITIES:
+            self.vis.set_selected(VISIBILITIES.index(vis))
+            return
+        known = [v for v, _l in self._circles]
+        self.vis.set_selected(len(VISIBILITIES) + known.index(vis) if vis in known else 2)
 
     def _toggle_cw(self, on):
         self.cw.set_visible(on)
@@ -864,7 +873,22 @@ class ComposeWindow(Gtk.Box):
                                     False)
 
     def visibility(self):
-        return VISIBILITIES[self.vis.get_selected()]
+        """The chooser's value: one of VISIBILITIES, or a circle (rules.CIRCLE + id)."""
+        at = self.vis.get_selected()
+        if at >= len(VISIBILITIES):
+            return self._circles[at - len(VISIBILITIES)][0]
+        return VISIBILITIES[at]
+
+    def _vis_label(self):
+        """The chooser's words for what is picked (a circle: "Circle: name")."""
+        at = self.vis.get_selected()
+        if at >= len(VISIBILITIES):
+            return self._circles[at - len(VISIBILITIES)][1]
+        return vis_word(VISIBILITIES[at])
+
+    def post_title(self):
+        """The title's words ("" — none, or the field is hidden: the server has no titles)."""
+        return self.title_entry.get_text().strip() if self.title_entry.get_visible() else ""
 
     def _media_list(self):
         out = []
@@ -1257,7 +1281,8 @@ class ComposeWindow(Gtk.Box):
         except Exception:  # noqa: BLE001
             limit = 500
         c = rules.count(self._text(), self.cw.get_text(), limit, self.cfg,
-                        reply_to=self.reply_to, visibility=self.visibility(),
+                        reply_to=self.reply_to,
+                        visibility=rules.visibility_args(self.visibility())[0],
                         me=self.view.me)
         self.newcomer.set_visible(bool(c.newcomers))
         if c.newcomers:
@@ -1355,7 +1380,9 @@ class ComposeWindow(Gtk.Box):
                                  **({"media": changed} if changed else {}))
             self.win.call(fut, self._edited, self._failed)
             return
-        fut = self.view.post(text, self.visibility(), self.reply_to, cw, media=media,
+        vis, vis_kw = rules.visibility_args(self.visibility())  # a circle: its id
+        fut = self.view.post(text, vis, self.reply_to, cw, media=media, **vis_kw,
+                             **({"title": self.post_title()} if self.post_title() else {}),
                              draft_key=self.key, language=self.language() or None,
                              sensitive=self.sensitive_btn.get_active(), poll=self.poll_data(),
                              quote=self.quote, scheduled_at=scheduled_at,
@@ -1526,7 +1553,7 @@ class ComposeWindow(Gtk.Box):
         parts = (chain_parts(text) if self.cfg["post"].get("chain", True) else [text]) or [text]
         md = self._markdown()
         head = " · ".join(x for x in (
-            vis_word(self.visibility()),
+            self._vis_label(),
             rules.language_label(self.language()) if self.language() else "",
             _("chain_count", n=len(parts)) if len(parts) > 1 else "",
             _("preview_media", n=len(self.media)) if self.media else "",

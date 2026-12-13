@@ -410,7 +410,7 @@ def words_json(view, spec, date):
             "conversation": bit_json(w.conversation), "reactions": w.reactions,
             "quote": bit_json(w.quote), "quote_inner": bit_json(w.quote_inner),
             "newcomer": bit_json(w.newcomer),
-            "thread_news": bit_json(w.thread_news)}
+            "thread_news": bit_json(w.thread_news), "title": w.title}
 
 
 def web_date(when):
@@ -486,7 +486,7 @@ def post_json(view, entry, alias=None, unread=False, parent=None, number=None, d
     # the lane's own `buttons`, else by what the post is); the page and the phone draw
     # these, each had a list of its own (24.11)
     out["buttons"] = actions.button_words(entry, actions.Ctx(
-        cfg=view.cfg, me_id=me.id if me else None,
+        cfg=view.cfg, me_id=me.id if me else None, can_dislike=view.can_dislike,
         in_thread=number is not None or depth is not None,
         buttons=spec.buttons if spec is not None else None), unread)
     if spec is not None:
@@ -1378,6 +1378,10 @@ class Web:
                 "limits": {k: self.core.post_limit(k) for k, _h in accounts}
                 if len(accounts) > 1 else {},
                 "poll_lengths": [[secs, _(key)] for secs, key in cc.POLL_TIMES],
+                # Friendica: a title field over the text, my circles among the visibilities
+                # (common/compose.title_field, circle_choices)
+                "title": cc.title_field(self.core),
+                "circles": [list(x) for x in cc.circle_choices(self.core)],
                 "preview": bool(self.core.cfg["post"].get("preview", True)),
                 # the editor's own controls (post.editor_parts) and when the count by the
                 # text shows (post.char_counter; "near": from this share of the limit)
@@ -2248,7 +2252,8 @@ class Web:
         me = core.me
         cfg = core.cfg
         ctx = actions.Ctx(cfg=cfg, me_id=me.id if me else None, supports=core.supports,
-                          subscribed=core.subscribed, thread_quiet=core.thread_quiet,
+                          can_dislike=core.can_dislike, subscribed=core.subscribed,
+                          thread_quiet=core.thread_quiet,
                           lists=True, long_form=bool(cfg["feed"].get("long_form", True)),
                           translate=bool(getattr(core.caps, "translation", False)),
                           translates=getattr(core, "translation_languages", None),
@@ -2593,8 +2598,14 @@ class Web:
         vis = body.get("visibility") or core.reply_visibility(parent)
         if vis == "private":  # the API's word, from an older page
             vis = "followers"
-        if vis not in ("public", "unlisted", "followers", "direct"):
+        from ..common import compose as _cc
+        circle_choice = str(vis).startswith(_cc.CIRCLE)
+        if vis not in ("public", "unlisted", "followers", "direct") and not circle_choice:
             raise ValueError(vis)
+        vis, circle_kw = _cc.visibility_args(vis)
+        title = str(body.get("title") or "").strip()
+        if title:
+            circle_kw["title"] = title
         lang = (body.get("lang") or "").strip() or None
         media = []
         for m in (body.get("media") or [])[:20]:
@@ -2647,7 +2658,7 @@ class Web:
                           pictures=str(body.get("pictures") or ""))  # this post's own
         fut = core.post(text, vis, parent, cw, language=lang, quote=quote,
                         media=media, sensitive=bool(body.get("sensitive")), poll=poll,
-                        scheduled_at=when, draft_key=key, **extra)
+                        scheduled_at=when, draft_key=key, **extra, **circle_kw)
 
         def tidy(f):  # sent or not: the copies go (a focus may ride along as the third)
             for m in media + given:
@@ -2812,7 +2823,8 @@ class Web:
 
 # words the page shows, in the profile's language
 WORDS = ("direct_badge", "direct_badge_tip", "mark_one_read", "gif_click_play",
-         "reply", "fav", "faved", "boost", "boosted", "bookmark", "unbookmark", "thread",
+         "reply", "fav", "faved", "dislike", "disliked", "compose_title",
+         "compose_title_tip", "boost", "boosted", "bookmark", "unbookmark", "thread",
          "write", "send", "sent", "tui_back", "web_thread", "follow", "unfollow",
          "acc_follows_you", "web_cw", "web_show", "web_load_error", "web_empty",
          "web_reply_to", "post_from_tip", "post_from_other", "web_cancel", "web_cmd",

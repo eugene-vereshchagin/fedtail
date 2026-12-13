@@ -114,7 +114,7 @@ def circle_choices(view):
     (capability "circle_visibility")."""
     if not view.supports("circle_visibility"):
         return []
-    return [(CIRCLE + str(x.ref.id), _("circle_choice", name=x.title)) for x in view.lists()]
+    return [(CIRCLE + str(x.ref.id), _("circle_choice", name=x.title)) for x in view.lists]
 
 
 def visibility_args(value):

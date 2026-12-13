@@ -45,6 +45,8 @@ from ..common.cardtext import (
     link_card,
     newcomer_bit,
     only_counts_differ,
+    origin_bit,
+    post_title,
     shown_text,
     thread_news_bit,
 )
@@ -595,6 +597,11 @@ class PostRow(QWidget):
         cv.setSpacing(8)
         quote_mode = self.ctx.cfg["feed"].get("quotes", "card")
         quote = p.quote if quote_mode != "off" else None
+        title = post_title(p)  # Friendica: a bold line over the text
+        if title:
+            tl = self._emoji_label("<b>" + esc(title) + "</b>", p.emojis, "postTitle",
+                                   selectable=True)
+            cv.addWidget(tl)
         tr = getattr(self, "translation", None)
         if tr and self.show_translation:
             row = QHBoxLayout()
@@ -955,6 +962,12 @@ class PostRow(QWidget):
             else:
                 vis_label.setPixmap(icon.pixmap(14, 14))
             line.addWidget(vis_label)
+        mark = origin_bit(p, self.ctx.cfg)  # which software the post's server runs
+        if mark is not None:
+            ol = QLabel("· " + mark.text)
+            ol.setObjectName("meta")
+            ol.setToolTip(mark.tip)
+            line.addWidget(ol)
         if p.edited:
             line.addWidget(self._edited_mark(p))
         old = self._old_mark(p)
@@ -1249,6 +1262,7 @@ class PostRow(QWidget):
             act_as=c.act_as, long_form=bool(c.long_form), translate=bool(c.translate),
             translates=getattr(getattr(c, "view", None), "translation_languages", None),
             quote_reply=self._can_quote(), in_thread=self.spec.in_thread,
+            can_dislike=getattr(getattr(c, "view", None), "can_dislike", None),
             buttons=getattr(self.spec, "buttons", None))
 
     def _fill_more(self, menu, entry):

@@ -126,6 +126,9 @@
     <string name="direct_badge">ЛС</string>
     <string name="poll_vote">Голосовать</string>
     <string name="edit_post">Исправить пост</string>
+    <string name="dislike">Дизлайк</string>
+    <string name="undislike">Убрать дизлайк</string>
+    <string name="title_label">Заголовок</string>
     <string name="cw_label">Предупреждение</string>
     <string name="cw_add">Предупреждение</string>
     <string name="attach">Картинки</string>
