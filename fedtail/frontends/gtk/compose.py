@@ -762,11 +762,13 @@ class ComposeWindow(Gtk.Box):
         self.text.grab_focus()
 
     def _load(self, start_text):
+        self._at = None  # where the cursor starts (a reply's, past its mention), else the end
         if self.edit:
             self._load_edit()
             return
         st = rules.start(self.view, self.key, self.reply_to, start_text, self.invite)
         self.buffer.set_text(st.text)
+        self._at = st.cursor
         if st.cursor is not None:  # a reply: after the mention, before the copy
             self.buffer.place_cursor(self.buffer.get_iter_at_offset(st.cursor))
         self._set_cw(st.cw)
@@ -848,7 +850,12 @@ class ComposeWindow(Gtk.Box):
             self.cw.grab_focus()
 
     def _cursor_to_end(self):
-        self.buffer.place_cursor(self.buffer.get_end_iter())
+        """The cursor where typing starts: a reply's after its mention, before the copy
+        (post.reply_mentions = "cc": it went to the end, past the copy, 13.12), else the
+        end."""
+        at = getattr(self, "_at", None)
+        self.buffer.place_cursor(self.buffer.get_end_iter() if at is None
+                                 else self.buffer.get_iter_at_offset(at))
         return GLib.SOURCE_REMOVE
 
     # ---- state -------------------------------------------------------------------------

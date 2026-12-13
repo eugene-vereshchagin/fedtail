@@ -545,9 +545,10 @@ class Compose(QDialog):
         if self.inline:
             self._place()
         self.text.setFocus()
-        cur = self.text.textCursor()
-        cur.movePosition(cur.MoveOperation.End)
-        self.text.setTextCursor(cur)
+        if self._at is None:  # a reply's cursor stays after its mention, before the copy
+            cur = self.text.textCursor()
+            cur.movePosition(cur.MoveOperation.End)
+            self.text.setTextCursor(cur)
         if self.invite and self.text.toPlainText() == "@":  # who to call: the list at once
             QTimer.singleShot(0, self._suggest_tags)
 

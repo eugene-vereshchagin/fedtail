@@ -1304,6 +1304,20 @@ class GtkSmokeTest(_GtkBase):
         bar.everywhere.set_active(False)  # (remembered: off again for the next tests)
         bar.close_bar()
 
+    def test_a_reply_opens_with_the_cursor_after_the_author(self):
+        """13.12, the author: in a reply the cursor stood after every nick — the editor
+        put it at the end once shown, past the copy (post.reply_mentions = "cc")."""
+        from unittest import mock
+        post = self.view.by_id("011")
+        with mock.patch("fedtail.frontends.common.compose.reply_prefix",
+                        lambda _v, _p: ("@bob@social.example ", "\n\n@georgia_news")):
+            dlg = self.win.compose(reply_to=post)
+        pump(lambda: False, 0.3)  # its idle callbacks: the cursor put once it is shown
+        buf = dlg.buffer
+        at = buf.get_iter_at_mark(buf.get_insert()).get_offset()
+        self.assertEqual(at, len("@bob@social.example "))
+        dlg.discard()
+
     def test_reply_in_the_editor(self):
         from fedtail.frontends.gtk.compose import ComposeWindow
         post = self.view.by_id("011")

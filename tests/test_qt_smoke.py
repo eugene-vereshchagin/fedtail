@@ -4100,6 +4100,24 @@ class QtSmokeTest(unittest.TestCase):
         self.assertTrue(dlg.controls[o.name].isEnabled())  # at once, as before
         dlg.close()
 
+    def test_a_reply_opens_with_the_cursor_after_the_author(self):
+        """13.12, the author: in a reply the cursor stood after every nick — the editor
+        put it at the end once shown, past the copy (post.reply_mentions = "cc"). It
+        stands after the author, the others below it."""
+        from unittest import mock
+
+        from fedtail.frontends.qt.compose import Compose
+        with mock.patch("fedtail.frontends.common.compose.reply_prefix",
+                        lambda _v, _p: ("@bob@social.example ", "\n\n@georgia_news")):
+            dlg = Compose(self.win, reply_to="011")
+        dlg.show()
+        self.pump(0.2)
+        self.assertEqual(dlg.text.toPlainText(), "@bob@social.example \n\n@georgia_news")
+        self.assertEqual(dlg.text.textCursor().position(), len("@bob@social.example "))
+        dlg.text.insertPlainText("ответ")
+        self.assertTrue(dlg.text.toPlainText().startswith("@bob@social.example ответ"))
+        dlg.close()
+
     def test_the_settings_offer_the_looks(self):
         """"Look: Full · Minimal" over the settings: a click writes the look's keys into
         config.toml (read at the start: Restart shows); a card built from those keys then

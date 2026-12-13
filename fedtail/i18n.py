@@ -3728,7 +3728,8 @@ _STRINGS = {
         "compose_move_tip": "Drag it by the title: the panel stands where you put it and "
             "stays there; a double click — the middle again. As a window of its own: "
             "post.compose = \"window\"",
-        "look_label": "Look of the whole interface:", "look_full": "Full", "look_minimal": "Minimal",
+        "look_label": "Look of the whole interface:",
+        "look_full": "Full", "look_minimal": "Minimal",
         "look_custom": "custom",
         "look_standard": "Standard",
         "settings_presets": "Presets",
