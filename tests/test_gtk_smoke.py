@@ -4036,6 +4036,8 @@ class GtkImagesTest(unittest.TestCase):
                                   "paths": type("P", (), {"cache_dir": Path(tmp)})()})()
             imgs = images.Images(core, Bridge())
             imgs.http.get = lambda url, timeout, **_kw: Resp()
+            from unittest import mock
+            self.enterContext(mock.patch("fedtail.core.remote.check"))  # (made-up name: no DNS)
             got = []
             try:
                 imgs.get("https://media.example/a.png", got.append, max_side=50)

@@ -1697,6 +1697,8 @@ class QtSmokeTest(unittest.TestCase):
         self.core.paths.cache_dir.mkdir(parents=True, exist_ok=True)
         im = imgmod.Images(self.core, self.bridge)
         im.http.get = fake_http
+        from unittest import mock
+        self.enterContext(mock.patch("fedtail.core.remote.check"))  # (made-up names: no DNS)
         try:
             for i in range(im.FEED_WORKERS + 2):
                 im.get(f"https://slow.example/p{i}.jpg", lambda pm: None)
@@ -2915,7 +2917,9 @@ class QtSmokeTest(unittest.TestCase):
         self.addCleanup(srv.close)
         own = self.core._own_hosts
         self.core._own_hosts = lambda: {*own(), "127.0.0.1"}  # media of my own server
+        self.core._own_origins = lambda: {("127.0.0.1", port)}  # ... on its port
         self.addCleanup(setattr, self.core, "_own_hosts", own)
+        self.addCleanup(delattr, self.core, "_own_origins")
         url = f"http://127.0.0.1:{port}/v.mp4"
         m = Media(Ref("mastodon", "t", "m1"), kind="video", url=url)
         overlay = VideoOverlay(self.win, self.win.ctx, m)
@@ -3713,6 +3717,8 @@ class QtSmokeTest(unittest.TestCase):
         from fedtail.frontends.qt.images import Images
         imgs = Images(self.core, self.win.bridge)
         folder = Path(self._tmp.name) / "dl"
+        from unittest import mock
+        self.enterContext(mock.patch("fedtail.core.remote.check"))  # (made-up name: no DNS)
 
         class Resp:
             is_redirect = False

@@ -122,8 +122,11 @@ fedtail/
                      grouped by host + folded path + outcome, latencies; read by
                      Core.federation_status() for Debug → Federation status (fedstatus.py)
     remote.py        the one way to GET what other servers and posts point at: allowed
-                     schemes, public addresses only (my server exempt), redirects checked
-                     one by one, the body capped; never a token
+                     schemes, public addresses only (my server exempt, per request and on
+                     its own port only; still resolved and pinned; a name that does not
+                     resolve is refused), redirects checked one by one, the body capped;
+                     never a token. A video's frame: downloaded here (videoframe.download),
+                     ffmpeg / the phone's decoder get a local file, never an address
     conns.py         every session's connections kept fresh: one idle longer than
                      server.idle_seconds is closed and made anew, keepalive probes on
                      the open ones (a silently dropped one hung a post to its timeout)

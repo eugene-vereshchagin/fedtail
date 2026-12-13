@@ -23,7 +23,7 @@ class OriginMixin(CoreState):
     def _origin_get(self, url):
         """GET from someone else's server: no token, short timeout (see remote)."""
         return remote.get_json(url, headers={"User-Agent": USER_AGENT},
-                               own_hosts=self._own_hosts())
+                               own_hosts=self._own_origins())
 
     def _honest_counts(self, statuses):
         now = time.monotonic()

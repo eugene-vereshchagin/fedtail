@@ -2172,9 +2172,24 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             self.emit("parents")
 
     def own_hosts(self):
-        """My servers' hostnames: exempt from remote's public-address rule (a server
-        at home on a private address still shows its own pictures)."""
-        return self._own_hosts()
+        """My server as remote wants it: {(host, port)}, exempt from remote's
+        public-address rule on that port only (a server at home on a private address
+        still shows its own pictures; the same host elsewhere is a stranger)."""
+        return self._own_origins()
+
+    def _own_origins(self):
+        """{(host, port)} of my server: the port the account's address names, else the
+        scheme's own (443, 80 for http). The hostnames alone are `_own_hosts`."""
+        from urllib.parse import urlparse
+        server = ((self.auth or {}).get("server") or "").strip()
+        u = urlparse(server if "://" in server else "https://" + server)
+        try:
+            port = u.port
+        except ValueError:
+            port = None
+        port = port or (80 if u.scheme == "http" else 443)
+        mine = (u.hostname or "").lower()
+        return {(h, port if h == mine else None) for h in self._own_hosts()}
 
     def _own_hosts(self):
         """(own_hosts.)"""
@@ -2188,7 +2203,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         from . import remote
         from .replies import AP_ACCEPT
         return remote.get_json(url, headers={"User-Agent": USER_AGENT, "Accept": AP_ACCEPT},
-                               own_hosts=self._own_hosts())
+                               own_hosts=self._own_origins())
 
     def long_form(self, st):
         """The whole post from the author's server (feed.long_form): an article, a page,

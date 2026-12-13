@@ -26,6 +26,15 @@
   file`, the container forced by its first bytes, so a playlist is never read as one); the
   phone's grabber takes a file path too. A video whose index sits at its end gets no frame
   from the first 64 MB (tried again next day).
+- **Security: an unresolvable name is refused** — `remote.check` / the pinned connection
+  let a name through when its lookup failed and let the system resolver connect on its own;
+  now a failed lookup is a refusal everywhere.
+- **Security: your own server is an exception per request, on its own port** — the
+  public-address exemption for your server was kept forever on the shared session, for any
+  port, and not pinned. Now it is passed per request (a thread-local, the session pool stays
+  shared), `Core.own_hosts()` gives `(host, port)`, a redirect to the same host on another
+  port is refused, and your own (private) address is resolved and pinned like any other.
+
 - **Several accounts in one window: one redraw for the lists** — every account's Core said
   `lists_changed` on its own and the window rebuilt the sidebar and redrew every lane per
   account; `MergedCore` now gives one event per burst, with the lists of all accounts.

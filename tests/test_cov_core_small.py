@@ -152,9 +152,10 @@ class HealthTest(unittest.TestCase):
 
 
 class RemoteTest(unittest.TestCase):
-    def test_unresolvable_passes(self):
-        with mock.patch.object(socket, "getaddrinfo", side_effect=OSError("no dns")):
-            self.assertIsNone(remote.check("https://nowhere.example/x"))
+    def test_unresolvable_is_refused(self):
+        with mock.patch.object(socket, "getaddrinfo", side_effect=OSError("no dns")), \
+                self.assertRaises(remote.Refused):
+            remote.check("https://nowhere.example/x")
 
 
 class AuthPathsTest(unittest.TestCase):

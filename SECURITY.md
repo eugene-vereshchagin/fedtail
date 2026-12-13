@@ -11,7 +11,11 @@ What fedtail promises, so you know what counts as a hole:
   other servers.
 * Requests to other servers (honest counters, filling in threads, pictures) carry no token —
   only your IP address shows. They go to public addresses only (never this computer or the
-  local network, your own server excepted), every redirect checked, every answer size-capped.
+  local network; your own server excepted, on its own port only), every redirect checked, every
+  answer size-capped, every connection made to the address that was checked — and a name that
+  does not resolve is refused, never left to the system. A video's still frame is downloaded
+  the same way, picture by picture; ffmpeg (or the phone's decoder) only ever opens the local
+  file, never the network.
 * Logging out revokes the token on the server as well as deleting it here.
 * Post HTML is rebuilt from an allow-list before display; no browser engine, no scripts. A post
   can't hold a link that acts on your behalf (deleting, boosting, following), and nothing from

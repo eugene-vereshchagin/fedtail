@@ -148,7 +148,7 @@ class Wider:
             return []
         self._done(f"rss:{url}")
         from . import rss
-        return rss.fetch(url, own_hosts=self.core._own_hosts(),
+        return rss.fetch(url, own_hosts=self.core._own_origins(),
                          items_max=int(self.cfg.get("rss_items", rss.ITEMS_MAX)),
                          summary_max=int(self.cfg.get("rss_summary_chars", rss.SUMMARY_MAX)))
 

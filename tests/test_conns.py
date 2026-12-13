@@ -88,7 +88,9 @@ class FreshTest(unittest.TestCase):
     def test_others_servers_and_pictures_alike(self):
         # remote.Adapter (pictures, other people's servers) keeps its pinned pools fresh
         conns.IDLE_SECONDS = 1
-        s = remote.pinned(requests.Session(), {"127.0.0.1"})
+        s = remote.pinned(requests.Session())
+        self.addCleanup(setattr, remote._LOCAL, "own", ())
+        remote._LOCAL.own = {("127.0.0.1", self.server.port)}  # (what open_url sets)
         s.get(self.url, timeout=3)
         time.sleep(1.3)
         self.assertEqual(s.get(self.url, timeout=3).text, "ok")

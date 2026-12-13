@@ -807,7 +807,7 @@ class View:
         session = requests.Session()  # (fresh: remote.open_url's Adapter)
         session.headers["User-Agent"] = USER_AGENT
         with remote.open_url(session, url, timeout=(6, 30), schemes=("https", "http"),
-                             own_hosts=self._core._own_hosts()) as r:
+                             own_hosts=self._core._own_origins()) as r:
             r.raise_for_status()
             data = bytearray()  # (remote.read refuses a long one: this one is cut)
             for chunk in r.iter_content(1 << 16):
@@ -834,7 +834,7 @@ class View:
         session = requests.Session()  # (fresh: remote.open_url's Adapter)
         session.headers["User-Agent"] = USER_AGENT
         with remote.open_url(session, url, timeout=(6, 30), schemes=("https", "http"),
-                             own_hosts=self._core._own_hosts()) as r:
+                             own_hosts=self._core._own_origins()) as r:
             r.raise_for_status()
             kind = (r.headers.get("Content-Type") or "").split(";")[0].strip()
             data = remote.read(r, MEDIA_MAX)

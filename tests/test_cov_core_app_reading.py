@@ -182,7 +182,7 @@ class CompletingTest(CoreCase):
             type(c)._origin_get(c, "https://far.test/y")
         for call in get.call_args_list:
             self.assertNotIn("Authorization", call.kwargs["headers"])
-            self.assertEqual(call.kwargs["own_hosts"], {"example.test"})
+            self.assertEqual(call.kwargs["own_hosts"], {("example.test", 443)})
         self.assertIn("activity+json", get.call_args_list[0].kwargs["headers"]["Accept"])
 
 

@@ -103,7 +103,7 @@ class OriginEmojiMixin(CoreState):
         state = self._origin_emoji
         try:
             data = remote.get_json(proto.urls.emojis(host),
-                                   own_hosts=self._own_hosts())
+                                   own_hosts=self._own_origins())
         except Exception as e:  # noqa: BLE001 — a server that can't be reached: no pictures
             log.info("origin emoji %s: %s", host, e.__class__.__name__)
             data = None
