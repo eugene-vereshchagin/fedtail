@@ -18,6 +18,15 @@ from .test_core import TmpDir
 
 
 @unittest.skipUnless(HAVE_TEXTUAL, "Textual is not installed")
+
+def _outcome(future, timeout=5):
+    """What a future came to, in words (a test's failure message)."""
+    try:
+        got = future.result(timeout=timeout)
+        return f"{len(got[0]) if isinstance(got, tuple) and got else got!r} nodes"
+    except Exception as e:  # noqa: BLE001 — said, not raised
+        return f"{type(e).__name__}: {e}"
+
 class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
     make = test_cli.CliTest.make
 
@@ -25,7 +34,8 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
         TmpDir.setUp(self)
         i18n.setup("en")
 
-    async def wait(self, pilot, cond, timeout=10):
+    async def wait(self, pilot, cond, timeout=10, why=None):
+        """Until cond() holds; why(): what to say when it doesn't (where it stalled)."""
         import asyncio
         loop = asyncio.get_running_loop()
         end = loop.time() + timeout
@@ -33,7 +43,7 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             await pilot.pause(0.05)
             if cond():
                 return True
-        self.fail("condition not reached")
+        self.fail("condition not reached" + (f": {why()}" if why else ""))
 
     async def test_a_slow_server_is_tried_again(self):
         """The server not answering at the start: the windows say it and connect again
@@ -416,9 +426,15 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             core.poll_once()
             screen = ThreadScreen("002")
             app.push_screen(screen)
+            # once on CI (13.12) the thread never came in 30 s: the message says where
+            # it stood — the screen on top, what it holds, what the core's thread says
             await self.wait(pilot, lambda: app.screen is screen and
                             len(screen.query_one("#posts", ListView).children) == 2,
-                            timeout=30)
+                            timeout=30, why=lambda: (
+                                f"screen {app.screen!r}, attached {screen.is_attached}, "
+                                f"rows {len(screen.query('#posts ListItem'))}, "
+                                f"nodes {getattr(screen, 'nodes', None)!r}, "
+                                f"core.thread: {_outcome(core.thread('002'))}"))
             nodes = list(screen.nodes)
             await asyncio.gather(screen.fill(nodes), screen.fill(nodes))
             await pilot.pause(0.1)
