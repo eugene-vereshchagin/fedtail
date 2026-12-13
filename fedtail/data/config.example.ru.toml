@@ -1833,6 +1833,12 @@ post_parts = ["avatar", "handle", "time", "unread", "alias", "via", "reactions",
 #   "off" — никогда
 visibility_mark = "always"
 
+# Пометка у поста, какую программу крутит его сервер (Friendica, GoToSocial, Mastodon,
+# Hubzilla…): из того, что Friendica сама говорит о своих постах, иначе — по серверу автора
+# (его nodeinfo, без твоего токена, по несколько серверов за раз, помнится неделю; выключатель
+# server_info из [feed] запрещает такие запросы). false — без пометки и без запросов.
+origin_mark = true
+
 # Кнопка «В закладки» в ряду под постом (иначе — только в меню ⋯ и клавишей m).
 bookmark_button = true
 

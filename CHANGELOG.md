@@ -7,6 +7,16 @@
 
 ## What's next
 
+- **Friendica, in the core** — a server whose version says "Friendica" is recognised
+  (`protocols/friendica/`, a thin protocol on top of Mastodon's): no stream, no filters, edit
+  history or trends offered, and its own: dislikes (`Core.dislike`/`undislike`, who
+  disliked, `View.can_dislike` — one rule for every interface: my account on Friendica, the
+  post from Friendica or Hubzilla), a post's title and posting to a circle (`Core.post(…,
+  title=…, circle=…)`). A post now knows its `origin` — the software of its server (Friendica
+  says it; for the rest the author's server's nodeinfo, in the background) — and the new
+  `card.origin_mark` (on) turns the asking and the mark off. The page's post JSON has `title`,
+  `dislikes`, `disliked`, `origin`, `can_dislike`; `/api/act` takes `dislike`/`undislike`.
+  The windows, the terminal and the phone draw it in a later step.
 - **Pictures in a post's text, where the author put them** — in every interface. Friendica,
   Hubzilla and Akkoma let an author put pictures between paragraphs; Mastodon and GoToSocial
   give such a post with the pictures taken out and in a grid at the end. For a post with

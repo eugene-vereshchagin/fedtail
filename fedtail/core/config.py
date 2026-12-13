@@ -119,6 +119,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "video_player": "internal",
         "links_in_player": True,   # a link to a .mp4 / .mp3 in a post: the own player
         "far_mark": True,          # a mark on an attachment my server didn't fetch
+        "origin_mark": True,       # a mark on a post of which software it comes from
         "video_decode": "software",
         "gifv": "play",
         "gifv_max": 3,
@@ -787,8 +788,8 @@ FILE_LAYOUT = (
                            "old_days collapse_tags fold_chars long_form sensitive_media "
                            "around_post why_home")
      + _keys("ui", "arts_mode expand_cw actions post_buttons post_counts post_parts "
-             "visibility_mark bookmark_button char_count additional_highlight direct_highlight "
-             "hover_tools menu_groups code_click links_in_app")
+             "visibility_mark origin_mark bookmark_button char_count additional_highlight "
+             "direct_highlight hover_tools menu_groups code_click links_in_app")
      + _keys("feed", "show_moved honest_counters counts_minutes thread_size_minutes tag_click "
              "counters_via_accounts "
              "translate "

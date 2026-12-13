@@ -89,7 +89,8 @@ class ApiError(ServerError):
 
 
 # names a server's software goes by, looked for in what it says of itself
-SOFTWARE = MARKDOWN_SERVERS + ("hometown", "iceshrimp", "sharkey", "firefish", "misskey")
+SOFTWARE = MARKDOWN_SERVERS + ("hometown", "iceshrimp", "sharkey", "firefish", "misskey",
+                                "friendica")
 
 
 def software_of(inst):
@@ -998,8 +999,10 @@ class Api:
                     spoiler_text="", media_ids=(), markdown=False, language="",
                     sensitive=False, poll=None, quoted_status_id=None, quote_policy="",
                     interaction_policy=None, scheduled_at=None, idempotency_key=None,
-                    timeout=30):
-        """poll: {"options": [...], "expires_in": seconds, "multiple": bool}.
+                    timeout=30, body_extra=None):
+        """body_extra: more fields for the body, as a protocol on top of this one has them
+        (protocols/friendica: the title).
+        poll: {"options": [...], "expires_in": seconds, "multiple": bool}.
         quoted_status_id: the post this one quotes; quote_policy: who may quote this one.
         idempotency_key: the same key sent again (a retry after a timeout) gives back the
         post already made instead of a second one — on servers that honour it (Mastodon)."""
@@ -1026,6 +1029,8 @@ class Api:
             body["spoiler_text"] = spoiler_text
         if media_ids:
             body["media_ids"] = list(media_ids)
+        if body_extra:
+            body.update(body_extra)
         headers = {"Idempotency-Key": idempotency_key} if idempotency_key else None
         return self.post("/api/v1/statuses", json=body, headers=headers, timeout=timeout)
 

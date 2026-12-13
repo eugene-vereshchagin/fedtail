@@ -408,6 +408,8 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 | A long post folded | has | 0.23.1 | `card.fold_chars` | own | Tusky and Phanpy fold long posts too; Mastodon's web doesn't |
 | The buttons under a post follow the lane and what the item is | has | 0.24.0 | `buttons` of a lane of rules; `card.bookmark_button`, `reading.read_button` | own | none |
 | Copying the author's name and the post's time | has | 0.25.4 | `card.post_parts` (the words `"handle"`, `"time"`); the menu items only on demand | own | — |
+| Dislikes (Friendica, Hubzilla) | partly — the core and the page's JSON have it; the windows, the terminal and the phone draw it later | next | — | `POST /api/friendica/statuses/{id}/dislike`, `undislike`, `GET …/disliked_by` | Raccoon for Friendica |
+| A mark of which software a post comes from | partly — the core and the page's JSON have it; the windows, the terminal and the phone draw it later | next | `card.origin_mark` | `friendica.platform` on Friendica; elsewhere the author's server's nodeinfo | none |
 
 <details><summary>In detail</summary>
 
@@ -483,6 +485,10 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 **The buttons under a post follow the lane and what the item is.** Which buttons stand under a post and in which order is one rule for every interface. A lane of rules names its own: `buttons = ["reply", "like"]` (the words: reply, like, boost, thread, bookmark, read, open; `[]` — none) — in the file or in the lane editor. Without the key they follow what the item is: a server's post gets reply, like, boost, thread, bookmark; an RSS item, which no server knows, gets “open in the browser” and bookmark. A button the post cannot take is not drawn; what a lane took off the row stays in the ⋯ menu. The phone has no “thread” button: a tap on the card opens the thread.
 
 **Copying the author's name and the post's time.** The author's name, handle and time in a card's head are selected with the mouse (the windows and the web page; a click on the link acts as before), and a post's ⋯ has “Copy the name “…”” and “Copy the time …”; in the terminal the same two are in the menu. ⋯ → “The other tags (+N)…” picks from the post's tags that didn't fit `card.mute_tags_shown`.
+
+**Dislikes (Friendica, Hubzilla).** When your account is on Friendica, the core can dislike a post and take it back, counts the others' dislikes (`friendica.dislikes_count`) and gives the list of who did (`disliked_by`). It is offered only for posts from software that has dislikes (Friendica, Hubzilla): the core decides (`View.can_dislike`), not each window. Mastodon and GoToSocial have none — nothing to show or send. The page and the phone call `/api/act` with the action `dislike` / `undislike`; the post's JSON has `dislikes`, `disliked`, `can_dislike`.
+
+**A mark of which software a post comes from.** A post has an `origin` — what the server it comes from runs (friendica, mastodon, gotosocial, hubzilla, misskey…). Friendica says it itself; for the rest the core takes the author's server's nodeinfo (no token, a few servers at a time, kept a week), in the background, and redraws the posts once it knows. `card.origin_mark = false` — no mark and no asking (`feed.server_info = false` stops the asking too).
 
 </details>
 
@@ -628,6 +634,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | A comment is #post/N, as on Point | has | 0.22.0 | `threads.comment_ids` | own | Point, Juick |
 | Spell checking in the compose panel | has | 0.20.0 | `post.spellcheck`, `post.spell_languages` | own: the system's dictionaries through Enchant | Tuba, Tusky, Mastodon web (the browser) |
 | Language check, link → quote, sending in the background, scheduled → editor, Drafts | has | 0.21.0 | `post.lang_check`, `post.link_quote`, `post.send_in_background`, `post.scheduled_to_draft`, `post.drafts_place` | `/api/v2/search`, `/api/v1/scheduled_statuses` | Fedilab (language), Tuba (a quote from a link, draft ↔ scheduled), Milktea (sending in the background), Pachli (a drafts tab) |
+| A post's title (Friendica) | partly — the core and the page's JSON have it; the windows, the terminal and the phone draw it later | next | — | `friendica[title]` in `POST /api/v1/statuses` | Raccoon for Friendica |
+| Posting to a circle (Friendica) | partly — the core and the page's JSON have it; the windows, the terminal and the phone draw it later | next | — | circles are Mastodon lists; `visibility` = the circle's id | Raccoon for Friendica |
 
 <details><summary>In detail</summary>
 
@@ -702,6 +710,10 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 **Spell checking in the compose panel.** Words with mistakes are underlined; a right click — suggestions and “Add to dictionary” (your own one — `spelling.txt` next to the config). It checks in the post's language, the interface's and English — a word is fine if any dictionary knows it; links, @names, #tags, :emoji: and `code` are left alone. The dictionaries are the system's (Debian: `libenchant-2-2`, `hunspell-en-us`, `hunspell-ru`); none — no checking. In the terminal — a list on F7, in the web page — the browser's checker.
 
 **Language check, link → quote, sending in the background, scheduled → editor, Drafts.** `lang_check` — before sending: the text is plainly in another language than the post's (by its script, and with langdetect by its words too) — "Mark it …", "Send as is" or back to the text. `link_quote` — a post's link at the end of the text becomes a quote (when its author allows) and leaves the text. `send_in_background` — the editor closes at once, the post with its pictures goes in the background; if it fails the editor comes back (on the web page and the phone, a notification, the draft kept). `scheduled_to_draft` — a scheduled post's "To the editor": off the schedule, its text in the editor. `drafts_place` (on) — "Drafts" in the ≡ menu: every draft, to open (a reply's in its thread) or delete; new posts can be several — the editor's "New draft" sets the one in it aside there and gives a clean one, and "🗂 Drafts (N)" beside it opens their list right from the editor; "Open" brings a set-aside one back into the editor.
+
+**A post's title (Friendica).** On Friendica a post can have a title (`Post.title`, read from any post with `friendica.title`), and `Core.post(…, title=…)` sends it. Other servers say "not supported" (the `title` capability).
+
+**Posting to a circle (Friendica).** On Friendica a circle is a Mastodon list, and a post to a circle is a post whose `visibility` is the circle's id. `Core.post(…, circle=id)` does that; the picker in the editor comes later. Other servers say "not supported" (the `circle_visibility` capability).
 
 </details>
 
@@ -845,6 +857,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | All accounts in one window | has | 0.3.0 | `accounts.merge` | own | Ivory, Phanpy, Elk, Tokodon, Sengi, Whalebird |
 | An account's colour in the shared window | has | 0.14.0 | `accounts.account_colors` | own | Fedilab |
 | Acting as another account | has | 0.14.0 | `accounts.act_as` | the shared window, ⋯ → “From another account”: the post is looked up on its server | Sengi, Tokodon |
+| A Friendica server | partly — the core and the page's JSON have it; the windows, the terminal and the phone draw it later | next | — | Friendica's Mastodon API + `/api/friendica/*` | Raccoon for Friendica |
 
 <details><summary>In detail</summary>
 
@@ -861,6 +874,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 **An account's colour in the shared window.** A coloured strip or mark on the posts that came to each account — to see in a merged window whose it is without reading “→ @nick”.
 
 **Acting as another account.** Like, boost or reply not as the account that received the post: in the shared window, a post's ⋯ menu has “From another account”: fedtail finds the post through that account's server and does it from there; a reply opens in the editor as that account.
+
+**A Friendica server.** A server whose version in `/api/v1/instance` reads “… (compatible; Friendica …)” is recognised as `friendica`: no live stream (polling), no filters, edit history, trends or suggestions — those are not offered; but it has dislikes, a post's title and circles. A thin protocol on top of Mastodon's (`fedtail/protocols/friendica/`): the same adapter, a client of its own.
 
 </details>
 
@@ -1163,6 +1178,8 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | No emoji at all | ◐ | the setting is there; the phone's own emoji are drawn by its font |
 | The post under the mouse lit | · | a phone has no mouse |
 | Tools over the post instead of a long menu | · | a phone has no mouse: all of it in the ⋯ menu |
+| Dislikes (Friendica, Hubzilla) | ◐ | the core and the post's JSON are ready; the phone's screens come later |
+| A mark of which software a post comes from | ◐ | the core and the post's JSON are ready; the phone's screens come later |
 
 ### Pictures and video
 
@@ -1177,6 +1194,14 @@ The features of the list above that the Android app lacks or has in part (◐ �
 |---|---|---|
 | The editor by one idea: what is in the post by the text, how it goes at the bottom | · | the phone has an editor screen of its own |
 | Spell checking in the compose panel | ◐ | the phone's keyboard checks; no checking of fedtail's own |
+| A post's title (Friendica) | ◐ | the core and the post's JSON are ready; the phone's screens come later |
+| Posting to a circle (Friendica) | ◐ | the core and the post's JSON are ready; the phone's screens come later |
+
+### Several accounts
+
+| What | Android | Why |
+|---|---|---|
+| A Friendica server | ◐ | the core and the post's JSON are ready; the phone's screens come later |
 
 ### The application
 

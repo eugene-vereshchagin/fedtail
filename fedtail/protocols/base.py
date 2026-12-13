@@ -96,6 +96,10 @@ CLIENT = frozenset("""
 """.split())
 
 
+# client methods only a protocol on top of the Mastodon one has (Friendica's): the core
+# calls them after asking Capabilities.has(feature) — dislike for all three
+CLIENT_EXTRA = frozenset("dislike undislike disliked_by".split())
+
 # what is known of a server without asking it: (software, feature) -> there or not
 # features only some software has: offered there alone (not "yes until it says no")
 OPT_IN = {
@@ -103,6 +107,11 @@ OPT_IN = {
     # that speak Mastodon's API take that one)
     "reactions": {"akkoma", "pleroma", "misskey", "sharkey", "firefish", "iceshrimp",
                   "catodon", "foundkey", "cherrypick", "fedibird"},
+    # what Friendica adds to the Mastodon API (protocols/friendica): dislikes, a post's
+    # title (friendica[title]), a circle as the visibility
+    "dislike": {"friendica"},
+    "title": {"friendica"},
+    "circle_visibility": {"friendica"},
 }
 
 KNOWN = {
@@ -115,6 +124,14 @@ KNOWN = {
     ("gotosocial", "dismiss_one"): False,   # it clears all notifications, never one
     ("gotosocial", "grouped"): False,       # no /api/v2/notifications (asking: a 404)
     ("gotosocial", "domain_blocks"): False,  # a user's own server blocks: admins only
+    # Friendica serves the Mastodon API without these (its source, 13.12.2026): no
+    # filters, post history, trends, directory, pins of accounts; no live stream
+    ("friendica", "create_filter"): False, ("friendica", "filters"): False,
+    ("friendica", "status_history"): False, ("friendica", "trends_tags"): False,
+    ("friendica", "trends_statuses"): False, ("friendica", "trends_links"): False,
+    ("friendica", "endorse"): False, ("friendica", "collections"): False,
+    ("friendica", "quotes"): False, ("friendica", "featured_tags"): False,
+    ("friendica", "notification_policy"): False, ("friendica", "grouped"): False,
 }
 
 

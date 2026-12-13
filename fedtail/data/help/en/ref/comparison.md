@@ -125,6 +125,8 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | A post's character count | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | A long post folded | ✓ |   | ✓ |   | ✓ |   |   |   |   |   |   |   |   |   |
 | Copying the author's name and the post's time | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Dislikes (Friendica, Hubzilla) | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| A mark of which software a post comes from | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## Pictures and video
 
@@ -193,6 +195,8 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | A comment is #post/N, as on Point | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Spell checking in the compose panel | ✓ | ✓ | ✓ |   |   |   |   |   |   |   |   |   | ✓ |   |
 | Language check, link → quote, sending in the background, scheduled → editor, Drafts | ✓ |   |   |   |   |   |   |   | ✓ |   |   |   | ✓ |   |
+| A post's title (Friendica) | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Posting to a circle (Friendica) | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## People and order
 
@@ -253,6 +257,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | All accounts in one window | ✓ |   |   | ✓ | ✓ | ✓ | ✓ |   |   | ✓ |   |   |   | ✓ |
 | An account's colour in the shared window | ✓ |   |   |   |   |   |   |   | ✓ |   |   |   |   |   |
 | Acting as another account | ✓ |   |   |   |   |   | ✓ |   |   | ✓ |   |   |   |   |
+| A Friendica server | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## The application
 
@@ -289,4 +294,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **84** features of the 225 compared.
+Only in fedtail — **89** features of the 230 compared.

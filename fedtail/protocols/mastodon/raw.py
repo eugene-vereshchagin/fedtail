@@ -205,6 +205,47 @@ def marked(st, liked=None, shared=None):
     return out
 
 
+def disliked(st):
+    """Did I dislike it (Friendica)?"""
+    return bool((st.get("friendica") or {}).get("disliked"))
+
+
+def dislikes(st):
+    """How many dislikes the server counts (Friendica); 0 — none or not said."""
+    return int((st.get("friendica") or {}).get("dislikes_count") or 0)
+
+
+def with_disliked(st, on, count=None):
+    """The same status with my dislike set; count — the number of dislikes (None: as it
+    is, moved by one when the mark changes)."""
+    out = dict(st)
+    f = dict(out.get("friendica") or {})
+    was = bool(f.get("disliked"))
+    n = int(f.get("dislikes_count") or 0) if count is None else int(count)
+    if count is None and was != bool(on):
+        n = max(0, n + (1 if on else -1))
+    f["disliked"], f["dislikes_count"] = bool(on), n
+    out["friendica"] = f
+    return out
+
+
+def platform(st):
+    """The software the post comes from when the server says (Friendica does: its
+    "platform"), one lower-case word; "" — it doesn't."""
+    word = str((st.get("friendica") or {}).get("platform") or "").split()
+    return word[0].lower() if word else ""
+
+
+def author_host(st):
+    """The host the post's author lives on (from the profile's address, else acct)."""
+    from urllib.parse import urlsplit
+    acc = st.get("account") or {}
+    host = (urlsplit(str(acc.get("url") or "")).hostname or "").lower()
+    if not host and "@" in str(acc.get("acct") or ""):
+        host = str(acc["acct"]).rsplit("@", 1)[1].lower()
+    return host
+
+
 def replies(st):
     """How many direct replies the server counts (None — it doesn't say)."""
     return st.get("replies_count")
@@ -232,7 +273,7 @@ def with_counts(st, replies=None, shares=None, likes=None):
 
 # what of a status changes while it stands in a lane: its numbers and my marks on it
 COUNTED = ("replies_count", "reblogs_count", "favourites_count", "quotes_count",
-           "favourited", "reblogged", "bookmarked", "muted", "pinned")
+           "favourited", "reblogged", "bookmarked", "muted", "pinned", "friendica")
 # …and the two of them another server's own copy says better
 SHARED_AND_LIKED = ("favourites_count", "reblogs_count")
 

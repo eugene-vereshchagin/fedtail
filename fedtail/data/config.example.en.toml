@@ -1843,6 +1843,12 @@ post_parts = ["avatar", "handle", "time", "unread", "alias", "via", "reactions",
 #   "off" — never
 visibility_mark = "always"
 
+# A mark on a post of which software its server runs (Friendica, GoToSocial, Mastodon,
+# Hubzilla…): from what Friendica says of its posts, else from the author's server (its
+# nodeinfo, asked without your token, a few servers at a time, kept for a week; the
+# server_info switch of [feed] turns that asking off). false — no mark, and no asking.
+origin_mark = true
+
 # The "Bookmark" button in the row under a post (otherwise — only in the ⋯ menu and with the m key).
 bookmark_button = true
 

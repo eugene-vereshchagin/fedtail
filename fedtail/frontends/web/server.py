@@ -460,6 +460,11 @@ def post_json(view, entry, alias=None, unread=False, parent=None, number=None, d
                    "likes": p.counts.likes},
         "mine": {"liked": p.mine.liked, "shared": p.mine.shared,
                  "bookmarked": p.mine.bookmarked},
+        # Friendica: a post's title, the dislikes (can_dislike: core/dislikes.py decides),
+        # and which software the post comes from (ui.origin_mark: the page's mark of it)
+        "title": p.title, "dislikes": p.dislikes, "disliked": p.disliked,
+        "origin": p.origin, "can_dislike": bool(view.can_dislike(p)),
+        "origin_mark": bool(view.cfg["ui"].get("origin_mark", True)),
         "poll": poll_json(p.poll), "card": card_json(link_card(p, view.cfg), view.cfg),
         "quote": quote_json(view, p.quote),
         "unread": bool(unread), "own": bool(me and p.author.id == me.id),
@@ -2179,7 +2184,8 @@ class Web:
     def act(self, action, sid):
         core = self.core
         p = self._post_by_id(sid)
-        fn = {"like": core.like, "share": core.share, "bookmark": core.bookmark}.get(action)
+        fn = {"like": core.like, "share": core.share, "bookmark": core.bookmark,
+              "dislike": core.dislike, "undislike": core.undislike}.get(action)
         if fn is None:
             raise ValueError(action)
         got = fn(p).result() or core.by_id(p.id) or p

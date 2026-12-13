@@ -485,6 +485,12 @@ class MergedCore:
     def favourite(self, status):
         return self._act("favourite", status)
 
+    def dislike(self, status):
+        return self._act("dislike", status)
+
+    def undislike(self, status):
+        return self._act("undislike", status)
+
     def boost(self, status, *a, **kw):
         return self._act("boost", status, *a, **kw)
 

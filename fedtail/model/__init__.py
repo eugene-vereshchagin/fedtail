@@ -310,6 +310,10 @@ class Post:
     app: str = ""                  # the client it was posted from, when shown
     filtered: tuple[str, ...] = ()  # titles of my filters it matched ("warn" ones)
     hidden: bool = False           # a "hide" filter matched
+    dislikes: int = 0              # Friendica's (and Hubzilla's) dislikes, counted
+    disliked: bool = False         # …and did I
+    origin: str = ""               # the software of the server the post comes from, one
+    # lower-case word ("friendica", "mastodon", "gotosocial"…); "" — not known (yet)
 
     @property
     def id(self):

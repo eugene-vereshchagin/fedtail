@@ -819,6 +819,47 @@ class FakeApi:
         return st
 
 
+class FakeFriendicaApi(FakeApi):
+    """A Friendica: the same Mastodon API, the version it says, the friendica object on a
+    status, dislikes and a post's title (protocols/friendica)."""
+
+    def instance(self):
+        return {"version": "2.8.0 (compatible; Friendica 2026.05)",
+                "configuration": {"statuses": {"max_characters": 100000,
+                                               "max_media_attachments": 10}}}
+
+    def post_status(self, text, visibility="private", in_reply_to_id=None, spoiler_text="",
+                    media_ids=(), markdown=False, language="", sensitive=False, poll=None,
+                    quoted_status_id=None, quote_policy="", interaction_policy=None,
+                    scheduled_at=None, idempotency_key=None, timeout=30, title=""):
+        st = super().post_status(text, visibility, in_reply_to_id, spoiler_text, media_ids,
+                                 markdown, language, sensitive, poll, quoted_status_id,
+                                 quote_policy, interaction_policy, scheduled_at,
+                                 idempotency_key, timeout)
+        self.w.friendica_posts.append((title, visibility))
+        st["friendica"] = {"title": title, "dislikes_count": 0, "disliked": False,
+                           "platform": "friendica", "network": "dfrn"}
+        return st
+
+    def dislike(self, sid, on=True):
+        self._need("dislike")
+        self._known(sid)
+        self.w.dislike_calls.append((sid, on))
+        st = self.w.statuses[sid]
+        f = dict(st.get("friendica") or {})
+        was = bool(f.get("disliked"))
+        n = int(f.get("dislikes_count") or 0) + (1 if on and not was else -1 if was and not on
+                                                  else 0)
+        f.update(disliked=on, dislikes_count=n)
+        got = dict(st, friendica=f)
+        self.w.statuses[sid] = got
+        return got
+
+    def disliked_by(self, sid, max_id=None):
+        self._need("disliked_by")
+        return list(self.w.reactions.get(sid, {}).get("disliked_by", [])), None
+
+
 class World:
     def __init__(self):
         self.statuses, self.home, self.local, self.notifications = {}, [], [], []
@@ -876,6 +917,8 @@ class World:
         self.trends = {}
         self.prefs = {"posting:default:visibility": "public"}
         self.reacted = []
+        self.friendica_posts = []  # (title, visibility) of each post a Friendica fake made
+        self.dislike_calls = []  # (post id, on) of each dislike a Friendica fake took
 
     def accounts(self):
         return list({s["account"]["id"]: s["account"] for s in self.statuses.values()}.values())

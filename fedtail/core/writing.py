@@ -292,14 +292,24 @@ class WritingMixin(CoreState):
 
     def post(self, text, visibility, reply_to=None, spoiler="", media=(), draft_key=None,
              language=None, sensitive=False, poll=None, quote=None, scheduled_at=None,
-             account=None):
+             account=None, title="", circle=None):
         """media: [(path, description)], [(path, description, (x, y) focus point)] or
         [(path, description, focus or None, cover picture's path)].
         language: ISO 639 code, None — post.language,
         "" — none (the server's default). The draft is dropped once the post is out,
         even if the window that sent it is gone by then. The future is done once the
         post is made and stored — its bookkeeping (read marks, lanes, threads) goes on
-        after; `.settled` is the future of all of it."""
+        after; `.settled` is the future of all of it.
+        title: the post's title (Friendica: capability "title"); circle: the id of a
+        circle (a list) the post goes to instead of `visibility` (Friendica:
+        "circle_visibility") — a server without them says NotSupported."""
+        from .social import NotSupported
+        if title and not self.caps.has("title"):
+            raise NotSupported("title")
+        if circle:
+            if not self.caps.has("circle_visibility"):
+                raise NotSupported("circle_visibility")
+            visibility = str(circle)  # Friendica: a circle's id in place of the visibility
         lang = self.cfg["post"]["language"] if language is None else language
         from . import rss
         if rss.is_rss(str(reply_to or "")) or rss.is_rss(str(quote or "")):
@@ -321,6 +331,8 @@ class WritingMixin(CoreState):
                     self.api.upload_media(m[0], m[1], m[2] if len(m) > 2 else None))["id"]
                    for m in media]
             extra = {"language": lang} if lang else {}
+            if title:
+                extra["title"] = title
             if sensitive and ids:
                 extra["sensitive"] = True
             if poll and not ids:  # a server takes either pictures or a poll

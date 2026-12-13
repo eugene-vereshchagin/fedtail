@@ -582,3 +582,43 @@ others.en = "Fedilab (language), Tuba (a quote from a link, draft ↔ scheduled)
 clients = ["Fedilab", "Tuba"]
 details.ru = "`lang_check` — перед отправкой: текст явно на другом языке, чем стоит у поста (видно по письменности, а с langdetect — и по словам), — «Поставить …», «Отправить как есть» или назад к тексту. `link_quote` — ссылка на пост в конце текста становится цитатой (если автор разрешает), а из текста уходит. `send_in_background` — окно поста закрывается сразу, пост с картинками уходит в фоне; не ушёл — окно возвращается (в вебе и на телефоне — уведомление, черновик остаётся). `scheduled_to_draft` — у отложенного поста кнопка «В редактор»: снять с расписания и открыть текст. `drafts_place` (включён) — пункт «Черновики» в меню ≡: все черновики, открыть (ответ — в своём треде) или удалить; новых постов может быть несколько — «Новый черновик» в редакторе откладывает текущий туда и даёт чистый, а «🗂 Черновики (N)» рядом с ней открывает их список прямо из редактора; «Открыть» возвращает отложенный в редактор."
 details.en = "`lang_check` — before sending: the text is plainly in another language than the post's (by its script, and with langdetect by its words too) — \"Mark it …\", \"Send as is\" or back to the text. `link_quote` — a post's link at the end of the text becomes a quote (when its author allows) and leaves the text. `send_in_background` — the editor closes at once, the post with its pictures goes in the background; if it fails the editor comes back (on the web page and the phone, a notification, the draft kept). `scheduled_to_draft` — a scheduled post's \"To the editor\": off the schedule, its text in the editor. `drafts_place` (on) — \"Drafts\" in the ≡ menu: every draft, to open (a reply's in its thread) or delete; new posts can be several — the editor's \"New draft\" sets the one in it aside there and gives a clean one, and \"🗂 Drafts (N)\" beside it opens their list right from the editor; \"Open\" brings a set-aside one back into the editor."
+
+[[feature]]
+id = "friendica-title"
+status = "partly"
+android = "partly"
+android_note.ru = "ядро и JSON поста готовы; экраны телефона придут позже"
+android_note.en = "the core and the post's JSON are ready; the phone's screens come later"
+since = "next"
+status_note.ru = "ядро и JSON страницы — есть; окна, терминал и телефон нарисуют позже"
+status_note.en = "the core and the page's JSON have it; the windows, the terminal and the phone draw it later"
+name.ru = "Заголовок поста (Friendica)"
+name.en = "A post's title (Friendica)"
+config = "—"
+api.ru = "`friendica[title]` в `POST /api/v1/statuses`"
+api.en = "`friendica[title]` in `POST /api/v1/statuses`"
+others.ru = "Raccoon for Friendica"
+others.en = "Raccoon for Friendica"
+clients = []
+details.ru = "На Friendica у поста бывает заголовок (`Post.title`; читается у любого поста с `friendica.title`), и `Core.post(…, title=…)` отправляет его. Остальные серверы отвечают «не поддерживается» (возможность `title`)."
+details.en = "On Friendica a post can have a title (`Post.title`, read from any post with `friendica.title`), and `Core.post(…, title=…)` sends it. Other servers say \"not supported\" (the `title` capability)."
+
+[[feature]]
+id = "friendica-circle"
+status = "partly"
+android = "partly"
+android_note.ru = "ядро и JSON поста готовы; экраны телефона придут позже"
+android_note.en = "the core and the post's JSON are ready; the phone's screens come later"
+since = "next"
+status_note.ru = "ядро и JSON страницы — есть; окна, терминал и телефон нарисуют позже"
+status_note.en = "the core and the page's JSON have it; the windows, the terminal and the phone draw it later"
+name.ru = "Пост в круг (Friendica)"
+name.en = "Posting to a circle (Friendica)"
+config = "—"
+api.ru = "круги — списки Mastodon; `visibility` = id круга"
+api.en = "circles are Mastodon lists; `visibility` = the circle's id"
+others.ru = "Raccoon for Friendica"
+others.en = "Raccoon for Friendica"
+clients = []
+details.ru = "На Friendica круг — это список Mastodon, а пост в круг — пост с `visibility`, равным id круга. `Core.post(…, circle=id)` так и делает; выбор круга в редакторе появится позже. Остальные серверы отвечают «не поддерживается» (возможность `circle_visibility`)."
+details.en = "On Friendica a circle is a Mastodon list, and a post to a circle is a post whose `visibility` is the circle's id. `Core.post(…, circle=id)` does that; the picker in the editor comes later. Other servers say \"not supported\" (the `circle_visibility` capability)."

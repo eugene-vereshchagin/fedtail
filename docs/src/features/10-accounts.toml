@@ -109,3 +109,23 @@ others = "Sengi, Tokodon"
 clients = ["Tokodon", "Sengi"]
 details.ru = "Лайкнуть, бустнуть или ответить не тем аккаунтом, который получил пост: В общем окне в меню ⋯ поста — «От другого аккаунта»: fedtail находит пост через сервер того аккаунта и делает действие оттуда; ответ открывается в редакторе от него."
 details.en = "Like, boost or reply not as the account that received the post: in the shared window, a post's ⋯ menu has “From another account”: fedtail finds the post through that account's server and does it from there; a reply opens in the editor as that account."
+
+[[feature]]
+id = "friendica-server"
+status = "partly"
+android = "partly"
+android_note.ru = "ядро и JSON поста готовы; экраны телефона придут позже"
+android_note.en = "the core and the post's JSON are ready; the phone's screens come later"
+since = "next"
+status_note.ru = "ядро и JSON страницы — есть; окна, терминал и телефон нарисуют позже"
+status_note.en = "the core and the page's JSON have it; the windows, the terminal and the phone draw it later"
+name.ru = "Сервер Friendica"
+name.en = "A Friendica server"
+config = "—"
+api.ru = "Mastodon API Friendica + `/api/friendica/*`"
+api.en = "Friendica's Mastodon API + `/api/friendica/*`"
+others.ru = "Raccoon for Friendica"
+others.en = "Raccoon for Friendica"
+clients = []
+details.ru = "Сервер, чья версия в `/api/v1/instance` — «… (compatible; Friendica …)», опознаётся как `friendica`: живого потока нет (опрос), фильтров, истории правок, трендов и рекомендаций у него нет — этого не предлагается; зато есть дизлайки, заголовок поста и круги. Это тонкий протокол поверх Mastodon (`fedtail/protocols/friendica/`): тот же адаптер, свой клиент."
+details.en = "A server whose version in `/api/v1/instance` reads “… (compatible; Friendica …)” is recognised as `friendica`: no live stream (polling), no filters, edit history, trends or suggestions — those are not offered; but it has dislikes, a post's title and circles. A thin protocol on top of Mastodon's (`fedtail/protocols/friendica/`): the same adapter, a client of its own."

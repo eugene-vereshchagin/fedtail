@@ -129,13 +129,21 @@ class SocialMixin(CoreState):
 
     # ---- who liked, who boosted -----------------------------------------------------
     def who_reacted(self, status, kind, max_id=None):
-        """Who liked (kind="favourited_by") or boosted ("reblogged_by") a post, as my
-        server knows: ({accounts, relations}, cursor of the next page or None)."""
+        """Who liked (kind="favourited_by"), boosted ("reblogged_by") or, on Friendica,
+        disliked ("disliked_by") a post, as my server
+        knows: ({accounts, relations}, cursor of the next page or None)."""
         s = real(status)
-        fn = self.api.favourited_by if kind == "favourited_by" else self.api.reblogged_by
 
         def job():
-            accounts, nxt = self._api(kind, fn, s["id"], max_id)
+            if kind == "disliked_by":  # Friendica's
+                if not self.caps.has("dislike") or not hasattr(self.api, "disliked_by"):
+                    raise NotSupported("dislike")
+                fn = self.api.disliked_by
+            else:
+                fn = self.api.favourited_by if kind == "favourited_by" else \
+                    self.api.reblogged_by
+            accounts, nxt = self._api("dislike" if kind == "disliked_by" else kind, fn,
+                                      s["id"], max_id)
             return self._with_relations(accounts or []), nxt
         return self.submit(job)
 

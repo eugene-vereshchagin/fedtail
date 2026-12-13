@@ -47,6 +47,7 @@ from . import (
 from .activity import ActivityMixin
 from .backup import BackupMixin
 from .counts import CountsMixin
+from .dislikes import DislikeMixin
 from .events import Events
 from .inline import InlineMixin
 from .lists import ListsMixin
@@ -62,6 +63,7 @@ from .proto import Error as ApiError  # the protocol's error answer (core/proto.
 from .push import PushMixin
 from .silence import SilenceMixin
 from .social import SocialMixin
+from .software import SoftwareMixin
 from .sounds import Chime
 from .state import CoreState
 from .store import EVERYWHERE, Store, now_iso
@@ -227,7 +229,7 @@ def _counted(before, got, what, on):
 class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, PushMixin,
            CountsMixin, ThreadSizeMixin, OriginMixin, OriginEmojiMixin, OriginMediaMixin,
            SyncMixin, UpdatesMixin, BackupMixin, ActivityMixin, ListsMixin, SilenceMixin,
-           TranslateMixin, SocialMixin, InlineMixin, CoreState):
+           TranslateMixin, SocialMixin, InlineMixin, SoftwareMixin, DislikeMixin, CoreState):
     """The core the frontends talk to: one account, its store, its rounds. Its parts
     live in modules of their own, mixed in here — poll.py (the rounds, the stream),
     people.py, thread_ops.py, writing.py, silence.py, lists.py, activity.py, syncing.py,
@@ -756,6 +758,10 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 caps = self._remembered_caps()
                 self._caps_unsure = True
             self._own_software(caps)
+            if self.api_class is self.proto.client:  # not a test's: Friendica's own client
+                better = proto.client_for(caps.software)
+                if better is not type(api):
+                    api = better(self.auth["server"], self.auth["token"])
             self._carry_answers(self.caps, caps)
             self.api, self.me, self.caps = api, me, caps
             if not self._caps_unsure:
@@ -2243,6 +2249,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         if len(cache) > 2000:
             cache = dict(sorted(cache.items(), key=lambda kv: kv[1][0])[-1000:])
         self.store.kv_set("nodeinfo", cache)
+        self._software_learned(host, name)
         return name
 
     # ---- the command line (core/commands.py parses, the frontend runs) --------------

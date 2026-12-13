@@ -762,6 +762,10 @@ class PollMixin(CoreState):
             self._warm_lanes()  # before the window hears: it finds them made
             new_statuses = self._new_statuses(new_by_source)
             self._ask_prefetch(new_statuses)
+            try:  # ui.origin_mark: what the authors' servers run (software.py)
+                self.ask_origins(new_statuses)
+            except Exception as e:  # noqa: BLE001 — never worth a round
+                log.debug("origins: %s", e)
             try:  # feed.inline_images: pictures where the author put them (inline.py)
                 self.ask_inline(new_statuses)
             except Exception as e:  # noqa: BLE001 — never worth a round

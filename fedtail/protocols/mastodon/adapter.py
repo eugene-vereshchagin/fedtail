@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from ...model import (
     Account,
@@ -265,7 +266,7 @@ def card(raw):
                 height=_int(raw.get("height")))
 
 
-def quote(raw, profile="", depth=0):
+def quote(raw, profile="", depth=0, software=None):
     """The quoted post, in whichever shape the server gives it: Mastodon 4.5+
     {"state", "quoted_status" | "quoted_status_id"}; Akkoma, Fedibird — the whole status
     in "quote" (or pleroma.quote); older ones — just "quote_id"."""
@@ -280,7 +281,7 @@ def quote(raw, profile="", depth=0):
         inner = q.get("quoted_status")
         state = _str(q.get("state")) or "accepted"
         qid = _dict(inner).get("id") or q.get("quoted_status_id")
-    got = post(inner, profile, depth + 1) if isinstance(inner, dict) and inner.get("id") \
+    got = post(inner, profile, depth + 1, software) if isinstance(inner, dict) and inner.get("id") \
         and depth < QUOTE_DEPTH else None
     if isinstance(got, Share):
         got = got.post
@@ -328,19 +329,40 @@ def _filters(raw):
     return tuple(warn), hide
 
 
-def post(raw, profile="", _depth=0):
-    """A status: a Post, or a Share when it is a boost (the post inside)."""
+def _origin(raw, software):
+    """The software of the server a post comes from, one lower-case word, or "": what
+    Friendica says of its posts ("friendica.platform"), else what is known of the author's
+    host — software(host) → "gotosocial 0.19" / "gotosocial" / None, the core's nodeinfo
+    cache (the adapter asks nothing itself)."""
+    said = _str(_dict(raw.get("friendica")).get("platform")).split()
+    if said:
+        return said[0].lower()
+    if software is None:
+        return ""
+    acc = _dict(raw.get("account"))
+    host = (urlsplit(_str(acc.get("url"))).hostname or "").lower()
+    if not host and "@" in _str(acc.get("acct")):
+        host = _str(acc["acct"]).rsplit("@", 1)[1].lower()
+    got = software(host) if host else None
+    word = _str(got).split()
+    return word[0].lower() if word else ""
+
+
+def post(raw, profile="", _depth=0, software=None):
+    """A status: a Post, or a Share when it is a boost (the post inside). software: a
+    function host → what its server runs (the core's cache), for the post's origin."""
     raw = _dict(raw)
     created_at = raw.get("created_at")
     sort = sort_key(created_at, raw.get("id"))
     vis_raw = _str(raw.get("visibility"))
     visibility = VISIBILITY.get(vis_raw, "public")
     if isinstance(raw.get("reblog"), dict) and raw["reblog"].get("id"):
-        inner = post(raw["reblog"], profile, _depth)
+        inner = post(raw["reblog"], profile, _depth, software)
         return Share(ref=_ref(profile, raw.get("id")), by=account(raw.get("account"), profile),
                      post=inner.post if isinstance(inner, Share) else inner,
                      created=when(created_at), sort=sort, visibility=visibility)
     pleroma = _dict(raw.get("pleroma"))
+    friendica = _dict(raw.get("friendica"))  # Friendica's own object on a status
     warn, hide = _filters(raw)
     pictures = tuple(media(m, profile) for m in _list(raw.get("media_attachments"))
                      if isinstance(m, dict))
@@ -352,7 +374,11 @@ def post(raw, profile="", _depth=0):
         text=_str(raw.get("content")),
         source=_str(raw.get("text")),
         source_type=_str(raw.get("content_type")),
-        warning=_str(raw.get("spoiler_text")),
+        # Friendica gives a post's title as its spoiler_text too: that is a title, not a
+        # warning to fold the post behind
+        warning="" if _str(friendica.get("title")) and
+        _str(raw.get("spoiler_text")) == _str(friendica.get("title"))
+        else _str(raw.get("spoiler_text")),
         sensitive=bool(raw.get("sensitive")),
         visibility=visibility,
         local_only=vis_raw == "local" or bool(raw.get("local_only"))
@@ -368,7 +394,7 @@ def post(raw, profile="", _depth=0):
         blocks=blocks(raw, pictures, profile),
         poll=poll(raw.get("poll"), profile),
         card=card(raw.get("card")),
-        quote=quote(raw, profile, _depth),
+        quote=quote(raw, profile, _depth, software),
         mentions=tuple(Mention(_ref(profile, m.get("id")), _str(m.get("acct")),
                                _str(m.get("username")), _str(m.get("url")),
                                _str(m.get("uri")))
@@ -390,6 +416,10 @@ def post(raw, profile="", _depth=0):
         app=_str(_dict(raw.get("application")).get("name")),
         filtered=warn,
         hidden=hide,
+        title=_str(friendica.get("title")),
+        dislikes=_int(friendica.get("dislikes_count")),
+        disliked=bool(friendica.get("disliked")),
+        origin=_origin(raw, software),
     )
 
 
@@ -504,6 +534,7 @@ def post_out(p):
     return {"id": p.id, "favourited": p.mine.liked, "reblogged": p.mine.shared,
             "bookmarked": p.mine.bookmarked, "visibility": visibility_out(p.visibility),
             "in_reply_to_id": p.reply_to,
+            "friendica": {"disliked": p.disliked, "dislikes_count": p.dislikes},
             "account": {"id": p.author.id, "acct": p.author.handle}}
 
 

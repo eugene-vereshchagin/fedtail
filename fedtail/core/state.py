@@ -70,6 +70,10 @@ class CoreState:
     _my_roots_cache: tuple | None = None  # (key, roots) of the threads I wrote in
     _completion_warm = False  # the editor's suggestions were warmed once
     _emoji: list | None = None  # the server's own emoji; None — not asked yet
+    # what servers run, as the nodeinfo cache said (core/software.py): host → one word
+    # ("" — asked, it didn't say); None — not read from the store yet
+    _software_mem: dict[str, str] | None = None
+    software_gen = 0  # grows when a host's software is learned: posts are made anew
 
     def _init_state(self):
         """A fresh one of everything a core keeps in a container, and its locks."""
@@ -103,6 +107,7 @@ class CoreState:
         self._ts_failed = {}           # root or post id → when it wasn't given
         self._ts_wanted = set()        # posts on screen, waiting to be looked at
         self._ts_looking = False       # a look through _ts_wanted is under way
+        self._software_asking = set()  # hosts whose software is being asked (software.py)
         # ---- translations (translate.py) -----------------------------------------------
         self._translated = OrderedDict()  # post id → its translation ({} — it failed)
         self._translating = set()      # posts being translated now

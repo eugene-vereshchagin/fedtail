@@ -126,6 +126,44 @@ reaches all of it through `core/proto.py` alone.
 The protocol is **synchronous**, as `api.py` is now: the core runs it in worker threads itself.
 That keeps today's threading model without an async rewrite.
 
+## Friendica: a thin protocol on top of Mastodon's (`protocols/friendica/`)
+
+Friendica serves the Mastodon client API (`/api/v1`, OAuth apps, no streaming) and adds its
+own: a `friendica` object on every status (`title`, `dislikes_count`, `disliked`, `platform`…),
+`POST /api/friendica/statuses/{id}/dislike` and `/undislike`, `GET …/disliked_by`, a title
+sent as `friendica[title]`, and circles that are Mastodon lists (a post to a circle is a post
+whose visibility is the circle's id). The package has no second adapter: `FriendicaApi`
+subclasses the Mastodon client with the three routes and the title, and the Mastodon adapter
+reads the `friendica` object next to `pleroma`'s.
+
+* **Detection.** `software_of` knows "friendica" in the instance version ("2.8.0 (compatible;
+  Friendica 2026.05)"). `Capabilities.software = "friendica"` gives the features `dislike`,
+  `title`, `circle_visibility` (`OPT_IN`) and takes away what the server hasn't (`KNOWN`:
+  filters, edit history, trends, endorsements, quotes…); the core makes the client at
+  connect time (`proto.client_for(software)`) after the capabilities and nodeinfo say who the
+  server is.
+* **Model.** `Post.title`, `dislikes`, `disliked`, `origin` — the software of the server the
+  post comes from, one lower-case word. Friendica says it (`friendica.platform`); for any other
+  post the adapter maps it from what the core knows of the author's host
+  (`adapter.post(raw, software=core.origin_word)`): the nodeinfo cache in memory
+  (`core/software.py`), filled in the background — `ask_origins` after a round or a thread,
+  a few hosts at a time, `card.origin_mark`/`feed.server_info` permitting — and `status_updated`
+  says the posts again once a host is learned.
+* **Actions.** `Core.dislike`/`undislike` (`core/dislikes.py`): the post is changed at once
+  (`status_updated`), the server answers, a refusal puts it back. `who_reacted(…,
+  "disliked_by")` is the list. Whether a post may be disliked — my account on Friendica and
+  the post from Friendica or Hubzilla — is one function, `dislikes.can_dislike`, reached
+  through `View.can_dislike`; the interfaces never work it out. A server that isn't Friendica
+  answers `NotSupported`.
+* **Compose.** `Core.post(…, title=…, circle=…)`: the capabilities `title` and
+  `circle_visibility`; the editors' fields come with the interfaces.
+* **Two things the lab's Friendica (2026.05) showed.** `/api/v1/lists` also lists its channels
+  (`channel:foryou`…): not circles, no members — `FriendicaApi.lists` keeps the numbered ones
+  (asking a channel's members was a 404 that failed the whole round of lists). A post's title
+  comes back as its `spoiler_text` too; the adapter doesn't take it for a warning.
+* **The page.** `post_json` carries `title`, `dislikes`, `disliked`, `origin`, `can_dislike`,
+  `origin_mark`; `/api/act` takes `dislike` and `undislike`.
+
 ## The database (`state.db`): speed and growth
 
 **Decided:** we store the protocol's raw data + a `proto` column, and normalize on reading.

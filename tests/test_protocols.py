@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from fedtail import protocols
-from fedtail.protocols.base import CLIENT, Protocol, ServerError
+from fedtail.protocols.base import CLIENT, CLIENT_EXTRA, Protocol, ServerError
 
 ROOT = Path(__file__).resolve().parent.parent / "fedtail"
 
@@ -60,7 +60,7 @@ class ProtocolLayerTest(unittest.TestCase):
             for m in re.finditer(r"(?<![\w.])(?:self\.api|api)\.([a-z_]\w*)",
                                  p.read_text(encoding="utf-8")):
                 used.setdefault(m.group(1), p.name)
-        self.assertEqual({k: v for k, v in used.items() if k not in CLIENT}, {})
+        self.assertEqual({k: v for k, v in used.items() if k not in CLIENT | CLIENT_EXTRA}, {})
 
     def test_mastodon_has_the_whole_client(self):
         proto = protocols.get("mastodon")

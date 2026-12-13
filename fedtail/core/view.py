@@ -299,7 +299,8 @@ class View:
         people = self._people() if people is None else people
         shared = getattr(raw, "_text_hash", None) is not None  # a Stored: the store's own
         if shared:
-            key = self._people_key(people)
+            # (a post's origin is learned later: its copy is made anew then)
+            key = (self._people_key(people), getattr(self._core, "software_gen", 0))
             hit = self._posts.get(id(raw))
             if hit is not None and hit[0]() is raw and hit[1] == key:
                 return hit[2]
@@ -330,7 +331,16 @@ class View:
             if isinstance(inner, dict):
                 raw = srv.with_boosted(raw, dict(
                     inner, account=self._named(inner.get("account"), people)))
-        return adapter.post(raw, self._prof(raw))
+        return adapter.post(raw, self._prof(raw),
+                            software=getattr(self._core, "origin_word", None))
+
+    def can_dislike(self, post):
+        """May this post be disliked: my account on Friendica, the post from software
+        that has dislikes (core/dislikes.py decides, for every interface)."""
+        from .dislikes import can_dislike
+        pick = getattr(self._core, "caps_for", None)
+        caps = pick(None, real(post).id) if pick is not None else self._core.caps
+        return can_dislike(caps, real(post).origin)
 
     def acc(self, raw):
         if not isinstance(raw, dict):
@@ -692,6 +702,14 @@ class View:
     def like(self, post):
         """Like or unlike (a toggle). Future: the post as it is now."""
         return _then(self._core.favourite(self._raw(real(post))), self._post_back)
+
+    def dislike(self, post):
+        """Dislike (Friendica; can_dislike says where). Future: the post as it is now."""
+        return _then(self._core.dislike(self._raw(real(post))), self._post_back)
+
+    def undislike(self, post):
+        """Take a dislike back. Future: the post as it is now."""
+        return _then(self._core.undislike(self._raw(real(post))), self._post_back)
 
     def share(self, post):
         """Boost or unboost (a toggle). Future: the post as it is now."""

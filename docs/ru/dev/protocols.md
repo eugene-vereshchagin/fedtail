@@ -125,6 +125,41 @@
 Протокол — **синхронный**, как сейчас `api.py`: ядро само гоняет его в рабочих потоках.
 Это сохраняет нынешнюю модель потоков без async-переделки.
 
+## Friendica: тонкий протокол поверх Mastodon (`protocols/friendica/`)
+
+Friendica отдаёт клиентский API Mastodon (`/api/v1`, приложения OAuth, без потока) и добавляет
+своё: объект `friendica` у каждого статуса (`title`, `dislikes_count`, `disliked`, `platform`…),
+`POST /api/friendica/statuses/{id}/dislike` и `/undislike`, `GET …/disliked_by`, заголовок как
+`friendica[title]` и круги, которые есть списки Mastodon (пост в круг — пост, у которого
+видимость равна id круга). Второго адаптера в пакете нет: `FriendicaApi` наследует клиент
+Mastodon, добавляя три маршрута и заголовок, а адаптер Mastodon читает объект `friendica`
+рядом с `pleroma`.
+
+* **Распознавание.** `software_of` знает «friendica» в версии instance («2.8.0 (compatible;
+  Friendica 2026.05)»). `Capabilities.software = "friendica"` даёт возможности `dislike`,
+  `title`, `circle_visibility` (`OPT_IN`) и убирает то, чего у сервера нет (`KNOWN`: фильтры,
+  история правок, тренды, рекомендации, цитаты…); клиент ядро делает при подключении
+  (`proto.client_for(software)`), когда capabilities и nodeinfo сказали, что за сервер.
+* **Модель.** `Post.title`, `dislikes`, `disliked`, `origin` — программа сервера, откуда пост,
+  одним словом в нижнем регистре. Friendica говорит её сама (`friendica.platform`); для остальных
+  постов адаптер берёт то, что ядро знает о хосте автора
+  (`adapter.post(raw, software=core.origin_word)`): кэш nodeinfo в памяти (`core/software.py`),
+  его в фоне наполняет `ask_origins` после круга или ветки — по несколько хостов, если
+  позволяют `card.origin_mark` и `feed.server_info`; узнав хост, ядро шлёт `status_updated`.
+* **Действия.** `Core.dislike`/`undislike` (`core/dislikes.py`): пост меняется сразу
+  (`status_updated`), сервер отвечает, отказ возвращает как было. `who_reacted(…,
+  "disliked_by")` — список. Можно ли поставить дизлайк — мой аккаунт на Friendica, а пост из
+  Friendica или Hubzilla — решает одна функция `dislikes.can_dislike`, доступная как
+  `View.can_dislike`; окна сами ничего не считают. Сервер не Friendica отвечает `NotSupported`.
+* **Редактор.** `Core.post(…, title=…, circle=…)`: возможности `title` и `circle_visibility`;
+  поля в редакторах придут вместе с интерфейсами.
+* **Что показала лабораторная Friendica (2026.05).** `/api/v1/lists` отдаёт и её каналы
+  (`channel:foryou`…): это не круги, участников нет — `FriendicaApi.lists` оставляет только
+  числовые (вопрос об участниках канала был 404 и валил весь круг запросов о списках).
+  Заголовок поста приходит ещё и как `spoiler_text`; адаптер не принимает его за предупреждение.
+* **Страница.** `post_json` несёт `title`, `dislikes`, `disliked`, `origin`, `can_dislike`,
+  `origin_mark`; `/api/act` принимает `dislike` и `undislike`.
+
 ## База (`state.db`): скорость и рост
 
 **Решено:** храним сырые данные протокола + колонку `proto`, нормализуем при чтении.
