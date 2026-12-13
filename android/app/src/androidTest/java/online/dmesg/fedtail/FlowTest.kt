@@ -2,6 +2,7 @@ package online.dmesg.fedtail
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -115,13 +116,23 @@ class FlowTest {
         waitText(text, 1)  // says what the screen held
     }
 
-    /** The first fold button pressed once: the branch away (folded) or back. Not pressed
-     *  again when slow — it toggles, a second press would undo a slow first one. */
+    /** The first fold button pressed: the branch away (folded) or back. It toggles, so it
+     *  is pressed again only after the wait, and only while the state is still the old. */
     private fun fold(folded: Boolean) {
-        compose.onAllNodesWithContentDescription("Fold or unfold this comment's branch")
-            .onFirst().performClick()
-        waitFor(if (folded) "the branch folded away" else "the branch back", 10_000) {
-            compose.onAllNodesWithText("/2").fetchSemanticsNodes().isEmpty() == folded
+        // the press lost on a loaded emulator now and then (CI, 13.12: the screen held the
+        // button, the branch unfolded, 10 s on): pressed again only when the state, looked
+        // at after the wait, is still the old one — a slow press landing late isn't undone
+        val reached = { compose.onAllNodesWithText("/2").fetchSemanticsNodes().isEmpty() == folded }
+        for (attempt in 1..3) {
+            if (steady { reached() }) return
+            steady { compose.onAllNodesWithContentDescription("Fold or unfold this comment's branch")
+                .onFirst().performClick() }
+            try {
+                compose.waitUntil(10_000) { steady { reached() } }
+                return
+            } catch (e: ComposeTimeoutException) {
+                if (attempt == 3) waitFor(if (folded) "the branch folded away" else "the branch back", 1) { reached() }
+            }
         }
     }
 
@@ -158,10 +169,29 @@ class FlowTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
+    /** A look at the semantics tree from the test's thread, tried again when Compose says
+     *  it was read while the main thread was laying out ("Detected multithreaded access
+     *  to SnapshotStateObserver" — a loaded emulator, 14.12: three different tests, now and
+     *  then, never twice the same one). Only that error is waited out. */
+    private fun <T> steady(block: () -> T): T {
+        var last: IllegalArgumentException? = null
+        repeat(20) {
+            try {
+                return block()
+            } catch (e: IllegalArgumentException) {
+                if (e.message?.contains("multithreaded") != true) throw e
+                last = e
+                compose.waitForIdle()
+                Thread.sleep(250)
+            }
+        }
+        throw last!!
+    }
+
     /** Waits; on a timeout says what it waited for and what the screen held instead. */
     private fun waitFor(what: String, ms: Long, ok: () -> Boolean) {
         try {
-            compose.waitUntil(ms) { ok() }
+            compose.waitUntil(ms) { steady { ok() } }
         } catch (e: ComposeTimeoutException) {
             val screen = try {
                 // unmerged: a card's words merged into its node said only "К" (21.11)
@@ -236,8 +266,13 @@ class FlowTest {
             // pressed again when the press was lost (CI's emulator, now and then: 12.11;
             // five times since 08.12)
             for (attempt in 1..5) {
+                // each try a little different (the place, how long): a press that did
+                // not take on a loaded emulator (CI, 08.12 on) is not the same press again
                 compose.onAllNodesWithText("протри контакты", substring = true).onFirst()
-                    .performTouchInput { longClick(center) }
+                    .performTouchInput {
+                        longClick(Offset(width * (0.3f + 0.1f * attempt), centerY),
+                            durationMillis = 400L + 300L * attempt)
+                    }
                 compose.waitForIdle()
                 try {
                     compose.waitUntil(8_000) { TextSelection.active }
@@ -534,7 +569,10 @@ class FlowTest {
         compose.onAllNodesWithText("☺ Emoji").onFirst().performClick()
         waitText("⚙ Emoji settings")
         compose.onAllNodesWithText("⚙ Emoji settings").onFirst().performClick()
-        waitText("Emoji in the feed at all")   // the settings, at the emoji options
+        // the settings, searched for "emoji": since the Main/Advanced levels the hits come in
+        // two chapters and the third option is below the screen — scrolled to as a hand would
+        waitText("Settings")
+        waitTextInList("Emoji in the feed at all", 90_000)
     }
 
     @Test
@@ -791,15 +829,15 @@ class FlowTest {
         }
         waitText("reader0@", 60_000)
         val far = hasText("reader30@", substring = true)
-        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(far)
+        steady { compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(far) }
         compose.waitForIdle()
-        compose.onAllNodes(far).onFirst().performClick()
+        steady { compose.onAllNodes(far).onFirst().performClick() }
         waitText("Posts and replies", 30_000)          // their profile
         back()
         waitText("reader30@", 30_000)                  // where it was left…
         assertTrue("the list went back to its top",    // …not at its start
-            compose.onAllNodes(hasText("reader0@", substring = true)).fetchSemanticsNodes()
-                .none { it.boundsInRoot.top > 0f })
+            steady { compose.onAllNodes(hasText("reader0@", substring = true))
+                .fetchSemanticsNodes().none { it.boundsInRoot.top > 0f } })
     }
 
     @Test
@@ -818,11 +856,11 @@ class FlowTest {
                 .performScrollToNode(before) }.isSuccess
         }
         compose.waitForIdle()
-        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(after)
+        steady { compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(after) }
         compose.waitForIdle()
-        fun top(m: androidx.compose.ui.test.SemanticsMatcher) =
+        fun top(m: androidx.compose.ui.test.SemanticsMatcher) = steady {
             compose.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes()
-                .firstOrNull()?.boundsInRoot?.top
+                .firstOrNull()?.boundsInRoot?.top }
         val picture = androidx.compose.ui.test.hasContentDescription(
             "Горный хребет на закате", substring = true)
         waitFor("the three in view", 30_000) {
