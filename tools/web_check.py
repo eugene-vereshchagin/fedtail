@@ -179,6 +179,7 @@ def with_playwright(base, key, out, core):
                 read_by_scrolling(page, base, key)
                 holds_place(browser, base, key)
                 answered_request(browser, base, key, core)
+                events_start(browser, base, key, core)
                 if not REAL:
                     laid_out(page, out, label)
             if label == "phone":
@@ -973,6 +974,40 @@ def holds_place(browser, base, key):
     page.close()
 
 
+def events_start(browser, base, key, core):
+    """Activity (events only, no posts) opens on its first unread event, not at the newest
+    end (12.12): with the lane read, forty new likes and boosts come (each of its own post, so
+    none are grouped); the oldest of them is on screen."""
+    if REAL:
+        return
+    from fedtail.core.view import View
+    from tests import fakes
+    w = fakes.FakeApi.world
+    w.requests.clear()  # answered_request's left over: they'd stand first in the lane
+    core.poll_once()
+    View(core).mark_lane_read("activity")
+    targets = [w.statuses[f"{i:03d}"] for i in range(3, 25)]  # one row each: not grouped
+    for n in range(40):
+        w.act(f"e{n:03d}", ("favourite", "reblog")[n // 22],
+              fakes.acct(f"F{n}", f"f{n}@example.org"), st=targets[n % 22], minute=10 + n)
+    core.poll_once()
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    page.goto(base + "/?k=" + key)
+    page.wait_for_timeout(1500)
+    page.evaluate("() => goLane('activity')")
+    page.wait_for_selector("#posts .event", timeout=15000)
+    page.wait_for_timeout(1200)
+    seen = page.evaluate("""() => [...document.querySelectorAll('#posts .event')]
+      .filter((e) => { const r = e.getBoundingClientRect();
+                       return r.bottom > 0 && r.top < innerHeight; })
+      .map((e) => e.dataset.id)""")
+    if not any(x.endswith(":e000") for x in seen):
+        ERRORS.append(f"events lane: the first unread event is not on screen ({seen[:4]}…)")
+    else:
+        NOTES.append("events lane: opens on its first unread event")
+    page.close()
+
+
 def answered_request(browser, base, key, core):
     """A follow request on top of the screen answered: the row under it takes its place
     — the lane jumped to where reading starts (02.11)."""
@@ -992,7 +1027,8 @@ def answered_request(browser, base, key, core):
     page.hover("#posts")
     page.mouse.wheel(0, 900)  # by the reader's hand: the opening place lets go
     page.wait_for_timeout(800)
-    on_top, under, was = page.evaluate("""() => { const r = firstVisible();
+    on_top, under, was = page.evaluate("""() => {
+      const r = firstVisible();
       const u = r.nextElementSibling;
       return [r.dataset.id, u.dataset.id, u.getBoundingClientRect().top]; }""")
     page.click(f'#posts .event[data-id="{on_top}"] .ev-answers button.primary')
