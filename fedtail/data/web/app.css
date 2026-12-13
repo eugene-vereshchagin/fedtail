@@ -209,6 +209,20 @@ img.emoji { height: 1.3em; width: auto; vertical-align: -0.25em; margin: 0 1px; 
                                         border-radius: 8px; background: var(--line);
                                         display: block; cursor: zoom-in; }
 .post .media.n1 img, .post .media.n1 video { object-fit: contain; width: auto; max-width: 100%; }
+/* a picture of the post's own layout (p.blocks): at the text's width, as the grid's one */
+.post .bimg { margin: 8px 0; }
+.post .bimg figure { margin: 0; }
+.post .bimg img, .post .bimg video { display: block; width: auto; max-width: 100%; height: auto;
+  max-height: 380px; object-fit: contain; border-radius: 8px; background: var(--line);
+  cursor: zoom-in; }
+.post .bimg .alt { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.post .bimg .veil { width: 100%; padding: 34px 20px; background: var(--ctx); border: 0;
+                    border-radius: 8px; color: var(--muted); }
+.post .bimg .broken { padding: 14px; background: var(--ctx); border-radius: 8px;
+                      color: var(--muted); font-size: 14px; }
+.post .bimg .alt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+                   overflow: hidden; }
+.post .bimg .alt.open { display: block; -webkit-line-clamp: unset; }
 .post .media audio { width: 100%; }
 .post .media .alt { color: var(--muted); font-size: 12px; margin-top: 2px; }
 .post .media .veil { grid-column: 1 / -1; padding: 34px 20px; background: var(--ctx);

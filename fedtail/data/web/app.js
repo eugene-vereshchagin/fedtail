@@ -241,17 +241,25 @@ function renderPost(p, inThread) {
   const body = el("div", "body");
   // cleaned on the server: allowed tags, safe links, https pictures; a long post (feed.
   // fold_chars) its beginning, the whole on "Show all"
-  body.innerHTML = p.fold ? p.fold.html : p.html;
+  // a post with its own layout (p.blocks: text, picture, text…): the whole body in that
+  // order; folded, the beginning as text, the layout on "Show all"
+  const laid = p.blocks && p.blocks.length > 0;
+  if (laid && !p.fold) fillBlocks(body, p);
+  else body.innerHTML = p.fold ? p.fold.html : p.html;
   if (p.lang) body.lang = p.lang;
   content.append(body);
   if (p.fold) {
     const more = el("button", "fold-more", p.fold.label);
     more.type = "button";
-    more.onclick = (e) => { e.stopPropagation(); body.innerHTML = p.html; more.remove(); };
+    more.onclick = (e) => {
+      e.stopPropagation();
+      if (laid) fillBlocks(body, p); else body.innerHTML = p.html;
+      more.remove();
+    };
     content.append(more);
   }
   if (p.poll) content.append(renderPoll(p));
-  if (p.media.length) content.append(renderMedia(p));
+  if (p.media.length > placedIn(p).size) content.append(renderMedia(p));
   if (p.card && !p.media.length) content.append(renderCard(p.card));
   if (p.quote && !p.quote.note) content.append(renderQuote(p.quote, wd && wd.quote_inner));
   else if (wd && wd.quote) content.append(bitEl(wd.quote, "quote-line"));
@@ -286,13 +294,60 @@ function renderPost(p, inThread) {
   return card;
 }
 
+// the pictures a post's blocks place (their index in p.media): not in the grid again
+function placedIn(p) {
+  return new Set((p.blocks || []).filter((b) => b.kind === "image" && b.index >= 0)
+                                 .map((b) => b.index));
+}
+
+// the body as the author laid it out: the text blocks as the text is drawn, between them
+// each picture at the text's width (a click: the viewer at it, among the post's pictures)
+function fillBlocks(body, p) {
+  body.textContent = "";
+  for (const b of p.blocks) {
+    if (b.kind === "text") {
+      const t = el("div", "btext");
+      t.innerHTML = b.html;
+      body.append(t);
+    } else body.append(blockImage(p, b));
+  }
+}
+
+function blockImage(p, b) {
+  const at = b.index >= 0 && b.index < p.media.length ? b.index : -1;
+  const m = at >= 0 ? p.media[at]
+    : { kind: "image", url: b.src, preview: b.src, alt: b.alt || "", w: 0, h: 0 };
+  const box = el("div", "bimg");
+  const show = () => {
+    const cell = renderOne(m, at >= 0 ? p.media : [m], p, Math.max(at, 0));
+    cell.oncontextmenu = (e) => {
+      e.preventDefault();
+      if (at >= 0) mediaMenu(p, at, cell, b.link);
+      else if (b.link) popup(cell, [[w("open_browser"), () => window.open(b.link, "_blank",
+        "noopener")]]);
+    };
+    cell.append(farLine(m));
+    box.replaceChildren(cell);
+  };
+  if (p.sensitive && !p.warning && state.me.sensitive_media === "hide") {
+    const v = el("button", "veil", "⚠ " + w("web_sensitive"));
+    v.type = "button";
+    v.onclick = show;
+    box.append(v);
+  } else show();
+  return box;
+}
+
 function renderMedia(p) {
-  const box = el("div", "media n" + Math.min(p.media.length, 4) +
-                 (state.me.media_grid === "square" && p.media.length > 1 ? " square" : ""));
+  const placed = placedIn(p);
+  const loose = p.media.map((m, i) => i).filter((i) => !placed.has(i));
+  const box = el("div", "media n" + Math.min(loose.length, 4) +
+                 (state.me.media_grid === "square" && loose.length > 1 ? " square" : ""));
   const veiled = p.sensitive && !p.warning && state.me.sensitive_media === "hide";
   const show = () => {
     box.textContent = "";
-    p.media.forEach((m, i) => {
+    loose.forEach((i) => {
+      const m = p.media[i];
       const cell = renderOne(m, p.media, p, i);
       // a right click (a long press on a phone): the picture's own menu — save, open,
       // copy, look it up elsewhere (common/actions.media_items)
@@ -431,17 +486,19 @@ function gifWatch(v) {
   gifs.seen.observe(v);
 }
 
-async function mediaMenu(p, i, anchor) {
+async function mediaMenu(p, i, anchor, page) {  // page: the author's page of the picture
   let r;
   try { r = await api("/api/media_menu?id=" + encodeURIComponent(p.sid) + "&i=" + i); }
   catch (err) { toast(err.message); return; }
-  popup(anchor, r.items.map((it) => it.kind === "separator" ? "-" : [it.label, () => {
+  const items = r.items.map((it) => it.kind === "separator" ? "-" : [it.label, () => {
     if (it.kind === "save") {
       toast(w("saving"));
       api("/api/save", { url: it.url }).then((x) => toast(x.message), (e) => toast(e.message));
     } else if (it.kind === "copy") copyText(it.text);
     else window.open(it.url, "_blank", "noopener");
-  }]));
+  }]);
+  if (page) items.push("-", [w("open_browser"), () => window.open(page, "_blank", "noopener")]);
+  popup(anchor, items);
 }
 
 function broken(m) {  // nothing to show here: still a way to the file

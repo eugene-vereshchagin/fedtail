@@ -44,6 +44,35 @@ class WebTest(TmpDir):
         self.addCleanup(self.srv.shutdown)
         self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
 
+    def test_a_post_with_its_layout_gives_blocks_and_the_grid_keeps_the_gallery(self):
+        """feed.inline_images: text, picture, text for the page; "index" its place among
+        the post's media (the viewer opens there); a post without a layout has none."""
+        from fedtail.core.view import View
+        st = status("050", BOB, minute=3, vis="public", text="plain")
+        st["media_attachments"] = [
+            {"id": "m1", "type": "image", "url": "https://example.test/c/a.jpg",
+             "preview_url": "https://example.test/c/a_s.jpg", "remote_url": None,
+             "description": "a river", "meta": {}},
+            {"id": "m2", "type": "image", "url": "https://example.test/c/b.jpg",
+             "preview_url": None, "remote_url": None, "description": None, "meta": {}}]
+        self.w.add(st, home=True)
+        self.core.poll_once()
+        view = View(self.core)
+        self.assertEqual(web.post_json(view, view.entry(self.core.store.get_status("050")))
+                         ["blocks"], [])
+        self.core.store.set_inline("050", {"v": 1, "edited": "", "blocks": [
+            {"kind": "text", "html": "<p>before <b>x</b></p>"},
+            {"kind": "image", "src": "https://fabler.test/p/a.jpg", "alt": "a river",
+             "link": "https://fabler.test/photos/1", "media_id": "m2"},
+            {"kind": "text", "html": "<p>after</p>"}]})
+        out = web.post_json(view, view.entry(self.core.store.get_status("050")))
+        kinds = [b["kind"] for b in out["blocks"]]
+        self.assertEqual(kinds, ["text", "image", "text"])
+        img = out["blocks"][1]
+        self.assertEqual((img["media_id"], img["index"]), ("m2", 1))
+        self.assertEqual(img["link"], "https://fabler.test/photos/1")
+        self.assertEqual(len(out["media"]), 2)  # the gallery keeps every picture
+
     def test_a_video_my_server_wouldnt_take_is_a_video_tile(self):
         """feed.media_from_origin: the page gets a video with the picture from its
         author's server and its own address to play from, not a file line."""

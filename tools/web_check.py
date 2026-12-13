@@ -69,6 +69,14 @@ def make_core():
                  text="<p>" + "<br>".join(f"длинная строка {n}" for n in range(120)) + "</p>"),
           home=True)
     w.act("a1", "favourite", BOB, st=mine, minute=5)
+    # a post as its author laid it out (feed.inline_images): text, picture, text; a second
+    # picture of it stays in the grid (laid out below, once the round has stored it)
+    lay = status("031", BOB, minute=31, vis="public", text="<p>layout-before</p>")
+    lay["media_attachments"] = [
+        {"id": f"L{n}", "type": "image", "url": f"https://img.example/L{n}.png",
+         "preview_url": f"https://img.example/L{n}s.png", "description": f"layout {n}"}
+        for n in (1, 2)]
+    w.add(lay, home=True)
     # what a lived-in account has and an empty one hides: a list (26.10 — columns
     # broke on the first account with one), a followed tag
     w.lists["7"] = {"id": "7", "title": "Друзья", "exclusive": False,
@@ -81,6 +89,11 @@ def make_core():
     core._origin_json = lambda url: None
     core.connect().result()
     core.poll_once()
+    core.store.set_inline("031", {"v": 1, "edited": "", "blocks": [
+        {"kind": "text", "html": "<p>layout-before</p>"},
+        {"kind": "image", "src": "https://img.example/L1.png", "alt": "layout 1",
+         "link": "https://img.example/photo/1", "media_id": "L1"},
+        {"kind": "text", "html": "<p>layout-after</p>"}]})
     return core
 
 
@@ -166,6 +179,8 @@ def with_playwright(base, key, out, core):
                 read_by_scrolling(page, base, key)
                 holds_place(browser, base, key)
                 answered_request(browser, base, key, core)
+                if not REAL:
+                    laid_out(page, out, label)
             if label == "phone":
                 page.click("#menu")
                 page.wait_for_timeout(400)
@@ -321,6 +336,32 @@ def with_playwright(base, key, out, core):
             column_dwell(page)
             page.close()
         browser.close()
+
+
+def laid_out(page, out, label):
+    """A post with its own layout: text, picture, text in that order; the picture not
+    again in the grid (only the second one is); a click opens the viewer at it."""
+    card = page.locator('#posts .post:has-text("layout-before")')
+    if not card.count():
+        ERRORS.append(f"{label}: the post with its layout isn't in Home")
+        return
+    card.first.evaluate("c => c.scrollIntoView({block: 'center'})")
+    page.wait_for_timeout(1500)  # the lane redraws once on the version the layout bumped
+    card = page.locator('#posts .post:has-text("layout-before")')
+    order = card.first.evaluate("""c => [...c.querySelector('.body').children]
+                                     .map(e => e.className)""")
+    if order != ["btext", "bimg", "btext"]:
+        ERRORS.append(f"{label}: the layout's blocks drawn as {order}")
+    if card.first.locator(".media img").count() != 1:
+        ERRORS.append(f"{label}: the grid should keep only the picture not in the text")
+    page.wait_for_timeout(300)
+    card.first.screenshot(path=str(out / f"{label}-01b-layout.png"))
+    card.first.locator(".bimg img").click()
+    page.wait_for_timeout(300)
+    if page.locator("#viewer").is_hidden():
+        ERRORS.append(f"{label}: a click on the layout's picture opened no viewer")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(200)
 
 
 def editor_layout(page, out):
