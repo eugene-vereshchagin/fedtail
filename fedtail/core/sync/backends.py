@@ -32,7 +32,7 @@ from typing import Any
 import requests
 
 from ... import version
-from .. import conns
+from .. import conns, xmlsafe
 
 log = logging.getLogger(__name__)
 
@@ -401,23 +401,8 @@ _DAV = "{DAV:}"
 
 
 def _xml(body):
-    """Someone's server's XML, parsed without what makes XML dangerous: no DTD at all, so
-    no entities to expand (the billion laughs) and none pointing outside (XXE). A
-    multistatus never needs one: expat looks first and stops at a DTD."""
-    import xml.etree.ElementTree as ET
-    from xml.parsers import expat
-
-    def refused(*_a):
-        raise ValueError("a DTD in a WebDAV answer")
-    look = expat.ParserCreate()
-    look.StartDoctypeDeclHandler = refused
-    look.EntityDeclHandler = refused
-    try:
-        look.Parse(body, True)
-    except expat.ExpatError as e:
-        raise ET.ParseError(str(e)) from e
-    # no DTD in it (above): nothing left for defusedxml to defuse
-    return ET.fromstring(body)  # noqa: S314  # nosec B314
+    """A WebDAV answer's XML, without a DTD (core/xmlsafe)."""
+    return xmlsafe.fromstring(body)
 
 
 class DavTree:

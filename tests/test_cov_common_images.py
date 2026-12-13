@@ -527,9 +527,12 @@ class ImagesTest(unittest.TestCase):
         for u in ("https://a/page", "https://a/empty.png", "https://a/err.png"):
             self.assertFalse(file_of(self.c, u).exists(), u)
         self.assertEqual(sum(1 for u, _t in self.c.opened if u == "https://a/pre.png"), 1)
-        self.c._pre_seen.update(str(i) for i in range(20001))
+        self.c._pre_seen.clear()
+        self.c._pre_seen.update((str(i), None) for i in range(20001))
         self.c.prefetch([])
-        self.assertEqual(self.c._pre_seen, set())
+        self.assertEqual(len(self.c._pre_seen), 10001)
+        self.assertNotIn("0", self.c._pre_seen)
+        self.assertIn("20000", self.c._pre_seen)
 
     def test_videos(self):
         url = "https://a/v/clip.MP4"

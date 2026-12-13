@@ -7,6 +7,11 @@
 
 ## What's next
 
+- **A feed with a DTD is not a feed** — RSS/Atom and WebDAV listings are parsed by one small
+  module (`core/xmlsafe`) that refuses any DTD or entity before expat expands it.
+- **Help: a refused link is drawn as its text** — GTK's help/preview no longer shows a link
+  whose address `safe_href` refused (a `javascript:` one) as a link.
+- **Image prefetch forgets the older half** — at the cap of remembered addresses, not all of them.
 - **Several accounts in one window: one redraw for the lists** — every account's Core said
   `lists_changed` on its own and the window rebuilt the sidebar and redrew every lane per
   account; `MergedCore` now gives one event per burst, with the lists of all accounts.

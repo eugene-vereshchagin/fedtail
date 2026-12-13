@@ -73,6 +73,14 @@ class RssOptionsTest(TmpDir):
         self.assertLess(len(got[0]["content"]), 300)
         self.assertEqual(len(rss.parse(self.FEED, "https://f.example/feed")), 9)
 
+    def test_a_dtd_is_not_a_feed(self):
+        bomb = ('<?xml version="1.0"?><!DOCTYPE r [<!ENTITY a "aaaa">]>'
+                "<rss><channel><title>&a;</title></channel></rss>")
+        with self.assertLogs("fedtail.core.rss", "INFO") as lg:
+            self.assertEqual(rss.parse(bomb, "https://f.example/feed"), [])
+        self.assertIn("not a feed", lg.output[0])
+        self.assertNotIn("Traceback", lg.output[0])
+
 
 class CommonOptionsTest(unittest.TestCase):
     def test_how_deep_a_thread_indents(self):

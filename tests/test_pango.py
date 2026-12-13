@@ -82,3 +82,12 @@ class MarkdownTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MdLinkTest(unittest.TestCase):
+    def test_refused_href_draws_text_only(self):
+        from fedtail.frontends import pango
+        got = pango._md_inline("[x](javascript:evil) and [ok](https://a.test/)")
+        self.assertNotIn("javascript", got)
+        self.assertIn("x and", got)
+        self.assertIn('<a href="https://a.test/">ok</a>', got)

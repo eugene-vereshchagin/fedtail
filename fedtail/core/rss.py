@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 
+from . import xmlsafe
 from .proto import raw
 
 log = logging.getLogger(__name__)
@@ -88,7 +89,7 @@ def parse(body, feed_url, now=None, items_max=ITEMS_MAX, summary_max=SUMMARY_MAX
     doesn't read as RSS or Atom. items_max, summary_max: lanes.rss_items,
     lanes.rss_summary_chars."""
     try:
-        root = ET.fromstring(body)
+        root = xmlsafe.fromstring(body)
     except ET.ParseError as e:
         log.info("rss %s: not a feed (%s)", urlsplit(feed_url).hostname, e)
         return []

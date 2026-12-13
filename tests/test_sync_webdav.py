@@ -74,7 +74,8 @@ class DavBackendTest(Devices):
         """Someone's server's XML: a DTD (the billion laughs, an entity to a file) is
         refused, not expanded."""
         from fedtail.core.sync.backends import _xml
-        with self.assertRaises(ValueError):
+        import xml.etree.ElementTree as ET
+        with self.assertRaises(ET.ParseError):
             _xml(b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><x>&a;</x>')
         self.assertEqual(_xml(b'<d:multistatus xmlns:d="DAV:"/>').tag, "{DAV:}multistatus")
 

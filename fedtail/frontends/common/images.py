@@ -220,7 +220,7 @@ class Cache:
         # the one being watched: fetched now, not behind the ones fetched ahead
         self.video_now_pool = ThreadPoolExecutor(max_workers=1,
                                                  thread_name_prefix="fedtail-vidnow")
-        self._pre_seen = set()
+        self._pre_seen = {}  # url -> None, in the order they came (a dict is an ordered set)
         self._since_prune = 0
         self.big_pool.submit(self.prune_disk)
         self.big_pool.submit(self.prune_videos)
@@ -429,10 +429,12 @@ class Cache:
         for url in urls:
             if not url or url in self._pre_seen:
                 continue
-            self._pre_seen.add(url)
+            self._pre_seen[url] = None
             self.pre_pool.submit(self._prefetch_one, url)
         if len(self._pre_seen) > 20000:
-            self._pre_seen.clear()
+            # the older half goes, so the newer addresses aren't fetched again
+            for old in list(self._pre_seen)[:len(self._pre_seen) // 2]:
+                del self._pre_seen[old]
 
     def _prefetch_one(self, url):
         if picture_path(self.cache_dir, url).exists():

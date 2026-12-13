@@ -171,11 +171,17 @@ def _md_inline(text):
             out.append(f"<tt>{esc(tok[1:-1])}</tt>")
         else:
             lm = _MD_LINK.match(tok)
-            href = safe_href(lm.group(2)) or lm.group(2)
-            out.append(f'<a href="{esc(href)}">{_md_emph(esc(lm.group(1)))}</a>')
+            href = safe_href(lm.group(2))
+            if not href and not _SCHEME.match(lm.group(2)):
+                href = lm.group(2)  # a help page's own link (b.md, #anchor): as written
+            label = _md_emph(esc(lm.group(1)))
+            out.append(f'<a href="{esc(href)}">{label}</a>' if href else label)
         pos = m.end()
     out.append(_md_emph(esc(text[pos:])))
     return "".join(out)
+
+
+_SCHEME = re.compile(r"\s*(?:[A-Za-z][A-Za-z0-9+.-]*:|//|\\)")  # a link that goes somewhere else
 
 
 def _md_emph(text):
