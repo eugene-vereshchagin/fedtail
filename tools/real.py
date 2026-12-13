@@ -67,6 +67,10 @@ def config(snap, ui=None, feed=None):
     user.setdefault("ui", {}).update(ui or {})
     user.setdefault("feed", {}).update(feed or {})
     cfg, _ = cfgmod.validate(user)
+    # no sync in the copy: its key is never copied (AGENTS.md), and "no key on this device"
+    # stood in every report, over the problems worth reading (13.12)
+    for key in ("url", "folder", "webdav"):
+        cfg["sync"][key] = ""
     return cfg
 
 
