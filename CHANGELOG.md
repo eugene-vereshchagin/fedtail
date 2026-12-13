@@ -45,7 +45,7 @@
   settings window (Qt, GTK), the settings place in the terminal, tv and on the page, and the
   phone's page have a switch at the top (`window.settings_advanced`: which level opens first).
   "Main" is the ready sets only: "Lanes as in:" (fedtail, Mastodon, Tusky, Phanpy, Fedilab or a
-  set of your own, each with its words), "Look:" and, chapter by chapter, the settings most
+  set of your own, each with its words), "Look of the whole interface:" and, chapter by chapter, the settings most
   people want. "Advanced" has your own sets of lanes (with a button to the lane editor), "What
   is on the screen" (the detailed choice, which used to hang at the end of Appearance) and
   every rare setting in its chapter. The search looks through both and marks the advanced

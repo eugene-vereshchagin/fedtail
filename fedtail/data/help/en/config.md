@@ -13,7 +13,7 @@ the same file. How it works, and where the full reference is.
 - The settings window has two levels, "Main" · "Advanced" (a switch at the top; the same on
   the page, in the terminal and on the phone; `ui.settings_advanced` says which opens first).
   Main: "Lanes as in:" (the set of lanes after fedtail, Mastodon, Tusky, Phanpy or Fedilab),
-  "Look:" and the settings most people want, chapter by chapter. Advanced: your own sets of
+  "Look of the whole interface:" and the settings most people want, chapter by chapter. Advanced: your own sets of
   lanes (and a button to the lane editor), the detailed choice of what is on the screen, and
   every rare setting. The search looks through both and marks the advanced.
 - Want less on the screen at once? "Look: Full · Standard · Minimal" at the top of the Main

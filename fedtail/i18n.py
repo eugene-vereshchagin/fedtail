@@ -1689,7 +1689,7 @@ _STRINGS = {
         "settings_twice_tip": "Двойной щелчок — изменить (потом «Сохранить»)",
         "compose_move_tip": "Тащи за заголовок — панель встанет, где удобно, и останется там; "
             "двойной щелчок — снова в середину. Отдельным окном: post.compose = \"window\"",
-        "look_label": "Вид:", "look_full": "Полный", "look_minimal": "Минимальный",
+        "look_label": "Вид всего интерфейса:", "look_full": "Полный", "look_minimal": "Минимальный",
         "look_custom": "свой",
         "look_standard": "Обычный",
         "settings_presets": "Готовые наборы",
@@ -3728,7 +3728,7 @@ _STRINGS = {
         "compose_move_tip": "Drag it by the title: the panel stands where you put it and "
             "stays there; a double click — the middle again. As a window of its own: "
             "post.compose = \"window\"",
-        "look_label": "Look:", "look_full": "Full", "look_minimal": "Minimal",
+        "look_label": "Look of the whole interface:", "look_full": "Full", "look_minimal": "Minimal",
         "look_custom": "custom",
         "look_standard": "Standard",
         "settings_presets": "Presets",
