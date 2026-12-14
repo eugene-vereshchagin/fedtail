@@ -1391,6 +1391,9 @@ class FedtailApp(App, PostsMixin):
         self.sounds.play(event, focused=False)
 
     def show_error(self, message):
+        # in the log too: a thread that failed to load left an empty screen and no trace
+        # (a CI run's test saw nothing to say why, 14.12)
+        log.info("shown: %s", str(message)[:300])
         self.notify(str(message)[:300], severity="error", timeout=8)
 
     # ---- layout --------------------------------------------------------------------

@@ -483,7 +483,8 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
                                 f"screen {app.screen!r}, attached {screen.is_attached}, "
                                 f"rows {len(screen.query('#posts ListItem'))}, "
                                 f"nodes {getattr(screen, 'nodes', None)!r}, "
-                                f"core.thread: {_outcome(core.thread('002'))}"))
+                                f"core.thread: {_outcome(core.thread('002'))}, "
+                                f"said: {[n.message for n in app._notifications]}"))
             nodes = list(screen.nodes)
             await asyncio.gather(screen.fill(nodes), screen.fill(nodes))
             await pilot.pause(0.1)
