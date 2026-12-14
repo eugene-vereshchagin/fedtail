@@ -194,7 +194,8 @@ class RealDownloadTest(_Frames):
             self.assertEqual(videoframe.download("https://v.example/a.mp4", dest,
                                                  limit=2500), 2500)
             self.assertEqual(os.path.getsize(dest), 2500)
-            self.assertEqual(os.stat(dest).st_mode & 0o777, 0o600)
+            if os.name != "nt":  # Windows has no such mode bits
+                self.assertEqual(os.stat(dest).st_mode & 0o777, 0o600)
         R.status_code = 404
         with tempfile.TemporaryDirectory() as d, \
                 mock.patch.object(remote, "open_url", lambda *a, **k: R()), \

@@ -9,7 +9,10 @@ from fedtail.model import real
 
 from .fakes import BOB, FakeApi, FakeFriendicaApi
 from .test_friendica import friendica_status
-from .test_gtk_smoke import HAVE_GTK, Gtk, _GtkBase, _walk, pump
+from .test_gtk_smoke import HAVE_GTK, _GtkBase, _walk, pump
+
+if HAVE_GTK:  # the module loads where GTK isn't (Windows, the Debian job without it)
+    from gi.repository import Gtk
 
 
 def _card(test, sid):
