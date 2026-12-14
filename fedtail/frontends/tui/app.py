@@ -1364,6 +1364,8 @@ class FedtailApp(App, PostsMixin):
             return
         loop = self._ui_loop
         if loop is None or loop.is_closed() or not getattr(self, "is_running", True):
+            if loop is None:  # not started yet: said (a closing app drops them quietly)
+                log.info("answer for %s dropped: the interface isn't started", fn)
             return  # not started yet, or gone
         try:
             loop.call_soon_threadsafe(self._run_in_ui, fn, args)

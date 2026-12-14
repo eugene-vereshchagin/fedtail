@@ -7,6 +7,10 @@
 
 ## 0.25.6 — 2026-12-14
 
+- **A thread opened while fedtail still connects opens once it has** — asked in the first
+  moments (a link, a key pressed early), it failed at once with no connection yet, and
+  the terminal's thread screen stayed on "loading"; now it waits for the connection
+  (up to 20 s, then "connecting…").
 - **A lane's number follows `feed.count_filtered` at once** — switched off (or on) after
   the lane was counted, its number still counted the posts the quick filter hides until
   the next post or read mark came.

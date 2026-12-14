@@ -385,6 +385,21 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             return getattr(self.api, name)(*a, **kw)
         return self.pool.submit(go)
 
+    CONNECT_WAIT_S = 20
+
+    def _api_or_wait(self):
+        """The server's client, waited for while the connection is still being made: a
+        thread opened as fedtail starts (a link, a key pressed early) found no client yet
+        and failed at once — the terminal's thread screen then said "loading" for good
+        (CI, 13–14.12). Not connected within CONNECT_WAIT_S: "connecting…", as call_api."""
+        end = time.monotonic() + self.CONNECT_WAIT_S
+        while self.api is None and time.monotonic() < end and not self._stop.is_set():
+            time.sleep(0.05)
+        if self.api is None:
+            from ..i18n import _
+            raise ApiError(0, _("connecting"))
+        return self.api
+
     ERROR_QUIET_S = 600  # net.error_repeat_minutes (the default)
 
     def emit(self, name, payload=None):

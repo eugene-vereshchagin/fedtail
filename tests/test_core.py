@@ -965,6 +965,26 @@ class CoreTest(TmpDir):
         self.assertEqual(core.server_software("other.example").result(), "")
         self.assertEqual(len(asked), 3)  # off: nobody asked
 
+    def test_a_thread_opened_while_connecting_waits_for_the_connection(self):
+        """Asked before the connection was made (the terminal's thread screen opened as it
+        started), the thread failed at once — no client yet — and the screen said
+        "loading" for good (CI, 13–14.12). Now it waits for the connection; none in time:
+        "connecting…", not an AttributeError."""
+        from unittest import mock
+        core, w = self.make()
+        w.add(status("060", BOB, vis="public"), home=True)
+        fut = core.thread("060")  # no connection yet
+        time.sleep(0.2)
+        self.assertFalse(fut.done())
+        core.connect().result()
+        self.assertEqual([n.status["id"] for n in fut.result(5)], ["060"])
+        from fedtail.core.proto import Error as ProtoError
+        other, _w = self.make()
+        with mock.patch.object(type(other), "CONNECT_WAIT_S", 0.2):
+            with self.assertRaises(ProtoError) as e:
+                other.thread("060").result(5)
+        self.assertEqual(e.exception.status, 0)
+
     def test_honest_counters_on_thread_open(self):
         core, w = self.make(feed={"honest_counters": True})
         st = w.add(status("050", BOB, vis="public"), home=True)

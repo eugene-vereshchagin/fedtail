@@ -307,6 +307,7 @@ class ThreadsMixin(CoreState):
         """The whole conversation, the same from whichever post it is opened: a
         server's context of a post holds its ancestors and *its* descendants only —
         not the sibling branches — so the tree is read from the top post."""
+        self._api_or_wait()  # opened while still connecting: once connected
         focus = real(self._status_again(sid))
         ctx = self.api.context(focus["id"])
         ancestors = ctx.get("ancestors", [])
