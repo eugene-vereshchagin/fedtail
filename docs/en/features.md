@@ -2,7 +2,7 @@
 
 [По-русски](/docs/ru/features.md)
 
-As of version **0.25.4 and what is done after it**. This is the full list of fedtail's features: what each one does,
+As of version **0.25.6**. This is the full list of fedtail's features: what each one does,
 what turns it on and off, since which version it's there, which API or protocol it stands on
 and how other clients do the same. The plans are here too, and what was turned down, with the
 reasons.
@@ -408,8 +408,8 @@ Splitting “replies to me” from “mentions” is what other clients don't do
 | A long post folded | has | 0.23.1 | `card.fold_chars` | own | Tusky and Phanpy fold long posts too; Mastodon's web doesn't |
 | The buttons under a post follow the lane and what the item is | has | 0.24.0 | `buttons` of a lane of rules; `card.bookmark_button`, `reading.read_button` | own | none |
 | Copying the author's name and the post's time | has | 0.25.4 | `card.post_parts` (the words `"handle"`, `"time"`); the menu items only on demand | own | — |
-| Dislikes (Friendica, Hubzilla) | has | next | — | `POST /api/friendica/statuses/{id}/dislike`, `undislike`, `GET …/disliked_by` | Raccoon for Friendica |
-| A mark of which software a post comes from | has | next | `card.origin_mark` | `friendica.platform` on Friendica; elsewhere the author's server's nodeinfo | none |
+| Dislikes (Friendica, Hubzilla) | has | 0.25.6 | — | `POST /api/friendica/statuses/{id}/dislike`, `undislike`, `GET …/disliked_by` | Raccoon for Friendica |
+| A mark of which software a post comes from | has | 0.25.6 | `card.origin_mark` | `friendica.platform` on Friendica; elsewhere the author's server's nodeinfo | none |
 
 <details><summary>In detail</summary>
 
@@ -508,7 +508,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Save a picture, video, gif | has | 0.2.0 | `media.save_dir` | — | Tusky, Ivory |
 | Search the web for a picture | has | 0.22.4 | `media.image_search` | none: a link opened in the browser | — |
 | Pictures and video ahead of time, a disk cache | has | 0.13.0 | `media.prefetch`, `media.image_disk_mb`, `media.video_disk_mb`, `media.video_via`, `media.video_max_mb` | own | only in fedtail |
-| Pictures in the text, where the author put them | has | next | `media.inline_images` | the post's ActivityPub object from the author's server (`contentMap`, no token) | Friendica, Hubzilla, Akkoma — at home; through a Mastodon-like server the pictures come as a grid at the end |
+| Pictures in the text, where the author put them | has | 0.25.6 | `media.inline_images` | the post's ActivityPub object from the author's server (`contentMap`, no token) | Friendica, Hubzilla, Akkoma — at home; through a Mastodon-like server the pictures come as a grid at the end |
 | Memory for pictures | has | 0.2.0 | `media.image_cache_mb`, `media.image_decode` | own | — |
 | A mark on an attachment the server didn't fetch | has | 0.25.3 | `media.far_mark` | GoToSocial's "not downloaded" note in the post's text | none |
 | Files attached, text ones read inside | has | 0.23.1 | — (the file is the post's own content; opened only on a click) | `media_attachments` of type `unknown` (Akkoma, Misskey, GoToSocial and others take any file) | Mastodon's web shows a link to the file; none reads it inside |
@@ -634,8 +634,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | A comment is #post/N, as on Point | has | 0.22.0 | `threads.comment_ids` | own | Point, Juick |
 | Spell checking in the compose panel | has | 0.20.0 | `post.spellcheck`, `post.spell_languages` | own: the system's dictionaries through Enchant | Tuba, Tusky, Mastodon web (the browser) |
 | Language check, link → quote, sending in the background, scheduled → editor, Drafts | has | 0.21.0 | `post.lang_check`, `post.link_quote`, `post.send_in_background`, `post.scheduled_to_draft`, `post.drafts_place` | `/api/v2/search`, `/api/v1/scheduled_statuses` | Fedilab (language), Tuba (a quote from a link, draft ↔ scheduled), Milktea (sending in the background), Pachli (a drafts tab) |
-| A post's title (Friendica) | has | next | — | `friendica[title]` in `POST /api/v1/statuses` | Raccoon for Friendica |
-| Posting to a circle (Friendica) | has | next | — | circles are Mastodon lists; `visibility` = the circle's id | Raccoon for Friendica |
+| A post's title (Friendica) | has | 0.25.6 | — | `friendica[title]` in `POST /api/v1/statuses` | Raccoon for Friendica |
+| Posting to a circle (Friendica) | has | 0.25.6 | — | circles are Mastodon lists; `visibility` = the circle's id | Raccoon for Friendica |
 
 <details><summary>In detail</summary>
 
@@ -857,7 +857,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | All accounts in one window | has | 0.3.0 | `accounts.merge` | own | Ivory, Phanpy, Elk, Tokodon, Sengi, Whalebird |
 | An account's colour in the shared window | has | 0.14.0 | `accounts.account_colors` | own | Fedilab |
 | Acting as another account | has | 0.14.0 | `accounts.act_as` | the shared window, ⋯ → “From another account”: the post is looked up on its server | Sengi, Tokodon |
-| A Friendica server | partly — the core and the page's JSON have it; the windows, the terminal and the phone draw it later | next | — | Friendica's Mastodon API + `/api/friendica/*` | Raccoon for Friendica |
+| A Friendica server | partly — the core and the page's JSON have it; the windows, the terminal and the phone draw it later | 0.25.6 | — | Friendica's Mastodon API + `/api/friendica/*` | Raccoon for Friendica |
 
 <details><summary>In detail</summary>
 

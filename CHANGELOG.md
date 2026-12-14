@@ -5,7 +5,7 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
-## What's next
+## 0.25.6 — 2026-12-14
 
 - **The web page on a network says so, and keeps a login for a day** — when `web.host` is not
   loopback, start prints (and logs as a warning) that the page controls the account and

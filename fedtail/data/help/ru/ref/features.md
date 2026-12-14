@@ -2,7 +2,7 @@
 
 [English](/docs/en/features.md)
 
-Состояние на версию **0.25.4 и то, что сделано после неё**. Это полный перечень возможностей fedtail: что делает
+Состояние на версию **0.25.6**. Это полный перечень возможностей fedtail: что делает
 каждая, чем включается и выключается, с какой версии есть, на каком API или протоколе стоит и
 как то же самое сделано у других клиентов. Здесь же — планы и то, от чего отказались, с
 причинами.
@@ -409,8 +409,8 @@
 | Длинный пост под катом | есть | 0.23.1 | `card.fold_chars` | своё | Tusky и Phanpy сворачивают длинные посты сами; веб Mastodon — нет |
 | Кнопки под постом — по ленте и по тому, что за запись | есть | 0.24.0 | `buttons` у ленты из правил; `card.bookmark_button`, `reading.read_button` | своё | нет |
 | Скопировать имя автора и время поста | есть | 0.25.4 | `card.post_parts` (слова `"handle"`, `"time"`); пункты меню — только по просьбе | своё | — |
-| Дизлайки (Friendica, Hubzilla) | есть | дальше | — | `POST /api/friendica/statuses/{id}/dislike`, `undislike`, `GET …/disliked_by` | Raccoon for Friendica |
-| Пометка, с какого софта пост | есть | дальше | `card.origin_mark` | `friendica.platform` у Friendica; у остальных — nodeinfo сервера автора | ни у кого |
+| Дизлайки (Friendica, Hubzilla) | есть | 0.25.6 | — | `POST /api/friendica/statuses/{id}/dislike`, `undislike`, `GET …/disliked_by` | Raccoon for Friendica |
+| Пометка, с какого софта пост | есть | 0.25.6 | `card.origin_mark` | `friendica.platform` у Friendica; у остальных — nodeinfo сервера автора | ни у кого |
 
 <details><summary>Подробнее</summary>
 
@@ -509,7 +509,7 @@
 | Сохранить картинку, видео, гифку | есть | 0.2.0 | `media.save_dir` | — | Tusky, Ivory |
 | Искать такую картинку в интернете | есть | 0.22.4 | `media.image_search` | нет: ссылка открывается в браузере | — |
 | Картинки и видео заранее, кэш на диске | есть | 0.13.0 | `media.prefetch`, `media.image_disk_mb`, `media.video_disk_mb`, `media.video_via`, `media.video_max_mb` | своё | только в fedtail |
-| Картинки в тексте, где их поставил автор | есть | дальше | `media.inline_images` | ActivityPub-объект поста с сервера автора (`contentMap`, без токена) | Friendica, Hubzilla, Akkoma — у себя; через Mastodon-совместимый сервер картинки приходят сеткой в конце |
+| Картинки в тексте, где их поставил автор | есть | 0.25.6 | `media.inline_images` | ActivityPub-объект поста с сервера автора (`contentMap`, без токена) | Friendica, Hubzilla, Akkoma — у себя; через Mastodon-совместимый сервер картинки приходят сеткой в конце |
 | Память под картинки | есть | 0.2.0 | `media.image_cache_mb`, `media.image_decode` | своё | — |
 | Пометка на вложении, которое сервер не скачал | есть | 0.25.3 | `media.far_mark` | заметка GoToSocial «not downloaded» в тексте поста | ни у кого |
 | Вложения-файлы, текстовые читаются внутри | есть | 0.23.1 | — (файл — содержимое поста; открывается только щелчком) | `media_attachments` с типом `unknown` (Akkoma, Misskey, GoToSocial и другие принимают любые файлы) | веб Mastodon показывает ссылку на файл; прочесть внутри не умеет никто |
@@ -635,8 +635,8 @@
 | Комментарий — #пост/N, как на Point | есть | 0.22.0 | `threads.comment_ids` | своё | Point, Juick |
 | Проверка орфографии в панели поста | есть | 0.20.0 | `post.spellcheck`, `post.spell_languages` | своё: системные словари через Enchant | Tuba, Tusky, Mastodon web (браузер) |
 | Проверка языка, ссылка → цитата, отправка в фоне, отложенное → в редактор, Черновики | есть | 0.21.0 | `post.lang_check`, `post.link_quote`, `post.send_in_background`, `post.scheduled_to_draft`, `post.drafts_place` | `/api/v2/search`, `/api/v1/scheduled_statuses` | Fedilab (язык), Tuba (цитата по ссылке, черновик ↔ отложенный), Milktea (отправка в фоне), Pachli (вкладка черновиков) |
-| Заголовок поста (Friendica) | есть | дальше | — | `friendica[title]` в `POST /api/v1/statuses` | Raccoon for Friendica |
-| Пост в круг (Friendica) | есть | дальше | — | круги — списки Mastodon; `visibility` = id круга | Raccoon for Friendica |
+| Заголовок поста (Friendica) | есть | 0.25.6 | — | `friendica[title]` в `POST /api/v1/statuses` | Raccoon for Friendica |
+| Пост в круг (Friendica) | есть | 0.25.6 | — | круги — списки Mastodon; `visibility` = id круга | Raccoon for Friendica |
 
 <details><summary>Подробнее</summary>
 
@@ -858,7 +858,7 @@
 | Все аккаунты в одном окне | есть | 0.3.0 | `accounts.merge` | своё | Ivory, Phanpy, Elk, Tokodon, Sengi, Whalebird |
 | Цвет аккаунта в общем окне | есть | 0.14.0 | `accounts.account_colors` | своё | Fedilab |
 | Действие от другого аккаунта | есть | 0.14.0 | `accounts.act_as` | общее окно, ⋯ → «От другого аккаунта»: пост ищется на его сервере | Sengi, Tokodon |
-| Сервер Friendica | частично — ядро и JSON страницы — есть; окна, терминал и телефон нарисуют позже | дальше | — | Mastodon API Friendica + `/api/friendica/*` | Raccoon for Friendica |
+| Сервер Friendica | частично — ядро и JSON страницы — есть; окна, терминал и телефон нарисуют позже | 0.25.6 | — | Mastodon API Friendica + `/api/friendica/*` | Raccoon for Friendica |
 
 <details><summary>Подробнее</summary>
 
