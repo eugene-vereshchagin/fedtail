@@ -16,6 +16,8 @@ class CountsTest(TmpDir):
     def setUp(self):
         super().setUp()
         self.core, self.w = self.make()
+        # a post's origin learned (core/software.py) says status_updated too: not these tests'
+        self.core.cfg["ui"]["origin_mark"] = False
         for i in range(1, 4):
             self.w.add(status(f"00{i}", BOB, minute=i, text=f"post {i}", vis="public"),
                        home=True)
@@ -73,6 +75,7 @@ class ThreadSizeTest(TmpDir):
     def setUp(self):
         super().setUp()
         self.core, self.w = self.make()
+        self.core.cfg["ui"]["origin_mark"] = False  # its status_updated: not these tests'
         self.w.add(status("010", BOB, minute=1, text="the root", vis="public"))
         self.w.add(status("011", BOB, reply_to="010", minute=2, vis="public"))
         self.w.add(status("012", BOB, reply_to="011", minute=3, vis="public",
