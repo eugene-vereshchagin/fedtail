@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -444,6 +445,7 @@ class WrittenInBetweenTest(unittest.TestCase):
 
 
 class BehindTest(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "Windows keeps an open file from being removed")
     def test_a_store_whose_file_is_gone_lets_its_thread_wait_quietly(self):
         """The background thread of a store whose folder was removed (a test's temporary
         profile cleaned while its store lived on) waits for the next turn: no traceback in
