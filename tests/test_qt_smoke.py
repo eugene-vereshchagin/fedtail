@@ -4472,7 +4472,7 @@ class QtSmokeTest(unittest.TestCase):
             self.assertTrue(current.isChecked() and not current.isEnabled())
             self.assertIn("work", acts[2].text())
             acts[2].trigger()
-            self.pump(0.5)
+            self.pump(until=lambda: quit_)  # closes 300 ms after (a slow CI: not in 0.5 s)
             self.assertEqual((launched, quit_), (["work"], [1]))
         finally:
             profiles.listing, profiles.launch, self.win.quit = keep
