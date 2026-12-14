@@ -436,9 +436,16 @@ class Store:
                         break
                     self._write_soon()
                 if ckpt is None:
-                    ckpt = sqlite3.connect(str(self.path), check_same_thread=False,
-                                           isolation_level=None)
-                    ckpt.execute("PRAGMA busy_timeout=5000")
+                    try:
+                        ckpt = sqlite3.connect(str(self.path), check_same_thread=False,
+                                               isolation_level=None)
+                        ckpt.execute("PRAGMA busy_timeout=5000")
+                    except sqlite3.Error as e:  # the file gone (its folder removed): wait
+                        log.debug("store: checkpoint connection: %s", e)
+                        if ckpt is not None:
+                            ckpt.close()
+                        ckpt = None
+                        continue
                 try:
                     ckpt.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchall()
                 except sqlite3.Error as e:  # busy: next time

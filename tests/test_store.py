@@ -441,3 +441,31 @@ class WrittenInBetweenTest(unittest.TestCase):
             self.assertFalse(st._drafts_soon)
             st._reading = real
             st.close()
+
+
+class BehindTest(unittest.TestCase):
+    def test_a_store_whose_file_is_gone_lets_its_thread_wait_quietly(self):
+        """The background thread of a store whose folder was removed (a test's temporary
+        profile cleaned while its store lived on) waits for the next turn: no traceback in
+        whatever output runs then (CI: one landed in another test's captured stderr)."""
+        import shutil
+        import threading
+        import time
+        from unittest import mock
+        d = tempfile.mkdtemp()
+        store = Store(Path(d) / "s.db")
+        seen = []
+        hook = threading.excepthook
+        threading.excepthook = lambda args: seen.append(args.exc_value)
+        try:
+            with mock.patch.object(Store, "BEHIND_S", 0.05):
+                shutil.rmtree(d)
+                store.behind()
+                store._wake.set()
+                time.sleep(0.4)
+                self.assertTrue(store._behind_thread.is_alive())
+        finally:
+            threading.excepthook = hook
+            store.closed = True
+            store._wake.set()
+        self.assertEqual(seen, [])

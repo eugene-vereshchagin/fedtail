@@ -205,7 +205,10 @@ class TuiLayoutTest(TmpDir):
         self.assertEqual((shown.body, shown.pics), (["plain"], []))
 
     def test_only_the_pictures_not_placed_are_loose(self):
-        from fedtail.frontends.tui.app import first_picture
+        try:  # the terminal's app needs rich (Textual); Debian's CI job goes without
+            from fedtail.frontends.tui.app import first_picture
+        except ImportError:
+            self.skipTest("rich/Textual not installed")
         st = to_post(laid_out(status("012", BOB, minute=1, text="x")))
         self.assertEqual(first_picture(st).ref.id, "m2")  # the one the layout lacks
         self.assertEqual(model.inline_pictures(st)[0][0], "[picture 1: a lake]")
