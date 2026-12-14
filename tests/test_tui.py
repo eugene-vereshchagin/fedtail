@@ -43,7 +43,9 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             await pilot.pause(0.05)
             if cond():
                 return True
-        self.fail("condition not reached" + (f": {why()}" if why else ""))
+        from tests import tui_stall
+        self.fail("condition not reached" + (f": {why()}" if why else "") + "\n"
+                  + tui_stall.report(pilot.app))
 
     async def test_a_slow_server_is_tried_again(self):
         """The server not answering at the start: the windows say it and connect again
@@ -120,7 +122,11 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
         """A post with a layout (feed.inline_images): the text in order, the picture drawn
         in the place of its line."""
         async def then(pilot, item):
-            await self.wait(pilot, lambda: item.inline)
+            # the row asked anew: the lane drawn again meanwhile put a new one in its place,
+            # and the old one never got its picture (Textual 8, a loaded machine, 14.12)
+            row = lambda: pilot.app.query_one("#posts").children[0]  # noqa: E731
+            await self.wait(pilot, lambda: row().inline)
+            item = row()
             plain = item.composed().plain
             self.assertNotIn("[picture 1", plain)  # drawn instead of its line
             lines = plain.split("\n")
@@ -1148,6 +1154,8 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             app.screen.dismiss(it)
             await self.wait(pilot, lambda: isinstance(app.screen, ComposeScreen))
             ta = app.screen.query_one(TextArea)
+            # the link is put in once the editor is mounted: not always by the time it's on top
+            await self.wait(pilot, lambda: ta.text == "https://example.test/s/001\n\n")
             self.assertEqual(ta.text, "https://example.test/s/001\n\n")
             self.assertEqual(ta.cursor_location, (2, 0))
 

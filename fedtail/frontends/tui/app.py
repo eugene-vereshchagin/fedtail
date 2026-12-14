@@ -556,6 +556,8 @@ class Ui:
 
         async def guarded(fn, arg):
             if me is not app and not getattr(me, "is_attached", True):
+                if getattr(app, "is_running", False):  # closed by the reader: said, rarely
+                    log.info("answer for %s dropped: the screen is gone", fn)
                 return
             if me is app and (not getattr(app, "is_running", True) or not app.screen_stack):
                 return  # the app is closing (Esc while it connected): nothing to draw on
@@ -565,6 +567,7 @@ class Ui:
 
         def done(f):
             if f.cancelled():
+                log.info("answer for %s dropped: its job was cancelled", ok)
                 return
             exc = f.exception()
             if exc is not None:
@@ -801,6 +804,7 @@ class ThreadScreen(Screen, PostsMixin):
     @one_fill_at_a_time
     async def fill(self, items_in):
         if not (self.query("#posts") and self.query("#title")):
+            log.info("thread %s: drawn nowhere (no list on its screen)", self.status_id)
             return  # the screen went (or isn't drawn yet) while its thread came: no place
         core = self.app.core
         self.nodes = list(items_in)

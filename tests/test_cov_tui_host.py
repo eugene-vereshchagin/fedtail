@@ -53,7 +53,8 @@ class Base(TmpDir, unittest.IsolatedAsyncioTestCase):
                     return True
             except Exception:  # noqa: BLE001 — not there yet
                 pass
-        self.fail(what + " not reached")
+        from tests import tui_stall
+        self.fail(what + " not reached\n" + tui_stall.report(pilot.app))
 
     def app_of(self, core):
         from fedtail.frontends.tui.app import FedtailApp
