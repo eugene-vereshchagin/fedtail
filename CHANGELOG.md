@@ -7,6 +7,9 @@
 
 ## 0.25.6 — 2026-12-14
 
+- **A lane's number follows `feed.count_filtered` at once** — switched off (or on) after
+  the lane was counted, its number still counted the posts the quick filter hides until
+  the next post or read mark came.
 - **The web page on a network says so, and keeps a login for a day** — when `web.host` is not
   loopback, start prints (and logs as a warning) that the page controls the account and
   listens on the network, and that its link is one-time, 15 minutes; the browser's cookie

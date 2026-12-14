@@ -176,8 +176,10 @@ class MergedRoutingTest(TmpDir):
         self.assertEqual(self.emitted("custom"), [1])
 
     def wait_lists(self):
-        import time
-        time.sleep(self.m.LISTS_BURST * 4)
+        """Until the burst's timer has said lists_changed (a slow CI: 4 bursts weren't)."""
+        t = self.m._lists_timer
+        if t is not None:
+            t.join(10)  # its thread ends once it has said it
 
     def test_lists_changed_of_all_accounts_is_one_redraw(self):
         """Each Core says lists_changed on its own; the window gets one per burst,

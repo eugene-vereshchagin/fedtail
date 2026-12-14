@@ -467,6 +467,14 @@ class ChipsTest(FreeBase):
         self.assertEqual(core.unread_count(name), 3)
         self.assertEqual(core.filter_hidden_unread(name), ["004", "002"])
 
+    def test_count_filtered_flipped_after_a_count_counts_anew(self):
+        """A count cached with the switch on is not kept once it is off (a slow CI's
+        background count came first and the lane said 2 where 1 was meant)."""
+        core, _w = self.setup_lane()
+        self.assertEqual(core.unread_count("feed"), 2)
+        core.cfg["feed"]["count_filtered"] = False
+        self.assertEqual(core.unread_count("feed"), 1)
+
     def test_hidden_not_counted_nor_news(self):
         core, w = self.setup_lane()
         core.cfg["feed"]["count_filtered"] = False

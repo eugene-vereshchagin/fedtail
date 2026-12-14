@@ -1860,7 +1860,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             return self.events_unread(name)
         entries = self.lane_entries(name)
         hit = self._lane_cache.get(name)
-        key = (hit[0] if hit else None, id(entries), self.store.read_version)
+        key = (hit[0] if hit else None, id(entries), self.store.read_version,
+               self.cfg["feed"].get("count_filtered", True))  # a switch flipped: anew
         cache = self._unread_cache
         got = cache.get(name)
         if got and got[0] == key:
