@@ -523,7 +523,17 @@ class MergedCore:
     def boost(self, status, *a, **kw):
         return self._act("boost", status, *a, **kw)
 
-    def bookmark(self, status, on=None):
+    def event_answer(self, status, answer):
+        return self._act("event_answer", status, answer)
+
+    def delivery_report(self, status):
+        """Asked of the account that has the post (a report, not a post: not wrapped)."""
+        core, _tag, own = self.own(status)
+        return core.delivery_report(own)
+
+    def bookmark(self, status, on=None, folder=None):
+        if folder:
+            return self._act("bookmark", status, on, folder)
         return self._act("bookmark", status, on)
 
     def vote(self, status, choices):

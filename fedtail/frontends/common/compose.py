@@ -100,7 +100,7 @@ def start(view, key, reply_to=None, start_text="", invite=False):
     return s
 
 
-CIRCLE = "circle:"  # a visibility chooser's value for one of my circles (Friendica)
+CIRCLE = "circle:"  # a visibility chooser's value for one of my circles (Friendica, GtS++)
 
 
 def title_field(view):
@@ -111,10 +111,12 @@ def title_field(view):
 def circle_choices(view):
     """The circles of my account as extra visibilities of the editor: [(value, label)],
     value = CIRCLE + the circle's id, label "Circle: <name>"; [] where the server has none
-    (capability "circle_visibility")."""
+    (capability "circle_visibility"). Friendica's circles are its lists, GtS++'s its own."""
     if not view.supports("circle_visibility"):
         return []
-    return [(CIRCLE + str(x.ref.id), _("circle_choice", name=x.title)) for x in view.lists]
+    have = getattr(view, "circles", None)
+    have = view.lists if have is None else have
+    return [(CIRCLE + str(x.ref.id), _("circle_choice", name=x.title)) for x in have]
 
 
 def visibility_args(value):

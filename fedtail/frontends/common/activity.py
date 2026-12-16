@@ -17,18 +17,20 @@ ACT_KINDS = tuple(k[4:] for k in (
     "act_pending.reply", "act_pending.favourite", "act_pending.reblog",
     "act_severed_relationships", "act_moderation_warning", "act_follow_request",
     "act_my_follow", "act_unfollow", "act_gone", "act_lost", "act_moved", "act_unliked",
-    "act_device", "act_release", "act_admin.sign_up", "act_admin.report"))
+    "act_device", "act_release", "act_admin.sign_up", "act_admin.report",
+    "act_dislike", "act_friend_request", "act_emoji_request"))
 
 # fedtail.model's kinds → the words for them in i18n (act_<key>)
 _ACT_KEY = {"like": ACT_KINDS[0], "share": ACT_KINDS[1], "follow": ACT_KINDS[2],
             "poll": ACT_KINDS[3], "update": ACT_KINDS[4], "post": ACT_KINDS[5],
             "my_follow": ACT_KINDS[12], "unfollow": ACT_KINDS[13], "gone": ACT_KINDS[14],
             "lost": ACT_KINDS[15], "moved": ACT_KINDS[16], "unliked": ACT_KINDS[17],
-            "device": ACT_KINDS[18], "release": ACT_KINDS[19]}
+            "device": ACT_KINDS[18], "release": ACT_KINDS[19], "dislike": ACT_KINDS[22]}
 _ASKS_KEY = {"reply": ACT_KINDS[6], "like": ACT_KINDS[7], "share": ACT_KINDS[8],
-             "follow": ACT_KINDS[11]}
+             "follow": ACT_KINDS[11], "friend": ACT_KINDS[23]}
 _NOTICE_KEY = {"severed": ACT_KINDS[9], "warning": ACT_KINDS[10],
-               "sign_up": ACT_KINDS[20], "report": ACT_KINDS[21]}
+               "sign_up": ACT_KINDS[20], "report": ACT_KINDS[21],
+               "emoji_request": ACT_KINDS[24]}
 
 
 def who_link(acc):
@@ -59,6 +61,12 @@ def notice_text(n):
                  why=_("severed_" + (n.reason or "domain_block")))
     if n.kind == "warning":
         return _("act_warning", action=_("warn_" + (n.action or "none")), text=n.text[:300])
+    if n.kind == "emoji_request":  # GtS++: my request of a custom emoji, and its fate
+        return _("act_emoji_request_text", emoji=":" + (n.target or "?") + ":",
+                 state=_("emoji_request_" + (n.action if n.action in
+                                             ("pending", "approved", "rejected")
+                                             else "pending")),
+                 why=n.text[:300])
     if n.kind == "report":  # whom it is about, and what the reporter wrote
         about = "@" + n.target if n.target else "?"
         return _("act_report", target=about, text=n.text[:300]) if n.text else about

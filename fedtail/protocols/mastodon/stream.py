@@ -26,8 +26,21 @@ log = logging.getLogger(__name__)
 
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC11B85"
 WAKE_ON = {"update", "notification", "status.update", "conversation", "announcement"}
+# events that say a post changed in place (its id in the payload), not something new
+CHANGES = {"emoji_reaction"}
 IDLE_PING = 60  # no frame for this long: ping; twice in a row: reconnect
 BACKOFF = (5, 15, 30, 60, 120, 300)
+
+
+def changed_post(payload):
+    """The post an event about a change names (status_id in its JSON payload), or ""."""
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except ValueError:
+            return ""
+    sid = payload.get("status_id") if isinstance(payload, dict) else None
+    return str(sid) if isinstance(sid, (str, int)) and str(sid) else ""
 
 
 class StreamError(Exception):
@@ -231,12 +244,15 @@ class WebSocket:
 class Stream(threading.Thread):
     """Keeps a stream open while running; on_event(name) for each event that arrives."""
 
-    def __init__(self, base, token, on_event, streams=("user",), user_agent="fedtail"):
+    def __init__(self, base, token, on_event, streams=("user",), user_agent="fedtail",
+                 on_change=None):
         """base: the streaming server (wss://host); streams: the first goes in the url
-        (?stream=user, what every server understands), the rest are subscribed to."""
+        (?stream=user, what every server understands), the rest are subscribed to.
+        on_change(status_id): a post changed in place, said by the event itself (an emoji
+        reaction: GtS++'s, Fedibird's emoji_reaction) — the poll would never notice."""
         super().__init__(name="fedtail-stream", daemon=True)
         self.url = base.rstrip("/") + f"/api/v1/streaming?stream={streams[0]}"
-        self.token, self.on_event = token, on_event
+        self.token, self.on_event, self.on_change = token, on_event, on_change
         self.streams = streams
         self.user_agent = user_agent
         self.stop_event = threading.Event()
@@ -309,3 +325,7 @@ class Stream(threading.Thread):
             if event:
                 self.last_event_at = time.time()
                 self.on_event(event)
+                if event in CHANGES and self.on_change is not None:
+                    sid = changed_post(msg.get("payload"))
+                    if sid:
+                        self.on_change(sid)

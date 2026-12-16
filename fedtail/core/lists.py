@@ -21,9 +21,12 @@ class ListsMixin(CoreState):
     def _refresh_lists(self):
         """Lists and who is in them, from the server; lanes follow."""
         self._retry_list_pending()
+        antennas = self.cfg["servers"].get("antennas", True)  # GtS++'s, among the lists
         got = [{"id": x["id"], "title": x.get("title", ""), "exclusive": bool(x.get("exclusive")),
                 "replies_policy": x.get("replies_policy") or ""}
-               for x in self.api.lists()]
+               for x in self.api.lists() if antennas or not raw.is_antenna(x)]
+        self._refresh_circles()
+        self._refresh_bookmark_folders()
         members = {x["id"]: {a["id"] for a in self.api.list_accounts(x["id"])} for x in got}
         for list_id, acc_id, _since in self._list_pending():  # still waiting: in, here
             members.setdefault(list_id, set()).add(acc_id)
@@ -32,6 +35,59 @@ class ListsMixin(CoreState):
         if got == self.lists and members == self.list_members:
             return
         self._apply_lists(got, members)
+
+    def _refresh_circles(self):
+        """My circles where the server has its own (GtS++; Friendica's are its lists):
+        the editor's choices of whom a post goes to. A 404 — none, not asked again."""
+        if not self.supports("circles") or not hasattr(self.api, "circles"):
+            return
+        from .social import NotSupported
+        try:
+            got = self._api("circles", self.api.circles)
+        except NotSupported:
+            self.circles = []
+            return
+        except ApiError as e:
+            log.info("circles: %s", e)
+            return
+        self.circles = [{"id": str(x["id"]), "title": str(x.get("title") or "")}
+                        for x in got or () if isinstance(x, dict) and x.get("id")]
+
+    def _refresh_bookmark_folders(self):
+        """My bookmark folders (Pleroma, Akkoma, GtS++; post.bookmark_folders): where
+        "Bookmark into a folder" puts a post. A 404 — none, not asked again."""
+        if not self.cfg["post"].get("bookmark_folders", True) or \
+                not self.supports("bookmark_folders"):
+            return
+        from .social import NotSupported
+        try:
+            got = self._api("bookmark_folders", self.api.bookmark_folders)
+        except NotSupported:
+            self.bookmark_folders = []
+            return
+        except ApiError as e:
+            log.info("bookmark folders: %s", e)
+            return
+        self.bookmark_folders = [
+            {"id": str(x["id"]), "name": str(x.get("name") or ""),
+             "emoji": str(x.get("emoji") or "")}
+            for x in got or () if isinstance(x, dict) and x.get("id")]
+
+    def create_bookmark_folder(self, name):
+        """A new bookmark folder → future of its id."""
+        name = str(name or "").strip()[:100]
+        if not name:
+            raise ValueError("no name")
+
+        def job():
+            got = self._api("bookmark_folders", self.api.create_bookmark_folder, name) or {}
+            fid = str(got.get("id") or "")
+            if fid:
+                self.bookmark_folders = [*self.bookmark_folders,
+                                         {"id": fid, "name": str(got.get("name") or name),
+                                          "emoji": str(got.get("emoji") or "")}]
+            return fid
+        return self.submit(job)
 
     KEPT_LISTS = "lists_seen"  # the store's key: the lists as last heard from the server
 

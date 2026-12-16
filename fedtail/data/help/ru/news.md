@@ -5,6 +5,10 @@
 ## Что нового
 
 <!-- include: parts/whats-new -->
+**Что будет дальше:**
+
+- Сервер GtS++
+
 **0.25.6:**
 
 - Дизлайки (Friendica, Hubzilla)

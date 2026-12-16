@@ -160,6 +160,56 @@ Mastodon, добавляя три маршрута и заголовок, а а�
 * **Страница.** `post_json` несёт `title`, `dislikes`, `disliked`, `origin`, `can_dislike`,
   `origin_mark`; `/api/act` принимает `dislike` и `undislike`.
 
+## GtS++: форк GoToSocial с расширениями Friendica и Pleroma (`protocols/gtspp/`)
+
+GtS++ отдаёт Mastodon API GoToSocial и перечисляет, что включил его админ, в
+`gtspp_capabilities` (instance v1 и v2; пустой список не отдаётся): `dislikes`,
+`friendica_status` (`title` поста), `status_location`, `inline_media_marker`,
+`streaming:emoji_reaction`, `notification:gtspp:*`… Чего он не перечисляет — круги,
+антенны, события, папки закладок, пузырь, — то узнаётся по 404. `GtsppApi` — клиент
+Mastodon с маршрутами дизлайков Friendica (`DislikeRoutes`) и собственными GtS++; адаптер —
+мастодоновский.
+
+* **Опознание.** `api.is_gtspp(instance)`: список `gtspp_capabilities` или версия с gtspp
+  («gtspp-0.1.0+git-…», «3.5.3+gtspp-…», когда он притворяется Mastodon); nodeinfo говорит
+  «gtspp». `Capabilities.extensions` хранит список (запоминается с остальным: `CAPS_KEPT`);
+  `base.EXTENSION_OF` сопоставляет возможность и расширение, которое её даёт, и на GtS++ это
+  единственный ответ — нет расширения в списке, нет и возможности. То, чего он не объявляет, —
+  `OPT_IN` для gtspp и уходит после первого 404 (`_api`).
+* **Антенны притворяются списками.** `GtsppApi.lists` добавляет `/api/v1/antennas` как списки
+  с id `antenna:<id>` и «📡 » перед названием; маршруты списков отправляют такие id к антеннам
+  (`PUT account_ids[]`). Антенна никого не отделяет (`raw.is_antenna`:
+  `silence._hidden_authors` её пропускает) и не круг для поста (`View.circles`);
+  `servers.antennas` их прячет.
+* **Круги** — `/api/v1/circles`, хранятся в `Core.circles`; пост в круг —
+  `visibility=circle` + `circle_id` (у Friendica — id круга вместо видимости).
+* **События.** У поста есть `event_participation`; адаптер делает из него `Post.event`
+  (going / pending / maybe / declined / rejected). `Core.event_answer` → `POST
+  /api/v1/gtspp/statuses/:id/join` (`tentative` для «может быть»), `decline`, `leave`; меню ⋯
+  предлагает это у поста, похожего на событие (`actions.looks_like_event`: уже отвечен или
+  ссылка на `/events/`…) — `servers.event_answers`.
+* **Отчёт о доставке** своего поста: `GET /api/v1/statuses/:id/gtspp_delivery_report`,
+  приводится `raw.delivery` (неудачные серверы первыми), показывается `links.delivery_shown` —
+  `servers.delivery_report`.
+* **Подписка на тред.** `subscribe`/`unsubscribe` в фоне зовут ещё `follow_thread`/
+  `unfollow_thread` (`servers.thread_follow`), и сервер присылает то, что приходит в тред.
+* **Уведомления.** `gtspp:dislike`, `gtspp:friend_request`, `gtspp:emoji_request` приходят,
+  только если названы в `types[]`: `activity._server_extra_types` просит те, что сервер
+  перечислил (`servers.own_notifications`). На заявку в друзья отвечают из её строки
+  (`answer_interaction` → `/api/v1/gtspp/friend_requests/:id/accept|reject`).
+* **Реакции вживую.** `emoji_reaction` из потока (`payload.status_id`) зовёт
+  `Core.post_changed`: пост запрашивается снова и показывается заново, если счётчики сменились.
+* **Текст и картинки.** Вложение с `gtspp_inline: true` — картинка, которую сервер поставил в
+  текст: `inline.own_inline` раскладывает пост по его же HTML, без запроса к серверу автора
+  (`servers.server_inline_images`).
+* **Ещё от Pleroma и Akkoma:** реакции по маршрутам Pleroma, папки закладок (`folder_id`;
+  источник `bookmarks:<id>`), лента пузыря (`server_bubble`). `Post.place` модели
+  (`location`, `card.place_mark`) и `Account.pronouns` (`gtspp.pronouns`,
+  `people.profile_pronouns`) — любого сервера, который их присылает.
+* **Пока нет:** черновики на сервере, метки, удаление по времени, статус актора, `default_cw`,
+  закрытие ответов по времени, видимости `login`/`self`/`friends_of_friends`/`mutual`,
+  групповые личные, заявки на эмодзи из fedtail.
+
 ## База (`state.db`): скорость и рост
 
 **Решено:** храним сырые данные протокола + колонку `proto`, нормализуем при чтении.

@@ -5,7 +5,8 @@ can't be asked without changing something is told from what the server says it r
 The answers also tell the core which features to offer (Core.unsupported), and the last
 round is kept, so the dialog shows it at once next time.
 
-The paths are Mastodon's API (GoToSocial, Akkoma and others speak it).
+The paths are Mastodon's API (GoToSocial, Akkoma and others speak it), and the few of
+Akkoma's, Pleroma's and GtS++'s own that a GET can ask.
 """
 
 import logging
@@ -45,6 +46,12 @@ CHECKS = [
     ("grouped", "/api/v2/notifications", {}, ""),
     ("notification_policy", "/api/v2/notifications/policy", None, "notification_policy"),
     ("interactions", "/api/v1/interaction_requests", {}, "interactions"),
+    # Akkoma's and Pleroma's, which GtS++ serves too; then GtS++'s own
+    ("server_bubble", "/api/v1/timelines/bubble", {}, "server_bubble"),
+    ("bookmark_folders", "/api/v1/pleroma/bookmark_folders", None, "bookmark_folders"),
+    ("circles", "/api/v1/circles", None, "circles"),
+    ("antennas", "/api/v1/antennas", None, ""),
+    ("friend_requests", "/api/v1/gtspp/friend_requests", None, ""),
 ]
 
 

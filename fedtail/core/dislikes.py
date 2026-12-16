@@ -1,9 +1,9 @@
 """Dislikes: Friendica's (and Hubzilla's) thumbs down, one decision for every interface.
 
 Whether a post may be disliked is decided here, not in each interface: my own account must
-be on Friendica (only its client API has the routes) and the post must come from software
-that has dislikes at all — a dislike of a Mastodon post goes nowhere (ActivityPub has no
-such activity there)."""
+be on Friendica or GtS++ (only their client APIs have the routes; GtS++ serves Friendica's)
+and the post must come from software that has dislikes at all — a dislike of a Mastodon
+post goes nowhere (ActivityPub has no such activity there)."""
 
 import logging
 
@@ -15,14 +15,20 @@ from .state import CoreState
 
 log = logging.getLogger("fedtail.core.app")
 
-# the software whose posts have dislikes (what a Friendica server delivers one to)
-DISLIKING = frozenset({"friendica", "hubzilla"})
+# the software whose posts have dislikes (what a Friendica server delivers one to; GtS++
+# takes them too, DECISIONS 1606 there)
+DISLIKING = frozenset({"friendica", "hubzilla", "gtspp"})
+# the software of my own server whose client API can dislike
+DISLIKERS = frozenset({"friendica", "gtspp"})
 
 
-def can_dislike(caps, origin):
+def can_dislike(caps, origin, cfg=None):
     """May I dislike a post of a server running `origin` (one lower-case word; "" —
-    not known)? caps: my server's Capabilities."""
-    return bool(caps.has("dislike") and (caps.software or "").lower() == "friendica"
+    not known)? caps: my server's Capabilities; cfg — mine, its servers.dislike_button
+    (off: 👎 nowhere)."""
+    if cfg is not None and not (cfg.get("servers") or {}).get("dislike_button", True):
+        return False
+    return bool(caps.has("dislike") and (caps.software or "").lower() in DISLIKERS
                 and (origin or "").lower() in DISLIKING)
 
 
@@ -34,7 +40,7 @@ class DislikeMixin(CoreState):
         is known of its author's server."""
         s = real(status)
         origin = raw.platform(s) or self.origin_word(raw.author_host(s)) or ""
-        return can_dislike(self.caps, origin)
+        return can_dislike(self.caps, origin, self.cfg)
 
     def dislike(self, status):
         """Dislike a post. Future: the post as it is now; not supported here (not

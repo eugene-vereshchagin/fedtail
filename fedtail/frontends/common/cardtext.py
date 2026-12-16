@@ -73,7 +73,8 @@ def indent_of(cfg, depth):
 # it is written; any other software is shown as its own word
 ORIGIN_NAMES = {
     "friendica": "Friendica", "mastodon": "Mastodon", "gotosocial": "GoToSocial",
-    "misskey": "Misskey", "pleroma": "Pleroma", "akkoma": "Akkoma", "pixelfed": "Pixelfed",
+    "gtspp": "GtS++", "misskey": "Misskey", "pleroma": "Pleroma", "akkoma": "Akkoma",
+    "pixelfed": "Pixelfed",
     "peertube": "PeerTube", "lemmy": "Lemmy", "hubzilla": "Hubzilla", "firefish": "Firefish",
     "sharkey": "Sharkey", "iceshrimp": "Iceshrimp", "calckey": "Calckey", "mbin": "Mbin",
     "kbin": "kbin", "wordpress": "WordPress", "writefreely": "WriteFreely",
@@ -105,6 +106,24 @@ def origin_bit(p, cfg):
     tip = _("origin_tip", software=name, host=host) if host else \
         _("origin_tip_nohost", software=name)
     return Bit(name, tip=tip, kind="origin")
+
+
+def place_link(place):
+    """Where a place is on a map (OpenStreetMap), "" — its point isn't known."""
+    if place is None or place.latitude is None or place.longitude is None:
+        return ""
+    lat, lon = f"{place.latitude:.5f}", f"{place.longitude:.5f}"
+    return f"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=14/{lat}/{lon}"
+
+
+def place_bit(p, cfg):
+    """"📍 Berlin" in the card's head: where the post was written, as its author said
+    (Post.place; GtS++ passes it on; ui.place_mark). Its link is the map."""
+    if not (cfg.get("ui") or {}).get("place_mark", True) or p.place is None:
+        return None
+    pl = p.place
+    words = pl.name or f"{pl.latitude:.3f}, {pl.longitude:.3f}"
+    return Bit("📍 " + words, place_link(pl), tip=_("place_tip", place=words), kind="place")
 
 
 def post_title(p):
@@ -322,6 +341,9 @@ def card_words(spec, cfg, date, in_thread=None):
     mark = origin_bit(p, cfg)  # which software the post's server runs
     if mark is not None:
         w.meta.append(mark)
+    where = place_bit(p, cfg)  # where it was written (GtS++)
+    if where is not None:
+        w.meta.append(where)
     if bot_mark(p.author, cfg):  # a bot, as its server says or lanes.extra_bots
         w.meta.append(Bit(_("bot"), kind="bot"))
     if p.edited and part_on(cfg, "edited"):
@@ -377,7 +399,8 @@ def card_words(spec, cfg, date, in_thread=None):
 
 
 __all__ = ["Bit", "CardWords", "card_words", "emoji_cut", "emoji_look", "inner_quote_bit",
-           "name_of", "newcomer_bit", "origin_bit", "origin_name", "post_title",
+           "name_of", "newcomer_bit", "origin_bit", "origin_name", "place_bit", "place_link",
+           "post_title",
            "newcomers", "quote_bit", "shown_text", "thread_news_bit"]
 
 

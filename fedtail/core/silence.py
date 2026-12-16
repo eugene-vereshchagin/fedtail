@@ -255,7 +255,9 @@ class SilenceMixin(CoreState):
         which = self.cfg["lists"]["hide_members"]
         if which == "off":
             return frozenset()
-        return frozenset(a for x in self.lists if which == "all" or x.get("exclusive")
+        # an antenna (GtS++) gathers posts, it doesn't set people apart: none taken out
+        return frozenset(a for x in self.lists if (which == "all" or x.get("exclusive"))
+                         and not raw.is_antenna(x)
                          for a in self.list_members.get(x["id"], ()))
 
     def _listed(self):
@@ -265,7 +267,8 @@ class SilenceMixin(CoreState):
         which = self.cfg["lists"]["hide_members"]
         if which == "off" or not self.cfg["lists"].get("hide_posts", True):
             return frozenset()
-        sources = [f"list:{x['id']}" for x in self.lists if which == "all" or x.get("exclusive")]
+        sources = [f"list:{x['id']}" for x in self.lists
+                   if (which == "all" or x.get("exclusive")) and not raw.is_antenna(x)]
         if not sources:
             return frozenset()
         store = self.store

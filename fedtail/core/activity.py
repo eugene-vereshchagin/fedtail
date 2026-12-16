@@ -22,6 +22,7 @@ class ActivityMixin(CoreState):
             types += ["severed_relationships", "moderation_warning"]
         if self.cfg["activity"].get("admin", True):  # a moderator's: sign-ups, reports
             types += ["admin.sign_up", "admin.report"]
+        types += self._server_extra_types()
         fc = self.cfg["feed"]
         newest, _sort = self.store.activity_newest(server=True)
         if newest is None:
@@ -39,6 +40,19 @@ class ActivityMixin(CoreState):
                 break
             cursor = nxt
         return new
+
+    # GtS++'s own notifications: a server gives them only to a client naming them (each
+    # announced in gtspp_capabilities: the capability → the type asked for)
+    SERVER_EXTRA_TYPES = (("dislike_notices", "gtspp:dislike"),  # ours: core's words…
+                          ("friend_requests", "gtspp:friend_request"),
+                          ("emoji_requests", "gtspp:emoji_request"))
+
+    def _server_extra_types(self):
+        """servers.own_notifications: the server's own kinds it says it has (GtS++: who
+        disliked my post, friend requests, my requests of an emoji)."""
+        if not self.cfg["servers"].get("own_notifications", True):
+            return []
+        return [t for feature, t in self.SERVER_EXTRA_TYPES if self.supports(feature)]
 
     def _notifications(self, types, **page):
         """A page of notifications: the server's own groups where it has them

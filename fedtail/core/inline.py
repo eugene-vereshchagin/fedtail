@@ -288,9 +288,42 @@ class InlineMixin(CoreState):
         wanted = {str(x).lower() for x in self.cfg["feed"].get("inline_images") or ()}
         return software_word(name) in wanted
 
+    def own_inline(self, st):
+        """A post whose pictures my server already put into its text (GtS++, the
+        attachments marked; servers.server_inline_images): its blocks made from the text
+        itself, no request anywhere, kept and told as fetch_inline's are. → the blocks,
+        or None (not such a post, or done before)."""
+        if not self.cfg["servers"].get("server_inline_images", True):
+            return None
+        p = raw.real(st)
+        if not p.get("id") or not raw.inline_marked(p):
+            return None
+        inl = raw.inline(p)
+        if inl is not None and inl.get("edited") == raw.edited_at(p) and inl.get("own"):
+            return None
+        blocks = blocks_of({"content": raw.content(p)}, raw.media(p), p.get("language") or "")
+        if not blocks:
+            return None
+        data = {"v": VERSION, "blocks": blocks, "edited": raw.edited_at(p), "own": True}
+        if self.store.set_inline(p["id"], data):
+            got = self.store.get_status(p["id"])
+            if got is not None:
+                self.emit("status_updated", got)
+        return blocks
+
     def ask_inline(self, statuses):
         """After a round (or a thread) stored these: the ones that qualify are asked about,
-        in the background, at most PER_ROUND, never one twice at once."""
+        in the background, at most PER_ROUND, never one twice at once. The ones my server
+        laid out itself (GtS++) are made here at once (own_inline)."""
+        rest = []
+        for st in statuses:
+            try:
+                if self.own_inline(st) is None:
+                    rest.append(st)
+            except Exception as e:  # noqa: BLE001 — a picture in the text is a nicety
+                log.debug("own inline: %s", e)
+                rest.append(st)
+        statuses = rest
         if not self.cfg["feed"].get("inline_images"):
             return
         todo = {}

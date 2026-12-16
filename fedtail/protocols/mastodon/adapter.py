@@ -27,6 +27,7 @@ from ...model import (
     Mine,
     MyProfile,
     Notice,
+    Place,
     Policy,
     Poll,
     PollOption,
@@ -60,6 +61,9 @@ ACTIVITY_KIND = {
     # GoToSocial's interaction requests, as fedtail keeps them
     "pending.reply": "request", "pending.favourite": "request", "pending.reblog": "request",
     "severed_relationships": "notice", "moderation_warning": "notice",
+    # GtS++'s own, given to a client that names them (servers.own_notifications)
+    "gtspp:dislike": "dislike", "gtspp:friend_request": "request",
+    "gtspp:emoji_request": "notice",
     # what I did myself, written into Activity by fedtail (core: Core.MY_FOLLOW)
     "fedtail.followed": "my_follow",
     # what fedtail derived itself, comparing snapshots (core/derived.py)
@@ -70,6 +74,10 @@ ACTIVITY_KIND = {
     # a newer fedtail is out (core/updates.py)
     "fedtail.release": "release",
 }
+
+# GtS++'s event_participation → my answer as the model says it (Post.event)
+EVENT_ANSWER = {"accepted": "going", "pending": "pending", "tentative": "maybe",
+                "declined": "declined", "rejected": "rejected"}
 
 QUOTE_DEPTH = 2  # a quote inside a quote inside a post — no deeper
 
@@ -160,6 +168,9 @@ def account(raw, profile=""):
         moved=account(moved, profile) if isinstance(moved, dict) and moved.get("id")
         else None,
         color=_str(raw.get("_fedtail_color")),
+        pronouns=tuple((_str(k).lower()[:20], _str(v).strip()[:100])
+                       for k, v in _dict(_dict(raw.get("gtspp")).get("pronouns")).items()
+                       if _str(v).strip())[:20],
     )
 
 
@@ -329,6 +340,25 @@ def _filters(raw):
     return tuple(warn), hide
 
 
+def _num(v):
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def place(raw):
+    """Where a post was written: GtS++'s status.location {name, latitude, longitude}."""
+    loc = raw.get("location")
+    if not isinstance(loc, dict):
+        return None
+    lat, lon = _num(loc.get("latitude")), _num(loc.get("longitude"))
+    if lat is not None and not -90 <= lat <= 90 or lon is not None and not -180 <= lon <= 180:
+        lat = lon = None
+    name = _str(loc.get("name")).strip()[:200]
+    if not name and (lat is None or lon is None):
+        return None
+    return Place(name=name, latitude=lat if lon is not None else None,
+                 longitude=lon if lat is not None else None)
+
+
 def _origin(raw, software):
     """The software of the server a post comes from, one lower-case word, or "": what
     Friendica says of its posts ("friendica.platform"), else what is known of the author's
@@ -420,6 +450,9 @@ def post(raw, profile="", _depth=0, software=None):
         dislikes=_int(friendica.get("dislikes_count")),
         disliked=bool(friendica.get("disliked")),
         origin=_origin(raw, software),
+        place=place(raw),
+        event=EVENT_ANSWER.get(_str(raw.get("event_participation")), ""),
+        folder=_str(pleroma.get("bookmark_folder")),
     )
 
 
@@ -433,11 +466,13 @@ def _notice(raw):
         return " ".join(x for x in (_str(ev.get("type")), _str(ev.get("target_name"))) if x)
     if raw.get("report"):
         return _str(_dict(raw["report"]).get("comment"))
+    if raw.get("gtspp_friend_request"):  # the words that came with a friend request
+        return _str(_dict(raw["gtspp_friend_request"]).get("message"))
     return ""
 
 
 ASKS = {"pending.reply": "reply", "pending.favourite": "like", "pending.reblog": "share",
-        "follow_request": "follow"}
+        "follow_request": "follow", "gtspp:friend_request": "friend"}
 
 
 def _details(raw):
@@ -449,6 +484,10 @@ def _details(raw):
         return Notice("severed", target=_str(ev.get("target_name")),
                       lost=_int(ev.get("followers_count")) + _int(ev.get("following_count")),
                       reason=_str(ev.get("type")) or "domain_block")
+    if raw.get("type") == "gtspp:emoji_request":  # GtS++: my request of a custom emoji
+        er = _dict(raw.get("gtspp_emoji_request"))
+        return Notice("emoji_request", target=_str(er.get("shortcode")),
+                      action=_str(er.get("status")) or "pending", text=_str(er.get("reason")))
     # a moderator's own: someone signed up, someone reported someone (admin.sign_up,
     # admin.report — the server gives them to those it lets moderate)
     if raw.get("type") == "admin.sign_up":

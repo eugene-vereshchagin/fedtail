@@ -32,6 +32,7 @@ class ThreadsMixin(CoreState):
             if self.sync:
                 self.sync.record_thread(root, "sub")
             self.emit("subs_changed", root)
+            self.follow_thread_on_server(self.store.get_status(root) or status, True)
             return root
         return self.submit(job)
 
@@ -131,6 +132,7 @@ class ThreadsMixin(CoreState):
         def job():
             quiet = self.cfg["subs"]["leave_mutes"]
             root = subs.leave(self.store, self.api, status, quiet=quiet)
+            self.follow_thread_on_server(self.store.get_status(root) or status, False)
             if self.sync:
                 self.sync.record_thread(root, "muted" if quiet else "left")
             self._silence_seen = {}  # what was let through before may be muted now

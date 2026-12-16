@@ -155,6 +155,61 @@ def inline(st):
     return got if isinstance(got, dict) else None
 
 
+CHANNEL = "channel:"  # Friendica's channels among its lists (foryou, discover…)
+ANTENNA = "antenna:"  # ours: a GtS++ antenna among my lists, by its id (protocols/gtspp)
+
+
+def is_antenna(lst):
+    """Is this one of my lists an antenna (GtS++: a lane of people, servers, tags and
+    words, not a list of people to read apart)?"""
+    return isinstance(lst, dict) and str(lst.get("id", "")).startswith(ANTENNA)
+
+
+def _n(v):
+    try:
+        return max(0, int(v))
+    except (TypeError, ValueError):
+        return 0
+
+
+def delivery(doc):
+    """A post's delivery report (GtS++'s gtspp_delivery_report) in fedtail's words:
+    {enabled, servers, delivered, pending, failed, skipped, hosts: [{host, delivered,
+    pending, failed, skipped, error}]} — the hosts that failed first."""
+    doc = doc if isinstance(doc, dict) else {}
+    hosts = []
+    for h in doc.get("hosts") or ():
+        if not isinstance(h, dict) or not h.get("host"):
+            continue
+        hosts.append({"host": str(h["host"])[:200], "delivered": _n(h.get("delivered")),
+                      "pending": _n(h.get("pending")), "failed": _n(h.get("failed")),
+                      "skipped": str(h.get("skipped") or ""),
+                      "error": str(h.get("last_error") or "")[:300]})
+    hosts.sort(key=lambda h: (-h["failed"], -h["pending"], h["host"]))
+    return {"enabled": doc.get("enabled") is not False, "servers": _n(doc.get("servers")),
+            "delivered": _n(doc.get("delivered")), "pending": _n(doc.get("pending")),
+            "failed": _n(doc.get("failed")), "skipped": _n(doc.get("skipped")),
+            "hosts": hosts}
+
+
+def friend_request_id(n):
+    """A notification of a friend request (GtS++): the request's own id, or ""."""
+    fr = n.get("gtspp_friend_request") if isinstance(n, dict) else None
+    return str(fr.get("id") or "") if isinstance(fr, dict) else ""
+
+
+def inline_marked(st):
+    """Does my server show this post's pictures in its text already (GtS++: the content
+    holds them as <img>, the attachments shown there are marked `gtspp_inline`)?"""
+    return any(isinstance(m, dict) and m.get("gtspp_inline") is True for m in media(st))
+
+
+def content(st):
+    """A post's text as my server gives it (HTML)."""
+    got = st.get("content")
+    return got if isinstance(got, str) else ""
+
+
 def with_inline(st, data):
     """The same status with that (None — without)."""
     out = {k: v for k, v in st.items() if k != INLINE}
@@ -274,6 +329,18 @@ def with_counts(st, replies=None, shares=None, likes=None):
 # what of a status changes while it stands in a lane: its numbers and my marks on it
 COUNTED = ("replies_count", "reblogs_count", "favourites_count", "quotes_count",
            "favourited", "reblogged", "bookmarked", "muted", "pinned", "friendica")
+
+
+def reactions_of(st):
+    """A status's emoji reactions as its server gives them (Fedibird's top-level list,
+    else Pleroma's), to compare two copies."""
+    got = st.get("emoji_reactions") if isinstance(st, dict) else None
+    if not isinstance(got, list):
+        got = ((st or {}).get("pleroma") or {}).get("emoji_reactions") \
+            if isinstance(st, dict) else None
+    return got if isinstance(got, list) else []
+
+
 # …and the two of them another server's own copy says better
 SHARED_AND_LIKED = ("favourites_count", "reblogs_count")
 

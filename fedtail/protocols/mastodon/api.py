@@ -24,7 +24,7 @@ from .raw import cleaned as _cleaned
 OOB = "urn:ietf:wg:oauth:2.0:oob"
 SCOPES = "read write"
 USER_AGENT = version.USER_AGENT
-MARKDOWN_SERVERS = ("gotosocial", "akkoma", "pleroma", "glitch")
+MARKDOWN_SERVERS = ("gotosocial", "gtspp", "akkoma", "pleroma", "glitch")
 SLOW_SECONDS = 5.0  # set from [debug] slow_request_seconds
 # the most an API answer may be: a timeline page is tens of KB, an instance's emoji a few
 # MB; a server (or something in front of it) sending more is refused, not read to the end
@@ -93,6 +93,17 @@ SOFTWARE = MARKDOWN_SERVERS + ("hometown", "iceshrimp", "sharkey", "firefish", "
                                 "friendica")
 
 
+def is_gtspp(inst):
+    """GtS++ (GoToSocial's fork, protocols/gtspp): its list of extensions, or its version
+    — "gtspp-0.1.0+git-e811ef1" ("3.5.3+gtspp-…" when it says a Mastodon's in front; a
+    release's "0.2.0+gts.main-87eee14", GtS's base after "+gts."); GoToSocial says
+    "0.22.1+git-…"."""
+    inst = inst if isinstance(inst, dict) else {}
+    version = str(inst.get("version", "")).lower()
+    return isinstance(inst.get("gtspp_capabilities"), list) or "gtspp_closing" in inst or \
+        "gtspp" in version or "+gts." in version or "gts++" in version
+
+
 def software_of(inst):
     """(name, sure) from the instance document. GoToSocial 0.22 says only "0.22.1+git…"
     in version: its source_url and its own keys give it away; a bare "4.3.0" is a
@@ -100,6 +111,8 @@ def software_of(inst):
     inst = inst or {}
     version = str(inst.get("version", "")).lower()
     source = str(inst.get("source_url") or "").lower()
+    if is_gtspp(inst):
+        return "gtspp", True
     for name in SOFTWARE:
         if name in version or name in source:
             return name, True
@@ -164,6 +177,8 @@ def capabilities_from_instance(inst, v2=None):
     media = conf.get("media_attachments") or {}
     media2 = (v2.get("configuration") or {}).get("media_attachments") or {}
     takes = media.get("supported_mime_types") or media2.get("supported_mime_types") or []
+    if v2.get("gtspp_capabilities") and not inst.get("gtspp_capabilities"):
+        inst["gtspp_capabilities"] = v2["gtspp_capabilities"]
     software, sure = software_of(inst)
     md = "text/markdown" in mimes or software in MARKDOWN_SERVERS or \
         any(s in version for s in MARKDOWN_SERVERS)
@@ -189,6 +204,8 @@ def capabilities_from_instance(inst, v2=None):
         image_bytes=int((conf.get("media_attachments") or {}).get("image_size_limit") or 0),
         image_pixels=int((conf.get("media_attachments") or {}).get("image_matrix_limit") or 0),
         media_types=[str(t) for t in takes if isinstance(t, str)][:300],
+        extensions=sorted({str(x) for x in inst.get("gtspp_capabilities") or ()
+                           if isinstance(x, str)})[:200],
     )
 
 
@@ -546,6 +563,11 @@ class Api:
     def federated(self, limit=40, max_id=None, min_id=None):
         """The whole fediverse as this server knows it."""
         return self.get("/api/v1/timelines/public", self._page(limit, max_id, min_id))
+
+    def bubble_timeline(self, limit=40, max_id=None, min_id=None):
+        """The server's bubble: its own public posts and those of the servers its admin
+        chose (Akkoma, GtS++; a 404 where there is none)."""
+        return self.get("/api/v1/timelines/bubble", self._page(limit, max_id, min_id))
 
     def account_statuses(self, acc_id, limit=40, max_id=None, min_id=None,
                          exclude_replies=False, only_media=False, tagged=None,
@@ -1089,15 +1111,34 @@ class Api:
         """choices: option indexes. Returns the poll with my votes and new counts."""
         return self.post(f"/api/v1/polls/{seg(pid)}/votes", json={"choices": list(choices)})
 
-    def bookmark(self, sid, on=True):
+    def bookmark(self, sid, on=True, folder=None):
+        """folder: a bookmark folder's id (Pleroma, Akkoma, GtS++) — bookmarked again, the
+        bookmark moves there."""
+        if on and folder:
+            return self.post(f"/api/v1/statuses/{seg(sid)}/bookmark",
+                             data={"folder_id": str(folder)})
         return self.post(f"/api/v1/statuses/{seg(sid)}/{'bookmark' if on else 'unbookmark'}")
 
-    def bookmarks(self, limit=40, max_id=None, min_id=None):
+    def bookmarks(self, limit=40, max_id=None, min_id=None, folder=None):
         """Bookmarks page by the Link header (their ids aren't status ids), so
-        max_id here is the cursor from the previous page."""
-        items, nxt = self.get_page("/api/v1/bookmarks", self._page(limit, max_id))
+        max_id here is the cursor from the previous page. folder: one folder's only."""
+        extra = {"folder_id": str(folder)} if folder else {}
+        items, nxt = self.get_page("/api/v1/bookmarks", self._page(limit, max_id, **extra))
         self.bookmarks_next = nxt
         return items
+
+    def bookmark_folders(self):
+        """My bookmark folders (Pleroma's API: Pleroma, Akkoma, GtS++): [{id, name, emoji}]."""
+        return self.get("/api/v1/pleroma/bookmark_folders") or []
+
+    def create_bookmark_folder(self, name, emoji=""):
+        data = {"name": name}
+        if emoji:
+            data["emoji"] = emoji
+        return self.post("/api/v1/pleroma/bookmark_folders", data=data)
+
+    def delete_bookmark_folder(self, fid):
+        return self.delete(f"/api/v1/pleroma/bookmark_folders/{seg(fid)}")
 
     def favourites(self, limit=40, max_id=None, min_id=None):
         """My likes, newest first; pages by the Link header like bookmarks."""

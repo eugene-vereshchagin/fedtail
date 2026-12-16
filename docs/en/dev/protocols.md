@@ -164,6 +164,56 @@ reads the `friendica` object next to `pleroma`'s.
 * **The page.** `post_json` carries `title`, `dislikes`, `disliked`, `origin`, `can_dislike`,
   `origin_mark`; `/api/act` takes `dislike` and `undislike`.
 
+## GtS++: GoToSocial's fork, with Friendica's and Pleroma's extensions (`protocols/gtspp/`)
+
+GtS++ serves GoToSocial's Mastodon API and lists what its admin has switched on in
+`gtspp_capabilities` (v1 and v2 instance; omitted when empty): `dislikes`,
+`friendica_status` (a post's `title`), `status_location`, `inline_media_marker`,
+`streaming:emoji_reaction`, `notification:gtspp:*`… What it doesn't list — circles,
+antennas, events, bookmark folders, the bubble — is found by a 404. `GtsppApi` is the
+Mastodon client with Friendica's dislike routes (`DislikeRoutes`) and GtS++'s own ones; the
+adapter is Mastodon's.
+
+* **Detection.** `api.is_gtspp(instance)`: a `gtspp_capabilities` list, or a version naming
+  gtspp ("gtspp-0.1.0+git-…", "3.5.3+gtspp-…" when it poses as Mastodon); nodeinfo says
+  "gtspp". `Capabilities.extensions` keeps the list (remembered with the rest:
+  `CAPS_KEPT`); `base.EXTENSION_OF` maps a feature to the extension that brings it, and on
+  GtS++ that is the only answer — an extension not listed is a feature not offered. Features
+  it doesn't announce are `OPT_IN` for gtspp and go away at the first 404 (`_api`).
+* **Antennas pose as lists.** `GtsppApi.lists` adds `/api/v1/antennas` as lists with ids
+  `antenna:<id>` and a "📡 " before the title; the list routes send such ids to the
+  antennas' (`PUT account_ids[]`). An antenna sets no one apart (`raw.is_antenna`:
+  `silence._hidden_authors` skips it) and is no circle to post to (`View.circles`);
+  `servers.antennas` hides them.
+* **Circles** are `/api/v1/circles`, kept in `Core.circles`; a post to one is
+  `visibility=circle` + `circle_id` (Friendica's: the circle's id as the visibility).
+* **Events.** A post carries `event_participation`; the adapter makes it `Post.event`
+  (going / pending / maybe / declined / rejected). `Core.event_answer` → `POST
+  /api/v1/gtspp/statuses/:id/join` (`tentative` for maybe), `decline`, `leave`; the ⋯ menu
+  offers it on a post that looks like an event (`actions.looks_like_event`: answered
+  already, or a link to `/events/`…) — `servers.event_answers`.
+* **Delivery report** of my own post: `GET /api/v1/statuses/:id/gtspp_delivery_report`,
+  normalised by `raw.delivery` (failed hosts first), shown by `links.delivery_shown` —
+  `servers.delivery_report`.
+* **Thread follow.** `subscribe`/`unsubscribe` also call `follow_thread`/`unfollow_thread` in
+  the background (`servers.thread_follow`), so the server sends what comes in that thread.
+* **Notifications.** `gtspp:dislike`, `gtspp:friend_request`, `gtspp:emoji_request` come only
+  when named in `types[]`: `activity._server_extra_types` asks for those the server lists
+  (`servers.own_notifications`). A friend request is answered from its row
+  (`answer_interaction` → `/api/v1/gtspp/friend_requests/:id/accept|reject`).
+* **Live reactions.** The stream's `emoji_reaction` (`payload.status_id`) calls
+  `Core.post_changed`: the post is fetched again and said again if its counts changed.
+* **Text and pictures.** An attachment with `gtspp_inline: true` is a picture placed in the
+  text by the server: `inline.own_inline` lays the post out from its own HTML, no request to
+  the author's server (`servers.server_inline_images`).
+* **Also from Pleroma and Akkoma:** reactions on Pleroma's routes, bookmark folders
+  (`folder_id`; the source `bookmarks:<id>`), the bubble timeline (`server_bubble`). The
+  model's `Post.place` (`location`, `card.place_mark`) and `Account.pronouns`
+  (`gtspp.pronouns`, `people.profile_pronouns`) are any server's that sends them.
+* **Not yet:** server drafts, labels, scheduled deletion, actor status, `default_cw`,
+  replies closed at a time, the visibilities `login`/`self`/`friends_of_friends`/`mutual`,
+  group DMs, emoji requests made from fedtail.
+
 ## The database (`state.db`): speed and growth
 
 **Decided:** we store the protocol's raw data + a `proto` column, and normalize on reading.

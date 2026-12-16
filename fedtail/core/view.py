@@ -300,7 +300,8 @@ class View:
         shared = getattr(raw, "_text_hash", None) is not None  # a Stored: the store's own
         if shared:
             # (a post's origin is learned later: its copy is made anew then)
-            key = (self._people_key(people), getattr(self._core, "software_gen", 0))
+            key = (self._people_key(people), getattr(self._core, "software_gen", 0),
+                   self._dislike_count())
             hit = self._posts.get(id(raw))
             if hit is not None and hit[0]() is raw and hit[1] == key:
                 return hit[2]
@@ -331,8 +332,16 @@ class View:
             if isinstance(inner, dict):
                 raw = srv.with_boosted(raw, dict(
                     inner, account=self._named(inner.get("account"), people)))
-        return adapter.post(raw, self._prof(raw),
+        post = adapter.post(raw, self._prof(raw),
                             software=getattr(self._core, "origin_word", None))
+        inner = real(post)
+        if inner.dislikes and not self._dislike_count():  # servers.dislike_count: not said
+            inner = replace(inner, dislikes=0)
+            post = replace(post, post=inner) if post is not real(post) else inner
+        return post
+
+    def _dislike_count(self):
+        return bool((self.cfg.get("servers") or {}).get("dislike_count", True))
 
     def can_dislike(self, post):
         """May this post be disliked: my account on Friendica, the post from software
@@ -340,7 +349,7 @@ class View:
         from .dislikes import can_dislike
         pick = getattr(self._core, "caps_for", None)
         caps = pick(None, real(post).id) if pick is not None else self._core.caps
-        return can_dislike(caps, real(post).origin)
+        return can_dislike(caps, real(post).origin, self.cfg)
 
     def acc(self, raw):
         if not isinstance(raw, dict):
@@ -570,7 +579,22 @@ class View:
 
     # ---- people --------------------------------------------------------------------
     def account(self, acc_id):
-        return _then(self._core.account(acc_id), self.acc)
+        """Future: the Account for a profile — their pronouns (GtS++) as the first line
+        of its table (feed.profile_pronouns)."""
+        return _then(self._core.account(acc_id), lambda r: self.with_pronouns(self.acc(r)))
+
+    def with_pronouns(self, acc):
+        """The account with its pronouns as the first line of its table, in my language
+        (feed.profile_pronouns); as it was where none are said."""
+        from ..i18n import _, current_language
+        from ..model import Field, pronouns_for
+        if acc is None or not (self.cfg.get("feed") or {}).get("profile_pronouns", True):
+            return acc
+        words = pronouns_for(acc, current_language())
+        if not words:
+            return acc
+        from html import escape
+        return replace(acc, fields=(Field(_("pronouns"), escape(words)), *acc.fields))
 
     @staticmethod
     def next_page(page, before=None):
@@ -711,11 +735,39 @@ class View:
         """Take a dislike back. Future: the post as it is now."""
         return _then(self._core.undislike(self._raw(real(post))), self._post_back)
 
+    def event_answer(self, post, answer):
+        """My answer to an event: "going", "maybe", "declined", "none" (taken back).
+        Future: the post as it is now (its .event)."""
+        return _then(self._core.event_answer(self._raw(real(post)), answer), self._post_back)
+
+    def delivery_report(self, post):
+        """Future: where a post of mine went (GtS++) — {servers, delivered, pending,
+        failed, skipped, enabled, hosts: [{host, delivered, pending, failed, skipped,
+        error}]}."""
+        return self._core.delivery_report(self._raw(real(post)))
+
+    def friend_requests(self):
+        """Future: friend requests waiting — [(id, Account, message)]."""
+        return _then(self._core.friend_requests(), lambda got: [
+            (str(x.get("id")), adapter.account(x.get("account"), self.profile),
+             str(x.get("message") or "")) for x in got or () if isinstance(x, dict)])
+
+    def create_bookmark_folder(self, name):
+        """Future: a new bookmark folder's id."""
+        return self._core.create_bookmark_folder(name)
+
+    def answer_friend_request(self, rid, accept):
+        return self._core.answer_friend_request(rid, accept)
+
     def share(self, post):
         """Boost or unboost (a toggle). Future: the post as it is now."""
         return _then(self._core.boost(self._raw(real(post))), self._post_back)
 
-    def bookmark(self, post, on=None):
+    def bookmark(self, post, on=None, folder=None):
+        """Into the bookmarks or out; folder: into that bookmark folder."""
+        if folder:
+            return _then(self._core.bookmark(self._raw(real(post)), on, folder),
+                         self._post_back)
         return _then(self._core.bookmark(self._raw(real(post)), on), self._post_back)
 
     def vote(self, post, choices):
@@ -984,6 +1036,22 @@ class View:
     def lists(self):
         """[UserList] of mine, in the sidebar's order."""
         return [adapter.user_list(x, self.profile) for x in self._core.lists or ()]
+
+    @property
+    def circles(self):
+        """[UserList]: whom a post may go to as a circle — my server's own circles
+        (GtS++), else my lists (Friendica's circles are its lists; antennas aren't)."""
+        own = getattr(self._core, "circles", None)
+        if own or self.supports("circles"):
+            return [adapter.user_list(x, self.profile) for x in own or ()]
+        return [adapter.user_list(x, self.profile) for x in self._core.lists or ()
+                if not srv.is_antenna(x)]
+
+    @property
+    def bookmark_folders(self):
+        """[(id, name)] of my bookmark folders (Pleroma, Akkoma, GtS++), as last asked."""
+        return [(str(x.get("id")), str(x.get("name") or ""))
+                for x in getattr(self._core, "bookmark_folders", None) or ()]
 
     def probe_server(self):
         """Future: a Probe — my server asked what it can do (takes a few seconds)."""

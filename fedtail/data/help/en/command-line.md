@@ -40,4 +40,4 @@ fedtail read replies              # mark a lane read
 `fedtail --ui tui` — the whole interface in a terminal, `fedtail --ui tv` — the same dressed as
 Turbo Vision (a menu bar, F10; windows in frames), `fedtail --ui web` — in a browser tab.
 
-In detail → [Interfaces](ref/features.md#interfaces) · [terminal settings](ref/config.md#16-in-a-terminal)
+In detail → [Interfaces](ref/features.md#interfaces) · [terminal settings](ref/config.md#17-in-a-terminal)

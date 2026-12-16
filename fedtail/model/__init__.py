@@ -109,10 +109,25 @@ class Account:
     following: int = 0
     moved: Account | None = None   # the account moved there
     color: str = ""                # my colour for their name (people.nick_colors), "#rrggbb"
+    # their pronouns, as they wrote them (GtS++): ((language, words), …), "und" — any
+    pronouns: tuple[tuple[str, str], ...] = ()
 
     @property
     def id(self):
         return self.ref.id
+
+
+def pronouns_for(acc, lang=""):
+    """Someone's pronouns in my language (its first part), else in any, else the first
+    given; "" — none said."""
+    said = dict(acc.pronouns or ())
+    if not said:
+        return ""
+    want = (lang or "").split("-")[0].lower()
+    for key in (want, "und", "en"):
+        if key and said.get(key):
+            return said[key]
+    return next(iter(said.values()))
 
 
 @dataclass(frozen=True, slots=True)
@@ -271,6 +286,15 @@ class Policy:
 
 
 @dataclass(frozen=True, slots=True)
+class Place:
+    """Where a post was written: an ActivityPub Place (Friendica, Hubzilla, Streams send
+    it; GtS++ passes it on as the status's location)."""
+    name: str = ""
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Post:
     """A post: a Note (or an Article, a Page, a Question) in ActivityPub."""
     ref: Ref
@@ -314,6 +338,11 @@ class Post:
     disliked: bool = False         # …and did I
     origin: str = ""               # the software of the server the post comes from, one
     # lower-case word ("friendica", "mastodon", "gotosocial"…); "" — not known (yet)
+    place: Place | None = None     # where it was written, when its author said (GtS++)
+    event: str = ""                # my answer to it as an event (GtS++): "going",
+    # "pending" (going, its organiser hasn't said yes yet), "maybe", "declined",
+    # "rejected" (the organiser said no); "" — none, or not an event
+    folder: str = ""               # the bookmark folder it is in (Pleroma, GtS++), its id
 
     @property
     def id(self):

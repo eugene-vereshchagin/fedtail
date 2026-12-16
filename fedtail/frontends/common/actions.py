@@ -62,6 +62,22 @@ class Ctx:
     buttons: tuple | None = None
 
 
+# where an event's page lives on the servers that publish events (Mobilizon, Friendica,
+# Hubzilla, Gancio…): a post there is offered the answers (going, maybe, not going)
+EVENT_PATHS = ("/events/", "/event/", "/display/event", "/cal/")
+
+
+def looks_like_event(p):
+    """Is this post an event I could answer? Answered already (its .event), or its page an
+    event's; never my own nor a post of my server (GtS++ answers remote events only)."""
+    if p.event:
+        return True
+    if "@" not in (p.author.handle or ""):
+        return False
+    page = (p.url or p.uri or "").lower()
+    return any(x in page for x in EVENT_PATHS)
+
+
 def can_translate(translates, lang, into=None):
     """Can the server's translator turn lang into mine (into)? Yes when it didn't say
     what it can (translates None or empty) or the post's language isn't known."""
@@ -488,6 +504,21 @@ def _menu(entry, ctx, short_id=None, unread=False):
                             group="more"))
     if p.card and p.card.url.startswith("https://") and sup("link_timeline"):
         out.append(Item("link", _("link_posts"), url=make("linkposts", sid), group="more"))
+    post_cfg = ctx.cfg.get("post") or {}
+    # GtS++: an answer to an event (core/serverside.py), where the post is one
+    if sup("events") and looks_like_event(p):  # servers.event_answers: the core's say
+        for answer in ("going", "maybe", "declined"):
+            now = p.event == answer or (answer == "going" and p.event == "pending")
+            out.append(Item("link", _("event_" + answer), url=make("rsvp" + answer, sid),
+                            on=now, group="more"))
+        if p.event:
+            out.append(Item("link", _("event_none"), url=make("rsvpnone", sid), group="more"))
+    # bookmark folders (Pleroma, Akkoma, GtS++): into one, or a new one
+    if post_cfg.get("bookmark_folders", True) and sup("bookmark_folders"):
+        out.append(Item("link", _("bookmark_folder"), url=make("bmfolder", sid), group="more"))
+    if author.id == ctx.me_id and sup("delivery_report") and \
+            p.visibility != "direct" and not local_only(p):
+        out.append(Item("link", _("delivery") + "…", url=make("delivery", sid), group="more"))
     if author.id == ctx.me_id and sup("quotes") and p.visibility in ("public", "unlisted"):
         out.append(Item("link", _("quotes_of"), url=make("quotes", sid), group="more"))
     quoted_post = p.quote.post if p.quote else None
@@ -551,5 +582,5 @@ def _menu(entry, ctx, short_id=None, unread=False):
 
 
 __all__ = ["Button", "Ctx", "Item", "SEP", "VIS_KEY", "button_words", "buttons",
-           "can_translate",
+           "can_translate", "looks_like_event",
            "media_items", "menu", "vis_word"]

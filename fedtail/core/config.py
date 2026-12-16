@@ -120,6 +120,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "links_in_player": True,   # a link to a .mp4 / .mp3 in a post: the own player
         "far_mark": True,          # a mark on an attachment my server didn't fetch
         "origin_mark": True,       # a mark on a post of which software it comes from
+        "place_mark": True,        # where a post was written, when its author said (GtS++)
         "video_decode": "software",
         "gifv": "play",
         "gifv_max": 3,
@@ -238,6 +239,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "fact_check": FACT_CHECK,
         "fact_check_private": False,  # followers' and direct posts too
         "profile_featured": True,
+        "profile_pronouns": True,  # their pronouns in the profile's table (GtS++)
         "profile_show": "posts",
     },
     "read": {
@@ -312,6 +314,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "scheduled_to_draft": False,  # "Back to the editor" on a scheduled post
         "drafts_place": True,      # "Drafts" in the ≡ menu: every kept draft
         "redraft": True,
+        "bookmark_folders": True,  # "Into a bookmark folder…" (Pleroma, Akkoma, GtS++)
         "resize_images": True,
         # pictures made lighter before the upload, each kind its own way: a photo (JPEG,
         # HEIC, AVIF, TIFF) and a PNG (BMP: screenshots, drawings) — the format, its
@@ -423,6 +426,20 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "check": True,       # once a day: is a newer fedtail out? (the website; no id)
         "url": "https://fedtail.dmesg.online/update",
         "every_hours": 24,
+    },
+    # what one kind of server has and Mastodon hasn't: each switched on or off
+    # (core/serverside.SWITCHES; shown only where my server has it)
+    "servers": {
+        "dislike_button": True,    # 👎 by the 👍 (Friendica, GtS++)
+        "dislike_count": True,     # the number of dislikes a post has (Friendica, GtS++)
+        "post_title": True,        # the editor's title field (Friendica, GtS++)
+        "circles": True,           # my circles in the editor's "who sees it" (Friendica, GtS++)
+        "antennas": True,          # GtS++'s antennas among the lists
+        "thread_follow": True,     # a thread followed here is followed on the server (GtS++)
+        "event_answers": True,     # going / maybe / not going to an event (GtS++)
+        "delivery_report": True,   # where a post of mine went (GtS++)
+        "own_notifications": True, # GtS++'s own: dislikes, friend requests, emoji requests
+        "server_inline_images": True,  # pictures my server put into the text (GtS++)
     },
     "backup": {
         "dir": "",           # where the dated folders of the lists' backup go; "" — the
@@ -790,7 +807,8 @@ FILE_LAYOUT = (
                            "old_days collapse_tags fold_chars long_form sensitive_media "
                            "around_post why_home")
      + _keys("ui", "arts_mode expand_cw actions post_buttons post_counts post_parts "
-             "visibility_mark origin_mark bookmark_button char_count additional_highlight "
+             "visibility_mark origin_mark place_mark bookmark_button char_count "
+             "additional_highlight "
              "direct_highlight hover_tools menu_groups code_click links_in_app")
      + _keys("feed", "show_moved honest_counters counts_minutes thread_size_minutes tag_click "
              "counters_via_accounts "
@@ -806,7 +824,8 @@ FILE_LAYOUT = (
                               "comment_ids")
      + _keys("subs", "auto interval_minutes active_days max_threads leave_mutes")),
     ("people", _keys("feed", "remote_profiles remote_people remote_posts server_info "
-                             "profile_show profile_pinned profile_featured per_person_follow "
+                             "profile_show profile_pinned profile_featured profile_pronouns "
+                             "per_person_follow "
                              "follow_date_note forget_unfollowed following_max search_limit "
                              "home_hide watch_replies aliases "
                              "nick_colors")),
@@ -827,7 +846,8 @@ FILE_LAYOUT = (
                            "report_forward quote_policy quote_action quote_link quote_prefix "
                            "invite "
                            "who_can_reply who_can_boost who_can_like schedule alt_reminder "
-                           "redraft resize_images photo_format photo_quality photo_max_side "
+                           "redraft bookmark_folders "
+                           "resize_images photo_format photo_quality photo_max_side "
                            "png_format png_quality png_max_side picture_choice picture_presets "
                            "picture_editor picture_edit_button "
                            "check_media_types focus_point "
@@ -856,6 +876,9 @@ FILE_LAYOUT = (
                            "error_repeat_minutes")),
     ("updates", _keys("updates", "check url every_hours")),
     ("backup", _keys("backup", "dir days keep pause_ms")),
+    ("servers", _keys("servers", "dislike_button dislike_count post_title circles antennas "
+                                 "thread_follow event_answers delivery_report "
+                                 "own_notifications server_inline_images")),
     ("storage", _keys("storage", "max_mb keep_per_lane keep_activity gc_hours grace_hours")),
     ("debug", _keys("debug", "level mode log_dir log_mb keep_mb stats_minutes trim_memory "
                              "watchdog_seconds stall_ms slow_request_seconds rss_warn_mb "

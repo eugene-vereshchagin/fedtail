@@ -46,6 +46,29 @@ class CountsMixin(CoreState):
         if sizing is not None:
             sizing(ids)
 
+    def post_changed(self, sid):
+        """The live stream says a post changed in place (an emoji reaction, GtS++): asked
+        again now when it is stored here (in the background), said if it changed."""
+        sid = str(sid or "")
+        if not sid or self.api is None or self.store.get_status(sid) is None:
+            return None
+
+        def job():
+            old = self.store.get_status(sid)
+            try:
+                new = self.api.status(sid)
+            except ApiError as e:
+                log.debug("changed %s: %s", sid, e)
+                return None
+            if not isinstance(new, dict) or not new.get("id") or old is None:
+                return None
+            if changed(real(old), new) or raw.reactions_of(real(old)) != raw.reactions_of(new):
+                self.store.put_statuses([new])
+                self.emit("status_updated", new)
+                return new
+            return None
+        return self.bg.submit(job)
+
     def _screen_lock(self):
         """The lock of what is on screen (core/state.py: _on_screen)."""
         return self._counts_lock

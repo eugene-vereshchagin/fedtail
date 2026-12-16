@@ -61,6 +61,7 @@ from .poll import PollMixin
 from .proto import Capabilities, raw
 from .proto import Error as ApiError  # the protocol's error answer (core/proto.py)
 from .push import PushMixin
+from .serverside import ServerSideMixin
 from .silence import SilenceMixin
 from .social import SocialMixin
 from .software import SoftwareMixin
@@ -229,7 +230,8 @@ def _counted(before, got, what, on):
 class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, PushMixin,
            CountsMixin, ThreadSizeMixin, OriginMixin, OriginEmojiMixin, OriginMediaMixin,
            SyncMixin, UpdatesMixin, BackupMixin, ActivityMixin, ListsMixin, SilenceMixin,
-           TranslateMixin, SocialMixin, InlineMixin, SoftwareMixin, DislikeMixin, CoreState):
+           TranslateMixin, SocialMixin, InlineMixin, SoftwareMixin, DislikeMixin,
+           ServerSideMixin, CoreState):
     """The core the frontends talk to: one account, its store, its rounds. Its parts
     live in modules of their own, mixed in here — poll.py (the rounds, the stream),
     people.py, thread_ops.py, writing.py, silence.py, lists.py, activity.py, syncing.py,
@@ -295,6 +297,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         self.sources = {}
         self.lists = []           # [{"id", "title", "exclusive"}] from the server
         self.list_members = {}    # list id -> {account ids}
+        self.circles = []         # [{"id", "title"}]: GtS++'s own circles (lists.py)
+        self.bookmark_folders = []  # [{"id", "name", "emoji"}]: bookmark folders
         self._lists_version = 0
         self._lists_checked = None  # monotonic time of the last check; None: never
         self._announced_at = None   # poll.announcements_minutes: asked last (monotonic)
@@ -676,7 +680,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
     CAPS_KV = "server_caps"
     CAPS_KEPT = ("software", "version", "software_sure", "max_characters", "max_media",
                  "markdown", "max_poll_options", "max_profile_fields", "translation",
-                 "image_bytes", "image_pixels", "media_types")
+                 "image_bytes", "image_pixels", "media_types", "extensions")
 
     def _remembered_caps(self):
         """Capabilities as the server last said them (the store's kv), or the defaults."""
@@ -2581,18 +2585,23 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             return st
         return self.submit(job)
 
-    def bookmark(self, status, on=None):
+    def bookmark(self, status, on=None, folder=None):
         """Into the bookmarks or out (on=None: toggle). The Bookmarks lane follows
-        at once, without waiting for the server's list."""
+        at once, without waiting for the server's list. folder: into this bookmark
+        folder (Pleroma, Akkoma, GtS++; a bookmark there moves)."""
         s = real(status)
         on = (not s.get("bookmarked")) if on is None else on
+        if folder:
+            on = True
 
         from . import rss
 
         def job():
             # an RSS item lives only here: its bookmark too
             st = dict(s, bookmarked=on) if rss.is_rss(s) else \
-                self._act_on(s, lambda sid: self.api.bookmark(sid, on)) or \
+                self._act_on(s, lambda sid: self._api("bookmark_folders", self.api.bookmark,
+                                                      sid, on, folder) if folder
+                             else self.api.bookmark(sid, on)) or \
                 dict(s, bookmarked=on)
             self.store.put_statuses([st])
             if on:

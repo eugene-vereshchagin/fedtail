@@ -121,11 +121,31 @@ status_note.ru = "ядро и JSON страницы — есть; окна, те
 status_note.en = "the core and the page's JSON have it; the windows, the terminal and the phone draw it later"
 name.ru = "Сервер Friendica"
 name.en = "A Friendica server"
-config = "—"
+config = "`servers.dislike_button`, `servers.dislike_count`, `servers.post_title`, `servers.circles`"
 api.ru = "Mastodon API Friendica + `/api/friendica/*`"
 api.en = "Friendica's Mastodon API + `/api/friendica/*`"
 others.ru = "Raccoon for Friendica"
 others.en = "Raccoon for Friendica"
 clients = []
 details.ru = "Сервер, чья версия в `/api/v1/instance` — «… (compatible; Friendica …)», опознаётся как `friendica`: живого потока нет (опрос), фильтров, истории правок, трендов и рекомендаций у него нет — этого не предлагается; зато есть дизлайки, заголовок поста и круги. Это тонкий протокол поверх Mastodon (`fedtail/protocols/friendica/`): тот же адаптер, свой клиент."
-details.en = "A server whose version in `/api/v1/instance` reads “… (compatible; Friendica …)” is recognised as `friendica`: no live stream (polling), no filters, edit history, trends or suggestions — those are not offered; but it has dislikes, a post's title and circles. A thin protocol on top of Mastodon's (`fedtail/protocols/friendica/`): the same adapter, a client of its own."
+details.en = "A server whose version in `/api/v1/instance` reads “… (compatible; Friendica …)” is recognised as `friendica`: no live stream (polling), no filters, edit history, trends or suggestions — those are not offered; but it has dislikes, a post's title and circles — each switched off in the chapter “Server software” (`[servers]`); its channels (`foryou`, `discover`…) are the lanes' source `channel:<name>`. A thin protocol on top of Mastodon's (`fedtail/protocols/friendica/`): the same adapter, a client of its own."
+
+[[feature]]
+id = "gtspp-server"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Сервер GtS++"
+name.en = "A GtS++ server"
+config = "`servers.antennas`, `servers.thread_follow`, `servers.own_notifications`, `servers.event_answers`, `servers.delivery_report`, `post.bookmark_folders`, `servers.server_inline_images`, `people.profile_pronouns`, `card.place_mark`"
+api.ru = "Mastodon API GtS++ + `gtspp_capabilities`, `/api/v1/gtspp/*`, `/api/v1/antennas`, `/api/v1/circles`, `/api/friendica/*`, `/api/v1/pleroma/*`"
+api.en = "GtS++'s Mastodon API + `gtspp_capabilities`, `/api/v1/gtspp/*`, `/api/v1/antennas`, `/api/v1/circles`, `/api/friendica/*`, `/api/v1/pleroma/*`"
+others.ru = "веб-клиент самого GtS++"
+others.en = "GtS++'s own web client"
+clients = []
+details.ru = """
+GtS++ — форк GoToSocial; сервер с `gtspp_capabilities` в `/api/v1/instance` (или версией `gtspp-…`) опознаётся как `gtspp`, и fedtail говорит с ним своим тонким протоколом поверх Mastodon (`fedtail/protocols/gtspp/`). Что включил админ, сервер сам перечисляет — то и предлагается; чего он не объявляет (круги, антенны, события…), то убирается после первого «такого нет».
+Что добавляется: эмодзи-реакции (в том числе вживую, по потоку); дизлайки и заголовок поста, как у Friendica; круги — свои, в выборе видимости редактора; антенны — среди списков, у каждой своя лента, люди в неё добавляются как в список, но из других лент не убираются; ответ на событие — «Пойду / Может быть / Не пойду» в меню ⋯; «Куда дошёл» у своего поста — по серверам; тред, на который подписан здесь, подписывается и на сервере; заявки в друзья — кнопками строки в Активности, дизлайки и заявки на эмодзи — там же; папки закладок и пузырь сервера; место поста («📍 Berlin», ссылка на карту); картинки в тексте — прямо из текста своего сервера, без запросов к чужим; местоимения в профиле. Всё это выключается своими ключами — в главе настроек «Особенности серверов» (`[servers]`)."""
+details.en = """
+GtS++ is a fork of GoToSocial; a server with `gtspp_capabilities` in `/api/v1/instance` (or a version `gtspp-…`) is recognised as `gtspp`, and fedtail speaks to it in a thin protocol of its own on top of Mastodon's (`fedtail/protocols/gtspp/`). What the admin has on, the server lists itself — that is what is offered; what it doesn't announce (circles, antennas, events…) goes after the first “no such thing here”.
+What it adds: emoji reactions (live too, by the stream); dislikes and a post's title, as Friendica's; circles of its own, in the editor's choice of who sees it; antennas among the lists — a lane each, people go into one as into a list, but aren't taken out of the other lanes; an answer to an event — “Going / Maybe / Not going” in the ⋯ menu; “Where it went” on your own post, server by server; a thread you follow here is followed on the server too; friend requests answered by the buttons of their row in Activity, dislikes and emoji requests there too; bookmark folders and the server's bubble; where a post was written (“📍 Berlin”, a link to the map); pictures in the text straight from your server's own text, nothing asked of other servers; pronouns in a profile. Each of it has its own switch — in the settings' chapter "Server software" (`[servers]`)."""

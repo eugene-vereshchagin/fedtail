@@ -28,11 +28,11 @@ NEW_FOLLOWER_DAYS = 3   # …and "followed you lately"
 # ---- the words ---------------------------------------------------------------------------
 
 SOURCES = {"home", "local", "federated", "mentions", "watched", "direct", "bookmarks",
-           "favourites", "mine", "subs", "context", "trends", "bubble"}
+           "favourites", "mine", "subs", "context", "trends", "bubble", "server_bubble"}
 # sources with a parameter: list:<id>, tags:<spec>, account:<id>, remote:<host>[/local|
-# /federated|/trends], link:<url>, quotes:<id>
+# /federated|/trends], link:<url>, quotes:<id>, bookmarks:<folder id>, channel:<name>
 SOURCE_PREFIXES = ("list:", "tags:", "account:", "remote:", "link:", "quotes:", "search:",
-                   "rss:")
+                   "rss:", "bookmarks:", "channel:")
 
 AUTHOR = {"me", "followed", "follower", "mutual", "stranger", "bot", "local", "remote",
           "new", "not_follower", "new_follower", "limited", "bell", "boosts_off", "in_list",

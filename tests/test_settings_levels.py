@@ -54,6 +54,10 @@ class LevelsTest(unittest.TestCase):
         self.assertNotIn("card.post_buttons", self.names("main"))  # the detail: advanced
         # a chapter with no basic option isn't listed
         self.assertNotIn("sync", [c.key for c in main])
+        # the servers' own things are: without them, 14 was followed by 16
+        servers = next(c for c in main if "servers" in c.sections)
+        self.assertEqual(servers.number, 15)
+        self.assertIn("servers.dislike_button", {o.name for o in servers.options})
 
     def test_advanced_starts_with_the_own_sets_and_what_is_on_the_screen(self):
         adv = settings.levels(self.all, "advanced")

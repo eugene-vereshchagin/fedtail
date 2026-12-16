@@ -40,16 +40,18 @@ class _Cursor:
 
     pages_on = True  # fetch_older: a page of what's stored already isn't the end
 
-    def __init__(self, fetch, attr):
+    def __init__(self, fetch, attr, owner=None):
         import threading
         self.fetch_page, self.attr = fetch, attr
+        self.owner = owner  # whose attr says the cursor (fetch not a bound method)
         self.older = None   # where "older" goes on
         self.paged = False  # "older" has gone back at least once
         self.end = False    # the server said there's nothing older
         self.lock = threading.Lock()  # the round's thread and "older"'s
 
     def _next(self):
-        return getattr(self.fetch_page.__self__, self.attr, None)
+        return getattr(self.owner if self.owner is not None else self.fetch_page.__self__,
+                       self.attr, None)
 
     def __call__(self, limit=40, max_id=None, min_id=None):
         with self.lock:
@@ -114,6 +116,9 @@ def wider_sources(api, bubble=()):
         "direct": Source("direct", _first_page(lambda n: api.conversations(limit=min(n, 40))),
                          conversation_entry),
         "bubble": Source("bubble", api.federated, in_bubble),
+        # the server's own bubble (Akkoma, GtS++): its admin's chosen servers
+        "server_bubble": Source("server_bubble", lambda **kw: api.bubble_timeline(**kw),
+                                _status_entry),
     }
 
 
@@ -140,7 +145,9 @@ def account_parts(arg):
 def prefixed_source(api, name, remote=None, rss=None):
     """A stream named with its parameter: account:<id> (someone's posts; /posts — no
     replies, /media — with pictures, /noboosts, /pinned, /tag:<tag> — the server
-    filters), link:<url> (posts sharing a link), quotes:<id> (quotes of a post),
+    filters), link:<url> (posts sharing a link), bookmarks:<folder id> (one bookmark
+    folder), channel:<name> (one of Friendica's channels: foryou, discover…, served as a
+    list's timeline), quotes:<id> (quotes of a post),
     search:<words> (posts found), rss:<address> (a feed's items: rss(url) gives them),
     remote:<host> (another server's public lane, fetched into mine: remote(host) gives
     its new posts)."""
@@ -155,6 +162,12 @@ def prefixed_source(api, name, remote=None, rss=None):
         opts = {"exclude_replies": "posts" in flags, "only_media": "media" in flags,
                 "exclude_reblogs": "noboosts" in flags, "tagged": tag}
         return Source(name, lambda **kw: api.account_statuses(acc, **kw, **opts),
+                      _status_entry)
+    if kind == "bookmarks" and arg.strip():  # one bookmark folder (Pleroma, Akkoma, GtS++)
+        return Source(name, _Cursor(lambda **kw: api.bookmarks(folder=arg, **kw),
+                                    "bookmarks_next", owner=api), _status_entry)
+    if kind == "channel" and arg.strip():  # Friendica's: a list's timeline, no members
+        return Source(name, lambda **kw: api.list_timeline(raw.CHANNEL + arg.strip(), **kw),
                       _status_entry)
     if kind == "search" and arg.strip():
         return Source(name, lambda **kw: api.search_statuses(arg, **kw), _status_entry)

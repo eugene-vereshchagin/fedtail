@@ -2,7 +2,7 @@
 
 [По-русски](/docs/ru/features.md)
 
-As of version **0.25.6**. This is the full list of fedtail's features: what each one does,
+As of version **0.25.6 and what is done after it**. This is the full list of fedtail's features: what each one does,
 what turns it on and off, since which version it's there, which API or protocol it stands on
 and how other clients do the same. The plans are here too, and what was turned down, with the
 reasons.
@@ -857,7 +857,8 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | All accounts in one window | has | 0.3.0 | `accounts.merge` | own | Ivory, Phanpy, Elk, Tokodon, Sengi, Whalebird |
 | An account's colour in the shared window | has | 0.14.0 | `accounts.account_colors` | own | Fedilab |
 | Acting as another account | has | 0.14.0 | `accounts.act_as` | the shared window, ⋯ → “From another account”: the post is looked up on its server | Sengi, Tokodon |
-| A Friendica server | partly — the core and the page's JSON have it; the windows, the terminal and the phone draw it later | 0.25.6 | — | Friendica's Mastodon API + `/api/friendica/*` | Raccoon for Friendica |
+| A Friendica server | partly — the core and the page's JSON have it; the windows, the terminal and the phone draw it later | 0.25.6 | `servers.dislike_button`, `servers.dislike_count`, `servers.post_title`, `servers.circles` | Friendica's Mastodon API + `/api/friendica/*` | Raccoon for Friendica |
+| A GtS++ server | has | next | `servers.antennas`, `servers.thread_follow`, `servers.own_notifications`, `servers.event_answers`, `servers.delivery_report`, `post.bookmark_folders`, `servers.server_inline_images`, `people.profile_pronouns`, `card.place_mark` | GtS++'s Mastodon API + `gtspp_capabilities`, `/api/v1/gtspp/*`, `/api/v1/antennas`, `/api/v1/circles`, `/api/friendica/*`, `/api/v1/pleroma/*` | GtS++'s own web client |
 
 <details><summary>In detail</summary>
 
@@ -875,7 +876,10 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 
 **Acting as another account.** Like, boost or reply not as the account that received the post: in the shared window, a post's ⋯ menu has “From another account”: fedtail finds the post through that account's server and does it from there; a reply opens in the editor as that account.
 
-**A Friendica server.** A server whose version in `/api/v1/instance` reads “… (compatible; Friendica …)” is recognised as `friendica`: no live stream (polling), no filters, edit history, trends or suggestions — those are not offered; but it has dislikes, a post's title and circles. A thin protocol on top of Mastodon's (`fedtail/protocols/friendica/`): the same adapter, a client of its own.
+**A Friendica server.** A server whose version in `/api/v1/instance` reads “… (compatible; Friendica …)” is recognised as `friendica`: no live stream (polling), no filters, edit history, trends or suggestions — those are not offered; but it has dislikes, a post's title and circles — each switched off in the chapter “Server software” (`[servers]`); its channels (`foryou`, `discover`…) are the lanes' source `channel:<name>`. A thin protocol on top of Mastodon's (`fedtail/protocols/friendica/`): the same adapter, a client of its own.
+
+**A GtS++ server.** GtS++ is a fork of GoToSocial; a server with `gtspp_capabilities` in `/api/v1/instance` (or a version `gtspp-…`) is recognised as `gtspp`, and fedtail speaks to it in a thin protocol of its own on top of Mastodon's (`fedtail/protocols/gtspp/`). What the admin has on, the server lists itself — that is what is offered; what it doesn't announce (circles, antennas, events…) goes after the first “no such thing here”.
+What it adds: emoji reactions (live too, by the stream); dislikes and a post's title, as Friendica's; circles of its own, in the editor's choice of who sees it; antennas among the lists — a lane each, people go into one as into a list, but aren't taken out of the other lanes; an answer to an event — “Going / Maybe / Not going” in the ⋯ menu; “Where it went” on your own post, server by server; a thread you follow here is followed on the server too; friend requests answered by the buttons of their row in Activity, dislikes and emoji requests there too; bookmark folders and the server's bubble; where a post was written (“📍 Berlin”, a link to the map); pictures in the text straight from your server's own text, nothing asked of other servers; pronouns in a profile. Each of it has its own switch — in the settings' chapter "Server software" (`[servers]`).
 
 </details>
 

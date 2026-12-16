@@ -158,7 +158,7 @@ class PollMixin(CoreState):
                 log.debug("stream: %s", name)
                 self._poll_soon()
         self._stream = stream.Stream(base, self.auth["token"], on_event,
-                                     user_agent=USER_AGENT)
+                                     user_agent=USER_AGENT, on_change=self.post_changed)
         self._stream.start()
 
     def stream_allowed(self, on):

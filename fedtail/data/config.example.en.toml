@@ -60,10 +60,11 @@
 #  12. Several accounts ............ [accounts]
 #  13. Sync ........................ [sync]
 #  14. The server .................. [server] [updates] [backup]
-#  15. Database and logs ........... [storage] [debug]
-#  16. In a terminal ........... [cli] [tui] [tv]
-#  17. In a browser ................ [web]
-#  18. On a phone and a tablet ..... [phone]
+#  15. Server software ............. [servers]
+#  16. Database and logs ........... [storage] [debug]
+#  17. In a terminal ........... [cli] [tui] [tv]
+#  18. In a browser ................ [web]
+#  19. On a phone and a tablet ..... [phone]
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════
@@ -310,8 +311,8 @@ refresh_minutes = 10
 #   switches: posts_only, unread_only
 #   group: any word: a section of that name (standard, personal, …)
 #   source: bookmarks, bubble, context, direct, favourites, federated, home, local, mentions,
-#       mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…,
-#       search:…, rss:…
+#       mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…,
+#       quotes:…, search:…, rss:…, bookmarks:…, channel:…
 #   read: browse, through
 #   sort: arrival, boosts, density, likes, post_time, replies
 #   mode: catch_up, lane
@@ -326,8 +327,8 @@ refresh_minutes = 10
 #   icon: a picture's word: the lane editor lists them
 # Keys of a condition (inside any = [...] and none = [...]):
 #   source: bookmarks, bubble, context, direct, favourites, federated, home, local, mentions,
-#       mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…,
-#       search:…, rss:…
+#       mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…,
+#       quotes:…, search:…, rss:…, bookmarks:…, channel:…
 #   author: bell, boosts_off, bot, followed, follower, hidden_home, in_list, limited, local, me,
 #       mutual, new, new_follower, not_follower, remote, stranger, @nick@host, domain:…
 #   kind: boost, edited, poll, post, quote, reply, self_boost, self_reply, self_thread
@@ -360,7 +361,7 @@ refresh_minutes = 10
 name = "federated"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "standard"  # ⇠ standard, personal, …
-source = "federated"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "federated"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 
@@ -369,7 +370,7 @@ name = "home"
 switches = ["posts_only", "unread_only"]  # ⇠ posts_only, unread_only
 start = true
 group = "standard"  # ⇠ standard, personal, …
-source = "home"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "home"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 # Home: a reply only when it is mine, to me, or in a thread of mine or one I follow.
 # Mastodon's home also brings what the followed say to each other in their threads and an
 # author's replies to themselves; left out here, they wait in Unsorted (lanes.unsorted).
@@ -391,7 +392,7 @@ none = [{ author = "hidden_home" }, { author = "bot" }]
 name = "local"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "standard"  # ⇠ standard, personal, …
-source = "local"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "local"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 
@@ -400,21 +401,21 @@ name = "bots"
 switches = ["posts_only", "unread_only"]  # ⇠ posts_only, unread_only
 badge = "quiet"  # ⇠ hot, quiet
 group = "standard"  # ⇠ standard, personal, …
-source = "home"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "home"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 any = [{ author = "bot" }]
 
 [[lanes.sets.fedtail]]
 name = "my_posts"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "mine"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mine"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 any = [{}]
 
 [[lanes.sets.fedtail]]
 name = "direct"
 switches = ["unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [{ visibility = "direct" }]
 
@@ -423,7 +424,7 @@ name = "to_me"
 switches = ["unread_only"]  # ⇠ posts_only, unread_only
 badge = "hot"  # ⇠ hot, quiet
 group = "personal"  # ⇠ standard, personal, …
-source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [
   {},
@@ -438,7 +439,7 @@ none = [{ visibility = "direct", apart = "direct" }, { author = "me" }]
 name = "commented"
 switches = ["unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = ["subs", "mentions"]  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = ["subs", "mentions"]  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 view = "threads"  # ⇠ threads
 threads_shown = "all"  # ⇠ all, new
 open_at = "first_unread"  # ⇠ first_unread, post
@@ -451,14 +452,14 @@ name = "important"
 switches = ["posts_only", "unread_only"]  # ⇠ posts_only, unread_only
 hide_empty = true
 group = "personal"  # ⇠ standard, personal, …
-source = "watched"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "watched"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 any = [{}]
 
 [[lanes.sets.fedtail]]
 name = "bookmarks"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "bookmarks"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "bookmarks"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 none = [{ state = "unbookmarked" }]
@@ -498,7 +499,7 @@ name = "home"
 switches = ["posts_only", "unread_only"]  # ⇠ posts_only, unread_only
 start = true
 group = "standard"  # ⇠ standard, personal, …
-source = "home"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "home"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 any = [
   {},
   { kind = "boost", switch = "@chip_boosts" },
@@ -510,7 +511,7 @@ none = [{ author = "hidden_home" }]
 name = "local"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "standard"  # ⇠ standard, personal, …
-source = "local"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "local"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 
@@ -518,7 +519,7 @@ any = [{}]
 name = "federated"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "standard"  # ⇠ standard, personal, …
-source = "federated"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "federated"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 
@@ -526,7 +527,7 @@ any = [{}]
 name = "mentions"
 switches = ["posts_only", "unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [{}]
 none = [{ author = "me" }, { visibility = "direct", apart = "direct" }]
@@ -535,7 +536,7 @@ none = [{ author = "me" }, { visibility = "direct", apart = "direct" }]
 name = "direct"
 switches = ["unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [{ visibility = "direct" }]
 
@@ -559,7 +560,7 @@ none = [{ event = "follow_request", apart = "requests" }]
 name = "bookmarks"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "bookmarks"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "bookmarks"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 none = [{ state = "unbookmarked" }]
@@ -568,7 +569,7 @@ none = [{ state = "unbookmarked" }]
 name = "my_likes"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "favourites"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "favourites"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 none = [{ state = "unliked" }]
@@ -591,7 +592,7 @@ name = "home"
 switches = ["posts_only", "unread_only"]  # ⇠ posts_only, unread_only
 start = true
 group = "standard"  # ⇠ standard, personal, …
-source = "home"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "home"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 any = [
   {},
   { kind = "boost", switch = "@chip_boosts" },
@@ -603,7 +604,7 @@ none = [{ author = "hidden_home" }]
 name = "mentions"
 switches = ["posts_only", "unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [{}]
 none = [{ author = "me" }]
@@ -628,7 +629,7 @@ none = [{ event = "follow_request", apart = "requests" }]
 name = "local"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "standard"  # ⇠ standard, personal, …
-source = "local"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "local"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 
@@ -636,7 +637,7 @@ any = [{}]
 name = "federated"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "standard"  # ⇠ standard, personal, …
-source = "federated"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "federated"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 
@@ -644,7 +645,7 @@ any = [{}]
 name = "direct"
 switches = ["unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [{ visibility = "direct" }]
 
@@ -666,7 +667,7 @@ name = "home"
 switches = ["posts_only", "unread_only"]  # ⇠ posts_only, unread_only
 start = true
 group = "standard"  # ⇠ standard, personal, …
-source = "home"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "home"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 any = [
   {},
   { kind = "boost", switch = "@chip_boosts" },
@@ -677,7 +678,7 @@ none = [{ author = "hidden_home" }]
 name = "local"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "standard"  # ⇠ standard, personal, …
-source = "local"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "local"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 
@@ -685,7 +686,7 @@ any = [{}]
 name = "mentions"
 switches = ["posts_only", "unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [{}, { author = "followed", switch = "@chip_followed" }]
 none = [{ author = "me" }]
@@ -694,7 +695,7 @@ none = [{ author = "me" }]
 name = "direct"
 switches = ["unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [{ visibility = "direct" }]
 
@@ -718,7 +719,7 @@ none = [{ event = "follow_request", apart = "requests" }]
 name = "bookmarks"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "bookmarks"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "bookmarks"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 none = [{ state = "unbookmarked" }]
@@ -727,7 +728,7 @@ none = [{ state = "unbookmarked" }]
 name = "my_likes"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "favourites"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "favourites"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 none = [{ state = "unliked" }]
@@ -751,7 +752,7 @@ name = "home"
 switches = ["posts_only", "unread_only"]  # ⇠ posts_only, unread_only
 start = true
 group = "standard"  # ⇠ standard, personal, …
-source = "home"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "home"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 any = [
   {},
   { kind = "boost", switch = "@chip_boosts" },
@@ -763,7 +764,7 @@ none = [{ author = "hidden_home" }]
 name = "local"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "standard"  # ⇠ standard, personal, …
-source = "local"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "local"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 
@@ -771,7 +772,7 @@ any = [{}]
 name = "federated"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "standard"  # ⇠ standard, personal, …
-source = "federated"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "federated"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 
@@ -779,7 +780,7 @@ any = [{}]
 name = "mentions"
 switches = ["posts_only", "unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [{}]
 none = [{ author = "me" }]
@@ -804,7 +805,7 @@ none = [{ event = "follow_request", apart = "requests" }]
 name = "direct"
 switches = ["unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [{ visibility = "direct" }]
 
@@ -812,7 +813,7 @@ any = [{ visibility = "direct" }]
 name = "bookmarks"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "bookmarks"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "bookmarks"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 none = [{ state = "unbookmarked" }]
@@ -821,7 +822,7 @@ none = [{ state = "unbookmarked" }]
 name = "my_likes"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "favourites"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "favourites"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 none = [{ state = "unliked" }]
@@ -845,7 +846,7 @@ slot = "tags"
 name = "subs"
 switches = ["unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "subs"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "subs"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [{}]
 none = [{ me = "reply" }]
@@ -855,7 +856,7 @@ none = [{ me = "reply" }]
 name = "commented"
 switches = ["unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = ["subs", "mentions"]  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = ["subs", "mentions"]  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 view = "threads"  # ⇠ threads
 open_at = "first_unread"  # ⇠ first_unread, post
 icon = "commented"
@@ -867,7 +868,7 @@ name = "replies"
 switches = ["unread_only"]  # ⇠ posts_only, unread_only
 badge = "hot"  # ⇠ hot, quiet
 group = "personal"  # ⇠ standard, personal, …
-source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [{ me = "reply" }]
 none = [{ visibility = "direct", apart = "direct" }]
@@ -876,7 +877,7 @@ none = [{ visibility = "direct", apart = "direct" }]
 name = "mentions"
 switches = ["posts_only", "unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [{}]
 none = [{ me = "reply" }, { author = "me" }, { visibility = "direct", apart = "direct" }]
@@ -885,7 +886,7 @@ none = [{ me = "reply" }, { author = "me" }, { visibility = "direct", apart = "d
 name = "my_likes"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
-source = "favourites"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "favourites"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{}]
 none = [{ state = "unliked" }]
@@ -902,7 +903,7 @@ name = "network"
 switches = ["posts_only"]  # ⇠ posts_only, unread_only
 group = "standard"  # ⇠ standard, personal, …
 icon = "federated"
-source = "federated"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "federated"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 read = "browse"  # ⇠ browse, through
 any = [{ author = "remote" }]
 
@@ -913,7 +914,7 @@ name = "stranger_mentions"
 switches = ["unread_only"]  # ⇠ posts_only, unread_only
 group = "personal"  # ⇠ standard, personal, …
 icon = "mentions"
-source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…
+source = "mentions"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
 sort = "post_time"  # ⇠ arrival, boosts, density, likes, post_time, replies
 any = [{ me = "mention", author = ["stranger", "not_follower"] }]
 none = [{ author = ["followed", "follower", "me"] }]
@@ -1849,6 +1850,11 @@ visibility_mark = "always"
 # server_info switch of [feed] turns that asking off). false — no mark, and no asking.
 origin_mark = true
 
+# Where a post was written, when its author said (Friendica, Hubzilla and Streams send the
+# place; a GtS++ server passes it on): "📍 Berlin" in the post's head, a link to the map
+# (OpenStreetMap). false — not shown.
+place_mark = true
+
 # The "Bookmark" button in the row under a post (otherwise — only in the ⋯ menu and with the m key).
 bookmark_button = true
 
@@ -2099,6 +2105,10 @@ profile_pinned = true
 # In a profile — the person's featured tags ("Often writes about: #tags") and whom they recommend
 # (Mastodon 4.4+). false — don't ask.
 profile_featured = true
+
+# In a profile — the person's pronouns, where their server says them (GtS++), as the first
+# line of the profile's table, in your language if they wrote them in it. false — not shown.
+profile_pronouns = true
 
 # On the profile of someone you follow — two buttons: "♻ without their boosts" (their boosts don't
 # come to Home) and "🌐 languages" (only their posts in these languages). The server keeps it, so
@@ -2411,6 +2421,11 @@ alt_reminder = true
 # typed it), CW, visibility, language and what it answered open as a new draft.
 # Pictures don't come back — the server deletes them with the post. false — no item.
 redraft = true
+
+# "Into a bookmark folder…" in a post's ⋯ menu, where the server has folders (Pleroma, Akkoma,
+# GtS++): the folders to choose from, or a new one. A lane of one folder: a lane whose source is
+# "bookmarks:<the folder's id>". false — no item.
+bookmark_folders = true
 
 # A picture bigger than the server takes (it says itself how big) — before the upload
 # shrink a copy instead of being refused: under its pixel limit, as JPEG (with transparency
@@ -2941,7 +2956,59 @@ pause_ms = 500
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════
-#  15. Database and logs
+#  15. Server software
+# ══════════════════════════════════════════════════════════════════════════════════════
+
+[servers]
+# What one kind of server has and Mastodon hasn't. Each is offered only where your server has
+# it (it says so, or the first "no such thing here" tells); here each can be switched off.
+
+# Friendica, GtS++: 👎 by the 👍 on posts that can take a dislike (from Friendica, Hubzilla,
+# GtS++), and "Dislike" in the ⋯ menu. false — none.
+dislike_button = true
+
+# Friendica, GtS++: how many dislikes a post has, by its 👎 and "Who disliked it (N)" in the ⋯
+# menu. false — the number is not shown.
+dislike_count = true
+
+# Friendica, GtS++: the editor's "Title" field — a post's own heading (Friendica shows it
+# above the text). false — no field.
+post_title = true
+
+# Friendica, GtS++: your circles in the editor's "who sees it" — a post only for the people of
+# one circle (Friendica's circles are its lists, GtS++ has its own). false — none.
+circles = true
+
+# GtS++: the server's antennas (a lane gathering people, servers, tags and words, as
+# Fedibird's) among the lists: a lane each; people go in and out of one as of a list. Their
+# people are not taken out of other lanes (lists.hide_members). false — no antennas.
+antennas = true
+
+# GtS++: a thread you follow here is followed on your server too: its new posts come as
+# notifications, in any app you read in. Leaving it here leaves it there. false — only here.
+thread_follow = true
+
+# GtS++: "Going / Maybe / Not going" in the ⋯ menu of an event (a post from Mobilizon,
+# Friendica, Hubzilla…). false — no items.
+event_answers = true
+
+# GtS++: "Where it went" in the ⋯ menu of your own post: how many servers got it, which are
+# still waiting and which refused. false — no item.
+delivery_report = true
+
+# GtS++: the server's own notifications, where it has them on (it says which): who disliked
+# your post, who asks to be your friend (answered with the buttons of its row: yes — you
+# follow them back), what came of your request of a custom emoji. false — don't ask.
+own_notifications = true
+
+# GtS++: your server already put the pictures into the text (it marks the attachments it
+# shows there): the post is laid out from that text, nothing is asked of anyone, and the
+# pictures stand where they are, not again in a grid. false — the grid at the end, as anywhere.
+server_inline_images = true
+
+
+# ══════════════════════════════════════════════════════════════════════════════════════
+#  16. Database and logs
 # ══════════════════════════════════════════════════════════════════════════════════════
 
 
@@ -3071,7 +3138,7 @@ raw_json = false
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════
-#  16. In a terminal
+#  17. In a terminal
 # ══════════════════════════════════════════════════════════════════════════════════════
 
 # fedtail without a window: `fedtail lanes`, `fedtail show replies -n 20`, `fedtail tail`,
@@ -3192,7 +3259,7 @@ frames = true
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════
-#  17. In a browser
+#  18. In a browser
 # ══════════════════════════════════════════════════════════════════════════════════════
 
 # `fedtail --ui web` (or window.frontend = "web"): fedtail in a browser tab. At start it
@@ -3229,7 +3296,7 @@ keys = []
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════
-#  18. On a phone and a tablet
+#  19. On a phone and a tablet
 # ══════════════════════════════════════════════════════════════════════════════════════
 
 # The Android app (the android/ folder of the repository). Its config is this same file:

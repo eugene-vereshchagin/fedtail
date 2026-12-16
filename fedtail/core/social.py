@@ -33,6 +33,10 @@ MUTUALS_MAX = 1000       # feed.following_max's default: whom I follow, read at 
 MUTUALS_EVERY = 86400    # s: asked again once a day
 
 
+# the servers taking reactions on Pleroma's routes (GtS++ serves them and Fedibird's)
+PLEROMA_REACTIONS = ("pleroma", "akkoma", "gtspp")
+
+
 class NotSupported(ApiError):
     """The server doesn't have this (feature: a short name, see Core.supports)."""
 
@@ -45,8 +49,10 @@ class NotSupported(ApiError):
 class SocialMixin(CoreState):
     # ---- what the server can do ----------------------------------------------------
     def supports(self, feature):
-        """Does my server have this feature (Capabilities.has): yes until it said no."""
-        return self.caps.has(feature)
+        """Does my server have this feature (Capabilities.has): yes until it said no —
+        and no where I switched it off ([servers], serverside.SWITCHES)."""
+        from .serverside import switched_off
+        return self.caps.has(feature) and not switched_off(self.cfg, feature)
 
     @property
     def unsupported(self):
@@ -308,6 +314,14 @@ class SocialMixin(CoreState):
                 self.emit("activity_updated", None)
                 return True
             return self.submit(answer)
+        rid = raw.friend_request_id(entry)
+        if rid:  # GtS++'s friend request: yes (I follow them back) or no
+            def befriend():
+                self.answer_friend_request(rid, approve).result()
+                self.dismiss_activity(entry.get("id"))
+                self.emit("activity_updated", None)
+                return True
+            return self.submit(befriend)
         kind = entry["type"].split(".", 1)[-1]  # pending.reply -> reply
         st = entry.get("status") or {}
         who = (entry.get("account") or {}).get("id")
@@ -599,7 +613,7 @@ class SocialMixin(CoreState):
             raise ValueError("no emoji")
         if len(name) > 2 and name.startswith(":") and name.endswith(":"):
             name = name[1:-1]  # a custom emoji goes by its shortcode alone
-        style = "pleroma" if (self.caps.software or "").lower() in ("pleroma", "akkoma") \
+        style = "pleroma" if (self.caps.software or "").lower() in PLEROMA_REACTIONS \
             else "fedibird"
 
         def job():

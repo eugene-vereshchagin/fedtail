@@ -144,7 +144,7 @@ class ModelTest(unittest.TestCase):
 class CanDislikeTest(unittest.TestCase):
     def test_only_my_friendica_and_a_post_from_software_that_has_them(self):
         mine = Capabilities(software="friendica")
-        self.assertEqual(DISLIKING, {"friendica", "hubzilla"})
+        self.assertEqual(DISLIKING, {"friendica", "hubzilla", "gtspp"})
         self.assertTrue(can_dislike(mine, "friendica"))
         self.assertTrue(can_dislike(mine, "Hubzilla"))
         self.assertFalse(can_dislike(mine, "mastodon"))

@@ -62,10 +62,11 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 - [12. Several accounts](#12-several-accounts) — `[accounts]`
 - [13. Sync](#13-sync) — `[sync]`
 - [14. The server](#14-the-server) — `[server]`, `[updates]`, `[backup]`
-- [15. Database and logs](#15-database-and-logs) — `[storage]`, `[debug]`
-- [16. In a terminal](#16-in-a-terminal) — `[cli]`, `[tui]`, `[tv]`
-- [17. In a browser](#17-in-a-browser) — `[web]`
-- [18. On a phone and a tablet](#18-on-a-phone-and-a-tablet) — `[phone]`
+- [15. Server software](#15-server-software) — `[servers]`
+- [16. Database and logs](#16-database-and-logs) — `[storage]`, `[debug]`
+- [17. In a terminal](#17-in-a-terminal) — `[cli]`, `[tui]`, `[tv]`
+- [18. In a browser](#18-in-a-browser) — `[web]`
+- [19. On a phone and a tablet](#19-on-a-phone-and-a-tablet) — `[phone]`
 
 ## 1. Lanes
 
@@ -275,6 +276,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `card.post_parts` | `["avatar", "handle", "time", "unread", "alias", "via", "reactions", "replied", "edited", "bot"]` | Which parts a post's card shows (the buttons under it have `post_buttons`). A part left out is simply not drawn, whatever the theme says; the theme's own look decides the rest (its unread mark's shape, where its #abc stands) for the parts left in. [] — only the name, the text and what belongs to them.<br>"avatar" — the author's picture<br>"handle" — @user@host by the name (the name stays)<br>"time" — the post's time (the thread opens from the button or Enter all the same)<br>"unread" — the mark of an unread post (a dot, a star)<br>"alias" — the short #abc id (point.im's)<br>"via" — "→ @account": which of your accounts got the post, when accounts are merged<br>"reactions" — the emoji reactions line<br>"replied" — "you replied" and the conversation line under a post (a followed<br>thread's news have `thread_news`)<br>"edited" — the "edited" mark and its history link<br>"bot" — the "[bot]" mark by the name |
 | `card.visibility_mark` | `"always"` | The mark of who sees a post (the picture or the word by the time): "always", "private" — only on a post that is not public (unlisted, followers only, direct), "off" — never. The "DM" plate and the frame of a private message have `direct_highlight`.<br>"always" — on every post<br>"private" — only where not public<br>"off" — never |
 | `card.origin_mark` | `true` | A mark on a post of which software its server runs (Friendica, GoToSocial, Mastodon, Hubzilla…): from what Friendica says of its posts, else from the author's server (its nodeinfo, asked without your token, a few servers at a time, kept for a week; the server_info switch of [feed] turns that asking off). false — no mark, and no asking. |
+| `card.place_mark` | `true` | Where a post was written, when its author said (Friendica, Hubzilla and Streams send the place; a GtS++ server passes it on): "📍 Berlin" in the post's head, a link to the map (OpenStreetMap). false — not shown. |
 | `card.bookmark_button` | `true` | The "Bookmark" button in the row under a post (otherwise — only in the ⋯ menu and with the m key). |
 | `card.char_count` | `false` | How many characters the post's text has — on the left of the row under it, before "Reply" (the warning not counted). |
 | `card.additional_highlight` | `true` | The post under the mouse lit (as on point.im): its buttons brighter. In every theme and interface (the terminal: the post under the cursor). false — the posts stay as they are. |
@@ -336,6 +338,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `people.profile_show` | `"posts"` | What a profile shows under its header first: "posts" — posts without replies to others (as other clients do), "all" — posts and replies, "media" — only those with pictures and video. Switched right there, above the posts. |
 | `people.profile_pinned` | `true` | Pinned posts — at the top of a profile, marked 📌. false — the profile simply in time order. |
 | `people.profile_featured` | `true` | In a profile — the person's featured tags ("Often writes about: #tags") and whom they recommend (Mastodon 4.4+). false — don't ask. |
+| `people.profile_pronouns` | `true` | In a profile — the person's pronouns, where their server says them (GtS++), as the first line of the profile's table, in your language if they wrote them in it. false — not shown. |
 | `people.per_person_follow` | `true` | On the profile of someone you follow — two buttons: "♻ without their boosts" (their boosts don't come to Home) and "🌐 languages" (only their posts in these languages). The server keeps it, so it works in every client. false — no buttons. |
 | `people.follow_date_note` | `true` | Servers don't keep the day you followed someone. When you follow through fedtail, I write the date as the last line of your private note on the person — "[fedtail followed 2026-10-18]": it's seen from any device and in other clients (in fedtail this line is hidden and kept when the note is edited). false — I remember it here only. |
 | `people.forget_unfollowed` | `true` | Someone you stop following: their posts and boosts leave Home, as they leave your server's Home — at once when you unfollow here, and within a few hours when you do it elsewhere (another client, the server's web page). false — what came stays. |
@@ -413,6 +416,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `post.schedule` | `true` | The "⏰ Later" button in the post window: send at a set time (the post waits on the server, even if fedtail is closed). The list of waiting ones — the ≡ menu → "Scheduled". false — no button. |
 | `post.alt_reminder` | `true` | A picture without a description — before sending, ask: "Describe" or "Send as is". false — don't ask. |
 | `post.redraft` | `true` | "Delete and redraft" in the ⋯ menu of your own post: the post is deleted, and its text (as you typed it), CW, visibility, language and what it answered open as a new draft. Pictures don't come back — the server deletes them with the post. false — no item. |
+| `post.bookmark_folders` | `true` | "Into a bookmark folder…" in a post's ⋯ menu, where the server has folders (Pleroma, Akkoma, GtS++): the folders to choose from, or a new one. A lane of one folder: a lane whose source is "bookmarks:<the folder's id>". false — no item. |
 | `post.resize_images` | `true` | A picture bigger than the server takes (it says itself how big) — before the upload shrink a copy instead of being refused: under its pixel limit, as JPEG (with transparency — PNG) — under its byte limit. Your file isn't touched. false — send as is. |
 | `post.photo_format` | `"webp"` | Pictures made lighter before the upload — a photo off a phone or a camera weighs megabytes the server stores and every reader downloads. Each kind of picture by its own settings: photo_* — JPEG, HEIC, AVIF, TIFF; png_* — PNG and BMP (screenshots, drawings).<br>*_format: what the copy is made as —<br>"webp" — WebP (the lightest; the slowest, smallest encoding where the library has one); where the server doesn't say it takes WebP, or this interface can't write it (GTK without webp-pixbuf-loader) — JPEG<br>"jpeg" — JPEG (a picture with transparency — PNG: JPEG would make it black)<br>"png" — PNG, without loss (quality not used)<br>"" — not made anew: goes as it is, unless it's longer than *_max_side or bigger than the server takes (resize_images)<br>*_quality: 1–100 (80 — hard to tell from the original by eye, several times lighter)<br>*_max_side: the longest side at most this, pixels (2560 — sharp on a big screen when opened); 0 — any The copy is made anew from the pixels: the photo's metadata (EXIF — where and when it was taken, the camera) doesn't go, and it stands as it was held. Your file isn't touched. GIF and WebP go as they are (they may move: an animation is never flattened), video and sound too (no converter for them here). |
 | `post.photo_quality` | `80` |  |
@@ -564,7 +568,24 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `backup.keep` | `10` | How many of its own dated folders stay (older ones of this account are removed after a new one is made; folders of anything else never); 0 — keep all. |
 | `backup.pause_ms` | `500` | A pause between the server's pages and files, milliseconds: a big list is read gently. |
 
-## 15. Database and logs
+## 15. Server software
+
+### `[servers]`
+
+| Key | Default | What it does |
+|---|---|---|
+| `servers.dislike_button` | `true` | What one kind of server has and Mastodon hasn't. Each is offered only where your server has it (it says so, or the first "no such thing here" tells); here each can be switched off. Friendica, GtS++: 👎 by the 👍 on posts that can take a dislike (from Friendica, Hubzilla, GtS++), and "Dislike" in the ⋯ menu. false — none. |
+| `servers.dislike_count` | `true` | Friendica, GtS++: how many dislikes a post has, by its 👎 and "Who disliked it (N)" in the ⋯ menu. false — the number is not shown. |
+| `servers.post_title` | `true` | Friendica, GtS++: the editor's "Title" field — a post's own heading (Friendica shows it above the text). false — no field. |
+| `servers.circles` | `true` | Friendica, GtS++: your circles in the editor's "who sees it" — a post only for the people of one circle (Friendica's circles are its lists, GtS++ has its own). false — none. |
+| `servers.antennas` | `true` | GtS++: the server's antennas (a lane gathering people, servers, tags and words, as Fedibird's) among the lists: a lane each; people go in and out of one as of a list. Their people are not taken out of other lanes (lists.hide_members). false — no antennas. |
+| `servers.thread_follow` | `true` | GtS++: a thread you follow here is followed on your server too: its new posts come as notifications, in any app you read in. Leaving it here leaves it there. false — only here. |
+| `servers.event_answers` | `true` | GtS++: "Going / Maybe / Not going" in the ⋯ menu of an event (a post from Mobilizon, Friendica, Hubzilla…). false — no items. |
+| `servers.delivery_report` | `true` | GtS++: "Where it went" in the ⋯ menu of your own post: how many servers got it, which are still waiting and which refused. false — no item. |
+| `servers.own_notifications` | `true` | GtS++: the server's own notifications, where it has them on (it says which): who disliked your post, who asks to be your friend (answered with the buttons of its row: yes — you follow them back), what came of your request of a custom emoji. false — don't ask. |
+| `servers.server_inline_images` | `true` | GtS++: your server already put the pictures into the text (it marks the attachments it shows there): the post is laid out from that text, nothing is asked of anyone, and the pictures stand where they are, not again in a grid. false — the grid at the end, as anywhere. |
+
+## 16. Database and logs
 
 ### `[storage]`
 
@@ -599,7 +620,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `debug.issue_repo` | `""` | Where "Report a bug on GitHub…" leads: the public tracker. Before it opens you see the text — the version, the system and the latest errors, with addresses, nicknames and paths already replaced by placeholders; you may edit it, and you send it yourself in the browser. "" — fedtail's own tracker; "user/repo" — another (your own build, a fork). |
 | `debug.raw_json` | `false` | In a post's menu — "Raw JSON": the post as the server gave it (for bug reports). |
 
-## 16. In a terminal
+## 17. In a terminal
 
 fedtail without a window: `fedtail lanes`, `fedtail show replies -n 20`, `fedtail tail`, `fedtail post "text"`, `fedtail post --reply a3f "text"`, `fedtail read replies`. The same profile, the same database and the same read marks as the window has.
 
@@ -642,7 +663,7 @@ The interface in a terminal — `fedtail --ui tui` (or window.frontend = "tui"):
 | `tv.desk` | `true` | The ░ pattern of the desk between and around the windows. false — a plain background in the desk's colour. |
 | `tv.frames` | `true` | The windows' frames: the double and single lines with the title bar (the number, [■] and the title). false — no frame: a window is its content; its title is then in the lane's own title line instead. A dialog ("sure?", a line to type, a choice, the ≡ / ⋯ menus) keeps its frame: without one it is unreadable over the lane. The menu bar is never hidden. |
 
-## 17. In a browser
+## 18. In a browser
 
 `fedtail --ui web` (or window.frontend = "web"): fedtail in a browser tab. At start it prints a link with a key (and opens it); the key lies in the profile's data folder, web.key — delete the file and there'll be a new one (old links stop working).
 
@@ -657,7 +678,7 @@ The interface in a terminal — `fedtail --ui tui` (or window.frontend = "tui"):
 | `web.lan_login_days` | `1` | The same when the page listens beyond this computer (web.host is not 127.0.0.1): the cookie lives no longer than this, whatever login_days says. Plain HTTP on a network is open to anyone who sees the traffic, so the browser is asked for the link again soon. |
 | `web.keys` | `[]` | The page's own keys by their names, beside the posts' keys of [keys]: new (a new post, n), profile (the author's, p), all_read (x), refresh (Shift+R), quote (q), search (/), command (the command line, :). A name, "=", the keys as in [keys]. For example:<br>keys = ["new = c", "refresh = g"] |
 
-## 18. On a phone and a tablet
+## 19. On a phone and a tablet
 
 The Android app (the android/ folder of the repository). Its config is this same file: in the app ⋮ → "Settings" (each option with its explanation) or "Config" (the file itself). On a computer these settings do nothing.
 

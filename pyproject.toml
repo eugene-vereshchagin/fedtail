@@ -85,7 +85,7 @@ module = [
     "fedtail.core.markers", "fedtail.core.dislikes", "fedtail.core.software",
     "fedtail.core.origin", "fedtail.core.origin_emoji",
     "fedtail.core.origin_media", "fedtail.core.people",
-    "fedtail.core.poll", "fedtail.core.push", "fedtail.core.silence",
+    "fedtail.core.poll", "fedtail.core.push", "fedtail.core.serverside", "fedtail.core.silence",
     "fedtail.core.social", "fedtail.core.syncing", "fedtail.core.thread_ops",
     "fedtail.core.threadsize", "fedtail.core.translate", "fedtail.core.updates",
     "fedtail.core.writing",

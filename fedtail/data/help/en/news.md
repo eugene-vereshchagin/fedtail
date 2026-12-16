@@ -5,6 +5,10 @@ What's new in the latest versions, and the plans.
 ## What's new
 
 <!-- include: parts/whats-new -->
+**What's next:**
+
+- A GtS++ server
+
 **0.25.6:**
 
 - Dislikes (Friendica, Hubzilla)

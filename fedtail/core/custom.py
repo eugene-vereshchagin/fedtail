@@ -26,9 +26,9 @@ log = logging.getLogger(__name__)
 PREFIX = "custom:"  # the stream of a lane of several sources
 # the streams a lane can be fed from in this version
 FEEDS = {"home", "local", "federated", "mentions", "mine", "bookmarks", "favourites", "subs",
-         "watched", "trends", "direct", "bubble"}
+         "watched", "trends", "direct", "bubble", "server_bubble"}
 FEED_PREFIXES = ("list:", "tags:", "account:", "link:", "quotes:", "remote:", "search:",
-                 "rss:")
+                 "rss:", "bookmarks:", "channel:")
 DEFAULT_FEED = "home"
 BACKFILL_ROWS = 3000  # per feed, the newest: what a new lane starts with
 SLOTS = {"lists", "tags"}  # not a lane: where the lists' and tag groups' own lanes stand

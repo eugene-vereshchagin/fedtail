@@ -46,6 +46,7 @@ from ..common.cardtext import (
     newcomer_bit,
     only_counts_differ,
     origin_bit,
+    place_bit,
     post_title,
     shown_text,
     thread_news_bit,
@@ -968,6 +969,15 @@ class PostRow(QWidget):
             ol.setObjectName("meta")
             ol.setToolTip(mark.tip)
             line.addWidget(ol)
+        where = place_bit(p, self.ctx.cfg)  # where it was written (GtS++): the map
+        if where is not None:
+            words = esc(where.text)
+            if where.link:
+                words = (f'<a href="{esc(where.link)}" style="text-decoration:none;'
+                         f'color:{self.theme.css("muted")}">{words}</a>')
+            pl = self._label("· " + words, "meta", wrap=False)
+            pl.setToolTip(where.tip)
+            line.addWidget(pl)
         if p.edited:
             line.addWidget(self._edited_mark(p))
         old = self._old_mark(p)

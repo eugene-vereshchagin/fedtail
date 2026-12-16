@@ -461,11 +461,17 @@ class Card(Gtk.Box):
             mark = cardtext.origin_bit(p, ctx.cfg)  # which software the post's server runs
             if mark is not None:
                 meta.append(GLib.markup_escape_text(mark.text))
+            where = cardtext.place_bit(p, ctx.cfg)  # where it was written (GtS++): the map
+            if where is not None:
+                meta.append(link_markup(where.link, where.text) if where.link
+                            else GLib.markup_escape_text(where.text))
             info = _label(" · ".join(meta), ("ft-muted",), markup=True, selectable=True)
             self.origin_label = info if mark is not None else None
             tips = [actions.vis_word(p.visibility)] if vis_on else []
             if mark is not None:
                 tips.append(mark.tip)
+            if where is not None:
+                tips.append(where.tip)
             if p.edited:
                 tips.append(_("edited_tip", when=ctx.theme.date(p.edited)))
             if days:

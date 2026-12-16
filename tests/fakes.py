@@ -593,16 +593,45 @@ class FakeApi:
         self.w.statuses[st["id"]] = dict(st, poll=poll)
         return poll
 
-    def bookmark(self, sid, on=True):
+    def bookmark(self, sid, on=True, folder=None):
         self._known(sid)
         st = dict(self.w.statuses[sid], bookmarked=on)
+        if folder:
+            self._need("bookmark_folders")
+        if on:  # bookmarked again: into the folder named, or out of any (Pleroma)
+            pl = dict(st.get("pleroma") or {})
+            if folder:
+                pl["bookmark_folder"] = str(folder)
+            else:
+                pl.pop("bookmark_folder", None)
+            st["pleroma"] = pl
         self.w.statuses[sid] = st
         return st
 
-    def bookmarks(self, limit=40, max_id=None, min_id=None):
-        marked = [s for s in self.w.statuses.values() if s.get("bookmarked")]
+    def bookmarks(self, limit=40, max_id=None, min_id=None, folder=None):
+        marked = [s for s in self.w.statuses.values() if s.get("bookmarked") and
+                  (not folder or (s.get("pleroma") or {}).get("bookmark_folder") == folder)]
         self.bookmarks_next = None
         return sorted(marked, key=_sid, reverse=True)[:limit]
+
+    def bookmark_folders(self):
+        self._need("bookmark_folders")
+        return [dict(x) for x in self.w.bookmark_folders]
+
+    def create_bookmark_folder(self, name, emoji=""):
+        self._need("bookmark_folders")
+        got = {"id": f"f{len(self.w.bookmark_folders) + 1}", "name": name,
+               "emoji": emoji or None}
+        self.w.bookmark_folders.append(got)
+        return dict(got)
+
+    def delete_bookmark_folder(self, fid):
+        self.w.bookmark_folders = [x for x in self.w.bookmark_folders if x["id"] != fid]
+        return {}
+
+    def bubble_timeline(self, limit=40, max_id=None, min_id=None):
+        self._need("server_bubble")
+        return _page(self.w.bubble, limit, max_id, min_id)
 
     def favourites(self, limit=40, max_id=None, min_id=None):
         liked = [s for s in self.w.statuses.values() if s.get("favourited")]
@@ -831,7 +860,9 @@ class FakeFriendicaApi(FakeApi):
     def post_status(self, text, visibility="private", in_reply_to_id=None, spoiler_text="",
                     media_ids=(), markdown=False, language="", sensitive=False, poll=None,
                     quoted_status_id=None, quote_policy="", interaction_policy=None,
-                    scheduled_at=None, idempotency_key=None, timeout=30, title=""):
+                    scheduled_at=None, idempotency_key=None, timeout=30, title="", circle=None):
+        if circle:  # as Friendica's client does: the circle's id is the visibility
+            visibility = str(circle)
         st = super().post_status(text, visibility, in_reply_to_id, spoiler_text, media_ids,
                                  markdown, language, sensitive, poll, quoted_status_id,
                                  quote_policy, interaction_policy, scheduled_at,
@@ -858,6 +889,94 @@ class FakeFriendicaApi(FakeApi):
     def disliked_by(self, sid, max_id=None):
         self._need("disliked_by")
         return list(self.w.reactions.get(sid, {}).get("disliked_by", [])), None
+
+
+class FakeGtsppApi(FakeApi):
+    """A GtS++: the same Mastodon API, its list of extensions, Friendica's dislikes, a
+    post's title, circles, antennas, events, delivery reports, threads followed on the
+    server, friend requests (protocols/gtspp)."""
+
+    extensions = ["inline_media_marker", "status_location", "status_remote_application",
+                  "friendica_status", "dislikes", "accept_dislikes_setting",
+                  "notification:gtspp:dislike", "notification:gtspp:friend_request",
+                  "notification:gtspp:emoji_request", "streaming:emoji_reaction"]
+
+    def instance(self):
+        return {"version": "gtspp-0.1.0+git-e811ef1", "account_domain": "example.test",
+                "configuration": {"statuses": {"max_characters": 5000,
+                                               "max_media_attachments": 6}},
+                "gtspp_capabilities": list(self.extensions)}
+
+    def post_status(self, text, visibility="private", in_reply_to_id=None, spoiler_text="",
+                    media_ids=(), markdown=False, language="", sensitive=False, poll=None,
+                    quoted_status_id=None, quote_policy="", interaction_policy=None,
+                    scheduled_at=None, idempotency_key=None, timeout=30, title="", circle=None):
+        st = super().post_status(text, "private" if circle else visibility, in_reply_to_id,
+                                 spoiler_text, media_ids, markdown, language, sensitive, poll,
+                                 quoted_status_id, quote_policy, interaction_policy,
+                                 scheduled_at, idempotency_key, timeout)
+        self.w.gtspp_posts.append((title, visibility, circle))
+        st["friendica"] = {"title": title, "dislikes_count": 0, "disliked": False,
+                           "platform": "gtspp"}
+        if circle:
+            st.update(visibility="direct", visibility_ex="circle", circle_id=circle)
+        return st
+
+    dislike = FakeFriendicaApi.dislike
+    disliked_by = FakeFriendicaApi.disliked_by
+
+    def circles(self):
+        self._need("circles")
+        return [dict(x) for x in self.w.circles]
+
+    def lists(self):
+        out = super().lists()
+        if "antennas" in self.w.missing:
+            return out
+        return out + [{"id": "antenna:" + aid, "title": "📡 " + a["title"], "exclusive": False,
+                       "replies_policy": ""} for aid, a in self.w.antennas.items()]
+
+    def list_accounts(self, list_id):
+        if str(list_id).startswith("antenna:"):
+            ids = self.w.antennas[str(list_id)[8:]]["account_ids"]
+            known = {a["id"]: a for a in self.w.accounts()}
+            return [known[i] for i in ids if i in known]
+        return super().list_accounts(list_id)
+
+    def list_timeline(self, list_id, limit=40, max_id=None, min_id=None):
+        if str(list_id).startswith("antenna:"):
+            return _page(self.w.antennas[str(list_id)[8:]].get("posts", []), limit, max_id,
+                         min_id)
+        return super().list_timeline(list_id, limit, max_id, min_id)
+
+    def event_answer(self, sid, answer):
+        self._need("events")
+        self._known(sid)
+        self.w.event_calls.append((sid, answer))
+        state = {"going": "pending", "maybe": "tentative", "declined": "declined"}.get(answer)
+        st = {k: v for k, v in self.w.statuses[sid].items() if k != "event_participation"}
+        if state:
+            st["event_participation"] = state
+        self.w.statuses[sid] = st
+        return st
+
+    def delivery_report(self, sid):
+        self._need("delivery_report")
+        return self.w.delivery.get(sid, {"enabled": True, "servers": 0, "hosts": []})
+
+    def follow_thread(self, sid, on=True):
+        self._need("thread_follow")
+        self.w.thread_follows.append((sid, on))
+        return self.w.statuses.get(sid, {"id": sid})
+
+    def friend_requests(self):
+        self._need("friend_requests")
+        return list(self.w.friend_requests)
+
+    def answer_friend_request(self, rid, accept):
+        self._need("friend_requests")
+        self.w.friend_answers.append((rid, accept))
+        return {}
 
 
 class World:
@@ -915,6 +1034,12 @@ class World:
         self.followers, self.endorsed, self.my_tags = set(), set(), set()
         self.familiar, self.suggested, self.directory = {}, [], []
         self.trends = {}
+        self.bookmark_folders, self.bubble = [], []
+        # GtS++ (FakeGtsppApi): circles, antennas, answers to events, delivery reports,
+        # threads followed on the server, friend requests
+        self.circles, self.antennas, self.event_calls = [], {}, []
+        self.delivery, self.thread_follows, self.friend_requests = {}, [], []
+        self.friend_answers, self.gtspp_posts = [], []
         self.prefs = {"posting:default:visibility": "public"}
         self.reacted = []
         self.friendica_posts = []  # (title, visibility) of each post a Friendica fake made

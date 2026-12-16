@@ -55,6 +55,30 @@ def parse(url):
     return Link(action, arg)
 
 
+def delivery_lines(rep):
+    """A delivery report (View.delivery_report) in words: (the sum, [lines a host])."""
+    if not rep.get("enabled", True):
+        return _("delivery_off"), []
+    head = _("delivery_sum", **{k: rep.get(k, 0) for k in ("servers", "delivered", "pending",
+                                                          "failed", "skipped")})
+    lines = []
+    for hst in rep.get("hosts") or ():
+        if hst.get("skipped"):
+            lines.append(_("delivery_skipped", host=hst["host"], why=hst["skipped"]))
+            continue
+        line = _("delivery_host", **{k: hst.get(k, 0) for k in ("host", "delivered",
+                                                                "pending", "failed")})
+        lines.append(line + (f" — {hst['error']}" if hst.get("error") else ""))
+    return head, lines
+
+
+def delivery_shown(h, rep):
+    """The report as a list to look at (each host a line; picking one does nothing)."""
+    head, lines = delivery_lines(rep or {})
+    h.choose(_("delivery_title"), head, [(f"h{i}", x) for i, x in enumerate(lines[:200])],
+             lambda _k, _t: None)
+
+
 def quote_link_text(post):
     """The editor's text for "Quote as a link": the post's address, then a line for my
     words — every editor puts the cursor at the end of a text it starts with (a boost's
@@ -239,6 +263,34 @@ class Links:
         h.choose("#" + name, "", [(link, words) for words, link in items],
                  lambda key, _ticked: self.open(key))
 
+    def _bookmark_folder(self, st):
+        """The folders to choose from (and "New folder…", "No folder"); the post goes into
+        the one chosen — the bookmark moves there."""
+        v, h = self.view, self.host
+        folders = list(getattr(v, "bookmark_folders", None) or ())
+        names = dict(folders)
+
+        def put(folder):
+            h.call(v.bookmark(st, True, folder=folder), fail=h.error,
+                   ok=lambda _p: h.status(_("bookmarked_in", name=names.get(folder, folder))))
+
+        def made(name):
+            h.call(v.create_bookmark_folder(name.strip()), fail=h.error,
+                   ok=lambda fid: (names.__setitem__(fid, name.strip()), put(fid)))
+
+        def chosen(key, _ticked):
+            if key == "__new":
+                h.ask_text(_("bookmark_folder_new"), _("bookmark_folder_name"), made)
+            elif key == "__none":
+                h.call(v.bookmark(st, True), ok=lambda _p: h.status(_("bookmarked")),
+                       fail=h.error)
+            else:
+                put(key)
+        options = [(fid, ("✓ " if fid == st.folder else "") + (name or fid))
+                   for fid, name in folders]
+        options += [("__none", _("bookmark_folder_none")), ("__new", _("bookmark_folder_new"))]
+        h.choose(_("bookmark_folder_title"), "", options, chosen)
+
     @staticmethod
     def _ask(host, name, *args):
         fn = getattr(host, name, None)
@@ -283,6 +335,17 @@ class Links:
             h.call((v.undislike if real(st).disliked else v.dislike)(st))
         elif action == "boost":
             h.call(v.share(st))
+        elif action.startswith("rsvp") and action[4:] in ("going", "maybe", "declined",
+                                                           "none"):
+            answer = action[4:]  # GtS++: my answer to an event
+            h.call(v.event_answer(st, answer), fail=h.error,
+                   ok=lambda _p: h.status(_("event_taken_back") if answer == "none" else
+                                          _("event_answered", answer=_("event_" + answer))))
+        elif action == "delivery":  # GtS++: where a post of mine went
+            h.call(v.delivery_report(st), fail=h.error,
+                   ok=lambda rep: delivery_shown(h, rep))
+        elif action == "bmfolder":  # into a bookmark folder, or a new one
+            self._bookmark_folder(st)
         elif action == "open":
             h.open_url(st.url or st.uri)
         elif action in ("sub", "unsub"):

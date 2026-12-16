@@ -1,3 +1,7 @@
+**What's next:**
+
+- A GtS++ server
+
 **0.25.6:**
 
 - Dislikes (Friendica, Hubzilla)

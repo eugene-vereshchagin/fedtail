@@ -71,7 +71,8 @@ CLIENT = frozenset("""
     account account_statuses announcements react_status answer_interaction
     answer_notification_request
     async_refresh authorize_follow authorize_url block block_domain blocks bookmark
-    bookmarks cancel_scheduled clear_notifications context conversations create_filter
+    bookmarks bookmark_folders create_bookmark_folder delete_bookmark_folder
+    bubble_timeline cancel_scheduled clear_notifications context conversations create_filter
     collections_of in_collections collection create_collection update_collection
     delete_collection collection_add collection_remove collection_revoke
     create_list custom_emojis delete_filter delete_list delete_status directory
@@ -96,9 +97,11 @@ CLIENT = frozenset("""
 """.split())
 
 
-# client methods only a protocol on top of the Mastodon one has (Friendica's): the core
-# calls them after asking Capabilities.has(feature) — dislike for all three
-CLIENT_EXTRA = frozenset("dislike undislike disliked_by".split())
+# client methods only a protocol on top of the Mastodon one has (Friendica's, GtS++'s):
+# the core calls them after asking Capabilities.has(feature) — dislike for the first
+# three; circles, events, delivery_report, thread_follow, friend_requests for GtS++'s
+CLIENT_EXTRA = frozenset("""dislike undislike disliked_by circles event_answer
+    delivery_report follow_thread friend_requests answer_friend_request""".split())
 
 # what is known of a server without asking it: (software, feature) -> there or not
 # features only some software has: offered there alone (not "yes until it says no")
@@ -106,12 +109,36 @@ OPT_IN = {
     # emoji reactions to posts: Pleroma's and Akkoma's API, Fedibird's (the Misskey kin
     # that speak Mastodon's API take that one)
     "reactions": {"akkoma", "pleroma", "misskey", "sharkey", "firefish", "iceshrimp",
-                  "catodon", "foundkey", "cherrypick", "fedibird"},
+                  "catodon", "foundkey", "cherrypick", "fedibird", "gtspp"},
     # what Friendica adds to the Mastodon API (protocols/friendica): dislikes, a post's
     # title (friendica[title]), a circle as the visibility
     "dislike": {"friendica"},
     "title": {"friendica"},
-    "circle_visibility": {"friendica"},
+    "circle_visibility": {"friendica", "gtspp"},
+    # GtS++'s own (protocols/gtspp), not said in its list of extensions: offered there,
+    # gone after a first "no such thing" (its admin has it off)
+    "circles": {"gtspp"},         # circles of their own (Friendica's are its lists)
+    "events": {"gtspp"},          # an answer to an event: going, maybe, not going
+    "delivery_report": {"gtspp"},  # where my post went
+    "thread_follow": {"gtspp"},   # a thread followed on the server
+    # Pleroma's bookmark folders (Pleroma, Akkoma, GtS++) and Akkoma's bubble timeline
+    "bookmark_folders": {"pleroma", "akkoma", "gtspp"},
+    "server_bubble": {"akkoma", "gtspp"},
+}
+
+# GtS++ (protocols/gtspp) lists the extensions its admin has on (gtspp_capabilities in
+# /api/v1|v2/instance): a feature tied to one is there when the list names it
+EXTENSION_SOFTWARE = {"gtspp"}
+EXTENSION_OF = {
+    "dislike": "dislikes",                 # Friendica's dislike routes, the friendica object
+    "accept_dislikes": "accept_dislikes_setting",  # source.accept_dislikes, mine to switch
+    "title": "friendica_status",           # a post's title (friendica.title)
+    "location": "status_location",         # where a post was written (status.location)
+    "inline_media": "inline_media_marker",  # pictures in the text, marked gtspp_inline
+    "reaction_stream": "streaming:emoji_reaction",  # reactions told live
+    "friend_requests": "notification:gtspp:friend_request",
+    "emoji_requests": "notification:gtspp:emoji_request",
+    "dislike_notices": "notification:gtspp:dislike",
 }
 
 KNOWN = {
@@ -161,6 +188,9 @@ class Capabilities:
     image_pixels: int = 0  # …and in pixels, width × height
     media_types: list = field(default_factory=list)  # the attachments' MIME types it
     # takes ("image/png", "video/*"…), [] — not said
+    # the extensions the server says are on, its own words (GtS++'s gtspp_capabilities:
+    # "dislikes", "status_location"…); [] — it says none
+    extensions: list = field(default_factory=list)
     missing: set = field(default_factory=set)  # the server said no
     present: set = field(default_factory=set)  # the server said yes (a probe)
 
@@ -169,6 +199,14 @@ class Capabilities:
             return False
         if feature in self.present:
             return True
+        sw = (self.software or "").lower()
+        if feature in EXTENSION_OF:
+            # a switch of the server's admin: there when the server says it is on; none
+            # of it elsewhere, but what another software has of its own (OPT_IN)
+            if sw in EXTENSION_SOFTWARE:
+                return EXTENSION_OF[feature] in self.extensions
+            if feature not in OPT_IN:
+                return False
         if feature in OPT_IN:
             return (self.software or "").lower() in OPT_IN[feature]
         return KNOWN.get(((self.software or "").lower(), feature), True)

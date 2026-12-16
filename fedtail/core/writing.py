@@ -300,16 +300,17 @@ class WritingMixin(CoreState):
         even if the window that sent it is gone by then. The future is done once the
         post is made and stored — its bookkeeping (read marks, lanes, threads) goes on
         after; `.settled` is the future of all of it.
-        title: the post's title (Friendica: capability "title"); circle: the id of a
-        circle (a list) the post goes to instead of `visibility` (Friendica:
-        "circle_visibility") — a server without them says NotSupported."""
+        title: the post's title (Friendica, GtS++: capability "title"); circle: the id of
+        a circle the post goes to instead of `visibility` ("circle_visibility": Friendica's
+        circles are its lists, GtS++'s its own) — a server without them says
+        NotSupported."""
         from .social import NotSupported
         if title and not self.caps.has("title"):
             raise NotSupported("title")
         if circle:
             if not self.caps.has("circle_visibility"):
                 raise NotSupported("circle_visibility")
-            visibility = str(circle)  # Friendica: a circle's id in place of the visibility
+            visibility = "private"  # the client puts the circle in its place
         lang = self.cfg["post"]["language"] if language is None else language
         from . import rss
         if rss.is_rss(str(reply_to or "")) or rss.is_rss(str(quote or "")):
@@ -333,6 +334,8 @@ class WritingMixin(CoreState):
             extra = {"language": lang} if lang else {}
             if title:
                 extra["title"] = title
+            if circle:
+                extra["circle"] = str(circle)
             if sensitive and ids:
                 extra["sensitive"] = True
             if poll and not ids:  # a server takes either pictures or a poll
@@ -346,7 +349,7 @@ class WritingMixin(CoreState):
             if self.cfg["post"].get("quote_policy"):
                 extra["quote_policy"] = self.cfg["post"]["quote_policy"]
             policy = interaction_policy(self.cfg["post"])
-            if policy and self.caps.software == "gotosocial":
+            if policy and self.caps.software in ("gotosocial", "gtspp"):
                 extra["interaction_policy"] = policy
             if scheduled_at:
                 # with its key and the send's patience, as a post going out now: an
@@ -389,7 +392,7 @@ class WritingMixin(CoreState):
             # did — a part naming nobody reached no one (21.11)
             who = _mentions_of(st, self.me) if visibility in ("direct", "private") else []
             more = {"language": lang} if lang else {}
-            for k in ("interaction_policy", "quote_policy"):
+            for k in ("interaction_policy", "quote_policy", "circle"):
                 if k in extra:
                     more[k] = extra[k]
             for i, part in enumerate(rest):  # the rest of a chain: each answering the last

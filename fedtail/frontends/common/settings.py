@@ -92,6 +92,9 @@ BASIC = (
     ("accounts", "merge"), ("accounts", "account_colors"),
     ("server", "interval_seconds"), ("server", "stream"), ("server", "proxy"),
     ("updates", "check"), ("backup", "days"), ("backup", "dir"),
+    # what my server has beyond Mastodon: what is seen on every post and in the editor
+    ("servers", "dislike_button"), ("servers", "post_title"), ("servers", "circles"),
+    ("servers", "antennas"),
     ("storage", "max_mb"),
     ("tui", "theme"), ("tui", "mouse"), ("tui", "pictures"), ("tv", "theme"),
     ("web", "host"), ("web", "port"), ("web", "open_browser"),
