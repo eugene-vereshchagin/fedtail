@@ -95,7 +95,8 @@ class SettingsWindow(Gtk.Window):
         self.search.set_hexpand(True)
         top = Gtk.Box(spacing=8)
         top.append(self.search)
-        # the level: "Main" · "Advanced" (common/settings.py levels)
+        # the level: "Show settings: Main · Advanced" (common/settings.py levels)
+        top.append(_label(_("settings_level_label")))
         self.level_buttons = {}
         for name, words in model_of.level_names():
             b = Gtk.ToggleButton(label=words, tooltip_text=_("settings_level_tip"))
@@ -103,21 +104,9 @@ class SettingsWindow(Gtk.Window):
             top.append(b)
             self.level_buttons[name] = b
         outer.append(top)
-        # the looks: a group of the display's keys at once (core/looks); each key can be
-        # changed apart after, in its own chapter (Advanced → What is on the screen). Over
-        # the "Presets" page only
-        self.looks_bar = Gtk.Box(spacing=8)
-        self.look_label = _label("")
-        self.look_label.set_tooltip_text(_("look_tip"))
-        self.looks_bar.append(self.look_label)
+        # the looks: a card of the Presets page (_looks_card), made anew with the page
+        self.look_label = None
         self.look_buttons = {}
-        for name, words in model_of.look_names():
-            b = Gtk.ToggleButton(label=words, tooltip_text=_("look_tip"))
-            b.connect("clicked", lambda _b, n=name: self._look(n))
-            self.looks_bar.append(b)
-            self.look_buttons[name] = b
-        self._show_look()
-        outer.append(self.looks_bar)
 
         paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, vexpand=True)
         self.list = Gtk.ListBox()
@@ -231,7 +220,32 @@ class SettingsWindow(Gtk.Window):
         self._show_news()
         GLib.idle_add(lambda: (self._redraw(), False)[1])
 
+    def _looks_card(self):
+        """The looks: a group of the display's keys at once (core/looks), each key changed
+        apart after in its own chapter (Advanced → What is on the screen) — a card of the
+        Presets page, as "Lanes as in:" under it: its title, its buttons, what it does."""
+        card = Gtk.Grid(column_spacing=12, row_spacing=4)
+        card.add_css_class("ft-card")
+        card.add_css_class("ft-set-card")
+        self.look_label = _label("", "ft-set-title")
+        self.look_label.set_hexpand(True)
+        self.look_label.set_tooltip_text(_("look_tip"))
+        card.attach(self.look_label, 0, 0, 1, 1)
+        row = Gtk.Box(spacing=6, halign=Gtk.Align.END)
+        self.look_buttons = {}
+        for name, words in model_of.look_names():
+            b = Gtk.ToggleButton(label=words, tooltip_text=_("look_tip"))
+            b.connect("clicked", lambda _b, n=name: self._look(n))
+            row.append(b)
+            self.look_buttons[name] = b
+        card.attach(row, 1, 0, 1, 1)
+        card.attach(_label(_("look_about"), "ft-set-about", wrap=True), 0, 1, 2, 1)
+        self._show_look()
+        return card
+
     def _show_look(self):
+        if self.look_label is None:
+            return
         now = model_of.look_now(self.view)
         self.look_label.set_text(model_of.look_words(self.view))
         for name, b in self.look_buttons.items():
@@ -325,6 +339,7 @@ class SettingsWindow(Gtk.Window):
     def _redraw(self):
         self.controls = {}  # option's name → its control, as drawn now
         self.cards = {}  # option's name → (its control, its Save and Cancel)
+        self.look_label, self.look_buttons = None, {}  # the old page's go with it
         adj = self.scroll.get_vadjustment()
         what = self.search.get_text().strip() or self.current
         keep = adj.get_value() if getattr(self, "_drawn", None) == what else 0
@@ -349,6 +364,8 @@ class SettingsWindow(Gtk.Window):
                                   tooltip_text=_(act[2]), halign=Gtk.Align.START)
                 edit.connect("clicked", lambda _b: self.win.open_place("lanes"))
                 page.append(edit)
+            if model_of.looks_shown(self.level, self.current, q):
+                page.append(self._looks_card())  # over "Lanes as in:", the Presets page only
             group = None
             for o in ch.options if ch else ():
                 if o.group and o.group != group:
@@ -356,8 +373,6 @@ class SettingsWindow(Gtk.Window):
                     page.append(_label(group, "ft-set-group", "ft-active"))
                 page.append(self._card(o))
         self.scroll.set_child(page)
-        # the looks stand over the Presets page (and nowhere else)
-        self.looks_bar.set_visible(model_of.looks_shown(self.level, self.current, q))
         self._drawn = what
         GLib.idle_add(lambda: (adj.set_value(keep), False)[1])
 

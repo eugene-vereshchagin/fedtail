@@ -1746,6 +1746,10 @@ _STRINGS = {
         "settings_lanes_as_tip": "Набор лент по образцу другого клиента (lanes.preset): "
             "какие ленты есть и в каком порядке. Свои наборы и правила лент — в «Расширенных».",
         "settings_level_main": "Основные", "settings_level_advanced": "Расширенные",
+        "settings_level_label": "Показывать настройки:",
+        "look_about": "Какие кнопки, счётчики и подсказки видны во всех окнах — сразу несколько "
+            "настроек из «Что видно на экране»; каждую потом можно поменять отдельно "
+            "(«Расширенные»).",
         "settings_level_tip": "Основные: готовые наборы лент и видов, самые нужные настройки. "
             "Расширенные: свои наборы лент, подробный выбор, что видно, и редкие настройки. "
             "Поиск ищет в обоих. Какой открывается первым — ui.settings_advanced.",
@@ -3838,6 +3842,10 @@ _STRINGS = {
             "lanes there are and in what order. Your own sets and the rules of the lanes — "
             "under \"Advanced\".",
         "settings_level_main": "Main", "settings_level_advanced": "Advanced",
+        "settings_level_label": "Show settings:",
+        "look_about": "Which buttons, counters and hints every window shows — several settings "
+            "of “What is on the screen” at once; each can be changed apart after "
+            "(“Advanced”).",
         "settings_level_tip": "Main: the ready sets of lanes and looks, the settings most "
             "people want. Advanced: your own sets of lanes, the detailed choice of what is "
             "shown, and the rare settings. The search looks through both. Which one opens "

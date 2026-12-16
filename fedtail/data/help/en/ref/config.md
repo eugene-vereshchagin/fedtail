@@ -574,16 +574,16 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 
 | Key | Default | What it does |
 |---|---|---|
-| `servers.dislike_button` | `true` | What one kind of server has and Mastodon hasn't. Each is offered only where your server has it (it says so, or the first "no such thing here" tells); here each can be switched off. Friendica, GtS++: 👎 by the 👍 on posts that can take a dislike (from Friendica, Hubzilla, GtS++), and "Dislike" in the ⋯ menu. false — none. |
-| `servers.dislike_count` | `true` | Friendica, GtS++: how many dislikes a post has, by its 👎 and "Who disliked it (N)" in the ⋯ menu. false — the number is not shown. |
-| `servers.post_title` | `true` | Friendica, GtS++: the editor's "Title" field — a post's own heading (Friendica shows it above the text). false — no field. |
-| `servers.circles` | `true` | Friendica, GtS++: your circles in the editor's "who sees it" — a post only for the people of one circle (Friendica's circles are its lists, GtS++ has its own). false — none. |
-| `servers.antennas` | `true` | GtS++: the server's antennas (a lane gathering people, servers, tags and words, as Fedibird's) among the lists: a lane each; people go in and out of one as of a list. Their people are not taken out of other lanes (lists.hide_members). false — no antennas. |
-| `servers.thread_follow` | `true` | GtS++: a thread you follow here is followed on your server too: its new posts come as notifications, in any app you read in. Leaving it here leaves it there. false — only here. |
-| `servers.event_answers` | `true` | GtS++: "Going / Maybe / Not going" in the ⋯ menu of an event (a post from Mobilizon, Friendica, Hubzilla…). false — no items. |
-| `servers.delivery_report` | `true` | GtS++: "Where it went" in the ⋯ menu of your own post: how many servers got it, which are still waiting and which refused. false — no item. |
-| `servers.own_notifications` | `true` | GtS++: the server's own notifications, where it has them on (it says which): who disliked your post, who asks to be your friend (answered with the buttons of its row: yes — you follow them back), what came of your request of a custom emoji. false — don't ask. |
-| `servers.server_inline_images` | `true` | GtS++: your server already put the pictures into the text (it marks the attachments it shows there): the post is laid out from that text, nothing is asked of anyone, and the pictures stand where they are, not again in a grid. false — the grid at the end, as anywhere. |
+| `servers.dislike_button` | `true` | What one kind of server has and Mastodon hasn't. Each is offered only where your server has it (it says so, or the first "no such thing here" tells); here each can be switched off. The 👎 button by the 👍 (Friendica, GtS++): on posts that can take a dislike — from Friendica, Hubzilla, GtS++ — and "Dislike" in the ⋯ menu. false — none. |
+| `servers.dislike_count` | `true` | The number of dislikes (Friendica, GtS++): by a post's 👎 and in "Who disliked it (N)" of the ⋯ menu. false — the number is not shown. |
+| `servers.post_title` | `true` | The editor's "Title" field (Friendica, GtS++): a post's own heading, which Friendica shows above the text. false — no field. |
+| `servers.circles` | `true` | Circles in "who sees it" (Friendica, GtS++): a post only for the people of one of your circles, in the editor (Friendica's circles are its lists, GtS++ has its own). false — none. |
+| `servers.antennas` | `true` | Antennas among the lists (GtS++): a lane gathering people, servers, tags and words, as Fedibird's, a lane each; people go in and out of one as of a list. Their people are not taken out of other lanes (lists.hide_members). false — no antennas. |
+| `servers.thread_follow` | `true` | Follow threads on the server too (GtS++): a thread you follow here is followed there, and its new posts come as notifications, in any app you read in. Leaving it here leaves it there. false — only here. |
+| `servers.event_answers` | `true` | Answers to events (GtS++): "Going / Maybe / Not going" in the ⋯ menu of an event (a post from Mobilizon, Friendica, Hubzilla…). false — no items. |
+| `servers.delivery_report` | `true` | Where your post went (GtS++): "Where it went" in the ⋯ menu of your own post — how many servers got it, which are still waiting and which refused. false — no item. |
+| `servers.own_notifications` | `true` | The server's own notifications (GtS++), where it has them on (it says which): who disliked your post, who asks to be your friend (answered with the buttons of its row: yes — you follow them back), what came of your request of a custom emoji. false — don't ask. |
+| `servers.server_inline_images` | `true` | Pictures in the text as your server put them (GtS++): it marks the attachments it shows there, the post is laid out from that text, nothing is asked of anyone, and the pictures stand where they are, not again in a grid. false — the grid at the end, as anywhere. |
 
 ## 16. Database and logs
 

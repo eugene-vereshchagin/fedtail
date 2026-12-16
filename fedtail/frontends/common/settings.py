@@ -90,6 +90,7 @@ BASIC = (
     ("sound", "enabled"), ("sound", "lanes"), ("sound", "scheme"), ("sound", "volume"),
     ("activity", "types"),
     ("accounts", "merge"), ("accounts", "account_colors"),
+    ("sync", "url"), ("sync", "webdav"), ("sync", "device_name"),
     ("server", "interval_seconds"), ("server", "stream"), ("server", "proxy"),
     ("updates", "check"), ("backup", "days"), ("backup", "dir"),
     # what my server has beyond Mastodon: what is seen on every post and in the editor
@@ -469,8 +470,9 @@ def preset(chapters):
 def levels(chapters, level="all"):
     """The chapters one level draws, from model()'s: "main" — the Presets block (the set of
     lanes: a chapter of its own, first) and the chapters with their BASIC options only;
-    "advanced" — "Own lane sets", "What is on the screen", then every chapter with the
-    options BASIC leaves out; "all" — as they are, every option once."""
+    "advanced" — "What is on the screen" (gathered from many chapters: unnumbered, as
+    Presets), "1. Own lane sets" (chapter 1's advanced part: the numbers go on without a
+    gap), then every chapter with the options BASIC leaves out; "all" — as they are."""
     if level == "all":
         return chapters
     own = [o for ch in chapters for o in ch.options if o.advanced and o.section in OWN_SETS
@@ -487,11 +489,13 @@ def levels(chapters, level="all"):
             if keep:
                 out.append(Chapter(ch.number, ch.title, ch.sections, keep))
         return out
-    if own:
-        out.append(Chapter(0, _("settings_own_sets"), ["lane_sets"], own))
     if on_screen:
         shown = [dataclasses.replace(o, group=o.origin) for o in on_screen]
         out.append(Chapter(0, _("settings_shown"), ["shown"], shown))
+    if own:  # the Presets' other half too: a level switched there comes here
+        first = next((c.number for c in chapters if c.number and set(c.sections) & set(
+            OWN_SETS)), 0)
+        out.append(Chapter(first, _("settings_own_sets"), ["lane_sets", "presets"], own))
     for ch in chapters:
         keep = [o for o in ch.options
                 if o.advanced and id(o) not in moved and (o.section, o.key) != PRESET]

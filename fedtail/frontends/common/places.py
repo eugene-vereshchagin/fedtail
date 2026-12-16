@@ -958,8 +958,7 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
                                  self._btn(_("settings_open_file"), "settings", "file"))
                              + ((self._btn(settings.news_button(len(news)), "settings",
                                            "update", query),) if news else ())))
-        page.rows.append(Row("item", _("settings_level_main") + " · " +
-                             _("settings_level_advanced"), "", key="_level", buttons=tuple(
+        page.rows.append(Row("item", _("settings_level_label"), "", key="_level", buttons=tuple(
                                  self._btn(("✓ " if n == level else "") + w, "settings",
                                            "level", n + ":" + settings.chapter_key(
                                                all_chapters, tab, n), tip=_("settings_level_tip"))
@@ -976,8 +975,7 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
                 # one marked — over the sets of lanes
                 now = settings.look_now(self.view)
                 page.rows.append(Row(
-                    "item", settings.look_words(self.view),
-                    next((w for n, w in settings.look_names() if n == now), ""),
+                    "item", settings.look_words(self.view), _("look_about"),
                     key="_look", buttons=tuple(
                         self._btn(("✓ " if n == now else "") + w, "settings", "look", n,
                                   tip=_("look_tip")) for n, w in settings.look_names())))

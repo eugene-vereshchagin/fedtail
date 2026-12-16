@@ -7,6 +7,13 @@
 
 ## What's next
 
+- **The settings window says what its switches are** — "Show settings:" before "Main ·
+  Advanced"; "Look of the whole interface: Full · Standard · Minimal" is a card of the
+  "Presets" page with words on what it changes, not a row of bare buttons under the search;
+  both levels list the chapters numbered without a gap (Main lacked Sync and the new Server
+  software: 12 was followed by 14, 14 by 16; Advanced lacked 1: "Own lane sets", chapter 1's
+  advanced part, is "1. Own lane sets" now, after "What is on the screen"); and the cards of
+  Server software are named by what each switches, not "Friendica, GtS++".
 - **Settings: a chapter of what servers have beyond Mastodon** — "Server software"
   (`[servers]`): Friendica's and GtS++'s own things, each switched off on its own. New:
   👎 by the 👍 (`servers.dislike_button`), the number of dislikes (`servers.dislike_count`),

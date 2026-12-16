@@ -128,7 +128,10 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda _t: self._timer.start())
         top.addWidget(self.search, 1)
-        # the level: "Main" · "Advanced" (common/settings.py levels)
+        # the level: "Show settings: Main · Advanced" (common/settings.py levels)
+        level = QLabel(_("settings_level_label"))
+        level.setToolTip(_("settings_level_tip"))
+        top.addWidget(level)
         self.level_buttons = {}
         for name, words in model_of.level_names():
             b = QPushButton(words)
@@ -139,27 +142,9 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
             top.addWidget(b)
             self.level_buttons[name] = b
         lay.addLayout(top)
-        # the looks: a group of the display's keys at once (core/looks); each key can be
-        # changed apart after, in its own chapter (Advanced → What is on the screen). Under
-        # the search, over the "Presets" page: the page of the sets of lanes
-        self.looks_bar = QWidget()
-        looks = QHBoxLayout(self.looks_bar)
-        looks.setContentsMargins(0, 0, 0, 0)
-        self.look_label = QLabel("")
-        self.look_label.setToolTip(_("look_tip"))
-        looks.addWidget(self.look_label)
+        # the looks: a card of the Presets page (_looks_card), made anew with the page
+        self.look_label = None
         self.look_buttons = {}
-        for name, words in model_of.look_names():
-            b = QPushButton(words)
-            b.setObjectName("tool")
-            b.setCheckable(True)
-            b.setToolTip(_("look_tip"))
-            b.clicked.connect(lambda _c=False, n=name: self._look(n))
-            looks.addWidget(b)
-            self.look_buttons[name] = b
-        looks.addStretch(1)
-        self._show_look()
-        lay.addWidget(self.looks_bar)
         self._timer = QTimer(self, singleShot=True, interval=250)
         self._timer.timeout.connect(self._searched)
 
@@ -286,7 +271,41 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         self._show_news()
         QTimer.singleShot(0, self._redraw)
 
+    def _looks_card(self):
+        """The looks: a group of the display's keys at once (core/looks), each key changed
+        apart after in its own chapter (Advanced → What is on the screen) — a card of the
+        Presets page, as "Lanes as in:" under it: its title, its buttons, what it does."""
+        card = QFrame()
+        card.setObjectName("setCard")
+        g = QGridLayout(card)
+        g.setContentsMargins(12, 8, 12, 8)
+        g.setHorizontalSpacing(12)
+        self.look_label = QLabel("")
+        self.look_label.setObjectName("setTitle")
+        self.look_label.setToolTip(_("look_tip"))
+        g.addWidget(self.look_label, 0, 0)
+        row = QHBoxLayout()
+        self.look_buttons = {}
+        for name, words in model_of.look_names():
+            b = QPushButton(words)
+            b.setObjectName("tool")
+            b.setCheckable(True)
+            b.setToolTip(_("look_tip"))
+            b.clicked.connect(lambda _c=False, n=name: self._look(n))
+            row.addWidget(b)
+            self.look_buttons[name] = b
+        g.addLayout(row, 0, 1, Qt.AlignmentFlag.AlignRight)
+        about = QLabel(_("look_about"))
+        about.setObjectName("setAbout")
+        about.setWordWrap(True)
+        g.addWidget(about, 1, 0, 1, 2)
+        g.setColumnStretch(0, 1)
+        self._show_look()
+        return card
+
     def _show_look(self):
+        if self.look_label is None:
+            return
         now = model_of.look_now(self.view)
         self.look_label.setText(model_of.look_words(self.view))
         for name, b in self.look_buttons.items():
@@ -383,6 +402,7 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
     def _redraw(self):
         self.controls = {}  # option's name → its control, as drawn now
         self.cards = {}  # option's name → (its control, its Save and Cancel)
+        self.look_label, self.look_buttons = None, {}  # the old page's go with it
         bar = self.scroll.verticalScrollBar()
         keep = bar.value() if getattr(self, "_drawn", None) == self._what() else 0
         page = QWidget()
@@ -409,6 +429,8 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
                 edit.setToolTip(_(act[2]))
                 edit.clicked.connect(lambda: self.win.open_place("lanes"))
                 v.addWidget(edit, 0, Qt.AlignmentFlag.AlignLeft)
+            if model_of.looks_shown(self.level, self.current, q):
+                v.addWidget(self._looks_card())  # over "Lanes as in:", the Presets page only
             group = None
             for o in ch.options if ch else ():
                 if o.group and o.group != group:
@@ -418,8 +440,6 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         v.addStretch(1)
         self.scroll.setWidget(page)
         self._drawn = self._what()
-        # the looks stand over the Presets page (and nowhere else)
-        self.looks_bar.setVisible(model_of.looks_shown(self.level, self.current, q))
         QTimer.singleShot(0, self, lambda: bar.setValue(keep))
 
     def _what(self):

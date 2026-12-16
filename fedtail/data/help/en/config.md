@@ -10,14 +10,14 @@ the same file. How it works, and where the full reference is.
   explanations and your comments stay. The file as it was before this run's first change is
   kept next to it as `config.toml.bak`. The config is a link (kept with your dotfiles)? The real
   file is written, the link stays.
-- The settings window has two levels, "Main" · "Advanced" (a switch at the top; the same on
+- The settings window has two levels, "Show settings: Main · Advanced" (a switch at the top; the same on
   the page, in the terminal and on the phone; `ui.settings_advanced` says which opens first).
   Main: "Lanes as in:" (the set of lanes after fedtail, Mastodon, Tusky, Phanpy or Fedilab),
   "Look of the whole interface:" and the settings most people want, chapter by chapter. Advanced: your own sets of
   lanes (and a button to the lane editor), the detailed choice of what is on the screen, and
   every rare setting. The search looks through both and marks the advanced.
-- Want less on the screen at once? "Look: Full · Standard · Minimal" at the top of the Main
-  level (a row on the page, in the terminal and on the phone; `fedtail --look minimal` from
+- Want less on the screen at once? "Look of the whole interface: Full · Standard · Minimal",
+  the first card of the Main level's "Presets" (a row on the page, in the terminal and on the phone; `fedtail --look minimal` from
   a terminal). "Standard" is what Mastodon's web page and Tusky show: reply, boost, like and
   ⋯ under a post, the counters, no thread button, no hover tools. "Minimal" is the least.
   A look only writes ordinary settings (post buttons, counts, the lane's and the window's

@@ -4337,10 +4337,12 @@ class QtSmokeTest(unittest.TestCase):
         self.assertEqual(dlg.level, "main")
         self.assertEqual(dlg.current, "presets")
         self.assertIn("lanes.preset", dlg.controls)  # "Lanes as in:"
-        self.assertTrue(dlg.looks_bar.isVisibleTo(dlg))
+        # the looks: a card of the Presets page, its title saying what it is
+        self.assertEqual(list(dlg.look_buttons), ["full", "standard", "minimal"])
+        self.assertTrue(dlg.look_label.text())
         dlg.choose("appearance")
         self.pump(0.1)
-        self.assertFalse(dlg.looks_bar.isVisibleTo(dlg))
+        self.assertEqual(dlg.look_buttons, {})  # on the Presets page only
         self.assertIn("appearance.theme", dlg.controls)
         self.assertNotIn("appearance.corners", dlg.controls)  # advanced
         dlg.level_buttons["advanced"].click()  # the same chapter, its rare options
@@ -4361,7 +4363,9 @@ class QtSmokeTest(unittest.TestCase):
         self.assertIn("appearance.corners", dlg.controls)
         dlg.search.setText("")
         dlg._searched()
-        dlg.choose("sync")  # a chapter named from outside brings its level up
+        dlg.choose("presets")
+        self.assertEqual(dlg.level, "main")
+        dlg.choose("lane_sets")  # a chapter named from outside brings its level up
         self.assertEqual(dlg.level, "advanced")
         dlg.choose("presets")
         self.assertEqual(dlg.level, "main")
@@ -4369,7 +4373,7 @@ class QtSmokeTest(unittest.TestCase):
         self.win.cfg["ui"]["settings_advanced"] = True
         self.addCleanup(self.win.cfg["ui"].update, {"settings_advanced": False})
         dlg = SettingsDialog(self.win)
-        self.assertEqual((dlg.level, dlg.current), ("advanced", "lane_sets"))
+        self.assertEqual((dlg.level, dlg.current), ("advanced", "shown"))
         dlg.close()
 
     def test_settings_window_writes_one_line(self):

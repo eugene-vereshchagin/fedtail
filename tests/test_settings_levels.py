@@ -52,22 +52,41 @@ class LevelsTest(unittest.TestCase):
         self.assertIn("appearance.theme", self.names("main"))
         self.assertNotIn("appearance.corners", self.names("main"))
         self.assertNotIn("card.post_buttons", self.names("main"))  # the detail: advanced
-        # a chapter with no basic option isn't listed
-        self.assertNotIn("sync", [c.key for c in main])
-        # the servers' own things are: without them, 14 was followed by 16
+        # every chapter of the file has something basic: the numbers go on without a gap
+        # (12 was followed by 14, 14 by 16 — Sync and Server software had none)
+        numbers = [c.number for c in main if c.number]
+        self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
+        self.assertEqual(numbers[-1], max(c.number for c in self.all if c.number))
         servers = next(c for c in main if "servers" in c.sections)
-        self.assertEqual(servers.number, 15)
         self.assertIn("servers.dislike_button", {o.name for o in servers.options})
+        # the switch says what it switches
+        self.assertTrue(i18n._("settings_level_label"))
+
+    def test_the_servers_cards_say_what_they_switch(self):
+        """Each card of Server software is named by what it does, the servers after it —
+        not "Friendica, GtS++" over every one of them."""
+        for lang in config.EXAMPLE_LANGS:
+            i18n.setup(lang)
+            every = settings.model(view(), lang=lang, text="")
+            [ch] = [c for c in every if "servers" in c.sections]
+            titles = [o.title for o in ch.options]
+            self.assertEqual(len(set(titles)), len(titles), (lang, titles))
+            self.assertFalse([t for t in titles if "GtS++" in t or "Friendica" in t], lang)
+        i18n.setup("en")
 
     def test_advanced_starts_with_the_own_sets_and_what_is_on_the_screen(self):
         adv = settings.levels(self.all, "advanced")
-        self.assertEqual([c.key for c in adv[:2]], ["lane_sets", "shown"])
-        sets = {o.name for o in adv[0].options}
+        self.assertEqual([c.key for c in adv[:2]], ["shown", "lane_sets"])
+        # numbered as chapter 1, whose advanced part it is: no gap at either level
+        numbers = [c.number for c in adv if c.number]
+        self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
+        self.assertEqual(adv[1].label, "1. " + i18n._("settings_own_sets"))
+        sets = {o.name for o in adv[1].options}
         self.assertIn("lanes.unsorted", sets)
         self.assertIn("lists.hide_members", sets)
         self.assertNotIn("lanes.preset", sets)
         self.assertNotIn("lists.enabled", sets)  # basic: the main level has it
-        shown = {(config.internal_place(o.section, o.key)[0], o.key) for o in adv[1].options}
+        shown = {(config.internal_place(o.section, o.key)[0], o.key) for o in adv[0].options}
         self.assertTrue(set(settings.SHOWN) <= shown)
         # every switch a look sets is in it
         self.assertTrue(set(looks.KEYS) <= shown)
@@ -89,13 +108,13 @@ class LevelsTest(unittest.TestCase):
         self.assertEqual(out.open, {"page": "settings", "tab": "+lane_sets"})
         page = places.page("settings", "", out.open["tab"])
         self.assertEqual(page.tab, "+lane_sets")
-        self.assertEqual([k for k, _t in page.tabs][:2], ["+lane_sets", "+shown"])
+        self.assertEqual([k for k, _t in page.tabs][:2], ["+shown", "+lane_sets"])
         self.assertFalse(any(r.key == "_look" for r in page.rows))
         self.assertTrue(any(r.key == "_lanes" for r in page.rows))  # → the lane editor
         out = places.act("settings", "lanes", "")
         self.assertEqual(out.open, {"page": "lanes"})
         # a tab named from outside brings its own level up
-        self.assertEqual(Places(view()).page("settings", "", "sync").tab, "+sync")
+        self.assertEqual(Places(view()).page("settings", "", "lane_sets").tab, "+lane_sets")
         # on the same chapter in the other level
         page = places.page("settings", "", "+card")
         back = next(r for r in page.rows if r.key == "_level").buttons[0]
@@ -103,7 +122,7 @@ class LevelsTest(unittest.TestCase):
         # opened at Advanced by ui.settings_advanced
         adv = view()
         adv.cfg = {"ui": {"settings_advanced": True}}
-        self.assertEqual(Places(adv).page("settings").tab, "+lane_sets")
+        self.assertEqual(Places(adv).page("settings").tab, "+shown")  # its first, as Presets
 
     def test_the_search_goes_through_both_levels_and_marks_the_advanced(self):
         found = dict(settings.found(self.all, "corners"))
@@ -120,11 +139,11 @@ class LevelsTest(unittest.TestCase):
         self.assertFalse(settings.opens_advanced({"ui": {}}))
         self.assertTrue(settings.opens_advanced({"ui": {"settings_advanced": True}}))
         self.assertFalse(config.DEFAULTS["ui"]["settings_advanced"])
-        self.assertEqual(settings.where(self.all, "sync"), ("advanced", "sync"))
+        self.assertEqual(settings.where(self.all, "lane_sets"), ("advanced", "lane_sets"))
         self.assertEqual(settings.where(self.all, "presets"), ("main", "presets"))
         self.assertEqual(settings.where(self.all, "nothing"), ("main", ""))
         self.assertEqual(settings.chapter_key(self.all, "card", "advanced"), "card")
-        self.assertEqual(settings.chapter_key(self.all, "sync", "main"), "")
+        self.assertEqual(settings.chapter_key(self.all, "lane_sets", "main"), "")
 
     def test_the_presets_are_worded_by_the_config(self):
         opt = settings.preset(self.all)

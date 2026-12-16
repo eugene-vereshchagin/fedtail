@@ -332,9 +332,11 @@ class GtkSmokeTest(_GtkBase):
         self.assertTrue(w.level_buttons["main"].get_active())
         self.assertEqual((w.level, w.current), ("main", "presets"))
         self.assertIn("lanes.preset", w.controls)
-        self.assertTrue(w.looks_bar.get_visible())
+        # the looks: a card of the Presets page, its title saying what it is
+        self.assertEqual(list(w.look_buttons), ["full", "standard", "minimal"])
+        self.assertTrue(w.look_label.get_text())
         w.choose("appearance")
-        self.assertFalse(w.looks_bar.get_visible())
+        self.assertEqual(w.look_buttons, {})  # on the Presets page only
         self.assertIn("appearance.theme", w.controls)
         self.assertNotIn("appearance.corners", w.controls)
         w.level_buttons["advanced"].emit("clicked")
@@ -352,7 +354,7 @@ class GtkSmokeTest(_GtkBase):
         self.win.cfg["ui"]["settings_advanced"] = True
         self.addCleanup(self.win.cfg["ui"].update, {"settings_advanced": False})
         w = SettingsWindow(self.win)
-        self.assertEqual((w.level, w.current), ("advanced", "lane_sets"))
+        self.assertEqual((w.level, w.current), ("advanced", "shown"))
         w.close()
 
     def test_settings_window_writes_one_line(self):

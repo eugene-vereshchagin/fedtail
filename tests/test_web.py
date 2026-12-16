@@ -168,7 +168,7 @@ class WebTest(TmpDir):
         r = json.loads(self.req("/api/place", {"act": row["buttons"][1]["act"]})[2])
         self.assertEqual(r["open"], {"page": "settings", "tab": "+lane_sets"})
         page = json.loads(self.req("/api/page?name=settings&tab=%2Blane_sets")[2])
-        self.assertEqual([t[0] for t in page["tabs"]][:2], ["+lane_sets", "+shown"])
+        self.assertEqual([t[0] for t in page["tabs"]][:2], ["+shown", "+lane_sets"])
         self.assertTrue(any(r["key"] == "_lanes" for r in page["rows"]))
         self.assertFalse(any(r["key"] == "_look" for r in page["rows"]))
 
