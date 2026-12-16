@@ -201,6 +201,58 @@ class ActivityMixin(CoreState):
             return self.events_unread(name)
         return self.store.activity_count_after(self.activity_seen_mark())
 
+    def activity_unread_now(self):
+        """activity_unread for an interface's thread: the lane of events' count as last
+        made, never the reading itself (events_unread_now)."""
+        name = self.events_lane()
+        if name:
+            return self.events_unread_now(name)
+        return self.store.activity_count_after(self.activity_seen_mark())
+
+    def _events_count_key(self):
+        """What a lane of events' count stands on, all of it in memory: the events
+        stored, the seen mark, the lanes and who is muted, the requests waiting."""
+        st = self.store
+        return ((getattr(st, "items_version", None) or {}).get("activity", 0),
+                (getattr(st, "kv_changes", None) or {}).get("activity_seen", 0),
+                self._world_version, self._lists_version, self._silence_version,
+                tuple(a.get("id") for a in self.follow_requests or ()), id(self.customs))
+
+    def events_unread_now(self, name):
+        """events_unread for an interface's thread: never the reading itself. A count
+        still good — it; a stale one stays on screen while the lanes of events are counted
+        anew in the read thread, "counts_ready" said when done. The sidebar read 3000
+        stored events between two frames after a list changed: 1.3 s frozen (16.12)."""
+        got = self._events_counts.get(name)
+        if got and got[0] == self._events_count_key():
+            return got[1]
+        self._count_events_soon()
+        return got[1] if got else 0
+
+    def _count_events_soon(self):
+        """Every lane of events counted in the read thread (one round at a time)."""
+        if self._events_counting:
+            return
+        self._events_counting = True
+
+        def job():
+            try:
+                for lane in list(self.lanes):
+                    if self._stop.is_set():
+                        return
+                    if self._events_only(lane.name):
+                        try:
+                            self.unread_count(lane.name)
+                        except Exception as e:  # noqa: BLE001 — asked again next time
+                            log.debug("count %s: %s", lane.name, e)
+            finally:
+                self._events_counting = False
+            self.emit("counts_ready", None)
+        try:
+            self.reads.submit(job)
+        except RuntimeError:  # shut down
+            self._events_counting = False
+
     def events_unread(self, name):
         """A lane's events not seen yet: newer than the seen mark (common to every
         lane — an event seen in one is seen everywhere); follow requests count while

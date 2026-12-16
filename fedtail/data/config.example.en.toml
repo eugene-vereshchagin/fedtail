@@ -1224,11 +1224,11 @@ app_icon = "possum"
 # (The desktop menu has the opossum: --install-desktop puts it there.)
 themed_icon = true
 
-# The GTK interface: libadwaita — "auto" (when installed), "on" (don't start without it),
+# libadwaita in the GTK interface: "auto" (when installed), "on" (don't start without it),
 # "off" (plain GTK: looks more at home in XFCE, MATE, Cinnamon).
 adwaita = "auto"
 
-# The GTK interface: its own title bar with the buttons (as in GNOME) — "on"; the
+# The GTK interface's title bar: its own, with the buttons (as in GNOME) — "on"; the
 # desktop's frame — "off"; "auto" — its own with libadwaita and in GNOME and its kin,
 # the desktop's frame in KDE, XFCE, MATE, Cinnamon.
 gtk_headerbar = "auto"
@@ -1590,13 +1590,13 @@ bookmark = "m"
 # Open its thread.
 open_thread = "o Enter"
 
-# In a thread: the next and the previous comment at the top of the tree.
+# The neighbouring top comment in a thread: the next and the previous one.
 next_comment = "]"
 
 previous_comment = "["
 
-# In a thread: fold the branch (from a deep reply — its top comment's whole branch),
-# again — unfold.
+# Fold a thread's branch (from a deep reply — its top comment's whole branch), again —
+# unfold.
 fold_branch = "-"
 
 
@@ -2102,17 +2102,17 @@ profile_show = "posts"
 # Pinned posts — at the top of a profile, marked 📌. false — the profile simply in time order.
 profile_pinned = true
 
-# In a profile — the person's featured tags ("Often writes about: #tags") and whom they recommend
-# (Mastodon 4.4+). false — don't ask.
+# Featured tags and recommendations in a profile — the person's featured tags ("Often
+# writes about: #tags") and whom they recommend (Mastodon 4.4+). false — don't ask.
 profile_featured = true
 
-# In a profile — the person's pronouns, where their server says them (GtS++), as the first
+# Pronouns in a profile — where the person's server says them (GtS++), as the first
 # line of the profile's table, in your language if they wrote them in it. false — not shown.
 profile_pronouns = true
 
-# On the profile of someone you follow — two buttons: "♻ without their boosts" (their boosts don't
-# come to Home) and "🌐 languages" (only their posts in these languages). The server keeps it, so
-# it works in every client. false — no buttons.
+# Boosts and languages of someone you follow — two buttons on their profile: "♻ without
+# their boosts" (their boosts don't come to Home) and "🌐 languages" (only their posts in
+# these languages). The server keeps it, so it works in every client. false — no buttons.
 per_person_follow = true
 
 # Servers don't keep the day you followed someone. When you follow through fedtail,
@@ -2133,8 +2133,9 @@ following_max = 1000
 # Search: this many results of each kind (people, posts, tags).
 search_limit = 20
 
-# On the profile of someone you follow — "Not in Home": their posts stay out of Home while
-# the follow, lists and the bell stay. In this program only.
+# Out of Home without unfollowing — "Not in Home" on the profile of someone you follow:
+# their posts stay out of Home while the follow, lists and the bell stay. In this program
+# only.
 home_hide = false
 
 # A rare one, for watching who answers an account (a bot of yours): on a profile, "Follow
@@ -2143,12 +2144,13 @@ home_hide = false
 # into the lanes of followed threads (Comments, Subscriptions). Off — not even the button.
 watch_replies = false
 
-# On a profile — "My name for them…": a name you see instead of theirs (yours only;
-# with sync.people — on your other devices too).
+# Your own name for a person — "My name for them…" on a profile: a name you see instead
+# of theirs (yours only; with sync.people — on your other devices too).
 aliases = false
 
-# On a profile — "Name colour…": their name on cards in your colour (a name from the list
-# or #rrggbb; yours only; with sync.people — on your other devices too).
+# Your own colour for a person's name — "Name colour…" on a profile: their name on cards
+# in your colour (a name from the list or #rrggbb; yours only; with sync.people — on your
+# other devices too).
 nick_colors = false
 
 
@@ -2199,12 +2201,12 @@ video_decode = "software"
 # on screen (at most three at once), "click" — a still frame, a click plays it over the window.
 gifv = "play"
 
-# The Qt window: how many gifvs loop in cards at once, the rest show a still. A slow machine
-# — 1.
+# Gifvs playing at once (the Qt window): how many loop in cards at once, the rest show a
+# still. A slow machine — 1.
 gifv_max = 3
 
-# The Qt window: a gifv in a card draws at most this many frames a second (smoother — more,
-# the load too).
+# A gifv's frames a second (the Qt window): a gifv in a card draws at most this many
+# (smoother — more, the load too).
 gifv_fps = 12
 
 # How many times the viewer may enlarge a small picture so that it
@@ -2457,18 +2459,18 @@ png_format = "webp"
 png_quality = 80
 png_max_side = 2560
 
-# The editor's "Pictures:" — one post's pictures otherwise than the above (the presets
+# One post's pictures otherwise — the editor's "Pictures:": not as said above (the presets
 # below, or one's own). false — no chooser: every post's pictures as the settings say.
 picture_choice = true
 
-# The editor's "Pictures:" — one post's pictures otherwise than the above, the settings
-# untouched: a preset, or one's own typed there ("jpeg 70 480"). A line: "name = format
-# quality side" — format "webp", "jpeg", "png" or "original" (the file as it is, its EXIF
-# kept: made smaller only if the server won't take it), quality 1–100, the longest side in
-# pixels (0 — any). fedtail's own names are said in the interface's language: full (whole,
-# without loss: a long screenshot readable), light (crushed: traffic saved), small (480),
-# original (as it is: the EXIF as proof); any other name is shown as written. [] — no
-# presets, one's own only.
+# Presets of the editor's "Pictures:" — one post's pictures otherwise than the above, the
+# settings untouched: a preset, or one's own typed there ("jpeg 70 480"). A line: "name =
+# format quality side" — format "webp", "jpeg", "png" or "original" (the file as it is,
+# its EXIF kept: made smaller only if the server won't take it), quality 1–100, the
+# longest side in pixels (0 — any). fedtail's own names are said in the interface's
+# language: full (whole, without loss: a long screenshot readable), light (crushed:
+# traffic saved), small (480), original (as it is: the EXIF as proof); any other name is
+# shown as written. [] — no presets, one's own only.
 picture_presets = ["full = png 100 0", "light = jpeg 40 1024", "small = jpeg 70 480", "original = original"]
 
 # "Edit the picture…" next to an attached picture's description: crop, turn, lighter or

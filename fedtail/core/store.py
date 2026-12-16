@@ -177,6 +177,7 @@ def alias_number(text):
 
 SHORT_LEN = 5  # a derived name shows this many characters (more when two would clash)
 CODE_LEN = 8   # what is kept: a letter and seven base-36 digits, 2·10¹² names
+ALIAS_CACHE_MAX = 50000  # aliases kept in memory for drawing; past it, made anew
 
 
 def short_code(status_id):
@@ -305,6 +306,12 @@ class Store:
         # background too — the window drew cards waiting for the store's lock to note
         # them (6.6 s behind a clean-up, 02.12); status id → code
         self._codes_soon = {}
+        # status id → alias given in this run: a lane drawn again asks the file only for
+        # posts new to it (a lane of bots read its whole length between two frames,
+        # 0.3 s, 16.12); an entry goes when a new code begins as it does (it grows then)
+        self._alias_cache = {}
+        self._alias_gen = 0
+        self.kv_changes = {}  # key → times kv_set: who caches by a kv value knows it moved
         # drafts saved (or deleted: None) while a write held the lock: key → (json, time)
         self._drafts_soon = {}
         self._wake = threading.Event()
@@ -698,6 +705,7 @@ class Store:
         return json.loads(row[0]) if row else default
 
     def kv_set(self, key, value):
+        self.kv_changes[key] = self.kv_changes.get(key, 0) + 1
         with self.lock:
             self._soon.pop(key, None)
             self.db.execute("INSERT OR REPLACE INTO kv VALUES (?, ?)", (key, json.dumps(value)))
@@ -707,6 +715,7 @@ class Store:
         (where a lane stands, what's open), set from their own threads — never waiting
         for the store's lock or the disk there. kv_get sees it at once."""
         self._soon[key] = json.dumps(value)
+        self.kv_changes[key] = self.kv_changes.get(key, 0) + 1
         self.behind()
         self._wake.set()
 
@@ -940,7 +949,16 @@ class Store:
         """{status id: short alias}. A post named by the old counter keeps that name;
         any other gets its derived one (short_code), remembered so it can be looked up
         — cut to SHORT_LEN, or longer while another known post shares the beginning."""
-        ids = list(dict.fromkeys(status_ids))
+        cache, gen = self._alias_cache, self._alias_gen
+        known = {}
+        ids = []
+        for sid in dict.fromkeys(status_ids):
+            if sid in cache:
+                known[sid] = cache[sid]
+            else:
+                ids.append(sid)
+        if not ids:
+            return known
         out, noted = {}, set()
         # read only, never waiting for a write going on: the window draws cards with
         # these; the codes new to the file are written by the background (_write_soon)
@@ -963,8 +981,18 @@ class Store:
                     n += 1
                 out[sid] = code[:n]
         if fresh:
+            self._alias_gen += 1  # an alias a new code begins as grows: asked anew
+            gen += 1
+            cache = self._alias_cache = {
+                s: a for s, a in cache.items()
+                if not any(c.startswith(a) for c in fresh.values())}
             self.behind()
             self._wake.set()
+        if gen == self._alias_gen:  # no other new code came meanwhile: these hold
+            if len(cache) > ALIAS_CACHE_MAX:
+                cache.clear()
+            cache.update(out)
+        out.update(known)
         return out
 
     @staticmethod

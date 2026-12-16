@@ -329,7 +329,7 @@ class RosterWindow(Gtk.Window):
         self._account_word = "@" + me.handle.partition("@")[0]
         self._dress_account()
         try:
-            n = int(self.win.view.activity_unread() or 0)
+            n = int(self.win.view.activity_unread_now() or 0)
         except Exception:  # noqa: BLE001
             n = 0
         text = _("roster_news", n=n) if n else _("roster_no_news")

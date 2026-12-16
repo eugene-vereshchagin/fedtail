@@ -240,6 +240,18 @@ class ModelTest(unittest.TestCase):
         self.assertEqual(langs.parse("ru, en"), ["ru", "en"])
 
 
+class OpensQuicklyTest(unittest.TestCase):
+    def test_the_file_is_split_once_for_all_its_options(self):
+        """The window asks is_set of every option: the file was split and its sections
+        found anew each time, 0.4 s frozen on opening (16.12)."""
+        from unittest import mock
+        text = config.example_text("en") + "\n# opens quickly\n"
+        ce._read_only.cache_clear()
+        with mock.patch.object(ce, "_sections", wraps=ce._sections) as split:
+            settings.model(SimpleNamespace(cfg=config.validate({})[0]), "en", text)
+        self.assertEqual(split.call_count, 1)
+
+
 class PlaceTest(unittest.TestCase):
     def setUp(self):
         i18n.setup("en")

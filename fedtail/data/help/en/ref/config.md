@@ -132,8 +132,8 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `appearance.icons` | `"theme"` | The pictures on the buttons and by the lanes: "theme" — as the theme decides (system and debug — the desktop's icons, terminal and bnw — none, the rest — its own set from the theme's folder); "desktop" — the desktop's icons (Breeze…); "own" — the theme's set, the messengers' pictures (the input line, the roster, a person's flower) only in the split layout; "additional" — the theme's set, and the messengers' pictures wherever their buttons are (the post window, a profile); "words" — no pictures, words and the glyphs ≡ ↔ ❯. |
 | `appearance.app_icon` | `"possum"` | The icon of the window, the tray and notifications: "possum" — an opossum holding its own tail (also in the desktop menu and in About); "bubble" — the drawn thread bubble. |
 | `appearance.themed_icon` | `true` | The bubble ("bubble" above) — in the colours of the chosen theme. false — always the plain one. (The desktop menu has the opossum: --install-desktop puts it there.) |
-| `appearance.adwaita` | `"auto"` | The GTK interface: libadwaita — "auto" (when installed), "on" (don't start without it), "off" (plain GTK: looks more at home in XFCE, MATE, Cinnamon). |
-| `appearance.gtk_headerbar` | `"auto"` | The GTK interface: its own title bar with the buttons (as in GNOME) — "on"; the desktop's frame — "off"; "auto" — its own with libadwaita and in GNOME and its kin, the desktop's frame in KDE, XFCE, MATE, Cinnamon. |
+| `appearance.adwaita` | `"auto"` | libadwaita in the GTK interface: "auto" (when installed), "on" (don't start without it), "off" (plain GTK: looks more at home in XFCE, MATE, Cinnamon). |
+| `appearance.gtk_headerbar` | `"auto"` | The GTK interface's title bar: its own, with the buttons (as in GNOME) — "on"; the desktop's frame — "off"; "auto" — its own with libadwaita and in GNOME and its kin, the desktop's frame in KDE, XFCE, MATE, Cinnamon. |
 | `appearance.accessibility` | `"auto"` | Screen reader support in the GTK interface: talking to Orca over the accessibility bus. "auto" — only while a screen reader is on: KDE runs the bus always, and with no reader GTK went to it for every widget — a menu took two seconds to open. "on" — always, "off" — never. |
 | `appearance.emoji` | `true` | Emoji in the feed at all. false — turn off every last one: servers' pictures (:blobcat:), ordinary Unicode ones (🔥 😂 🇬🇪), and the reactions line under a post. A name made only of emoji shows the login. fedtail's own glyphs (⚠ ↔ ❯) aren't touched. |
 | `appearance.custom_emoji` | `true` | Servers' own emoji (:blobcat: and the rest) — as pictures in posts and names. false — leave them as text :blobcat: (and don't fetch their pictures). |
@@ -213,9 +213,9 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `keys.boost` | `"b"` |  |
 | `keys.bookmark` | `"m"` |  |
 | `keys.open_thread` | `"o Enter"` | Open its thread. |
-| `keys.next_comment` | `"]"` | In a thread: the next and the previous comment at the top of the tree. |
+| `keys.next_comment` | `"]"` | The neighbouring top comment in a thread: the next and the previous one. |
 | `keys.previous_comment` | `"["` |  |
-| `keys.fold_branch` | `"-"` | In a thread: fold the branch (from a deep reply — its top comment's whole branch), again — unfold. |
+| `keys.fold_branch` | `"-"` | Fold a thread's branch (from a deep reply — its top comment's whole branch), again — unfold. |
 
 ## 4. Reading
 
@@ -337,17 +337,17 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `people.server_info` | `true` | What the person's server runs — in the profile, "🖥 GoToSocial 0.17" (from its nodeinfo, without your token; remembered for a week). false — don't ask. |
 | `people.profile_show` | `"posts"` | What a profile shows under its header first: "posts" — posts without replies to others (as other clients do), "all" — posts and replies, "media" — only those with pictures and video. Switched right there, above the posts. |
 | `people.profile_pinned` | `true` | Pinned posts — at the top of a profile, marked 📌. false — the profile simply in time order. |
-| `people.profile_featured` | `true` | In a profile — the person's featured tags ("Often writes about: #tags") and whom they recommend (Mastodon 4.4+). false — don't ask. |
-| `people.profile_pronouns` | `true` | In a profile — the person's pronouns, where their server says them (GtS++), as the first line of the profile's table, in your language if they wrote them in it. false — not shown. |
-| `people.per_person_follow` | `true` | On the profile of someone you follow — two buttons: "♻ without their boosts" (their boosts don't come to Home) and "🌐 languages" (only their posts in these languages). The server keeps it, so it works in every client. false — no buttons. |
+| `people.profile_featured` | `true` | Featured tags and recommendations in a profile — the person's featured tags ("Often writes about: #tags") and whom they recommend (Mastodon 4.4+). false — don't ask. |
+| `people.profile_pronouns` | `true` | Pronouns in a profile — where the person's server says them (GtS++), as the first line of the profile's table, in your language if they wrote them in it. false — not shown. |
+| `people.per_person_follow` | `true` | Boosts and languages of someone you follow — two buttons on their profile: "♻ without their boosts" (their boosts don't come to Home) and "🌐 languages" (only their posts in these languages). The server keeps it, so it works in every client. false — no buttons. |
 | `people.follow_date_note` | `true` | Servers don't keep the day you followed someone. When you follow through fedtail, I write the date as the last line of your private note on the person — "[fedtail followed 2026-10-18]": it's seen from any device and in other clients (in fedtail this line is hidden and kept when the note is edited). false — I remember it here only. |
 | `people.forget_unfollowed` | `true` | Someone you stop following: their posts and boosts leave Home, as they leave your server's Home — at once when you unfollow here, and within a few hours when you do it elsewhere (another client, the server's web page). false — what came stays. |
 | `people.following_max` | `1000` | How many of whom you follow fedtail reads (for the mutuals and the rules' "followed"). Follow more — raise it. |
 | `people.search_limit` | `20` | Search: this many results of each kind (people, posts, tags). |
-| `people.home_hide` | `false` | On the profile of someone you follow — "Not in Home": their posts stay out of Home while the follow, lists and the bell stay. In this program only. |
+| `people.home_hide` | `false` | Out of Home without unfollowing — "Not in Home" on the profile of someone you follow: their posts stay out of Home while the follow, lists and the bell stay. In this program only. |
 | `people.watch_replies` | `false` | A rare one, for watching who answers an account (a bot of yours): on a profile, "Follow replies to all their posts" — their latest 10 posts' threads followed at once, and each new post's as it comes (their posts asked every round: a request each); the replies come into the lanes of followed threads (Comments, Subscriptions). Off — not even the button. |
-| `people.aliases` | `false` | On a profile — "My name for them…": a name you see instead of theirs (yours only; with sync.people — on your other devices too). |
-| `people.nick_colors` | `false` | On a profile — "Name colour…": their name on cards in your colour (a name from the list or #rrggbb; yours only; with sync.people — on your other devices too). |
+| `people.aliases` | `false` | Your own name for a person — "My name for them…" on a profile: a name you see instead of theirs (yours only; with sync.people — on your other devices too). |
+| `people.nick_colors` | `false` | Your own colour for a person's name — "Name colour…" on a profile: their name on cards in your colour (a name from the list or #rrggbb; yours only; with sync.people — on your other devices too). |
 
 ## 8. Pictures and video
 
@@ -364,8 +364,8 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `media.far_mark` | `true` | A mark under an attachment that your server did not fetch (GoToSocial leaves a note "not downloaded" when a file is too big): "it plays from the author's server". |
 | `media.video_decode` | `"software"` | What decodes video: "software" — the processor (videos in the fediverse are small, it copes easily), "hardware" — the graphics card, as Qt decides. On some cards (NVIDIA: "CUDA_ERROR_INVALID_VALUE", "more than 32 decode surfaces" in the log) hardware decoding won't start, and the video stutters, stalls or stays black. The QT_FFMPEG_DECODING_HW_DEVICE_TYPES variable set by hand beats this flag. |
 | `media.gifv` | `"play"` | Mastodon's gifs (short silent videos): "play" — loop right in the card while it's on screen (at most three at once), "click" — a still frame, a click plays it over the window. |
-| `media.gifv_max` | `3` | The Qt window: how many gifvs loop in cards at once, the rest show a still. A slow machine — 1. |
-| `media.gifv_fps` | `12` | The Qt window: a gifv in a card draws at most this many frames a second (smoother — more, the load too). |
+| `media.gifv_max` | `3` | Gifvs playing at once (the Qt window): how many loop in cards at once, the rest show a still. A slow machine — 1. |
+| `media.gifv_fps` | `12` | A gifv's frames a second (the Qt window): a gifv in a card draws at most this many (smoother — more, the load too). |
 | `media.image_upscale` | `2` | How many times the viewer may enlarge a small picture so that it fills the window (1 — never enlarge). |
 | `media.save_dir` | `""` | Where to save pictures (S in the viewer, a right click on a picture in a lane). "" — the desktop's Downloads folder (~/Downloads, or as set in KDE). |
 | `media.image_search` | `["Google Lens|https://lens.google.com/uploadbyurl?url={image}", "Yandex|https://yandex.ru/images/search?rpt=imageview&url={image}", "TinEye|https://tineye.com/search?url={image}", "Bing|https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:{image}"]` | A right click on a picture (a long press on the phone; f on the terminal's picture screen): "Search for it — <name>" for each, opened in the browser. "Name\|address"; {image} — the picture's address (a video's still frame). [] — no such items. |
@@ -424,8 +424,8 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `post.png_format` | `"webp"` |  |
 | `post.png_quality` | `80` |  |
 | `post.png_max_side` | `2560` |  |
-| `post.picture_choice` | `true` | The editor's "Pictures:" — one post's pictures otherwise than the above (the presets below, or one's own). false — no chooser: every post's pictures as the settings say. |
-| `post.picture_presets` | `["full = png 100 0", "light = jpeg 40 1024", "small = jpeg 70 480", "original = original"]` | The editor's "Pictures:" — one post's pictures otherwise than the above, the settings untouched: a preset, or one's own typed there ("jpeg 70 480"). A line: "name = format quality side" — format "webp", "jpeg", "png" or "original" (the file as it is, its EXIF kept: made smaller only if the server won't take it), quality 1–100, the longest side in pixels (0 — any). fedtail's own names are said in the interface's language: full (whole, without loss: a long screenshot readable), light (crushed: traffic saved), small (480), original (as it is: the EXIF as proof); any other name is shown as written. [] — no presets, one's own only. |
+| `post.picture_choice` | `true` | One post's pictures otherwise — the editor's "Pictures:": not as said above (the presets below, or one's own). false — no chooser: every post's pictures as the settings say. |
+| `post.picture_presets` | `["full = png 100 0", "light = jpeg 40 1024", "small = jpeg 70 480", "original = original"]` | Presets of the editor's "Pictures:" — one post's pictures otherwise than the above, the settings untouched: a preset, or one's own typed there ("jpeg 70 480"). A line: "name = format quality side" — format "webp", "jpeg", "png" or "original" (the file as it is, its EXIF kept: made smaller only if the server won't take it), quality 1–100, the longest side in pixels (0 — any). fedtail's own names are said in the interface's language: full (whole, without loss: a long screenshot readable), light (crushed: traffic saved), small (480), original (as it is: the EXIF as proof); any other name is shown as written. [] — no presets, one's own only. |
 | `post.picture_editor` | `true` | "Edit the picture…" next to an attached picture's description: crop, turn, lighter or more contrast, a rectangle, an oval, a line, an arrow, a pencil, words over it — a copy goes, your file isn't touched (the windows, the page, the phone; needs Pillow). false — no editor. |
 | `post.picture_edit_button` | `true` | Where "Edit the picture…" stands: true — a button by the attached picture (in the Qt and GTK windows also in the menu of a right click on it); false — no button: in the Qt and GTK windows it stays inside the description's window, opened by a double click on the picture; on the page and the phone, which have no such window, the picture is then not editable. |
 | `post.check_media_types` | `true` | A file the server won't take (it says itself which types it takes: usually pictures, video, sound) — said at once, before the upload: "the server doesn't take book.pdf (it takes: pictures, video, sound)", not a "422" after the wait. false — send as is, the server decides. |

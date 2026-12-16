@@ -84,7 +84,7 @@ PASS = {
     "lane_for_event",
     "start_polling", "shutdown", "connect",
     "logged_in", "begin_login", "finish_login", "bg", "paths", "posts_only",
-    "load_older", "older_ahead", "auth", "activity_unread", "events_lane",
+    "load_older", "older_ahead", "auth", "activity_unread", "activity_unread_now", "events_lane",
     "mark_activity_seen", "answer_follow",
     "sync_key", "sync_key_link", "sync_join", "sync_now", "sync_status",
     # the lanes between devices (sync.lane_rules): sent by hand, turned on, who has it

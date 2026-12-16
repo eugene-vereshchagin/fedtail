@@ -1876,7 +1876,10 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         the sidebar asks for every lane after every event. A lane of events only counts
         its events not seen yet."""
         if self._events_only(name):
-            return self.events_unread(name)
+            key = self._events_count_key()
+            n = self.events_unread(name)
+            self._events_counts[name] = (key, n)
+            return n
         entries = self.lane_entries(name)
         hit = self._lane_cache.get(name)
         key = (hit[0] if hit else None, id(entries), self.store.read_version,
@@ -1899,7 +1902,9 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         sidebar asked unread_count between two frames, and a lane made anew there froze
         the window for 0.3–0.9 s (the log of 10.11)."""
         lane = self.lane_by_name.get(name)
-        if self._events_only(name) or lane is None or not lane.source or lane.lazy:
+        if self._events_only(name):
+            return self.events_unread_now(name)
+        if lane is None or not lane.source or lane.lazy:
             return self.unread_count(name)  # nothing to work out, or nothing kept
         hit = self._lane_cache.get(name)
         got = self._unread_cache.get(name)

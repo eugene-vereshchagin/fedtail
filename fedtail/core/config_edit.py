@@ -21,6 +21,7 @@ step (a crash halfway leaves the old one).
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -106,10 +107,10 @@ def _sections(lines):
     return out
 
 
-def _find(lines, section, key):
+def _find(lines, section, key, sections=None):
     """(first, last, commented) of the option inside its section, or None. A set line
-    wins over a commented-out one."""
-    span = _sections(lines).get(section)
+    wins over a commented-out one. sections: _sections(lines), when made already."""
+    span = (_sections(lines) if sections is None else sections).get(section)
     if span is None:
         return None
     pat = _option(key)
@@ -181,12 +182,21 @@ def unset(text, section, key, default=None):
     return "\n".join(lines) + "\n"
 
 
+@functools.lru_cache(maxsize=4)
+def _read_only(text):
+    """(lines, _sections) of a file's text, made once for many questions: the settings
+    window asks is_set of every option (443) and split the whole file each time — 0.4 s
+    frozen on opening it (16.12)."""
+    lines = tuple(text.splitlines())
+    return lines, _sections(lines)
+
+
 def is_set(text, section, key):
     """Set in the file — where its layout keeps it, or where 0.20 and before did."""
     from .config import file_place, older_places
-    lines = text.splitlines()
+    lines, sections = _read_only(text)
     for place in (file_place(section, key), *older_places(section, key)):
-        found = _find(lines, *place)
+        found = _find(lines, place[0], place[1], sections)
         if found is not None and not found[2]:
             return True
     return False

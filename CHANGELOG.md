@@ -13,7 +13,14 @@
   both levels list the chapters numbered without a gap (Main lacked Sync and the new Server
   software: 12 was followed by 14, 14 by 16; Advanced lacked 1: "Own lane sets", chapter 1's
   advanced part, is "1. Own lane sets" now, after "What is on the screen"); and the cards of
-  Server software are named by what each switches, not "Friendica, GtS++".
+  Server software are named by what each switches, not "Friendica, GtS++"; nor do two
+  cards of any other chapter share a title any more ("In a profile" ×4, "In a thread",
+  "The GTK interface", "The Qt window", "The editor's "Pictures:"" — each its own now).
+- **Fewer freezes** — the sidebar's count of a lane of events (Activity) is made in the
+  background: the window read up to 3000 stored events itself after a list changed (1.3 s
+  frozen); a lane drawn again takes the short ids of its posts from memory (a lane of bots:
+  0.3 s); the settings window reads its file once, not once per option (0.65 s → 0.13 s
+  to open).
 - **Settings: a chapter of what servers have beyond Mastodon** — "Server software"
   (`[servers]`): Friendica's and GtS++'s own things, each switched off on its own. New:
   👎 by the 👍 (`servers.dislike_button`), the number of dislikes (`servers.dislike_count`),

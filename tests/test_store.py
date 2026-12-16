@@ -414,6 +414,37 @@ class WindowWritesDontWaitTest(unittest.TestCase):
             self.assertEqual([r[0] for r in db.execute("SELECT key FROM drafts")], ["new"])
 
 
+class AliasesKeptTest(unittest.TestCase):
+    """A lane drawn again doesn't read the file for the short ids it named already (a
+    lane of bots froze the window 0.3 s on them, 16.12) — yet a new post whose code
+    begins as an old one's still makes that one longer."""
+
+    def test_named_once_asked_from_memory(self):
+        import contextlib
+        from unittest import mock
+
+        from fedtail.core import store as store_mod
+        codes = {"a": "kabcde12", "b": "kabcde34", "c": "zzzzz999"}
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(store_mod, "short_code", lambda sid: codes[sid]):
+            st = Store(Path(d) / "s.db")
+            self.assertEqual(st.aliases(["a", "c"]), {"a": "kabcd", "c": "zzzzz"})
+            real, reads = st._reading, []
+
+            @contextlib.contextmanager
+            def counted():
+                reads.append(1)
+                with real() as db:
+                    yield db
+            st._reading = counted
+            self.assertEqual(st.aliases(["a", "c"]), {"a": "kabcd", "c": "zzzzz"})
+            self.assertEqual(reads, [])  # from memory
+            self.assertEqual(st.aliases(["b"]), {"b": "kabcde3"})
+            self.assertEqual(st.aliases(["a", "c"]), {"a": "kabcde1", "c": "zzzzz"})
+            st._reading = real
+            st.close()
+
+
 class WrittenInBetweenTest(unittest.TestCase):
     """What waits for the background is found whenever the background writes it — also
     between the question to the file and the look at what waits (CI, 02.12: a short code

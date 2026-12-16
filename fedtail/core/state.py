@@ -92,6 +92,8 @@ class CoreState:
         self._relations = {}           # account id → (when, my relationship to them)
         self._late_checked = {}        # source → when it was last looked through (poll.py)
         self._events_cache = {}        # the activity's events as last read (activity.py)
+        self._events_counts = {}       # lane of events → (_events_count_key, its count)
+        self._events_counting = False  # those counts being made in the read thread
         # ---- threads (thread_ops.py) ---------------------------------------------------
         self._thread_root_of = {}      # post id → the root of the thread being fetched
         self._thread_steps = {}        # root → how its fetching goes (thread_progress)

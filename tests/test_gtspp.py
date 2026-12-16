@@ -6,7 +6,7 @@ import dataclasses
 import tempfile
 import unittest
 
-from fedtail import protocols
+from fedtail import i18n, protocols
 from fedtail.core import auth, config, paths
 from fedtail.core.app import Core
 from fedtail.core.dislikes import can_dislike
@@ -95,6 +95,7 @@ EVE = acct("E", "eve@events.example")
 
 class Base(unittest.TestCase):
     def make(self, api_class=FakeGtsppApi, world=None, **over):
+        i18n.setup("en")  # the words checked below: a test before may have left Russian
         tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(tmp.cleanup)
         FakeApi.world = world or fakes.World()

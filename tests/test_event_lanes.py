@@ -202,6 +202,35 @@ class EventLanesTest(unittest.TestCase):
         self.assertEqual([n["type"] for n in core.lane_events("requests")],
                          ["follow_request"])
 
+    def test_the_count_for_a_window_never_reads_the_events(self):
+        """The sidebar's count of a lane of events: the last one while it is made anew
+        in the read thread, "counts_ready" then (1.3 s frozen on reading 3000 stored
+        events after a list changed, 16.12)."""
+        import threading
+        core, w = self.make()
+        core.unread_count("activity")
+        before = core.unread_count_now("activity")
+        ready = threading.Event()
+        core.events.on("counts_ready", lambda *_a: ready.set())
+        self.like(core, "n9")
+        asked = []
+        real = core.events_unread
+
+        def reading(name):
+            asked.append(threading.current_thread() is threading.main_thread())
+            return real(name)
+        core.events_unread = reading
+        self.assertEqual(core.unread_count_now("activity"), before)  # the last one
+        self.assertTrue(ready.wait(5))
+        self.assertNotIn(True, asked)  # never in the asking thread
+        self.assertEqual(core.unread_count_now("activity"), before + 1)
+        self.assertEqual(core.activity_unread_now(), before + 1)
+        core.mark_activity_seen()
+        ready.clear()
+        core.unread_count_now("activity")
+        self.assertTrue(ready.wait(5))
+        self.assertEqual(core.unread_count_now("activity"), 0)
+
     def test_hide_by_link(self):
         core, w = self.make()
         view = View(core)

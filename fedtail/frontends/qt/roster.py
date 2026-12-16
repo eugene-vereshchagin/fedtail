@@ -426,7 +426,7 @@ class RosterWindow(QWidget):
         self.me_handle.setText("@" + me.handle)
         self.account_btn.setText("@" + me.handle.partition("@")[0] + " ▾")
         self.account_btn.setToolTip(f"{_('accounts')}: @{me.handle}")
-        n = self.win.core.activity_unread()
+        n = self.win.core.activity_unread_now()
         link = self.win.theme.c["link"].name()
         self.news.setText(f'<a href="fedtail:activity" style="color:{link};">'
                           f'{esc(_("roster_news", n=n) if n else _("roster_no_news"))}</a>')

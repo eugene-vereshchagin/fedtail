@@ -7,6 +7,7 @@ import importlib.util
 import unittest
 from concurrent.futures import Future
 
+from fedtail import i18n
 from fedtail.core import auth, config, paths
 from fedtail.core.app import Core
 from fedtail.core.merged import MergedCore, full_handle
@@ -27,6 +28,7 @@ def done(value):
 class MergedRoutingTest(TmpDir):
     def setUp(self):
         super().setUp()
+        i18n.setup("en")  # the lanes' words below: a test before may have left Russian
         FakeApi.world = home = fakes.World()
         work = fakes.World()
         work.me = dict(ME, id="W", acct="w", username="w")

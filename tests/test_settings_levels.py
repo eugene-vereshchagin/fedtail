@@ -74,6 +74,17 @@ class LevelsTest(unittest.TestCase):
             self.assertFalse([t for t in titles if "GtS++" in t or "Friendica" in t], lang)
         i18n.setup("en")
 
+    def test_no_two_cards_of_a_chapter_share_a_title(self):
+        """A card is named by the first words of its option's explanation: two options
+        both starting "In a profile —" were two cards of one title (16.12)."""
+        for lang in config.EXAMPLE_LANGS:
+            i18n.setup(lang)
+            for ch in settings.model(view(), lang=lang, text=""):
+                titles = [o.title for o in ch.options]
+                twice = sorted({t for t in titles if titles.count(t) > 1})
+                self.assertEqual(twice, [], (lang, ch.label))
+        i18n.setup("en")
+
     def test_advanced_starts_with_the_own_sets_and_what_is_on_the_screen(self):
         adv = settings.levels(self.all, "advanced")
         self.assertEqual([c.key for c in adv[:2]], ["shown", "lane_sets"])
