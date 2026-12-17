@@ -3038,7 +3038,8 @@ counts = true
 # Secret Service (GNOME Keyring, KeePassXC: открывается входом в систему, ничего не
 # спрашивает), потом модуль keyring (macOS, Windows), KWallet последним (он спрашивает свой
 # пароль); secret-service — только он; keyring — только модуль keyring; kwallet — только
-# KWallet.
+# KWallet; file — свой файл профиля (nostr_key.json рядом с auth.json, читать можешь только
+# ты, как и токены серверов): ничего не спрашивает, ключ в безопасности ровно как твой диск.
 keyring = "auto"
 
 

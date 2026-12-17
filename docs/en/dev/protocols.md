@@ -349,7 +349,8 @@ and lists what it hasn't (`api.MISSING`).
 **N2 as built (17.12.2026).** Who signs is `signer.py`'s: `LocalSigner` — the key in the system's
 keyring (`keystore.py`, `nostr.keyring`: "auto" — `secretstorage`, `secret-tool` (the Secret
 Service, unlocked at login), the `keyring` module, `kwallet-query` last (it asks for its own
-password) — the first that works; a secret goes to a command on stdin; none — no key taken), read at each
+password) — the first that works; "file": `nostr_key.json` beside `auth.json`, 0600, in
+`diag.REPORT_SKIP`, never by itself — the author's choice for encrypted disks, 17.12; a secret goes to a command on stdin; none — no key taken), read at each
 signature; `BunkerSigner` — NIP-46 over the signer's relays, kind 24133, NIP-44 v2 (`nip44.py`,
 pure Python, checked against RFC 8439 and NIP-44's first vector); `connect` with the address's
 secret, `get_public_key`, `sign_event`, an `auth_url` answer shown as an error with the link

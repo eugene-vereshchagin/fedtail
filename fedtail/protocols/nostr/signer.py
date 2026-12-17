@@ -71,28 +71,30 @@ class LocalSigner:
 
     kind = "key"
 
-    def __init__(self, pubkey):
-        self.pubkey = pubkey
+    def __init__(self, pubkey, where=None):
+        self.pubkey, self.where = pubkey, where
 
     @staticmethod
-    def keep(secret_hex):
-        """The key put into the keyring (keystore.NoKeyring if there is none) → signer."""
+    def keep(secret_hex, where=None):
+        """The key put into the keyring (keystore.NoKeyring if there is none) → signer.
+        where: the profile's data folder (nostr.keyring = "file")."""
         pk = pubkey_of(secret_hex)
-        keystore.put(_account(pk), secret_hex)
-        log.info("nostr: the key of %s… kept in the keyring", pk[:12])
-        return LocalSigner(pk)
+        keystore.put(_account(pk), secret_hex, where)
+        log.info("nostr: the key of %s… kept (%s)", pk[:12],
+                 getattr(keystore.backend(), "name", "?"))
+        return LocalSigner(pk, where)
 
     def available(self):
-        return keystore.get(_account(self.pubkey)) is not None
+        return keystore.get(_account(self.pubkey), self.where) is not None
 
     def sign(self, ev):
-        sk = keystore.get(_account(self.pubkey))
+        sk = keystore.get(_account(self.pubkey), self.where)
         if not sk:
             raise SignerError("the key isn't in the keyring")
         return _sign_with(sk, ev)
 
     def forget(self):
-        keystore.drop(_account(self.pubkey))
+        keystore.drop(_account(self.pubkey), self.where)
 
 
 def parse_bunker(text):
@@ -233,6 +235,6 @@ def load(data_dir, pool, pubkey):
                                     pubkey)
             except (KeyError, ValueError, TypeError):
                 log.warning("nostr: %s can't be read", FILE)
-    if pubkey and keystore.get(_account(pubkey)):
-        return LocalSigner(pubkey)
+    if pubkey and keystore.get(_account(pubkey), data_dir):
+        return LocalSigner(pubkey, data_dir)
     return None

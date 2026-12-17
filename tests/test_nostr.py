@@ -434,6 +434,26 @@ class WritingTest(unittest.TestCase):
         keystore._chosen.clear()
         self.assertIsNone(keystore.backend())  # KWallet not asked: none, the key refused
 
+    def test_a_key_in_a_file_of_the_profile(self):
+        from fedtail.protocols.nostr import keystore
+        keystore._chosen.clear()
+        keystore.choose("file")
+        self.addCleanup(keystore.choose, "auto")
+        pool, _ev = world()
+        with tempfile.TemporaryDirectory() as d:
+            api = client(pool, keyring="file")
+            api.use(data_dir=d)
+            api.login_with(nsec(ALICE))
+            f = Path(d, "nostr_key.json")
+            self.assertEqual(f.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(json.loads(f.read_text()), {"nostr:" + pubkey(ALICE): secret(ALICE)})
+            again = NostrApi("nostr:" + bech32.npub(pubkey(ALICE)), pool=pool).use(
+                cfg={"nostr": {"relays": [RELAY], "keyring": "file"}}, data_dir=d)
+            again.post_status("from a file", visibility="public")
+            self.assertEqual(pool.published[-1]["pubkey"], pubkey(ALICE))
+        from fedtail import diag
+        self.assertIn("nostr_key.json", diag.REPORT_SKIP)
+
     def test_notes_answers_and_quotes(self):
         pool, ev = world()
         api = self.logged_in(pool)

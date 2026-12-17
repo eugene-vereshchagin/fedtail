@@ -451,7 +451,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "search_relays": [],       # relays asked words (NIP-50); [] — mine that can
         "counts": True,            # replies, reposts, likes of each post counted
         "keyring": "auto",         # where the key is kept: auto | secret-service |
-        #                            keyring | kwallet (protocols/nostr/keystore.py)
+        #                            keyring | kwallet | file (protocols/nostr/keystore.py)
     },
     "backup": {
         "dir": "",           # where the dated folders of the lists' backup go; "" — the
@@ -568,7 +568,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
 
 CHOICES = {
     ("nostr", "mentions_from"): {"followed", "all"},
-    ("nostr", "keyring"): {"auto", "secret-service", "keyring", "kwallet"},
+    ("nostr", "keyring"): {"auto", "secret-service", "keyring", "kwallet", "file"},
     ("lanes", "browse_start"): {"last", "hours", "newest"},
     ("lanes", "browse_hole"): {"drop", "keep"},
     ("feed", "thread_from"): {"local", "mixed", "remote"},

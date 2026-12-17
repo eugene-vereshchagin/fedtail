@@ -8,7 +8,9 @@ KWallet 6 —, the ``keyring`` module (macOS Keychain, Windows Credential Locker
 signer (NIP-46, signer.py) still works. A secret goes to a command on its standard input,
 never on its command line (where other users' ``ps`` would see it)."""
 
+import json
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -180,6 +182,59 @@ class _KWallet:
             pass
 
 
+class _File:
+    """A file of the profile's own, nostr_key.json, mode 0600, beside auth.json (where a
+    server's token is kept the same way): nostr.keyring = "file" only, never by itself —
+    the key lies there as it is, as safe as the disk (an encrypted one: the author's
+    choice, 17.12). Not the config: that one is shown, copied, sent with bug reports."""
+
+    name = "file"
+    FILE = "nostr_key.json"
+
+    @staticmethod
+    def usable():
+        return True
+
+    @classmethod
+    def _read(cls, where):
+        try:
+            with open(os.path.join(where, cls.FILE), encoding="utf-8") as f:
+                got = json.load(f)
+        except (OSError, ValueError):
+            return {}
+        return got if isinstance(got, dict) else {}
+
+    @classmethod
+    def _write(cls, where, keys):
+        os.makedirs(where, exist_ok=True)
+        path = os.path.join(where, cls.FILE)
+        tmp = path + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(keys, f)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+
+    @classmethod
+    def put(cls, account, secret, where):
+        if not where:
+            raise NoKeyring("file: no profile folder")
+        keys = cls._read(where)
+        keys[account] = secret
+        cls._write(where, keys)
+
+    @classmethod
+    def get(cls, account, where):
+        return cls._read(where).get(account) if where else None
+
+    @classmethod
+    def drop(cls, account, where):
+        if where:
+            keys = cls._read(where)
+            if keys.pop(account, None) is not None:
+                cls._write(where, keys)
+
+
 # nostr.keyring: which keyrings may be used, in this order. "auto": the Secret Service
 # first (GNOME Keyring, KeePassXC: its "Login" collection is opened by logging in, so
 # nothing asks for a password), then the keyring module (macOS, Windows), KWallet last
@@ -189,14 +244,16 @@ CHOICES = {
     "secret-service": ("secretstorage", "secret-tool"),
     "keyring": ("keyring",),
     "kwallet": ("kwallet",),
+    "file": ("file",),
 }
-BACKENDS: list = [_SecretStorage, _SecretTool, _KeyringModule, _KWallet]
+BACKENDS: list = [_SecretStorage, _SecretTool, _KeyringModule, _KWallet, _File]
 _chosen: list = []  # the backend found (once), or a test's
 _wanted = ["auto"]
 
 
 def choose(which):
-    """nostr.keyring: auto | secret-service | keyring | kwallet (looked for again)."""
+    """nostr.keyring: auto | secret-service | keyring | kwallet | file (looked for
+    again)."""
     which = which if which in CHOICES else "auto"
     if which != _wanted[0]:
         _wanted[0] = which
@@ -220,35 +277,40 @@ def use(b):
     _chosen[:] = [b]
 
 
-def put(account, secret):
+def _where(b, where):
+    return (where,) if b is _File else ()
+
+
+def put(account, secret, where=None):
+    """where: the profile's data folder (the "file" keyring's)."""
     b = backend()
     if b is None:
         raise NoKeyring("no keyring")
     try:
-        b.put(account, secret)
+        b.put(account, secret, *_where(b, where))
     except NoKeyring:
         raise
     except Exception as e:  # noqa: BLE001 — a locked keyring refused, D-Bus went away
         raise NoKeyring(f"{b.name}: {type(e).__name__}") from None
-    if get(account) != secret:
+    if get(account, where) != secret:
         raise NoKeyring(f"{b.name}: the key wasn't kept")
 
 
-def get(account):
+def get(account, where=None):
     b = backend()
     if b is None:
         return None
     try:
-        return b.get(account)
+        return b.get(account, *_where(b, where))
     except Exception as e:  # noqa: BLE001
         log.info("nostr keystore %s: %s", b.name, type(e).__name__)
         return None
 
 
-def drop(account):
+def drop(account, where=None):
     b = backend()
     if b is not None:
         try:
-            b.drop(account)
+            b.drop(account, *_where(b, where))
         except Exception as e:  # noqa: BLE001
             log.info("nostr keystore %s: drop: %s", b.name, type(e).__name__)

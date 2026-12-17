@@ -1203,7 +1203,7 @@ class NostrApi:
                 except ValueError:
                     raise ValueError("bad_key") from None
                 try:
-                    self._signer = signer_mod.LocalSigner.keep(sk)
+                    self._signer = signer_mod.LocalSigner.keep(sk, self.data_dir)
                 except keystore.NoKeyring as e:
                     log.info("nostr: no keyring for the key: %s", e)
                     raise ValueError("no_keyring") from None
