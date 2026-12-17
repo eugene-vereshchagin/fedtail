@@ -271,6 +271,34 @@ The user shouldn't notice stages 0–4 at all: the behaviour is the same, the CH
 "an internal rewrite". Each stage ships separately as a dev build, which you run with
 detailed logs.
 
+
+## Nostr — full support (author's decision 2026-12-17)
+
+Nostr is the fourth protocol after Mastodon, Friendica and GtS++ (`protocols/nostr/`), behind the same door
+`core/proto.py` and in the same model. There is no server in between: fedtail talks to relays over WebSocket
+and builds the lanes itself. An account is a key pair; it mixes with fediverse accounts (multi-account).
+
+| stage | what | NIPs |
+|---|---|---|
+| N1 | reading: events, profiles, follow list, the user's relays (outbox), threads, reposts, quotes, mentions, `nostr:` links, bech32 (npub/note/nevent/naddr), NIP-05, relay info, deletions, CW, expiry; lanes from relays without duplicates; add a relay and follow without a key (read-only) | 01, 02, 05, 09, 10, 11, 18, 19, 21, 27, 36, 40, 65 |
+| N2 | writing: posts, replies, reposts, quotes, reactions, custom emoji, deletion, profile and follow-list edits; signing by a remote signer (NIP-46 "bunker") or a key in the system keyring (Secret Service / Keychain / Android Keystore), never in the config | 01, 07, 25, 30, 46 |
+| N3 | long-form articles (Markdown), media (upload to Blossom / NIP-96, metadata), calendar events, polls, reports | 23, 52, 56, 68/69, 92, 94, 96 |
+| N4 | direct messages: NIP-17 (sealed, gift-wrapped, NIP-44 encryption); NIP-04 read-only for old ones | 04, 17, 44, 59 |
+| N5 | lists, bookmarks, mutes, relay sets; communities and groups; search on search relays; relay auth | 28, 29, 42, 50, 51, 72 |
+| N6 | zaps: show receipts; sending only through the user's NWC wallet, off by default | 47, 57 |
+| N7 | key backup in fedtail-sync (below) | 49 |
+
+Model: Nostr events map onto the lane primitives as they are (post, reply, repost, quote, reaction, article,
+event, direct) — lane rules, repost collapsing and read marks work without exceptions. Moderation is
+client-side only: filters, mutes, lists, mentions from strangers "followed only" by default. Device sync as
+now (fedtail-sync); the follow and relay lists also live in Nostr itself (NIP-02/65), the newer wins. Testing:
+own relays in the fedibench lab (strfry or nostr-rs-relay) and the Mostr bridge for mixed threads.
+
+**Key backup in fedtail-sync (N7).** The sync server keeps the private key only encrypted on the device
+(NIP-49 `ncryptsec`: scrypt + XChaCha20-Poly1305, the password known only to the user), as one more opaque
+account blob; restore on a new device with the password. The server never sees or uses the key. A NIP-46
+signer role on the sync server (key decrypted there) is not done without a separate decision of the author.
+
 ## Decisions
 
 | question | decision |
