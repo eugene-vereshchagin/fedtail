@@ -62,7 +62,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 - [12. Several accounts](#12-several-accounts) — `[accounts]`
 - [13. Sync](#13-sync) — `[sync]`
 - [14. The server](#14-the-server) — `[server]`, `[updates]`, `[backup]`
-- [15. Server software](#15-server-software) — `[servers]`
+- [15. Server software](#15-server-software) — `[servers]`, `[nostr]`
 - [16. Database and logs](#16-database-and-logs) — `[storage]`, `[debug]`
 - [17. In a terminal](#17-in-a-terminal) — `[cli]`, `[tui]`, `[tv]`
 - [18. In a browser](#18-in-a-browser) — `[web]`
@@ -584,6 +584,17 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `servers.delivery_report` | `true` | Where your post went (GtS++): "Where it went" in the ⋯ menu of your own post — how many servers got it, which are still waiting and which refused. false — no item. |
 | `servers.own_notifications` | `true` | The server's own notifications (GtS++), where it has them on (it says which): who disliked your post, who asks to be your friend (answered with the buttons of its row: yes — you follow them back), what came of your request of a custom emoji. false — don't ask. |
 | `servers.server_inline_images` | `true` | Pictures in the text as your server put them (GtS++): it marks the attachments it shows there, the post is laid out from that text, nothing is asked of anyone, and the pictures stand where they are, not again in a grid. false — the grid at the end, as anywhere. |
+
+### `[nostr]`
+
+| Key | Default | What it does |
+|---|---|---|
+| `nostr.relays` | `[]` | A Nostr account (log in with your npub, an nprofile, nostr:name@domain, or just the word nostr for no account at all, and the relays' wss:// addresses after it). There is no server: fedtail asks the relays itself and builds the lanes. For now it only reads — you can follow people (kept here, not published: that needs your key) and read them. Relays always asked, wss://… — a login adds the ones it names, your account's own relays (NIP-65) are asked as well. |
+| `nostr.verify` | `true` | Every event's signature checked (BIP-340): a relay can't pass off someone else's post. false — only the event's id is checked (faster on a slow computer). |
+| `nostr.outbox` | `true` | Ask the people you follow where they write themselves (their NIP-65 relays, "outbox"), not only the relays above. false — only those. |
+| `nostr.max_relays` | `12` | A question goes to at most so many relays. |
+| `nostr.timeout_seconds` | `8` | How long the relays' answers are waited for, seconds. |
+| `nostr.mentions_from` | `"followed"` | Mentions from: followed — only from the people you follow (Nostr has no server to stop spam); all — from anyone. |
 
 ## 16. Database and logs
 

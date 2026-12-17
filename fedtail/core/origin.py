@@ -83,9 +83,11 @@ class OriginMixin(CoreState):
         host = urlparse(origin_url).hostname
         best = None
         for server, token in self._other_accounts():
+            if not str(server).startswith(("https://", "http://")):
+                continue  # an account with no server (Nostr): no post of a server there
             # the protocol's own client for that account: its token to its server alone,
             # the answer capped and counted as every call to my servers is
-            client = self.api_class(server, token)
+            client = (self.api_class or proto.client_at(server))(server, token)
             try:
                 if urlparse(server).hostname == host:  # my account on the post's server
                     got = client.status(origin_url.rstrip("/").rsplit("/", 1)[-1])

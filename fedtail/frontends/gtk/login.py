@@ -63,6 +63,10 @@ class LoginDialog(Gtk.Window):
                              self._opened, self._fail)
 
     def _opened(self, url):
+        if not url:  # nothing to allow in a browser (Nostr): the login is done at once
+            self.code.set_text(self.core.NO_CODE)
+            self.step2()
+            return
         self.url = url
         self.win.open_url(url)
         self.code.set_sensitive(True)

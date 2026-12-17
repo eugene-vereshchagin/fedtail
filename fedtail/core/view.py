@@ -83,7 +83,7 @@ PASS = {
     "private_lanes", "thread_lanes", "lanes_fed_by", "lane_rank", "lane_chosen", "lane_marked",
     "lane_for_event",
     "start_polling", "shutdown", "connect",
-    "logged_in", "begin_login", "finish_login", "bg", "paths", "posts_only",
+    "logged_in", "begin_login", "finish_login", "NO_CODE", "bg", "paths", "posts_only",
     "load_older", "older_ahead", "auth", "activity_unread", "activity_unread_now", "events_lane",
     "mark_activity_seen", "answer_follow",
     "sync_key", "sync_key_link", "sync_join", "sync_now", "sync_status",

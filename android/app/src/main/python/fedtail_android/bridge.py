@@ -472,6 +472,8 @@ def login_begin(server, proxy=None):
             core.set_proxy(proxy)
         try:
             url = core.begin_login(server_, redirect=REDIRECT).result(60)
+            if not url:  # nothing to allow in a browser (Nostr): finished with this code
+                return {"url": "", "redirect": True, "code": core.NO_CODE}
             return {"url": url, "redirect": True}
         except ValueError:
             raise  # http:// on the internet: not tried another way

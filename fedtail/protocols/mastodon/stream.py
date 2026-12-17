@@ -24,7 +24,7 @@ from urllib.parse import urlsplit
 
 log = logging.getLogger(__name__)
 
-GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC11B85"
+GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"  # RFC 6455 §1.3
 WAKE_ON = {"update", "notification", "status.update", "conversation", "announcement"}
 # events that say a post changed in place (its id in the payload), not something new
 CHANGES = {"emoji_reaction"}

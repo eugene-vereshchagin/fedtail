@@ -258,6 +258,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | An account's colour in the shared window | ✓ |   |   |   |   |   |   |   | ✓ |   |   |   |   |   |
 | Acting as another account | ✓ |   |   |   |   |   | ✓ |   |   | ✓ |   |   |   |   |
 | A Friendica server | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Nostr: read and follow without a key | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | A GtS++ server | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## The application
@@ -295,4 +296,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **90** features of the 231 compared.
+Only in fedtail — **91** features of the 232 compared.

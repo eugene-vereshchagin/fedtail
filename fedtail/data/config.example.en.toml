@@ -60,7 +60,7 @@
 #  12. Several accounts ............ [accounts]
 #  13. Sync ........................ [sync]
 #  14. The server .................. [server] [updates] [backup]
-#  15. Server software ............. [servers]
+#  15. Server software ............. [servers] [nostr]
 #  16. Database and logs ........... [storage] [debug]
 #  17. In a terminal ........... [cli] [tui] [tv]
 #  18. In a browser ................ [web]
@@ -3008,6 +3008,33 @@ own_notifications = true
 # there, the post is laid out from that text, nothing is asked of anyone, and the pictures
 # stand where they are, not again in a grid. false — the grid at the end, as anywhere.
 server_inline_images = true
+
+[nostr]
+# A Nostr account (log in with your npub, an nprofile, nostr:name@domain, or just the
+# word nostr for no account at all, and the relays' wss:// addresses after it). There is no
+# server: fedtail asks the relays itself and builds the lanes. For now it only reads — you
+# can follow people (kept here, not published: that needs your key) and read them.
+# Relays always asked, wss://… — a login adds the ones it names, your account's own
+# relays (NIP-65) are asked as well.
+relays = []
+
+# Every event's signature checked (BIP-340): a relay can't pass off someone else's post.
+# false — only the event's id is checked (faster on a slow computer).
+verify = true
+
+# Ask the people you follow where they write themselves (their NIP-65 relays, "outbox"),
+# not only the relays above. false — only those.
+outbox = true
+
+# A question goes to at most so many relays.
+max_relays = 12
+
+# How long the relays' answers are waited for, seconds.
+timeout_seconds = 8
+
+# Mentions from: followed — only from the people you follow (Nostr has no server to stop
+# spam); all — from anyone.
+mentions_from = "followed"
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════

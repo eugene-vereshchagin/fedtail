@@ -299,6 +299,40 @@ own relays in the fedibench lab (strfry or nostr-rs-relay) and the Mostr bridge 
 account blob; restore on a new device with the password. The server never sees or uses the key. A NIP-46
 signer role on the sync server (key decrypted there) is not done without a separate decision of the author.
 
+**N1 as built (17.12.2026).** `protocols/nostr/`: `bech32.py` (NIP-19 names; an nsec is refused),
+`schnorr.py` (BIP-340 in pure Python, ~2 ms an event; `coincurve` used when installed), `events.py`
+(an event checked, NIP-10 replies, reposts, `q` quotes, CW, expiry, `imeta`, the text → the HTML
+subset with `nostr:` names as links inside fedtail), `relay.py` (`Pool.query`: a REQ to every relay
+at once over the stdlib WebSocket of `protocols/mastodon/stream.py`, the events until EOSE or the
+timeout, deduplicated and checked once), `api.py` (`NostrApi`). The client gives the core what a
+Mastodon server would — statuses, accounts, notifications in that dialect — so the store, the
+lanes, threads, read marks and the adapter take it unchanged; every other method of `CLIENT`
+answers 404 (the core hides the feature), writing 501. `capabilities()` says `software = "nostr"`
+and lists what it hasn't (`api.MISSING`).
+
+* **The account.** The login field takes `npub1…`, `nprofile1…`, `nostr:name@domain`, a key in
+  hex or the word `nostr` (no key), and relays' `wss://` addresses (`api.parse_login`). The address
+  is `nostr:npub1…` (`nostr:` without a key), the token the pubkey; the relays typed go into
+  `nostr.relays` (`Core._keep_login_settings`). There is no page to open: `begin_login` gives "" and
+  the four interfaces call `finish_login(Core.NO_CODE)` at once.
+* **Which client.** `proto.client_at(server)` (`protocols.at`: `nostr:` → Nostr), `proto.of(api)`
+  for its capabilities, `proto.login_address(text)`; `Core._client` makes every client and hands
+  one that has `use()` the profile's store and settings.
+* **Home** is built here: whom I follow — my kind 3 plus `nostr.follows` in the store (followed
+  here, never published), less what was let go — asked of the base relays (`nostr.relays`, mine
+  by NIP-65) and, outbox, of up to two write relays of each (`nostr.max_relays` in all). A page
+  is cut as the Mastodon API's: `max_id` → `until`, `min_id` → `since` and the oldest `limit`
+  after it (the core catches up forward). Deletions come with the page (kind 5 of the same
+  authors) and count only by the post's own author.
+* **Threads**: up the NIP-10 chain, then every note with `#e` = the top or this one, from my
+  relays and the authors' read relays. The core's ActivityPub completion skips addresses that
+  aren't http(s).
+* **Notifications**: mentions (`#p` me) — strangers' only with `nostr.mentions_from = "all"` —,
+  reposts and reactions of my notes. Mutes and blocks are the profile's own lists.
+* **Not yet in N1:** a live subscription (polled like Friendica), NIP-50 search (names of people
+  already met are found), counts of replies and likes, the relays' NIP-11 page in Server info, a
+  deletion that comes after the post is stored.
+
 ## Decisions
 
 | question | decision |

@@ -1,8 +1,11 @@
 """The protocol this core speaks — its one door into fedtail/protocols/ (docs/en/dev/
 protocols.md, stage 3). Nothing else in the core imports a protocol's modules: the
 client, its error, the model adapter, the probe, the counters, the addresses of other
-servers' pages all come through here, from the registry (protocols.get). Today that is
-Mastodon's client API, which every server fedtail speaks to serves."""
+servers' pages all come through here, from the registry (protocols.get). The model's
+adapter and the raw readers are Mastodon's: every protocol gives the core that dialect —
+a server serves it, the Nostr client (protocols/nostr) builds it from relays' events. What
+differs per account (its client, what it can do, how its login goes) is asked by the
+account's address: client_at, of, login_address."""
 
 from .. import protocols
 from ..protocols.base import Capabilities, RateLimited, ServerError  # noqa: F401 — the core's
@@ -21,3 +24,25 @@ def client_for(software):
     """The client class for a server running this software (Friendica's has its own
     routes on top of the Mastodon ones)."""
     return protocols.get(protocols.name_for(software)).client
+
+
+def client_at(server):
+    """The client class for an account at this address ("nostr:…" — Nostr's; a server's
+    address — Mastodon's, Friendica's own picked later by client_for)."""
+    return protocols.get(protocols.at(server)).client
+
+
+def of(api):
+    """The protocol a client speaks (its ``proto``; Mastodon's for one that doesn't say)."""
+    return protocols.get(getattr(api, "proto", None) or protocols.DEFAULT)
+
+
+def login_address(text):
+    """What was typed at login → (the account's address, the settings it brings
+    {(section, key): value}): a server's URL; for Nostr "nostr:npub1…" and the relays
+    it names (nostr.relays). ValueError when it is no address."""
+    if protocols.for_login(text) == "nostr":
+        from ..protocols.nostr import api as nostr
+        where, relays = nostr.parse_login(text)
+        return where, ({("nostr", "relays"): relays} if relays else {})
+    return address(text), {}

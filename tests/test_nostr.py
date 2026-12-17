@@ -1,0 +1,445 @@
+"""Nostr, stage N1 (protocols/nostr): NIP-19 names, BIP-340 signatures, events laid out
+as the core takes them, the client over in-memory relays, and a whole account — logged in
+with an npub and a relay, someone followed without a key, their posts in Home."""
+
+import json
+import socket
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+from fedtail.protocols.nostr import bech32, events, schnorr
+from fedtail.protocols.nostr.api import ANON, NostrApi, parse_login, wants
+from tests.nostr_fakes import T0, FakePool, pubkey, secret
+
+ALICE, BOB, CAROL, MALLORY = 11, 12, 13, 14
+RELAY = "wss://relay.test"
+
+
+class Bech32Test(unittest.TestCase):
+    def test_nip19_examples(self):
+        # NIP-19's own examples
+        hexkey = "3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d"
+        self.assertEqual(bech32.npub(hexkey),
+                         "npub180cvv07tjdrrgpa0j7j7tmnyl2yr6yr7l8j4s3evf6u64th6gkwsyjh6w6")
+        got = bech32.parse("nprofile1qqsrhuxx8l9ex335q7he0f09aej04zpazpl0ne2cgukyawd24mayt8gpp4"
+                           "mhxue69uhhytnc9e3k7mgpz4mhxue69uhkg6nzv9ejuumpv34kytnrdaksjlyr9p")
+        self.assertEqual(got, {"type": "pubkey", "pubkey": hexkey,
+                               "relays": ["wss://r.x.com", "wss://djbas.sadkb.com"]})
+
+    def test_round_trips_and_refusals(self):
+        eid = "ab" * 32
+        ne = bech32.nevent(eid, ["wss://relay.test"], pubkey(ALICE), 1)
+        got = bech32.parse("nostr:" + ne)
+        self.assertEqual((got["id"], got["relays"], got["author"], got["kind"]),
+                         (eid, ["wss://relay.test"], pubkey(ALICE), 1))
+        self.assertEqual(bech32.parse(bech32.note(eid))["id"], eid)
+        self.assertEqual(bech32.find("see https://example.org/" + bech32.note(eid))["id"], eid)
+        with self.assertRaises(ValueError):  # a typo: the checksum says so
+            bech32.parse(bech32.npub(pubkey(ALICE))[:-1] + "q")
+        nsec = bech32.encode("nsec", bytes.fromhex(secret(ALICE)))
+        with self.assertRaises(ValueError):  # a secret key is never taken this way
+            bech32.parse(nsec)
+
+
+class SchnorrTest(unittest.TestCase):
+    def test_bip340_vectors(self):
+        pk = bytes.fromhex("F9308A019258C31049344F85F89D5229B531C845836F99B08601F113BCE036F9")
+        sig = bytes.fromhex("E907831F80848D1069A5371B402410364BDF1C5F8307B0084C55F1CE2DCA8215"
+                            "25F66A4A85EA8B71E482A74F382D2CE5EBEEE8FDB2172F477DF4900D310536C0")
+        self.assertEqual(schnorr.pubkey_of((3).to_bytes(32, "big")), pk)
+        self.assertEqual(schnorr.sign((3).to_bytes(32, "big"), bytes(32)), sig)
+        self.assertTrue(schnorr.verify(pk, bytes(32), sig))
+        pk1 = bytes.fromhex("DFF1D77F2A671C5F36183726DB2341BE58FEAE1DA2DECED843240F7B502BA659")
+        m1 = bytes.fromhex("243F6A8885A308D313198A2E03707344A4093822299F31D0082EFA98EC4E6C89")
+        s1 = bytes.fromhex("6896BD60EEAE296DB48A229FF71DFE071BDE413E6D43F917DC8DCF8C78DE3341"
+                           "8906D11AC976ABCCB20B091292BFF4EA897EFCB639EA871CFA95F6DE339E4B0A")
+        self.assertTrue(schnorr.verify(pk1, m1, s1))
+        self.assertFalse(schnorr.verify(pk1, m1, s1[:-1] + b"\x0b"))  # one bit off
+        self.assertFalse(schnorr.verify(pk, m1, s1))  # someone else's key
+
+
+class EventsTest(unittest.TestCase):
+    def test_a_forged_event_is_not_valid(self):
+        ev = events.make(secret(ALICE), 1, "hello", created_at=T0)
+        self.assertTrue(events.valid(ev))
+        self.assertFalse(events.valid(dict(ev, content="hello!")))  # the id no longer fits
+        forged = dict(ev, pubkey=pubkey(BOB))
+        forged["id"] = events.event_id(forged)
+        self.assertFalse(events.valid(forged))  # Bob's name, Alice's signature
+        self.assertTrue(events.valid(forged, check_sig=False))  # (verify = false)
+
+    def test_nip10_roots_and_parents(self):
+        root, mid = "aa" * 32, "bb" * 32
+        marked = {"tags": [["e", root, "", "root"], ["e", mid, "", "reply", pubkey(BOB)]]}
+        self.assertEqual(events.thread_refs(marked), (root, mid))
+        self.assertEqual(events.parent_author(marked, mid), pubkey(BOB))
+        self.assertEqual(events.thread_refs({"tags": [["e", root, "", "root"]]}), (root, root))
+        self.assertEqual(events.thread_refs({"tags": [["e", root], ["e", mid]]}), (root, mid))
+        self.assertEqual(events.thread_refs({"tags": [["e", root, "", "mention"]]}),
+                         (None, None))
+
+    def test_a_note_as_a_status(self):
+        eid = "cd" * 32
+        ev = events.make(secret(ALICE), 1,
+                         "Hi nostr:" + bech32.npub(pubkey(BOB)) + " #Nostr\n\n"
+                         "https://pics.example/cat.jpg see https://site.example/a.\n"
+                         "nostr:" + bech32.note(eid),
+                         [["content-warning", "spoilers"], ["q", eid],
+                          ["imeta", "url https://pics.example/cat.jpg", "alt a cat",
+                           "dim 640x480"]], created_at=T0)
+        st = events.status(ev, events.account(pubkey(ALICE), {"name": "alice"}),
+                           name_of=lambda p: "bob" if p == pubkey(BOB) else None)
+        self.assertEqual(st["spoiler_text"], "spoilers")
+        self.assertIn('href="nostr:' + bech32.npub(pubkey(BOB)) + '"', st["content"])
+        self.assertIn("@<span>bob</span>", st["content"])
+        self.assertEqual(st["mentions"][0]["id"], pubkey(BOB))
+        self.assertEqual([t["name"] for t in st["tags"]], ["Nostr"])
+        self.assertNotIn("cat.jpg", st["content"])  # the picture is an attachment
+        att = st["media_attachments"][0]
+        self.assertEqual((att["type"], att["description"], att["meta"]["original"]["width"]),
+                         ("image", "a cat", 640))
+        self.assertIn('href="https://site.example/a"', st["content"])  # the dot left out
+        self.assertNotIn(bech32.note(eid), st["content"])  # the quote goes under the text
+        self.assertEqual(st["quote"]["quoted_status_id"], eid)
+        self.assertEqual(st["created_at"], events.iso(T0))
+
+    def test_expiry_and_a_profile(self):
+        ev = events.make(secret(ALICE), 1, "gone", [["expiration", str(T0)]], created_at=T0 - 9)
+        self.assertTrue(events.expired(ev, now=T0))
+        self.assertFalse(events.expired(ev, now=T0 - 1))
+        prof = events.make(secret(ALICE), 0, json.dumps({
+            "name": "alice", "display_name": "Alice", "about": "hi <b>x</b>",
+            "picture": "javascript:alert(1)", "nip05": "_@alice.example"}), created_at=T0)
+        acc = events.account(pubkey(ALICE), events.profile(prof))
+        self.assertEqual((acc["display_name"], acc["acct"], acc["avatar"]),
+                         ("Alice", "alice.example", ""))  # no script for a picture
+        self.assertIn("&lt;b&gt;", acc["note"])  # the about is text, not HTML
+
+
+def world():
+    """Alice posts, Bob boosts her and answers, Mallory forges and spams."""
+    pool = FakePool()
+    pool.note(ALICE, json.dumps({"name": "alice"}), T0 - 500, kind=events.PROFILE)
+    pool.note(BOB, json.dumps({"name": "bob"}), T0 - 500, kind=events.PROFILE)
+    a1 = pool.note(ALICE, "first", T0 - 300)
+    a2 = pool.note(ALICE, "second", T0 - 200)
+    gone = pool.note(ALICE, "regret", T0 - 150)
+    pool.note(ALICE, "", T0 - 140, tags=[["e", gone["id"]]], kind=events.DELETION)
+    pool.note(BOB, json.dumps(a1), T0 - 100, tags=[["e", a1["id"]], ["p", pubkey(ALICE)]],
+              kind=events.REPOST)
+    b1 = pool.note(BOB, "reply to second", T0 - 90,
+                   tags=[["e", a2["id"], "", "root"], ["p", pubkey(ALICE)]])
+    c1 = pool.note(CAROL, "deeper", T0 - 80,
+                   tags=[["e", a2["id"], "", "root"], ["e", b1["id"], "", "reply"]])
+    forged = events.make(secret(MALLORY), 1, "I am Alice", created_at=T0 - 50)
+    forged = dict(forged, pubkey=pubkey(ALICE))
+    forged["id"] = events.event_id(forged)
+    pool.put(forged)
+    # Alice deletes Bob's post: not hers to delete
+    pool.note(ALICE, "", T0 - 40, tags=[["e", b1["id"]]], kind=events.DELETION)
+    return pool, {"a1": a1, "a2": a2, "gone": gone, "b1": b1, "c1": c1, "forged": forged}
+
+
+def client(pool, me=None, **cfg):
+    api = NostrApi("nostr:" + (bech32.npub(me) if me else ""), pool=pool)
+    return api.use(cfg={"nostr": dict({"relays": [RELAY]}, **cfg)})
+
+
+class ClientTest(unittest.TestCase):
+    def test_home_is_whom_i_follow(self):
+        pool, ev = world()
+        api = client(pool)
+        self.assertEqual(api.me()["id"], ANON)
+        self.assertEqual(api.home(), [])  # nobody followed yet
+        rel = api.follow(bech32.npub(pubkey(ALICE)))
+        self.assertTrue(rel["following"])
+        self.assertTrue(api.relationships([pubkey(ALICE)])[0]["following"])
+        home = api.home()
+        texts = [(s.get("reblog") or s)["content"] for s in home]
+        self.assertEqual(texts, ["<p>second</p>", "<p>first</p>"])  # newest first
+        self.assertNotIn("I am Alice", json.dumps(home))  # forged: dropped
+        self.assertNotIn("regret", json.dumps(home))      # deleted by her
+        self.assertEqual(home[0]["account"]["username"], "alice")
+        api.follow(pubkey(BOB))
+        home = api.home()
+        boost = next(s for s in home if s.get("reblog"))
+        self.assertEqual((boost["account"]["id"], boost["reblog"]["id"]),
+                         (pubkey(BOB), ev["a1"]["id"]))
+        self.assertIn("reply to second", json.dumps(home))  # not hers to delete
+        api.follow(pubkey(BOB), on=False)
+        self.assertNotIn("reply to second", json.dumps(api.home()))
+
+    def test_paging_back_and_forward(self):
+        pool, ev = world()
+        api = client(pool)
+        api.follow(pubkey(ALICE))
+        first = api.home(limit=1)
+        self.assertEqual([s["id"] for s in first], [ev["a2"]["id"]])
+        older = api.home(limit=1, max_id=first[0]["id"])
+        self.assertEqual([s["id"] for s in older], [ev["a1"]["id"]])
+        self.assertEqual(api.home(limit=1, max_id=older[0]["id"]), [])
+        newer = api.home(limit=5, min_id=ev["a1"]["id"])
+        self.assertEqual([s["id"] for s in newer], [ev["a2"]["id"]])
+
+    def test_a_thread(self):
+        pool, ev = world()
+        api = client(pool)
+        ctx = api.context(ev["a2"]["id"])
+        self.assertEqual(ctx["ancestors"], [])
+        self.assertEqual([s["id"] for s in ctx["descendants"]],
+                         [ev["b1"]["id"], ev["c1"]["id"]])
+        self.assertEqual(ctx["descendants"][1]["in_reply_to_id"], ev["b1"]["id"])
+        up = api.context(ev["c1"]["id"])
+        self.assertEqual([s["id"] for s in up["ancestors"]], [ev["a2"]["id"], ev["b1"]["id"]])
+        self.assertEqual(api.status(bech32.note(ev["a2"]["id"]))["id"], ev["a2"]["id"])
+
+    def test_a_parent_comes_with_its_reply(self):
+        # the core asks for each parent by itself: answered from memory, not a question
+        # to the relays each; one the relays haven't is not asked again at once
+        pool, ev = world()
+        api = client(pool)
+        api.follow(pubkey(CAROL))
+        api.home()
+        before = len(pool.asked)
+        self.assertEqual(api.status(ev["b1"]["id"])["id"], ev["b1"]["id"])
+        self.assertEqual(len(pool.asked), before)
+        from fedtail.protocols.mastodon.api import ApiError
+        for _ in range(2):
+            with self.assertRaises(ApiError):
+                api.status("ef" * 32)
+        self.assertEqual(len(pool.asked), before + 1)
+
+    def test_mentions_from_strangers_wait(self):
+        pool, ev = world()
+        pool.note(MALLORY, "buy now", T0 - 10, tags=[["p", pubkey(ALICE)]])
+        pool.note(BOB, json.dumps({}), T0 - 5, tags=[["e", ev["a2"]["id"]],
+                                                      ["p", pubkey(ALICE)]],
+                  kind=events.REACTION)
+        api = client(pool, me=pubkey(ALICE))
+        api.follow(pubkey(BOB))
+        got = api.notifications(["mention", "favourite", "reblog"])
+        kinds = {(n["type"], n["account"]["id"]) for n in got}
+        self.assertIn(("mention", pubkey(BOB)), kinds)
+        self.assertIn(("reblog", pubkey(BOB)), kinds)
+        self.assertIn(("favourite", pubkey(BOB)), kinds)
+        self.assertNotIn("buy now", json.dumps(got))  # a stranger: not by default
+        api.use(cfg={"nostr": {"relays": [RELAY], "mentions_from": "all"}})
+        self.assertIn("buy now", json.dumps(api.mentions()))
+        api.mute(pubkey(MALLORY))
+        self.assertNotIn("buy now", json.dumps(api.mentions()))  # muted here
+
+    def test_outbox_asks_their_own_relays(self):
+        pool = FakePool()
+        theirs = "wss://bobs.relay"
+        pool.note(BOB, "", T0 - 999, tags=[["r", theirs, "write"]], kind=events.RELAYS)
+        pool.note(BOB, "only on my relay", T0 - 10, relays=(theirs,))
+        api = client(pool)
+        api.follow(pubkey(BOB))
+        self.assertIn("only on my relay", json.dumps(api.home()))
+        api.use(cfg={"nostr": {"relays": [RELAY], "outbox": False}})
+        api._events.clear()
+        self.assertNotIn("only on my relay", json.dumps(api.home()))
+
+    def test_search_finds_names_and_the_rest_is_not_here(self):
+        pool, ev = world()
+        api = client(pool)
+        got = api.search("nostr:" + bech32.npub(pubkey(ALICE)))
+        self.assertEqual(got["accounts"][0]["username"], "alice")
+        got = api.search("https://some.site/e/" + bech32.nevent(ev["a2"]["id"]))
+        self.assertEqual(got["statuses"][0]["id"], ev["a2"]["id"])
+        self.assertEqual(api.search("ali")["accounts"][0]["id"], pubkey(ALICE))  # met before
+        self.assertEqual(api.search("#nostr")["hashtags"][0]["name"], "nostr")
+        from fedtail.protocols.mastodon.api import ApiError
+        with self.assertRaises(ApiError) as e:
+            api.markers()
+        self.assertEqual(e.exception.status, 404)  # the core hides the feature
+        with self.assertRaises(ApiError) as e:
+            api.post_status("hello")
+        self.assertEqual(e.exception.status, 501)  # writing: stage N2
+
+    def test_the_login_words(self):
+        npub = bech32.npub(pubkey(ALICE))
+        self.assertTrue(wants(npub + " wss://Relay.Test/"))
+        self.assertTrue(wants("nostr"))
+        self.assertFalse(wants("social.example"))
+        self.assertFalse(wants("@me@social.example"))
+        self.assertEqual(parse_login(npub + ", wss://Relay.Test/"),
+                         ("nostr:" + npub, ["wss://relay.test"]))
+        self.assertEqual(parse_login("nostr wss://a.test"), ("nostr:", ["wss://a.test"]))
+        with self.assertRaises(ValueError):
+            parse_login("nsec1qqqq")
+
+
+class AccountTest(unittest.TestCase):
+    """A whole Nostr account through the core: logged in with an npub and a relay, a
+    person followed without a key, their posts in Home after a round."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+
+    def test_login_follow_read(self):
+        from fedtail.core import config, paths
+        from fedtail.core.app import Core
+        pool, ev = world()
+        pool.note(CAROL, json.dumps({"name": "carol"}), T0 - 500, kind=events.PROFILE)
+        cfg, _ = config.load(self.tmp / "c.toml")
+        cfg["feed"]["first_run_mark_read"] = False
+        p = paths.resolve("n", config=str(self.tmp / "c.toml"), data=str(self.tmp / "d"))
+        core = Core(cfg, p)  # no test's client: the account's own, by its address
+        from fedtail.core import proto
+        real = proto.client_at
+        proto.client_at = lambda server: (NostrApi if not str(server).startswith("nostr:")
+                                          else _Bound(pool))
+        self.addCleanup(setattr, proto, "client_at", real)
+        self.addCleanup(core.shutdown)
+        me = pubkey(CAROL)
+        url = core.begin_login(bech32.npub(me) + " " + RELAY).result(10)
+        self.assertEqual(url, "")  # nothing to allow in a browser
+        self.assertIn(RELAY, config.load(p.config_file)[0]["nostr"]["relays"])  # kept
+        got = core.finish_login(core.NO_CODE).result(10)
+        self.assertEqual(got["id"], me)
+        self.assertEqual(core.auth["server"], "nostr:" + bech32.npub(me))
+        core.connect().result(10)
+        self.assertEqual(core.caps.software, "nostr")
+        self.assertFalse(core.supports("filters"))  # no such thing: its buttons go
+        found = core.search("nostr:" + bech32.npub(pubkey(ALICE))).result(10)
+        alice = found["accounts"][0]
+        self.assertEqual(alice["username"], "alice")
+        core.follow(alice["id"]).result(10)
+        core.poll_once()
+        texts = json.dumps([st for _i, st in core.lane_entries("home")])
+        self.assertIn("second", texts)
+        self.assertIn("first", texts)
+        self.assertNotIn("I am Alice", texts)
+        # the follow outlives the run: it is the profile's (its store)
+        self.assertIn(pubkey(ALICE), core.store.kv_get("nostr.follows")["add"])
+        thread = core.thread(ev["a2"]["id"]).result(10)
+        self.assertTrue(thread)
+        # no ActivityPub object behind a nostr: address: nothing asked of the web for it
+        asked = []
+        core._origin_json = lambda url: asked.append(url)
+        root = {"id": ev["a2"]["id"], "visibility": "public", "uri": "nostr:" +
+                bech32.nevent(ev["a2"]["id"])}
+        self.assertEqual(core._complete_thread(root, set()), [])
+        self.assertEqual(asked, [])
+
+
+class _Bound:
+    """NostrApi as a class over one in-memory pool (what proto.client_at gives)."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    def __call__(self, server, token=None):
+        return NostrApi(server, token, pool=self.pool)
+
+
+class RelayTest(unittest.TestCase):
+    """relay.Pool over a real WebSocket to a tiny relay on localhost."""
+
+    def test_query_gathers_checks_and_closes(self):
+        from fedtail.protocols.nostr import relay
+        good = events.make(secret(ALICE), 1, "hello", created_at=T0)
+        bad = dict(events.make(secret(BOB), 1, "x", created_at=T0), content="changed")
+        server = _TinyRelay([good, bad])
+        self.addCleanup(server.close)
+        pool = relay.Pool(timeout=5)
+        self.addCleanup(pool.close)
+        got = pool.query([{"kinds": [1]}], [server.url])
+        self.assertEqual([e["id"] for e in got], [good["id"]])  # the changed one dropped
+        self.assertEqual(got[0]["_relay"], server.url)
+        _wait(lambda: server.closed)
+        self.assertEqual(server.closed[0], server.reqs[0])  # its subscription closed
+        with self.assertRaises(relay.StreamError):
+            pool.query([{"kinds": [1]}], ["ws://127.0.0.1:9"])  # nobody there
+
+
+class _TinyRelay(threading.Thread):
+    """A relay of one connection: every REQ answered with its events and EOSE."""
+
+    def __init__(self, evs):
+        super().__init__(daemon=True)
+        self.evs = evs
+        self.sock = socket.socket()
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(1)
+        self.url = f"ws://127.0.0.1:{self.sock.getsockname()[1]}"
+        self.reqs, self.closed = [], []
+        self.start()
+
+    def run(self):
+        import base64
+        import hashlib
+
+        from fedtail.protocols.mastodon.stream import GUID
+        try:
+            conn, _a = self.sock.accept()
+        except OSError:
+            return
+        head = b""
+        while b"\r\n\r\n" not in head:
+            head += conn.recv(4096)
+        key = next(line.split(":", 1)[1].strip() for line in head.decode().split("\r\n")
+                   if line.lower().startswith("sec-websocket-key"))
+        accept = base64.b64encode(hashlib.sha1((key + GUID).encode()).digest()).decode()
+        conn.sendall(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"
+                      f"Connection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n").encode())
+        buf = b""
+
+        def read(n):
+            nonlocal buf
+            while len(buf) < n:
+                chunk = conn.recv(65536)
+                if not chunk:
+                    raise OSError("closed")
+                buf += chunk
+            out, buf = buf[:n], buf[n:]
+            return out
+        try:
+            while True:
+                b0, b1 = read(2)
+                n = b1 & 0x7F
+                if n == 126:
+                    n = int.from_bytes(read(2), "big")
+                elif n == 127:
+                    n = int.from_bytes(read(8), "big")
+                mask = read(4)
+                data = bytes(b ^ mask[i % 4] for i, b in enumerate(read(n)))
+                if b0 & 0x0F != 1:
+                    continue
+                msg = json.loads(data)
+                if msg[0] == "REQ":
+                    self.reqs.append(msg[1])
+                    for e in self.evs:
+                        self._send(conn, ["EVENT", msg[1], e])
+                    self._send(conn, ["EOSE", msg[1]])
+                elif msg[0] == "CLOSE":
+                    self.closed.append(msg[1])
+        except OSError:
+            pass
+
+    @staticmethod
+    def _send(conn, msg):
+        data = json.dumps(msg).encode()
+        n = len(data)
+        head = bytes([0x81]) + (bytes([n]) if n < 126 else bytes([126]) + n.to_bytes(2, "big"))
+        conn.sendall(head + data)
+
+    def close(self):
+        self.sock.close()
+
+
+def _wait(cond, timeout=5):
+    end = time.time() + timeout
+    while time.time() < end and not cond():
+        time.sleep(0.01)
+    return cond()
+
+
+if __name__ == "__main__":
+    unittest.main()

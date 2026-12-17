@@ -468,6 +468,8 @@ class ThreadsMixin(CoreState):
         (feed.thread_from = "remote": the thread waits for them), [the posts fetched]."""
         if root.get("visibility") not in ("public", "unlisted") or not root.get("uri"):
             return []
+        if not str(root["uri"]).startswith(("https://", "http://")):
+            return []  # no ActivityPub object to ask (a Nostr event: its relays did it)
         now = time.monotonic()
         if now - self._completed.get(root["id"], -1e9) < 300:
             return []

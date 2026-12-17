@@ -386,6 +386,8 @@ class AccountPlaces:
             if old[0] is not own:
                 old[0].shutdown()
         _LOGINS[name] = (core, url, expect)
+        if not url:  # nothing to allow in a browser (Nostr): the login is done at once
+            return self._a_login_finish(name, {"code": core.NO_CODE}, _c, _ans)
         return Out(refresh=True, open={"url": url})
 
     def _a_login_open(self, name, _v, _c, _ans):

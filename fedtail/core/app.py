@@ -248,7 +248,9 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         # what this account's server speaks (docs/en/dev/protocols.md): the client, its errors,
         # its live stream, its objects → fedtail.model
         self.proto = proto.PROTO  # the protocol this core speaks (core/proto.py)
-        self.api_class = api_class or self.proto.client
+        # the client class a test gives (None: each account's own, by its address —
+        # proto.client_at: a server's, or Nostr's for "nostr:…")
+        self.api_class = api_class
         paths.ensure()
         self.store = Store(paths.db_file)
         self.events = Events()
@@ -493,14 +495,17 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             if proxy is not None:
                 self.set_proxy(proxy)
             try:  # "social,example", " social.example ", @me@host, a link: the server's address
-                where = proto.address(server)
+                # (npub1…, nostr:name@domain, wss://relay…: a Nostr account, its relays)
+                where, settings = proto.login_address(server)
             except ValueError:
                 raise ValueError(_("login_bad_server", server=str(server).strip())) from None
+            if settings:
+                self._keep_login_settings(settings)
             if not remote.cleartext_ok(where):
                 # the token would cross the internet in the clear: only a server here,
                 # at home (localhost, a private address, .local/.lan) may be http://
                 raise ValueError(_("login_insecure"))
-            api = self.api_class(where)
+            api = self._client(where)
             back = {"redirect": redirect} if redirect else {}
             host = where.split("://", 1)[-1]
             try:
@@ -520,10 +525,42 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             self._pending_login = (api, app, back)
             auth.save(self.paths.login_file, {"server": api.base, "app": app, "back": back,
                                               "at": time.time()})
-            log.info("login: begun at %s (%s)", host,
+            url = api.authorize_url(app["client_id"], **back)
+            log.info("login: begun at %s (%s)", host, "nothing to allow" if not url else
                      "back to the app" if redirect else "a code to paste")
-            return api.authorize_url(app["client_id"], **back)
+            return url
         return self.submit(job)
+
+    # what finish_login takes when begin_login gave no page to open ("" — Nostr's: no
+    # server to allow fedtail; the interfaces finish the login at once with it)
+    NO_CODE = "-"
+
+    def _keep_login_settings(self, settings):
+        """What the login typed brings beyond the address (a Nostr account's relays):
+        written into config.toml and used at once; a list joins what is there."""
+        from . import config_edit
+        changes = {}
+        for (section, key), value in settings.items():
+            have = self.cfg.setdefault(section, {}).get(key)
+            if isinstance(value, list) and isinstance(have, list):
+                value = list(dict.fromkeys(list(have) + list(value)))
+            if value != have:
+                changes[(section, key)] = value
+                self.cfg[section][key] = value
+        if changes:
+            config_edit.save(self.paths.config_file, changes)
+            log.info("login: %s set", ", ".join(f"{a}.{b}" for a, b in changes))
+
+    def _client(self, server, token=None):
+        """The client for an account at `server` — the test's class, or the account's
+        protocol's (proto.client_at) — given the store and settings when it keeps state
+        of its own (Nostr: whom it follows without a key, its relays)."""
+        cls = self.api_class or proto.client_at(server)
+        api = cls(server, token) if token is not None else cls(server)
+        use = getattr(type(api), "use", None)
+        if use is not None:
+            api.use(store=self.store, cfg=self.cfg)
+        return api
 
     def signup_url(self):
         """Where "no account?" on the login screens leads (net.signup_url), "" — not said."""
@@ -543,7 +580,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         try:
             data = json.loads(self.paths.login_file.read_text("utf-8"))
             if time.time() - float(data["at"]) < 3600:
-                return (self.api_class(data["server"]), data["app"], data["back"])
+                return (self._client(data["server"]), data["app"], data["back"])
         except (OSError, ValueError, KeyError, TypeError):
             pass
         return None
@@ -558,7 +595,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 raise ValueError(_("login_not_begun"))
             api, app, where = begun
             token = api.get_token(app["client_id"], app["client_secret"], code, **where)
-            me = self.api_class(api.base, token).me()
+            me = self._client(api.base, token).me()
             if expect and (api.base.rstrip("/"), raw.handle(me)) != \
                     (expect[0].rstrip("/"), expect[1]):
                 log.warning("login anew: another account, not saved")
@@ -635,7 +672,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         new token — the old one is revoked, and kept they answered 401 to everything
         (the phone's second login, 02.11: "token not supplied")."""
         log.info("login anew: the requests go on with the new token")
-        self.api = self.api_class(server, token)
+        self.api = self._client(server, token)
         running = self._stream
         if running is not None:
             running.stop()
@@ -645,7 +682,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
     def _revoke(self, data, wait=False):
         def job():
             try:
-                self.api_class(data["server"]).revoke(data.get("client_id", ""),
+                self._client(data["server"]).revoke(data.get("client_id", ""),
                                                       data.get("client_secret", ""),
                                                       data["token"])
                 log.info("token revoked on the server")
@@ -707,7 +744,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         except Exception:  # noqa: BLE001 — v1 alone will do
             v2 = None
         try:
-            caps = self.proto.capabilities(self.api.instance(), v2)
+            caps = proto.of(self.api).capabilities(self.api.instance(), v2)
         except Exception as e:  # noqa: BLE001 — next round
             log.info("instance again: %s", type(e).__name__)
             return
@@ -751,7 +788,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 log.warning("server is plain http on the internet: the token is not sent "
                             "(log in anew with https://)")
                 raise ValueError(_("login_insecure"))
-            api = self.api_class(self.auth["server"], self.auth["token"])
+            api = self._client(self.auth["server"], self.auth["token"])
             try:
                 me = api.me()
             except ApiError as e:
@@ -769,7 +806,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 log.info("instance v2: %s: %s", type(e).__name__, e)
                 v2 = None
             try:
-                caps = self.proto.capabilities(api.instance(), v2)
+                caps = proto.of(api).capabilities(api.instance(), v2)
                 self._caps_unsure = False
             except Exception as e:  # noqa: BLE001 — instance info is a nicety, not a must
                 log.warning("instance: %s: %s — the server's limits as last heard; asked "
@@ -777,7 +814,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 caps = self._remembered_caps()
                 self._caps_unsure = True
             self._own_software(caps)
-            if self.api_class is self.proto.client:  # not a test's: Friendica's own client
+            if type(api) is self.proto.client:  # not a test's: Friendica's own client
                 better = proto.client_for(caps.software)
                 if better is not type(api):
                     api = better(self.auth["server"], self.auth["token"])

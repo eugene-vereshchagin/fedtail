@@ -131,6 +131,32 @@ details.ru = "Сервер, чья версия в `/api/v1/instance` — «… 
 details.en = "A server whose version in `/api/v1/instance` reads “… (compatible; Friendica …)” is recognised as `friendica`: no live stream (polling), no filters, edit history, trends or suggestions — those are not offered; but it has dislikes, a post's title and circles — each switched off in the chapter “Server software” (`[servers]`); its channels (`foryou`, `discover`…) are the lanes' source `channel:<name>`. A thin protocol on top of Mastodon's (`fedtail/protocols/friendica/`): the same adapter, a client of its own."
 
 [[feature]]
+id = "nostr-reading"
+status = "partly"
+android = "partly"
+android_note.ru = "вход словом npub — как везде; своих экранов Nostr у телефона нет"
+android_note.en = "logging in with an npub as everywhere; the phone has no Nostr screens of its own"
+since = "next"
+status_note.ru = "этап N1: только чтение; писать (ключ, подпись) — этап N2"
+status_note.en = "stage N1: reading only; writing (a key, signatures) is stage N2"
+name.ru = "Nostr: читать и подписываться без ключа"
+name.en = "Nostr: read and follow without a key"
+config = "`nostr.relays`, `nostr.verify`, `nostr.outbox`, `nostr.max_relays`, `nostr.timeout_seconds`, `nostr.mentions_from`"
+api.ru = "релеи Nostr по WebSocket; NIP-01, 02, 05, 09, 10, 11, 18, 19, 21, 27, 36, 40, 65, 92"
+api.en = "Nostr relays over WebSocket; NIP-01, 02, 05, 09, 10, 11, 18, 19, 21, 27, 36, 40, 65, 92"
+others.ru = "Damus, Amethyst, Primal, Coracle, Gossip"
+others.en = "Damus, Amethyst, Primal, Coracle, Gossip"
+clients = []
+details.ru = """
+Аккаунт Nostr — в окне входа вместо адреса сервера: свой `npub1…`, `nprofile1…`, `nostr:имя@домен` (NIP-05) или просто слово `nostr` — без аккаунта; за ним через пробел адреса релеев `wss://…` (они запоминаются в `nostr.relays`). Ни сервера, ни браузера, ни кода: fedtail сам спрашивает релеи и сам собирает ленты — те же «Свои», ответы, треды деревом, отметки прочитанного и короткие номера, что у аккаунта Mastodon; можно держать рядом с аккаунтами федиверса в одном окне.
+Подписаться — найти человека (его npub, nprofile, NIP-05 или имя уже встреченного) и нажать «Подписаться»: подписка хранится в профиле, без ключа она не публикуется. Свой список подписок (NIP-02) и свои релеи (NIP-65) читаются, если вошёл своим npub; посты каждого берутся и с его собственных релеев (outbox, `nostr.outbox`). Каждое событие проверяется — id и подпись BIP-340 (`nostr.verify`); удаления (NIP-09) и срок жизни (NIP-40) соблюдаются; репосты, цитаты, CW, картинки с описаниями, ссылки `nostr:` — внутри fedtail. Упоминания — только от тех, на кого подписан (`nostr.mentions_from`), заглушить человека — здесь же, на клиенте.
+Писать, лайкать и репостить — этап N2 (ключ в системном хранилище или внешний подписчик NIP-46)."""
+details.en = """
+A Nostr account — in the login window instead of a server's address: your `npub1…`, an `nprofile1…`, `nostr:name@domain` (NIP-05) or just the word `nostr` for no account; after it, separated by spaces, the relays' `wss://…` addresses (kept in `nostr.relays`). No server, no browser, no code: fedtail asks the relays itself and builds the lanes — the same Home, replies, threads as trees, read marks and short ids as a Mastodon account's; it can sit beside fediverse accounts in one window.
+To follow, find a person (their npub, nprofile, NIP-05 or the name of someone met already) and press Follow: the follow is kept in the profile and, without a key, not published. Your own follow list (NIP-02) and relays (NIP-65) are read when you log in with your npub; each person's posts are taken from their own relays too (outbox, `nostr.outbox`). Every event is checked — its id and its BIP-340 signature (`nostr.verify`); deletions (NIP-09) and expiry (NIP-40) are honoured; reposts, quotes, CW, pictures with descriptions, `nostr:` links stay inside fedtail. Mentions come only from people you follow (`nostr.mentions_from`); muting is done here, on the client.
+Writing, liking and reposting are stage N2 (a key in the system's keyring, or a NIP-46 remote signer)."""
+
+[[feature]]
 id = "gtspp-server"
 status = "has"
 android = "has"

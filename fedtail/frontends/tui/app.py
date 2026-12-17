@@ -3147,6 +3147,9 @@ class LoginScreen(Screen, Ui):
             self.later(self.app.core.finish_login(value), ok=self.done)
 
     def got_url(self, url):
+        if not url:  # nothing to allow in a browser (Nostr): the login is done at once
+            self.later(self.app.core.finish_login(self.app.core.NO_CODE), ok=self.done)
+            return
         self.step = "code"
         self.query_one("#ask", Static).update(_("tui_login_code"))
         self.query_one("#url", Static).update(url)

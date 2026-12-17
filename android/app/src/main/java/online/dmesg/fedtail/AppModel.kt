@@ -552,7 +552,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             Core.failed(got)?.let { loginError = it; return@launch }
             loginNeedsCode = !got.optBoolean("redirect")
             loginWaiting = true
-            openBrowser(got.optString("url"))
+            val url = got.optString("url")
+            // nothing to allow in a browser (a Nostr account): the login is done at once
+            if (url.isEmpty()) { finishLogin(got.optString("code", "-")); return@launch }
+            openBrowser(url)
         }
     }
 

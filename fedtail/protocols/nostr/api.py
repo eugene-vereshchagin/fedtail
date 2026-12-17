@@ -1,0 +1,944 @@
+"""The Nostr client: relays asked, their events laid out the way the core takes a
+server's answers (events.py) — the methods the core calls (protocols/base.CLIENT) under
+their names, a home timeline built by fedtail itself from whom the account follows.
+
+Stage N1 (docs/en/dev/protocols.md, "Nostr"): reading. An account is a public key (an
+npub, an nprofile, a NIP-05 name) or none at all; whom it follows is its contact list
+(NIP-02) plus what is followed here without a key — kept in the profile's store
+(``nostr.follows``), never published (that needs a signature: stage N2). The relays asked
+are the configured ones (``nostr.relays``), the account's own (NIP-65) and — outbox —
+each followed person's write relays. Events are checked (id and signature), deletions
+(NIP-09) and expiry (NIP-40) applied. Mutes are fedtail's own (client-side moderation),
+mentions from people not followed are left out unless ``nostr.mentions_from = "all"``.
+
+Every other method of the Mastodon client the core may call answers "no such thing here"
+(404), so the core hides the feature (Capabilities); writing answers 501 until stage N2."""
+
+import logging
+import re
+import threading
+import time
+
+from ..base import CLIENT, CLIENT_EXTRA, Budget, Capabilities
+from ..mastodon.api import ApiError
+from ..mastodon.stream import StreamError
+from . import bech32, events
+from .relay import Pool
+
+log = logging.getLogger(__name__)
+
+PROTO = "nostr"
+SCHEME = "nostr:"
+ANON = "nostr"  # the id of "me" with no key at all: a reader of relays
+PROFILE_TTL = 3600
+RELAYS_TTL = 3600
+CONTACTS_TTL = 300
+ABSENT_S = 600  # an event the relays didn't have: "no such thing" for so long, not asked
+NIP05 = re.compile(r"^(?:nostr:)?([\w.+-]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)$", re.I)
+
+DEFAULTS: dict = {"relays": [], "verify": True, "outbox": True, "max_relays": 12,
+            "timeout_seconds": 8, "mentions_from": "followed"}
+
+# what a Nostr account has none of (the core's feature words: Core.supports)
+MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled circles
+    circle_visibility collections conversations create_filter delete_filter
+    delivery_report directory dislike dismiss dismiss_announcement dismiss_one
+    domain_blocks endorse events familiar featured_tags featured_tag_suggestions filters
+    filter_status followed_tags follow_tag friend_requests grouped interactions
+    link_timeline mute_thread notification_policy notify_posts preferences push_subscribe
+    push_unsubscribe quotes reactions remove_follower report scheduled set_note
+    set_notification_policy status_history suggestions thread_follow title translate
+    translation_languages trends_tags trends_statuses trends_links markers lists
+    bookmarks favourites edit poll""".split())
+
+
+def capabilities(inst=None, v2=None):
+    """What a Nostr account can do here (stage N1): read."""
+    caps = Capabilities(software="nostr", software_sure=True, version="N1",
+                        max_characters=100000, max_media=0)
+    caps.missing |= set(MISSING)
+    return caps
+
+
+def wants(text):
+    """Does what a person typed at login name a Nostr account (npub, nprofile, a key in
+    hex, nostr:…, a relay's wss:// address, the word "nostr")?"""
+    words = _words(text)
+    return bool(words) and all(_is_ours(w) for w in words) and any(
+        w.lower() in ("nostr", "nostr:") or w.lower().startswith(
+            ("npub1", "nprofile1", "nostr:", "wss://", "ws://")) or events._HEX.match(w)
+        for w in words)
+
+
+def _words(text):
+    return [w for w in re.split(r"[\s,;]+", (text or "").strip()) if w]
+
+
+def _is_ours(word):
+    low = word.lower()
+    return low in ("nostr", "nostr:") or low.startswith(("npub1", "nprofile1", "nostr:",
+                                                         "wss://", "ws://")) or \
+        bool(events._HEX.match(low))
+
+
+def parse_login(text, session=None):
+    """What was typed → (the account's address "nostr:npub1…" — "nostr:" with no key —,
+    the relays it names). ValueError if it names nothing Nostr can read."""
+    who, relays = None, []
+    for w in _words(text):
+        low = w.lower()
+        if low in ("nostr", "nostr:"):
+            continue
+        if low.startswith(("wss://", "ws://")):
+            r = events.norm_relay(w)
+            if not r:
+                raise ValueError(w)
+            relays.append(r)
+            continue
+        if events._HEX.match(low):
+            who = low
+            continue
+        if low.startswith("nostr:") and "@" in low:
+            pk, more = nip05(w[6:], session)
+            if not pk:
+                raise ValueError(w)
+            who = pk
+            relays += more
+            continue
+        try:
+            ref = bech32.parse(w)
+        except ValueError:
+            raise ValueError(w) from None
+        if ref["type"] != "pubkey":
+            raise ValueError(w)
+        who = ref["pubkey"]
+        relays += ref["relays"]
+    relays = [r for r in dict.fromkeys(events.norm_relay(r) for r in relays) if r]
+    return SCHEME + (bech32.npub(who) if who else ""), relays
+
+
+def address(text):
+    """The login's address (Protocol.address): "nostr:npub1…" or "nostr:"."""
+    return parse_login(text)[0]
+
+
+def login_settings(text):
+    """Settings a login typed brings: the relays it names go into nostr.relays."""
+    return {("nostr", "relays"): parse_login(text)[1]}
+
+
+def nip05(name, session=None, timeout=10):
+    """NIP-05: name@domain → (pubkey, [relays]) from the domain's nostr.json; (None, [])."""
+    import requests
+    m = NIP05.match((name or "").strip())
+    if not m:
+        return None, []
+    local = (m.group(1) or "_@")[:-1].lower()
+    domain = m.group(2).lower()
+    try:
+        r = (session or requests).get(f"https://{domain}/.well-known/nostr.json",
+                                      params={"name": local}, timeout=timeout,
+                                      allow_redirects=False,
+                                      headers={"User-Agent": "fedtail"})
+        got = r.json() if r.ok else {}
+    except Exception as e:  # noqa: BLE001 — no such site, not JSON
+        log.info("nip05 %s: %s", domain, type(e).__name__)
+        return None, []
+    pk = ((got.get("names") or {}) if isinstance(got, dict) else {}).get(local)
+    if not isinstance(pk, str) or not events._HEX.match(pk.lower()):
+        return None, []
+    pk = pk.lower()
+    relays = ((got.get("relays") or {}).get(pk) or []) if isinstance(got, dict) else []
+    return pk, [r for r in (events.norm_relay(x) for x in relays if isinstance(x, str)) if r]
+
+
+def _no(name):
+    def method(*_a, **_kw):
+        raise ApiError(404, f"Nostr: no {name}")
+    method.__name__ = name
+    return method
+
+
+def _read_only(*_a, **_kw):
+    raise ApiError(501, "Nostr: this account reads only — writing comes with a key "
+                        "(stage N2)")
+
+
+class NostrApi:
+    """The client the core talks to for a Nostr account (see the module's words)."""
+
+    proto = PROTO
+    has_stream = False  # polled; the relays' live subscriptions come later
+
+    def __init__(self, server=SCHEME, token=None, session=None, pool=None):
+        self.base = (server or SCHEME).strip()
+        if not self.base.startswith(SCHEME):
+            self.base = SCHEME + self.base
+        self.host = "nostr"
+        self.budget = Budget()
+        self.requests = 0
+        self.session = session
+        key = self.base[len(SCHEME):]
+        self.me_key = None
+        if key:
+            try:
+                ref = bech32.parse(key)
+                self.me_key = ref.get("pubkey")
+            except ValueError:
+                self.me_key = key if events._HEX.match(key) else None
+        if token and events._HEX.match(str(token)):
+            self.me_key = str(token)
+        self.cfg: dict = dict(DEFAULTS)
+        self.pool = pool or Pool(verify=True, timeout=DEFAULTS["timeout_seconds"])
+        self.store = None
+        self._kv = {}
+        self._lock = threading.RLock()
+        self._profiles = {}   # pubkey -> (when asked, kind 0 event or None)
+        self._relay_lists = {}  # pubkey -> (when asked, write, read)
+        self._contacts = {}   # pubkey -> (when asked, [pubkeys], created_at)
+        self._events = {}     # id -> event (bounded)
+        self._deleted = {}    # id -> {pubkeys whose deletion names it} (NIP-09)
+        self._absent = {}     # id -> when the relays (and its hints) had no such event
+
+    # ---- what the core gives the client --------------------------------------------------
+    def use(self, store=None, cfg=None):
+        """The profile's store (where follows without a key are kept) and its settings."""
+        if store is not None:
+            self.store = store
+        if cfg is not None:
+            got = dict(DEFAULTS)
+            got.update(cfg.get("nostr") or {})
+            self.cfg = got
+            self.pool.verify = bool(got["verify"])
+            self.pool.timeout = float(got["timeout_seconds"])
+        return self
+
+    def _get(self, key, default=None):
+        if self.store is not None:
+            return self.store.kv_get("nostr." + key, default)
+        return self._kv.get(key, default)
+
+    def _set(self, key, value):
+        if self.store is not None:
+            self.store.kv_set("nostr." + key, value)
+        else:
+            self._kv[key] = value
+
+    def __getattr__(self, name):
+        if name in CLIENT or name in CLIENT_EXTRA:
+            return _no(name)
+        raise AttributeError(name)
+
+    # ---- login: no server to allow fedtail, nothing to paste -----------------------------
+    def register_app(self, *_a, **_kw):
+        return {"client_id": "nostr", "client_secret": ""}
+
+    def authorize_url(self, *_a, **_kw):
+        return ""  # no browser step: the login is done at once (Core.login_without_code)
+
+    def get_token(self, *_a, **_kw):
+        return self.me_key or ANON
+
+    def revoke(self, *_a, **_kw):
+        return None
+
+    # ---- relays -----------------------------------------------------------------------------
+    def _base_relays(self):
+        """The configured relays and my own (NIP-65), as written."""
+        out = [r for r in (events.norm_relay(x) for x in self.cfg.get("relays") or ()) if r]
+        if self.me_key:
+            w, r, _t = self._relays_of([self.me_key]).get(self.me_key, ((), (), 0))
+            out += list(w) + list(r)
+        return list(dict.fromkeys(out))
+
+    def _ask(self, filters, relays=None, timeout=None):
+        relays = relays if relays is not None else self._base_relays()
+        if not relays:
+            raise ApiError(503, "Nostr: no relay to ask — add one (nostr.relays)")
+        self.requests += 1
+        try:
+            got = self.pool.query(filters, relays, timeout=timeout)
+        except StreamError as e:
+            raise ApiError(503, f"Nostr: {e}") from None
+        now = time.time()
+        out = []
+        with self._lock:
+            for ev in got:
+                if ev["kind"] == events.DELETION:
+                    for d in events.deleted_ids(ev):
+                        self._deleted.setdefault(d, set()).add(ev["pubkey"])
+            if len(self._deleted) > 50000:
+                self._deleted.clear()
+            for ev in got:
+                if self._gone(ev) or events.expired(ev, now):
+                    continue
+                if len(self._events) > 20000:
+                    self._events.clear()
+                self._events[ev["id"]] = ev
+                out.append(ev)
+        return out
+
+    def _gone(self, ev):
+        """Deleted (NIP-09) — by its own author: anyone else's deletion is nothing."""
+        return ev["pubkey"] in self._deleted.get(ev["id"], ())
+
+    def _relays_of(self, pubkeys):
+        """{pubkey: (write, read, asked)} — NIP-65 lists, asked for those not known."""
+        now = time.time()
+        with self._lock:
+            want = [p for p in pubkeys if p not in self._relay_lists or
+                    now - self._relay_lists[p][2] > RELAYS_TTL]
+        base = [r for r in (events.norm_relay(x) for x in self.cfg.get("relays") or ()) if r]
+        if want and base:
+            try:
+                got = self._ask([{"kinds": [events.RELAYS], "authors": want[:500]}], base)
+            except ApiError as e:
+                log.info("nostr: relay lists: %s", e)
+                got = []
+            newest = {}
+            for ev in got:
+                if ev["kind"] == events.RELAYS and \
+                        ev["created_at"] >= newest.get(ev["pubkey"], {}).get("created_at", -1):
+                    newest[ev["pubkey"]] = ev
+            with self._lock:
+                for p in want:
+                    w, r = events.relay_list(newest[p]) if p in newest else ([], [])
+                    self._relay_lists[p] = (w, r, now)
+        with self._lock:
+            return {p: self._relay_lists.get(p, ((), (), 0)) for p in pubkeys}
+
+    def _relays_for(self, authors, read=False):
+        """Where to ask for these people's posts (outbox): the base relays and up to two
+        of each one's write relays (their read relays — read=True: where answers to them
+        go), at most nostr.max_relays."""
+        out = self._base_relays()
+        if self.cfg.get("outbox", True) and authors:
+            lists = self._relays_of(list(authors))
+            count = {}
+            for p in authors:
+                w, r, _t = lists.get(p, ((), (), 0))
+                for url in list(r if read else w)[:2]:
+                    count[url] = count.get(url, 0) + 1
+            out += [u for u, _n in sorted(count.items(), key=lambda x: -x[1])]
+        cap = max(1, int(self.cfg.get("max_relays") or 12))
+        return list(dict.fromkeys(out))[:max(cap, len(self._base_relays()))]
+
+    # ---- people --------------------------------------------------------------------------
+    def _profiles_of(self, pubkeys):
+        """{pubkey: profile dict} — kind 0, asked for those not known (an hour)."""
+        pubkeys = [p for p in dict.fromkeys(pubkeys) if p and events._HEX.match(p)]
+        now = time.time()
+        with self._lock:
+            want = [p for p in pubkeys if p not in self._profiles or
+                    now - self._profiles[p][0] > PROFILE_TTL]
+        if want:
+            newest = {}
+            for chunk in (want[i:i + 300] for i in range(0, len(want), 300)):
+                try:
+                    got = self._ask([{"kinds": [events.PROFILE], "authors": chunk}],
+                                    self._relays_for(chunk))
+                except ApiError as e:
+                    log.info("nostr: profiles: %s", e)
+                    got = []
+                for ev in got:
+                    if ev["kind"] == events.PROFILE and \
+                            ev["created_at"] >= newest.get(ev["pubkey"], {}).get("created_at", -1):
+                        newest[ev["pubkey"]] = ev
+            with self._lock:
+                for p in want:
+                    self._profiles[p] = (now, newest.get(p))
+        with self._lock:
+            return {p: events.profile(self._profiles[p][1]) if self._profiles.get(p, (0, None))[1]
+                    else {} for p in pubkeys}
+
+    def _name(self, pubkey):
+        with self._lock:
+            ev = self._profiles.get(pubkey, (0, None))[1]
+        if ev is None:
+            return None
+        prof = events.profile(ev)
+        return prof.get("name") or prof.get("display_name") or None
+
+    def _account(self, pubkey, prof=None):
+        if prof is None:
+            prof = self._profiles_of([pubkey]).get(pubkey, {})
+        return events.account(pubkey, prof)
+
+    def _contacts_of(self, pubkey):
+        """Whom this person follows (their newest kind 3), asked again after 5 minutes."""
+        now = time.time()
+        with self._lock:
+            got = self._contacts.get(pubkey)
+        if got and now - got[0] < CONTACTS_TTL:
+            return list(got[1])
+        try:
+            evs = self._ask([{"kinds": [events.CONTACTS], "authors": [pubkey], "limit": 1}],
+                            self._relays_for([pubkey]))
+        except ApiError as e:
+            log.info("nostr: contacts: %s", e)
+            return list(got[1]) if got else []
+        newest = max((e for e in evs if e["kind"] == events.CONTACTS),
+                     key=lambda e: e["created_at"], default=None)
+        follows = events.follows(newest) if newest else []
+        with self._lock:
+            self._contacts[pubkey] = (now, follows, newest["created_at"] if newest else 0)
+        return follows
+
+    def my_follows(self):
+        """Whom I follow: my contact list (NIP-02) and what was followed here, less what
+        was let go here."""
+        local = self._get("follows", {}) or {}
+        add, drop = list(local.get("add") or []), set(local.get("drop") or [])
+        mine = self._contacts_of(self.me_key) if self.me_key else []
+        return [p for p in dict.fromkeys(mine + add) if p not in drop]
+
+    def _muted(self):
+        return set(self._get("mutes", []) or []) | set(self._get("blocks", []) or [])
+
+    # ---- events → statuses -----------------------------------------------------------------
+    def _event(self, eid, relays=()):
+        with self._lock:
+            ev = self._events.get(eid)
+            gone = time.time() - self._absent.get(eid, -1e9) < ABSENT_S
+        if ev is not None:
+            return ev
+        if gone and not relays:  # asked a moment ago, with its hints: not asked again
+            return None
+        got = self._ask([{"ids": [eid]}], list(dict.fromkeys(list(relays) +
+                                                            self._base_relays())))
+        found = next((e for e in got if e["id"] == eid), None)
+        if found is None:
+            self._note_absent([eid])
+        return found
+
+    def _note_absent(self, ids):
+        now = time.time()
+        with self._lock:
+            if len(self._absent) > 20000:
+                self._absent.clear()
+            for i in ids:
+                self._absent[i] = now
+
+    def _events_by_id(self, ids, relays=()):
+        ids = [i for i in dict.fromkeys(ids) if i]
+        with self._lock:
+            have = {i: self._events[i] for i in ids if i in self._events}
+        want = [i for i in ids if i not in have]
+        if want:
+            try:
+                for ev in self._ask([{"ids": want[:500]}],
+                                    list(dict.fromkeys(list(relays) + self._base_relays()))):
+                    have[ev["id"]] = ev
+                self._note_absent([i for i in want[:500] if i not in have])
+            except ApiError as e:
+                log.info("nostr: events by id: %s", e)
+        return have
+
+    def _statuses(self, evs, quotes=True, parents=True):
+        """Events → statuses, newest first: notes and reposts; profiles asked for every
+        author and every person named, the reposted and quoted notes fetched. parents:
+        the notes these answer fetched too, in the same question, with their authors —
+        the core asks for each parent by itself (status()), and is answered from memory
+        then, not with a question to the relays each (19 s of a first round, 17.12)."""
+        evs = [e for e in evs if e["kind"] in events.POSTS and not self._gone(e)]
+        muted = self._muted()
+        inner, want = {}, []
+        for ev in evs:
+            if ev["kind"] in (events.REPOST, events.GENERIC_REPOST):
+                got, rid = events.reposted(ev)
+                if got is not None and self.pool.ok(got):
+                    inner[ev["id"]] = got
+                elif rid:
+                    want.append((ev["id"], rid, events.relay_hints(ev)))
+        if want:
+            found = self._events_by_id([w[1] for w in want],
+                                       [h for w in want for h in w[2]])
+            for rep, rid, _h in want:
+                if rid in found:
+                    inner[rep] = found[rid]
+        notes = [e for e in evs if e["kind"] == events.NOTE] + \
+            [e for e in inner.values() if e["kind"] == events.NOTE]
+        qids = {events.quoted(e) for e in notes if quotes and events.quoted(e)}
+        pids = {events.thread_refs(e)[1] for e in notes if parents} - {None}
+        hints = [h for e in notes for h in events.relay_hints(e)][:6]
+        more = self._events_by_id(list(qids | pids), hints) if qids or pids else {}
+        quoted = {i: more[i] for i in qids if i in more}
+        people = {e["pubkey"] for e in evs} | {e["pubkey"] for e in inner.values()} | \
+            {e["pubkey"] for e in more.values()}
+        for e in notes + list(quoted.values()):
+            for m in bech32.FOUND.finditer(e.get("content") or ""):
+                try:
+                    ref = bech32.parse(m.group(1))
+                except ValueError:
+                    continue
+                if ref["type"] == "pubkey":
+                    people.add(ref["pubkey"])
+        profiles = self._profiles_of(list(people))
+
+        def acc(p):
+            return events.account(p, profiles.get(p) or {})
+
+        def note(e, depth=0):
+            q = None
+            qid = events.quoted(e)
+            if qid and qid in quoted and depth < 1 and quoted[qid]["kind"] == events.NOTE:
+                q = note(quoted[qid], depth + 1)
+            return events.status(e, acc(e["pubkey"]), self._name, quote=q,
+                                 relays=[e["_relay"]] if e.get("_relay") else ())
+
+        out = []
+        for ev in evs:
+            if ev["pubkey"] in muted:
+                continue
+            if ev["kind"] == events.NOTE:
+                out.append(note(ev))
+            else:
+                got = inner.get(ev["id"])
+                if got is None or got["kind"] != events.NOTE or self._gone(got) \
+                        or got["pubkey"] in muted:
+                    continue
+                out.append(events.status(ev, acc(ev["pubkey"]), reblog=note(got)))
+        out.sort(key=lambda s: (s["created_at"], s["id"]), reverse=True)
+        return out
+
+    def _time(self, sid):
+        with self._lock:
+            ev = self._events.get(sid)
+        if ev is None:
+            try:
+                ev = self._event(sid)
+            except ApiError:
+                ev = None
+        return ev["created_at"] if ev else None
+
+    def _window(self, flt, relays, limit=40, max_id=None, min_id=None, keep=None,
+                deletions_of=None):
+        """A page as the Mastodon API gives it: newest first; before max_id, or after
+        min_id (the `limit` right after it — the core catches up forward)."""
+        f = dict(flt)
+        until = self._time(max_id) if max_id else None
+        since = self._time(min_id) if min_id else None
+        if max_id and until is None:
+            return []
+        if until is not None:
+            f["until"] = until
+        if since is not None:
+            f["since"] = since
+        f["limit"] = min(limit * 5, 500) if since is not None else limit + 10
+        filters = [f]
+        if deletions_of:
+            d = {"kinds": [events.DELETION], "authors": list(deletions_of)[:500]}
+            if since is not None:
+                d["since"] = since
+            filters.append(d)
+        page = self._statuses(self._ask(filters, relays))
+        if keep is not None:
+            page = [s for s in page if keep(s)]
+        key = (lambda s: (s["created_at"], s["id"]))
+        if max_id:
+            edge = (events.iso(until), max_id)
+            page = [s for s in page if key(s) < edge]
+        if min_id and since is not None:
+            edge = (events.iso(since), min_id)
+            page = [s for s in page if key(s) > edge]
+            return page[-limit:]
+        return page[:limit]
+
+    # ---- who I am, what this is -------------------------------------------------------------
+    def me(self):
+        if not self.me_key:
+            acc = events.account("0" * 64, {"display_name": "Nostr", "name": "nostr"})
+            acc.update(id=ANON, acct="nostr", username="nostr", url="", uri="")
+            return acc
+        try:
+            return self._account(self.me_key)
+        except ApiError:
+            return events.account(self.me_key)
+
+    verify_credentials = me
+
+    def instance(self):
+        return {"title": "Nostr", "version": "nostr", "uri": "nostr",
+                "description": "Nostr relays", "relays": self._base_relays()}
+
+    def instance_v2(self):
+        return None
+
+    # ---- timelines -----------------------------------------------------------------------
+    def home(self, limit=40, max_id=None, min_id=None):
+        authors = self.my_follows()
+        if self.me_key:
+            authors = [self.me_key] + authors
+        if not authors:
+            return []
+        out = []
+        chunks = [authors[i:i + 400] for i in range(0, len(authors), 400)]
+        for chunk in chunks:
+            out += self._window({"kinds": list(events.POSTS), "authors": chunk},
+                                self._relays_for(chunk), limit, max_id, min_id,
+                                deletions_of=chunk)
+        out.sort(key=lambda s: (s["created_at"], s["id"]), reverse=True)
+        return out[:limit] if not min_id else out[-limit:]
+
+    def federated(self, limit=40, max_id=None, min_id=None):
+        """What the configured relays carry, everyone's."""
+        return self._window({"kinds": [events.NOTE]}, self._base_relays(), limit, max_id,
+                            min_id)
+
+    def account_statuses(self, acc_id, limit=40, max_id=None, min_id=None,
+                         exclude_replies=False, only_media=False, tagged=None,
+                         exclude_reblogs=False):
+        pk = self._pubkey(acc_id)
+        if not pk:
+            return []
+        kinds = [events.NOTE] if exclude_reblogs else list(events.POSTS)
+        flt = {"kinds": kinds, "authors": [pk]}
+        if tagged:
+            flt["#t"] = [tagged.lstrip("#").lower()]
+
+        def keep(s):
+            if exclude_replies and s.get("in_reply_to_id") and not s.get("reblog"):
+                return False
+            return not only_media or bool((s.get("reblog") or s).get("media_attachments"))
+        return self._window(flt, self._relays_for([pk]), limit, max_id, min_id, keep,
+                            deletions_of=[pk])
+
+    def tag_timeline(self, tag, limit=40, max_id=None, min_id=None, **_more):
+        return self._window({"kinds": [events.NOTE], "#t": [tag.lstrip("#").lower()]},
+                            self._base_relays(), limit, max_id, min_id)
+
+    def mentions(self, limit=40, max_id=None, min_id=None):
+        return self.notifications(["mention"], limit, max_id, min_id)
+
+    def notifications(self, types, limit=40, max_id=None, min_id=None):
+        """Mentions (notes naming me), reposts and reactions of my notes, as notifications
+        (their ids the events'). Strangers' mentions only with nostr.mentions_from = all."""
+        if not self.me_key:
+            return []
+        types = set(types or ())
+        kinds = ([events.NOTE] if "mention" in types else []) + \
+            ([events.REPOST, events.GENERIC_REPOST] if "reblog" in types else []) + \
+            ([events.REACTION] if "favourite" in types else [])
+        if not kinds:
+            return []
+        f: dict = {"kinds": kinds, "#p": [self.me_key]}
+        until = self._time(max_id) if max_id else None
+        since = self._time(min_id) if min_id else None
+        if max_id and until is None:
+            return []
+        if until is not None:
+            f["until"] = until
+        if since is not None:
+            f["since"] = since
+        f["limit"] = min(limit * 3, 300)
+        got = [e for e in self._ask([f], self._relays_for([self.me_key], read=True))
+               if e["pubkey"] != self.me_key]
+        follows = set(self.my_follows())
+        strangers = self.cfg.get("mentions_from", "followed") == "all"
+        muted = self._muted()
+        got = [e for e in got if e["pubkey"] not in muted and
+               (strangers or e["kind"] != events.NOTE or e["pubkey"] in follows)]
+        notes = {s["id"]: s for s in self._statuses([e for e in got
+                                                      if e["kind"] == events.NOTE])}
+        targets = {}
+        for e in got:
+            if e["kind"] == events.REACTION:
+                targets[e["id"]] = events.reacted(e)
+            elif e["kind"] != events.NOTE:
+                targets[e["id"]] = events.reposted(e)[1]
+        mine = {s["id"]: s for s in self._statuses(
+            list(self._events_by_id([t for t in targets.values() if t]).values()))}
+        profiles = self._profiles_of([e["pubkey"] for e in got])
+        out = []
+        for e in got:
+            n = {"id": e["id"], "created_at": events.iso(e["created_at"]),
+                 "account": events.account(e["pubkey"], profiles.get(e["pubkey"]) or {})}
+            if e["kind"] == events.NOTE:
+                if e["id"] not in notes:
+                    continue
+                n.update(type="mention", status=notes[e["id"]])
+            else:
+                st = mine.get(targets.get(e["id"]))
+                if st is None or st["account"]["id"] != self.me_key:
+                    continue
+                if e["kind"] == events.REACTION:
+                    n["type"] = "favourite"
+                    if e.get("content") not in ("", "+"):
+                        n["emoji"] = e["content"][:32]
+                else:
+                    n["type"] = "reblog"
+                n["status"] = st
+            out.append(n)
+        out.sort(key=lambda n: (n["created_at"], n["id"]), reverse=True)
+        if min_id and since is not None:
+            edge = (events.iso(since), min_id)
+            out = [n for n in out if (n["created_at"], n["id"]) > edge]
+            return out[-limit:]
+        if max_id:
+            edge = (events.iso(until), max_id)
+            out = [n for n in out if (n["created_at"], n["id"]) < edge]
+        return out[:limit]
+
+    # ---- posts and threads -------------------------------------------------------------------
+    def status(self, sid):
+        ref = self._ref(sid)
+        ev = self._event(ref["id"], ref.get("relays") or ()) if ref else None
+        if ev is None or self._gone(ev):
+            raise ApiError(404, "Nostr: no such event on the relays asked")
+        got = self._statuses([ev], parents=False)  # (a parent asked for: its own not yet)
+        if not got:
+            raise ApiError(404, "Nostr: not a note")
+        return got[0]
+
+    def statuses(self, ids):
+        found = self._events_by_id([i for i in ids if events._HEX.match(str(i))])
+        return self._statuses(list(found.values()))
+
+    def context(self, sid):
+        """{ancestors, descendants}: the chain up to the thread's top (NIP-10), and every
+        answer below this note the relays know — asked of my relays and the author's
+        read relays (where answers to them go)."""
+        ev = self._event(sid)
+        if ev is None:
+            raise ApiError(404, "Nostr: no such event")
+        up, cur = [], ev
+        for _ in range(30):
+            _root, parent = events.thread_refs(cur)
+            if not parent:
+                break
+            p = self._event(parent, events.relay_hints(cur))
+            if p is None:
+                break
+            up.insert(0, p)
+            cur = p
+        root = events.thread_refs(ev)[0] or (up[0]["id"] if up else ev["id"])
+        authors = {ev["pubkey"]} | {e["pubkey"] for e in up}
+        relays = self._relays_for(list(authors), read=True) + events.relay_hints(ev)
+        got = self._ask([{"kinds": [events.NOTE], "#e": list({root, ev["id"]}),
+                          "limit": 500}], list(dict.fromkeys(relays)))
+        kids = {}
+        for e in got:
+            _r, parent = events.thread_refs(e)
+            if parent:
+                kids.setdefault(parent, []).append(e)
+        below, todo, seen = [], [ev["id"]], {ev["id"]}
+        while todo:
+            for k in kids.get(todo.pop(), ()):
+                if k["id"] not in seen:
+                    seen.add(k["id"])
+                    below.append(k)
+                    todo.append(k["id"])
+        anc = self._statuses(up)
+        desc = self._statuses(below)
+        anc.sort(key=lambda s: (s["created_at"], s["id"]))
+        desc.sort(key=lambda s: (s["created_at"], s["id"]))
+        return {"ancestors": anc, "descendants": desc}
+
+    # ---- people ----------------------------------------------------------------------------
+    def _pubkey(self, acc_id):
+        s = str(acc_id or "").strip()
+        if events._HEX.match(s):
+            return s
+        try:
+            ref = bech32.parse(s)
+        except ValueError:
+            return None
+        return ref.get("pubkey")
+
+    def _ref(self, sid):
+        s = str(sid or "").strip()
+        if events._HEX.match(s):
+            return {"id": s, "relays": []}
+        try:
+            ref = bech32.parse(s)
+        except ValueError:
+            return None
+        return ref if ref["type"] == "event" else None
+
+    def account(self, acc_id):
+        if acc_id == ANON:
+            return self.me()
+        pk = self._pubkey(acc_id)
+        if not pk:
+            raise ApiError(404, "Nostr: not a public key")
+        acc = self._account(pk)
+        acc["following_count"] = len(self._contacts_of(pk))
+        return acc
+
+    def lookup(self, acct):
+        return self.account(acct)
+
+    def _relationship(self, pk, follows=None):
+        follows = set(self.my_follows()) if follows is None else follows
+        return {"id": pk, "following": pk in follows, "followed_by": False,
+                "requested": False, "muting": pk in set(self._get("mutes", []) or []),
+                "blocking": pk in set(self._get("blocks", []) or []),
+                "showing_reblogs": True, "notifying": False, "domain_blocking": False,
+                "endorsed": False, "note": ""}
+
+    def relationships(self, ids):
+        follows = set(self.my_follows())
+        return [self._relationship(i, follows) for i in ids]
+
+    def relationship(self, acc_id):
+        return self._relationship(acc_id)
+
+    def follow(self, acc_id, on=True):
+        """Followed here, without a key: kept in the profile's store, my home lane takes
+        their posts; the contact list on the relays is not changed (stage N2 signs)."""
+        pk = self._pubkey(acc_id)
+        if not pk:
+            raise ApiError(404, "Nostr: not a public key")
+        with self._lock:
+            local = dict(self._get("follows", {}) or {})
+            add = [p for p in local.get("add") or [] if p != pk]
+            drop = [p for p in local.get("drop") or [] if p != pk]
+            if on:
+                add.append(pk)
+            else:
+                drop.append(pk)
+            self._set("follows", {"add": add, "drop": drop})
+        log.info("nostr: %s here (not published: no key)", "followed" if on else "let go")
+        return self._relationship(pk)
+
+    def following(self, acc_id, max_id=None):
+        pk = self._pubkey(acc_id) if acc_id != ANON else None
+        if max_id:
+            return [], None
+        keys = self.my_follows() if acc_id in (ANON, self.me_key) else \
+            (self._contacts_of(pk) if pk else [])
+        keys = keys[:200]
+        profiles = self._profiles_of(keys)
+        return [events.account(p, profiles.get(p) or {}) for p in keys], None
+
+    def followers(self, acc_id, max_id=None, limit=40):
+        pk = self._pubkey(acc_id)
+        if not pk or max_id:
+            return [], None
+        got = self._ask([{"kinds": [events.CONTACTS], "#p": [pk], "limit": 200}],
+                        self._relays_for([pk], read=True))
+        keys = list(dict.fromkeys(e["pubkey"] for e in got))[:200]
+        profiles = self._profiles_of(keys)
+        return [events.account(p, profiles.get(p) or {}) for p in keys], None
+
+    def mute(self, acc_id, on=True, duration=0, notifications=True):
+        return self._silence("mutes", acc_id, on)
+
+    def block(self, acc_id, on=True):
+        return self._silence("blocks", acc_id, on)
+
+    def _silence(self, which, acc_id, on):
+        pk = self._pubkey(acc_id)
+        if not pk:
+            raise ApiError(404, "Nostr: not a public key")
+        with self._lock:
+            got = [p for p in self._get(which, []) or [] if p != pk]
+            if on:
+                got.append(pk)
+            self._set(which, got)
+        return self._relationship(pk)
+
+    def mutes(self):
+        keys = list(self._get("mutes", []) or [])
+        profiles = self._profiles_of(keys) if keys else {}
+        return [events.account(p, profiles.get(p) or {}) for p in keys]
+
+    def blocks(self):
+        keys = list(self._get("blocks", []) or [])
+        profiles = self._profiles_of(keys) if keys else {}
+        return [events.account(p, profiles.get(p) or {}) for p in keys]
+
+    # ---- search --------------------------------------------------------------------------
+    def search(self, q, kind=None, resolve=True, limit=5):
+        """A name (npub, nprofile, note, nevent, nostr:…, an address holding one), a key
+        or an event id in hex, a NIP-05 name (name@domain), #tag; other words — the
+        people already met whose names hold them."""
+        q = (q or "").strip()
+        out = {"accounts": [], "statuses": [], "hashtags": []}
+        if not q:
+            return out
+        ref = bech32.find(q)
+        if ref is None and events._HEX.match(q.lower()):
+            ref = {"type": "hex", "id": q.lower()}
+        if ref is not None:
+            if ref["type"] in ("event", "hex") and kind in (None, "statuses"):
+                try:
+                    ev = self._event(ref["id"], ref.get("relays") or ())
+                except ApiError:
+                    ev = None
+                if ev is not None:
+                    out["statuses"] = self._statuses([ev])
+            if ref["type"] in ("pubkey", "hex") and kind in (None, "accounts") \
+                    and not out["statuses"]:
+                pk = ref.get("pubkey") or ref["id"]
+                out["accounts"] = [self._account(pk)]
+            return out
+        word = q.lstrip("#")
+        if q.startswith("#") and word:
+            out["hashtags"] = [{"name": word, "url": "nostr:t/" + word, "history": []}]
+            return out
+        if "@" in q and not q.startswith("@") and kind in (None, "accounts"):
+            pk, more = nip05(q, self.session)
+            if pk:
+                acc = self._account(pk)
+                if more:
+                    with self._lock:
+                        w, r, t = self._relay_lists.get(pk, ([], [], 0))
+                        self._relay_lists[pk] = (list(dict.fromkeys(list(w) + more)), r, t)
+                out["accounts"] = [acc]
+            return out
+        if kind in (None, "accounts"):
+            low = q.lower()
+            with self._lock:
+                known = [(p, events.profile(ev)) for p, (_t, ev) in self._profiles.items()
+                         if ev is not None]
+            out["accounts"] = [events.account(p, pr) for p, pr in known
+                               if low in (pr.get("name") or "").lower()
+                               or low in (pr.get("display_name") or "").lower()][:limit]
+        if kind in (None, "hashtags") and re.fullmatch(r"\w+", word):
+            out["hashtags"] = [{"name": word, "url": "nostr:t/" + word, "history": []}]
+        return out
+
+    def tag(self, name):
+        return {"name": name, "url": "nostr:t/" + name, "history": [], "following": False}
+
+    def get(self, path, params=None, timeout=30):
+        """A server's path (the probe of "What it can do"): there is no server."""
+        raise ApiError(404, "Nostr: no server paths")
+
+    # ---- what a round asks that Nostr has none of: nothing, not an error ------------------
+    def follow_requests(self):
+        return []
+
+    def announcements(self):
+        return []
+
+    def custom_emojis(self):
+        return []
+
+    def preferences(self):
+        return {}
+
+    def translation_languages(self):
+        return {}
+
+    def lists(self):
+        return []
+
+    def followed_tags(self):
+        return []
+
+    def pinned(self, acc_id):
+        return []
+
+    def featured_tags(self, acc_id):
+        return []
+
+    def instance_rules(self):
+        return []
+
+    # ---- writing: stage N2 -------------------------------------------------------------------
+    post_status = edit_status = delete_status = favourite = reblog = bookmark = \
+        upload_media = update_credentials = vote = pin = react_status = \
+        staticmethod(_read_only)
+

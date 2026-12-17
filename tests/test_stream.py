@@ -15,7 +15,7 @@ from fedtail.protocols.mastodon import stream
 
 from .test_core import TmpDir
 
-GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC11B85"
+GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 
 def _frame(opcode, payload, fin=True):
@@ -107,6 +107,14 @@ def wait(cond, timeout=5):
 
 
 class StreamTest(unittest.TestCase):
+    def test_the_handshake_key_is_rfc_6455s(self):
+        # the GUID had two digits swapped: every real server's accept was "not as
+        # expected" in the log (relays, mastodon.social) — RFC 6455's own example
+        from fedtail.protocols.mastodon import stream
+        key = "dGhlIHNhbXBsZSBub25jZQ=="
+        got = base64.b64encode(hashlib.sha1((key + stream.GUID).encode()).digest()).decode()
+        self.assertEqual(got, "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
+
     def test_events_ping_and_fragments(self):
         def script(conn):
             msg = json.dumps({"stream": ["user"], "event": "update", "payload": "{}"}).encode()

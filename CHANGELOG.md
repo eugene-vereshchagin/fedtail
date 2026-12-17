@@ -7,6 +7,15 @@
 
 ## What's next
 
+- **Nostr, reading (stage N1)** — a Nostr account in the login window: your `npub1…`
+  (or an `nprofile1…`, `nostr:name@domain`, or the word `nostr` for none) and relays'
+  `wss://…` addresses after it; no server, no browser, no code. fedtail asks the relays
+  itself (`nostr.relays`, and each followed person's own: `nostr.outbox`), checks every
+  event's signature (`nostr.verify`, BIP-340 in pure Python) and builds Home, threads,
+  mentions, reposts, quotes, CW and pictures as for any other account. Following someone
+  works without a key (kept in the profile, not published); writing comes in stage N2.
+- **The live stream's handshake checked right** — the WebSocket key's constant had two
+  digits swapped, so every server's answer was logged as "not what was expected".
 - **The settings window says what its switches are** — "Show settings:" before "Main ·
   Advanced"; "Look of the whole interface: Full · Standard · Minimal" is a card of the
   "Presets" page with words on what it changes, not a row of bare buttons under the search;

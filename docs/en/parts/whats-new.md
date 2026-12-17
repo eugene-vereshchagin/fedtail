@@ -1,5 +1,6 @@
 **What's next:**
 
+- Nostr: read and follow without a key
 - A GtS++ server
 
 **0.25.6:**

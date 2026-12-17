@@ -443,7 +443,7 @@ _STRINGS = {
                       "(o — открыть в браузере)",
         "tui_picture_failed": "Картинка не загрузилась: {err} (o — открыть в браузере)",
         "tui_no_pictures": "В посте нет картинок",
-        "tui_login_server": "Твой сервер (адрес):",
+        "tui_login_server": "Твой сервер (адрес) или npub Nostr и релеи wss://:",
         "tui_login_code": "Открой ссылку ниже (браузер, наверное, уже открыл), войди и вставь код:",
         "tui_code": "код",
         "web_forbidden": "Нужен ключ: открой ссылку, которую fedtail напечатал при запуске.",
@@ -1168,7 +1168,8 @@ _STRINGS = {
         # login
         "login_done": "Вошёл: @{acct}",
         "profile_busy": "Профиль «{profile}» уже открыт в своём окне — переключись там",
-        "login_title": "Вход — профиль {profile}", "login_server": "Адрес сервера:",
+        "login_title": "Вход — профиль {profile}",
+        "login_server": "Адрес сервера (или npub Nostr и релеи wss://):",
         "login_step1": "1. Открыть страницу входа в браузере",
         "login_hint": "Залогинься там, разреши доступ и вставь сюда показанный код:",
         "login_no_account": "Нет аккаунта? Его заводят на сервере, не в fedtail: выбери "
@@ -2543,7 +2544,7 @@ _STRINGS = {
                       "(o — open in the browser)",
         "tui_picture_failed": "The picture didn't load: {err} (o — open in the browser)",
         "tui_no_pictures": "No pictures in this post",
-        "tui_login_server": "Your server (its address):",
+        "tui_login_server": "Your server (its address), or a Nostr npub and wss:// relays:",
         "tui_login_code": "Open the link below (the browser may have done it already), log in, "
                           "paste the code:",
         "tui_code": "code",
@@ -3270,7 +3271,8 @@ _STRINGS = {
         "send_maybe": "Maybe sent",
         "login_done": "Logged in: @{acct}",
         "profile_busy": "Profile “{profile}” is open in its own window — switch there",
-        "login_title": "Log in — profile {profile}", "login_server": "Server address:",
+        "login_title": "Log in — profile {profile}",
+        "login_server": "Server address (or a Nostr npub and wss:// relays):",
         "login_step1": "1. Open the login page in the browser",
         "login_hint": "Log in there, allow access and paste the code you get here:",
         "login_no_account": "No account? It is made on a server, not in fedtail: pick a "

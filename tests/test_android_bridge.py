@@ -211,6 +211,27 @@ class BridgeTest(_Base):
         self.assertTrue(said)
         self.assertNotIn("ValueError", said)
 
+    def test_a_nostr_login_needs_no_browser(self):
+        from fedtail.core import config, paths, proto
+        from fedtail.core.app import Core
+        from fedtail.protocols.nostr import bech32
+        from fedtail.protocols.nostr.api import NostrApi
+
+        from .nostr_fakes import FakePool, pubkey
+        pool = FakePool()
+        real = proto.client_at
+        proto.client_at = lambda server: (lambda s, t=None: NostrApi(s, t, pool=pool))
+        self.addCleanup(setattr, proto, "client_at", real)
+        self.bridge.start(str(self.files), str(self.cache), "en", False)
+        self.bridge._s["core"].shutdown()
+        cfg, _ = config.validate({})
+        self.bridge._s["core"] = Core(cfg, paths.resolve(None))
+        got = self.call("login_begin", bech32.npub(pubkey(5)) + " wss://relay.test")
+        self.assertEqual(got["url"], "")  # the app finishes at once with the code given
+        self.assertEqual(self.call("login_finish", got["code"])["acct"],
+                         bech32.npub(pubkey(5)))
+        self.assertTrue(self.call("state")["logged_in"])
+
     def test_what_is_read_is_the_windows_rule(self):
         """A card taller than the screen is read once its end shows (common/lane.seen):
         the phone counted only whole cards, and such a thread stood unread (31.10)."""

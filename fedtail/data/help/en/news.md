@@ -7,6 +7,7 @@ What's new in the latest versions, and the plans.
 <!-- include: parts/whats-new -->
 **What's next:**
 
+- Nostr: read and follow without a key
 - A GtS++ server
 
 **0.25.6:**

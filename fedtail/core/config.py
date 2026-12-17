@@ -441,6 +441,14 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "own_notifications": True, # GtS++'s own: dislikes, friend requests, emoji requests
         "server_inline_images": True,  # pictures my server put into the text (GtS++)
     },
+    "nostr": {  # a Nostr account (protocols/nostr): no server, fedtail asks relays itself
+        "relays": [],              # relays always asked (wss://…); a login adds those it names
+        "verify": True,            # every event's signature checked (BIP-340)
+        "outbox": True,            # followed people's own write relays asked too (NIP-65)
+        "max_relays": 12,          # at most so many relays a question goes to
+        "timeout_seconds": 8,      # how long the relays' answers are waited for
+        "mentions_from": "followed",  # mentions from: followed | all
+    },
     "backup": {
         "dir": "",           # where the dated folders of the lists' backup go; "" — the
         #                     profile's data folder, backups/ (core/backup.py)
@@ -555,6 +563,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
 }
 
 CHOICES = {
+    ("nostr", "mentions_from"): {"followed", "all"},
     ("lanes", "browse_start"): {"last", "hours", "newest"},
     ("lanes", "browse_hole"): {"drop", "keep"},
     ("feed", "thread_from"): {"local", "mixed", "remote"},
@@ -664,6 +673,8 @@ SUBS_AUTO = {"posts", "comments", "boosts", "likes", "bookmarks", "quotes", "vot
 SYNC_WHAT = ("read", "threads", "lanes", "drafts", "activity", "tiles",
              "lane_rules", "people")  # sync.<each>
 MINIMUM = {
+    ("nostr", "max_relays"): 1,
+    ("nostr", "timeout_seconds"): 1,
     ("net", "retry_seconds"): 5,
     ("net", "idle_seconds"): 0,
     ("backup", "days"): 0, ("backup", "keep"): 0, ("backup", "pause_ms"): 0,
@@ -879,6 +890,7 @@ FILE_LAYOUT = (
     ("servers", _keys("servers", "dislike_button dislike_count post_title circles antennas "
                                  "thread_follow event_answers delivery_report "
                                  "own_notifications server_inline_images")),
+    ("nostr", _keys("nostr", "relays verify outbox max_relays timeout_seconds mentions_from")),
     ("storage", _keys("storage", "max_mb keep_per_lane keep_activity gc_hours grace_hours")),
     ("debug", _keys("debug", "level mode log_dir log_mb keep_mb stats_minutes trim_memory "
                              "watchdog_seconds stall_ms slow_request_seconds rss_warn_mb "

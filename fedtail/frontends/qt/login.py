@@ -73,6 +73,10 @@ class LoginDialog(QDialog):
                              ok=self._opened, fail=self._fail)
 
     def _opened(self, url):
+        if not url:  # nothing to allow in a browser (Nostr): the login is done at once
+            self.code.setText(self.core.NO_CODE)
+            self.step2()
+            return
         self.url = url
         from .opener import open_link
         open_link(url)
