@@ -344,8 +344,9 @@ Nostr — четвёртый протокол после Mastodon, Friendica и 
   пост сохранён.
 
 **N2 как сделан (17.12.2026).** Кто подписывает — решает `signer.py`: `LocalSigner` — ключ в
-системном хранилище (`keystore.py`: модуль `keyring`, `secretstorage`, `secret-tool`,
-`kwallet-query` — первое работающее; секрет идёт команде через stdin; ничего нет — ключ не
+системном хранилище (`keystore.py`, `nostr.keyring`: "auto" — `secretstorage`, `secret-tool`
+(Secret Service, открыт входом в систему), модуль `keyring`, `kwallet-query` последним (он
+спрашивает свой пароль) — первое работающее; секрет идёт команде через stdin; ничего нет — ключ не
 принимается), читается при каждой подписи; `BunkerSigner` — NIP-46 через релеи подписчика, вид
 24133, NIP-44 v2 (`nip44.py`, чистый Python, сверен с RFC 8439 и первым вектором NIP-44);
 `connect` с секретом из адреса, `get_public_key`, `sign_event`, ответ `auth_url` показывается

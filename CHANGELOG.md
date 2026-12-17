@@ -20,7 +20,8 @@
   relays' people follow most); words find people and posts, and make search lanes, on
   relays that can search (NIP-50; `nostr.search_relays`).
 - **Nostr, writing (stage N2)** — log in with your `nsec1…` (the key goes into the
-  system's keyring — KWallet, GNOME Keyring, KeePassXC — and nowhere else) or a remote
+  system's keyring and nowhere else: the Secret Service first — GNOME Keyring, KeePassXC,
+  unlocked at login —, KWallet last, or as `nostr.keyring` says) or a remote
   signer's `bunker://…` (NIP-46: nsec.app, Amber; the key stays there). Then posts,
   replies, quotes, CW, likes, emoji reactions, reposts, deleting, your profile's name and
   "about", and following — published to your follow list without losing anyone in it.

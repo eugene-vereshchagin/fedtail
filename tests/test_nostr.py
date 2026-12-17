@@ -414,6 +414,26 @@ class WritingTest(unittest.TestCase):
         with self.assertRaises(ApiError):  # reading only: no key, no signer
             client(pool, me=pubkey(BOB)).post_status("hi", visibility="public")
 
+    def test_kwallet_last_or_not_at_all(self):
+        from fedtail.protocols.nostr import keystore
+
+        def fake(name, ok=True):
+            return type(name, (), {"name": name, "usable": staticmethod(lambda: ok)})
+        real = keystore.BACKENDS
+        self.addCleanup(setattr, keystore, "BACKENDS", real)
+        self.addCleanup(keystore.choose, "auto")
+        keystore.BACKENDS = [fake("kwallet"), fake("keyring"), fake("secret-tool", False),
+                             fake("secretstorage")]
+        for which, got in (("auto", "secretstorage"), ("keyring", "keyring"),
+                           ("kwallet", "kwallet"), ("secret-service", "secretstorage")):
+            keystore.choose(which)
+            keystore._chosen.clear()
+            self.assertEqual(keystore.backend().name, got, which)
+        keystore.BACKENDS = [fake("kwallet"), fake("secretstorage", False)]
+        keystore.choose("secret-service")
+        keystore._chosen.clear()
+        self.assertIsNone(keystore.backend())  # KWallet not asked: none, the key refused
+
     def test_notes_answers_and_quotes(self):
         pool, ev = world()
         api = self.logged_in(pool)

@@ -43,7 +43,7 @@ NIP05 = re.compile(r"^(?:nostr:)?([\w.+-]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)$", re
 
 DEFAULTS: dict = {"relays": [], "verify": True, "outbox": True, "max_relays": 12,
                   "timeout_seconds": 8, "mentions_from": "followed", "search_relays": [],
-                  "counts": True}
+                  "counts": True, "keyring": "auto"}
 NIPS_TTL = 86400      # what a relay says it can (NIP-11) — asked again after a day
 SUGGEST_TTL = 600     # suggestions worked out — kept so long
 COUNT_TTL = 120       # a note's replies, reposts, likes — counted again after so long
@@ -241,6 +241,7 @@ class NostrApi:
             got = dict(DEFAULTS)
             got.update(cfg.get("nostr") or {})
             self.cfg = got
+            keystore.choose(str(got.get("keyring") or "auto"))
             self.pool.verify = bool(got["verify"])
             self.pool.timeout = float(got["timeout_seconds"])
         return self

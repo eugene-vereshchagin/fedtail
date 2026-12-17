@@ -3045,6 +3045,12 @@ search_relays = []
 # page. false — no numbers (faster, less traffic).
 counts = true
 
+# Where your secret key (nsec) is kept — never in this file. auto — the Secret Service
+# first (GNOME Keyring, KeePassXC: unlocked when you log in, so nothing asks), then the
+# keyring module (macOS, Windows), KWallet last (it asks for its own password);
+# secret-service — only that; keyring — only the keyring module; kwallet — only KWallet.
+keyring = "auto"
+
 
 # ══════════════════════════════════════════════════════════════════════════════════════
 #  16. Database and logs

@@ -450,6 +450,8 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "mentions_from": "followed",  # mentions from: followed | all
         "search_relays": [],       # relays asked words (NIP-50); [] — mine that can
         "counts": True,            # replies, reposts, likes of each post counted
+        "keyring": "auto",         # where the key is kept: auto | secret-service |
+        #                            keyring | kwallet (protocols/nostr/keystore.py)
     },
     "backup": {
         "dir": "",           # where the dated folders of the lists' backup go; "" — the
@@ -566,6 +568,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
 
 CHOICES = {
     ("nostr", "mentions_from"): {"followed", "all"},
+    ("nostr", "keyring"): {"auto", "secret-service", "keyring", "kwallet"},
     ("lanes", "browse_start"): {"last", "hours", "newest"},
     ("lanes", "browse_hole"): {"drop", "keep"},
     ("feed", "thread_from"): {"local", "mixed", "remote"},
@@ -893,7 +896,7 @@ FILE_LAYOUT = (
                                  "thread_follow event_answers delivery_report "
                                  "own_notifications server_inline_images")),
     ("nostr", _keys("nostr", "relays verify outbox max_relays timeout_seconds mentions_from "
-                    "search_relays counts")),
+                    "search_relays counts keyring")),
     ("storage", _keys("storage", "max_mb keep_per_lane keep_activity gc_hours grace_hours")),
     ("debug", _keys("debug", "level mode log_dir log_mb keep_mb stats_minutes trim_memory "
                              "watchdog_seconds stall_ms slow_request_seconds rss_warn_mb "

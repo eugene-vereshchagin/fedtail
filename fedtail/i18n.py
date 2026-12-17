@@ -1183,7 +1183,8 @@ _STRINGS = {
         "login_nostr_no_keyring": "Ключу негде храниться: в системе нет хранилища ключей "
                                   "(KWallet, GNOME Keyring, KeePassXC…). В конфиг fedtail "
                                   "его не пишет. Войди через удалённого подписчика "
-                                  "(bunker://…) или поставь python3-secretstorage.",
+                                  "(bunker://…) или поставь python3-secretstorage (GNOME Keyring, "
+                                  "KeePassXC) и смотри nostr.keyring.",
         "login_nostr_bad_bunker": "Адрес подписчика должен быть bunker://ключ?relay=wss://…",
         "login_nostr_signer": "Подписчик Nostr: {why}",
         "login_nostr_allow": "Подписчик Nostr просит разрешить fedtail на своей странице: "
@@ -3304,7 +3305,8 @@ _STRINGS = {
         "login_nostr_no_keyring": "Nowhere to keep the key: the system has no keyring "
                                   "(KWallet, GNOME Keyring, KeePassXC…), and fedtail doesn't "
                                   "write it into its config. Log in through a remote signer "
-                                  "(bunker://…), or install python3-secretstorage.",
+                                  "(bunker://…), or install python3-secretstorage (GNOME Keyring, "
+                                  "KeePassXC) and see nostr.keyring.",
         "login_nostr_bad_bunker": "A signer's address is bunker://key?relay=wss://…",
         "login_nostr_signer": "Nostr signer: {why}",
         "login_nostr_allow": "The Nostr signer asks you to allow fedtail at its page: {url}",

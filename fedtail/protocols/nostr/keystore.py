@@ -1,10 +1,10 @@
 """Where a Nostr account's secret key is kept: the system's keyring, never the config, the
 log, auth.json or the bug report (docs/en/dev/protocols.md, "Nostr", N2).
 
-The first that works of: the ``keyring`` module (any system: Secret Service, KWallet,
-macOS Keychain, Windows Credential Locker), ``secretstorage`` (Secret Service: GNOME
-Keyring, KeePassXC, KWallet 6), the ``secret-tool`` command (libsecret-tools), KDE's
-``kwallet-query`` (macOS, Windows: through ``keyring``). None — a key can't be kept here: a remote
+The first that works (``nostr.keyring``, CHOICES) of: ``secretstorage`` and the
+``secret-tool`` command (libsecret-tools) — the Secret Service: GNOME Keyring, KeePassXC,
+KWallet 6 —, the ``keyring`` module (macOS Keychain, Windows Credential Locker…), KDE's
+``kwallet-query``. None — a key can't be kept here: a remote
 signer (NIP-46, signer.py) still works. A secret goes to a command on its standard input,
 never on its command line (where other users' ``ps`` would see it)."""
 
@@ -180,15 +180,38 @@ class _KWallet:
             pass
 
 
-BACKENDS: list = [_KeyringModule, _SecretStorage, _SecretTool, _KWallet]
+# nostr.keyring: which keyrings may be used, in this order. "auto": the Secret Service
+# first (GNOME Keyring, KeePassXC: its "Login" collection is opened by logging in, so
+# nothing asks for a password), then the keyring module (macOS, Windows), KWallet last
+# (it asks for its own password, 17.12)
+CHOICES = {
+    "auto": ("secretstorage", "secret-tool", "keyring", "kwallet"),
+    "secret-service": ("secretstorage", "secret-tool"),
+    "keyring": ("keyring",),
+    "kwallet": ("kwallet",),
+}
+BACKENDS: list = [_SecretStorage, _SecretTool, _KeyringModule, _KWallet]
 _chosen: list = []  # the backend found (once), or a test's
+_wanted = ["auto"]
+
+
+def choose(which):
+    """nostr.keyring: auto | secret-service | keyring | kwallet (looked for again)."""
+    which = which if which in CHOICES else "auto"
+    if which != _wanted[0]:
+        _wanted[0] = which
+        _chosen.clear()
 
 
 def backend():
     """The keyring in use, or None."""
     if not _chosen:
-        _chosen.append(next((b for b in BACKENDS if b.usable()), None))
-        log.info("nostr keystore: %s", _chosen[0].name if _chosen[0] else "none")
+        names = CHOICES[_wanted[0]]
+        order = sorted((b for b in BACKENDS if b.name in names),
+                       key=lambda b: names.index(b.name))
+        _chosen.append(next((b for b in order if b.usable()), None))
+        log.info("nostr keystore (%s): %s", _wanted[0],
+                 _chosen[0].name if _chosen[0] else "none")
     return _chosen[0]
 
 

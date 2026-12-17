@@ -597,6 +597,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `nostr.mentions_from` | `"followed"` | Mentions from: followed — only from the people you follow (Nostr has no server to stop spam); all — from anyone. |
 | `nostr.search_relays` | `[]` | Relays asked for words — people and posts found by what they say (NIP-50), and the search:<words> lanes. [] — those of your relays that say they can (most can't: then only names, npubs and name@domain are found). |
 | `nostr.counts` | `true` | Each post's replies, reposts and likes counted: one more question to the relays per page. false — no numbers (faster, less traffic). |
+| `nostr.keyring` | `"auto"` | Where your secret key (nsec) is kept — never in this file. auto — the Secret Service first (GNOME Keyring, KeePassXC: unlocked when you log in, so nothing asks), then the keyring module (macOS, Windows), KWallet last (it asks for its own password); secret-service — only that; keyring — only the keyring module; kwallet — only KWallet. |
 
 ## 16. Database and logs
 
