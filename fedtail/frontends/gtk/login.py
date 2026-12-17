@@ -20,6 +20,9 @@ class LoginDialog(Gtk.Window):
             self.server.set_text(expect[0].split("://")[-1].rstrip("/"))
         self.server.connect("activate", lambda _e: self.step1())
         box.append(self.server)
+        nostr = Gtk.Label(label=_("login_nostr_hint"), xalign=0, wrap=True, selectable=True)
+        nostr.add_css_class("ft-muted")  # how a Nostr account logs in here
+        box.append(nostr)
         signup = self.core.signup_url()
         if signup and not expect:  # an account is made on a server: where to find one
             no = Gtk.Label(xalign=0, wrap=True)
@@ -40,6 +43,7 @@ class LoginDialog(Gtk.Window):
         box.append(self.b1)
         hint = Gtk.Label(label=_("login_hint"), xalign=0, wrap=True)
         box.append(hint)
+        self.hint = hint
         self.code = Gtk.Entry(sensitive=False)
         self.code.connect("activate", lambda _e: self.step2())
         box.append(self.code)
@@ -51,7 +55,16 @@ class LoginDialog(Gtk.Window):
         self.msg.add_css_class("ft-muted")
         box.append(self.msg)
         self.set_child(box)
+        self.server.connect("changed", lambda e: self._kind(e.get_text()))
+        self._kind(self.server.get_text())
         self.set_default_size(480, -1)
+
+    def _kind(self, text):
+        """A Nostr account (npub…, wss://…) logs in at once: one button, no code."""
+        browser = self.core.login_needs_browser(text)
+        self.b1.set_label(_("login_step1") if browser else _("login_nostr_go"))
+        for w in (self.hint, self.code, self.b2):
+            w.set_visible(browser)
 
     def step1(self):
         if not self.server.get_text().strip():

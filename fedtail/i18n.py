@@ -552,7 +552,8 @@ _STRINGS = {
         "via_tip": "Получено аккаунтом {acct}: ответ, лайк и буст уйдут от него",
         "not_logged_in": "(не вошёл)", "account_add": "Добавить аккаунт…",
         "account_add_q": "Имя профиля для нового аккаунта (латиница, цифры, _ . -),\n"
-                         "например work. Откроется окно входа.",
+                         "например work или nostr. Откроется окно входа — там и сервер,\n"
+                         "и Nostr (npub и релеи wss://).",
         "account_bad_name": "«{name}» не подходит: такой профиль уже есть или в имени "
                             "что-то кроме латиницы, цифр, _ . -",
         "lang_default": "Язык: как в настройках",
@@ -1170,6 +1171,11 @@ _STRINGS = {
         "profile_busy": "Профиль «{profile}» уже открыт в своём окне — переключись там",
         "login_title": "Вход — профиль {profile}",
         "login_server": "Адрес сервера (или npub Nostr и релеи wss://):",
+        "login_nostr_hint": "Nostr: вместо адреса сервера — свой npub (или слово nostr, если "
+                            "аккаунта нет) и через пробел адреса релеев, например\n"
+                            "nostr wss://relay.example wss://other.example\n"
+                            "Браузер и код не нужны: вход сразу, только чтение.",
+        "login_nostr_go": "Войти в Nostr",
         "login_step1": "1. Открыть страницу входа в браузере",
         "login_hint": "Залогинься там, разреши доступ и вставь сюда показанный код:",
         "login_no_account": "Нет аккаунта? Его заводят на сервере, не в fedtail: выбери "
@@ -2654,7 +2660,8 @@ _STRINGS = {
         "via_tip": "Received by {acct}: a reply, a like or a boost goes from it",
         "not_logged_in": "(not logged in)", "account_add": "Add an account…",
         "account_add_q": "A profile name for the new account (latin letters, digits, _ . -),\n"
-                         "like work. The login window opens.",
+                         "like work or nostr. The login window opens — a server there,\n"
+                         "or Nostr (an npub and wss:// relays).",
         "account_bad_name": "\"{name}\" won't do: that profile exists, or the name has "
                             "something besides latin letters, digits, _ . -",
         "lang_default": "Language: as in settings",
@@ -3273,6 +3280,11 @@ _STRINGS = {
         "profile_busy": "Profile “{profile}” is open in its own window — switch there",
         "login_title": "Log in — profile {profile}",
         "login_server": "Server address (or a Nostr npub and wss:// relays):",
+        "login_nostr_hint": "Nostr: instead of a server's address, your npub (or the word "
+                            "nostr if you have no account) and the relays' addresses after "
+                            "it, like\nnostr wss://relay.example wss://other.example\n"
+                            "No browser, no code: logged in at once, reading only.",
+        "login_nostr_go": "Log in to Nostr",
         "login_step1": "1. Open the login page in the browser",
         "login_hint": "Log in there, allow access and paste the code you get here:",
         "login_no_account": "No account? It is made on a server, not in fedtail: pick a "

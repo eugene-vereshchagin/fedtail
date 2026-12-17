@@ -292,6 +292,12 @@ keys = []
 
 [[wording]]
 in = ["tui", "web"]
+why.ru = "«Войти в Nostr» — надпись кнопки окон Qt и GTK: она меняется, пока в поле вводят npub или wss://, и строки про браузер и код прячутся. Терминал входит по Enter и сам не открывает браузер для Nostr, веб-форма своих полей на лету не перестраивает; подсказка «Nostr: …» есть у всех, вход Nostr идёт сразу везде."
+why.en = "\"Log in to Nostr\" is the Qt and GTK windows' button: its words change while an npub or a wss:// is typed, and the lines about the browser and the code hide. The terminal logs in with Enter and opens no browser for Nostr, the web form doesn't rebuild its fields as one types; the \"Nostr: …\" hint is in all of them, and a Nostr login goes at once everywhere."
+keys = ["login_nostr_go"]
+
+[[wording]]
+in = ["tui", "web"]
 why.ru = "«Архив темы (*.zip)» — имя фильтра в диалоге файла окон Qt и GTK. У терминала этих пунктов нет (theme-files), а веб-страница выбирает файл средствами браузера: фильтр там — список расширений, без слов."
 why.en = "\"Theme archive (*.zip)\" is the filter's name in the Qt and GTK windows' file dialog. The terminal has no such items (theme-files), and the web page picks a file by the browser's means: its filter is a list of extensions, no words."
 keys = ["theme_file_kind"]

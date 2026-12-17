@@ -46,3 +46,8 @@ def login_address(text):
         where, relays = nostr.parse_login(text)
         return where, ({("nostr", "relays"): relays} if relays else {})
     return address(text), {}
+
+
+def login_needs_browser(text):
+    """A login with this typed text goes through a page and a code (not Nostr's)."""
+    return protocols.for_login(text) != "nostr"

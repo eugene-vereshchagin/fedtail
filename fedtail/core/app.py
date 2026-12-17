@@ -531,6 +531,13 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             return url
         return self.submit(job)
 
+    @staticmethod
+    def login_needs_browser(text):
+        """Does a login with what is typed go through the server's page and a code (a
+        server: True), or is it done at once (a Nostr account: False)? The login
+        windows say which while it is being typed."""
+        return proto.login_needs_browser(text)
+
     # what finish_login takes when begin_login gave no page to open ("" — Nostr's: no
     # server to allow fedtail; the interfaces finish the login at once with it)
     NO_CODE = "-"

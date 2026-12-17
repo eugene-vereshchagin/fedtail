@@ -21,6 +21,11 @@ class LoginDialog(QDialog):
         if expect:
             self.server.setText(expect[0].split("://")[-1].rstrip("/"))
         lay.addWidget(self.server)
+        nostr = QLabel(_("login_nostr_hint"))  # how a Nostr account logs in here
+        nostr.setWordWrap(True)
+        nostr.setObjectName("muted")
+        nostr.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        lay.addWidget(nostr)
         signup = self.core.signup_url()
         if signup and not expect:  # an account is made on a server: where to find one
             import html
@@ -44,6 +49,7 @@ class LoginDialog(QDialog):
         hint = QLabel(_("login_hint"))
         hint.setWordWrap(True)
         lay.addWidget(hint)
+        self.hint = hint
         self.code = QLineEdit()
         self.code.setEnabled(False)
         lay.addWidget(self.code)
@@ -56,7 +62,16 @@ class LoginDialog(QDialog):
         self.msg.setObjectName("muted")
         lay.addWidget(self.msg)
         self.url = None
+        self.server.textChanged.connect(self._kind)
+        self._kind(self.server.text())
         self.resize(480, 260)
+
+    def _kind(self, text):
+        """A Nostr account (npub…, wss://…) logs in at once: one button, no code."""
+        browser = self.core.login_needs_browser(text)
+        self.b1.setText(_("login_step1") if browser else _("login_nostr_go"))
+        for w in (self.hint, self.code, self.b2):
+            w.setVisible(browser)
 
     @staticmethod
     def _signup(url):

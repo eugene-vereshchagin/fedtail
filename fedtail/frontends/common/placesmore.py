@@ -351,6 +351,7 @@ class AccountPlaces:
                                     str(core.cfg["net"].get("proxy") or ""),
                                     tip=_("login_proxy_tip")),)
             page.submit = Btn(_("login_step1"), ("login", "begin", name), primary=True)
+            page.rows.append(Row("text", _("login_nostr_hint"), key="nostr"))
             if core.signup_url() and not server:  # an account is made on a server
                 page.rows.append(Row("text", _("login_no_account"), key="signup", buttons=(
                     self._btn(_("login_signup"), "login", "signup", name),)))

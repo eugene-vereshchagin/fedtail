@@ -96,6 +96,23 @@ class QtSmokeTest(unittest.TestCase):
         self.win.images.get = lambda url, cb, *a, **k: None  # no network in tests
         self.win.show()
 
+    def test_the_login_window_says_how_nostr_goes(self):
+        # an npub or a relay typed: one button "Log in to Nostr", no browser, no code
+        from fedtail.frontends.qt.login import LoginDialog
+        dlg = LoginDialog(self.win)
+        self.addCleanup(dlg.deleteLater)
+        dlg.show()
+        self.assertEqual(dlg.b1.text(), i18n._("login_step1"))
+        self.assertFalse(dlg.code.isHidden())
+        dlg.server.setText("npub180cvv07tjdrrgpa0j7j7tmnyl2yr6yr7l8j4s3evf6u64th6gkwsyjh6w6 "
+                           "wss://relay.example")
+        self.assertEqual(dlg.b1.text(), i18n._("login_nostr_go"))
+        self.assertTrue(dlg.code.isHidden() and dlg.b2.isHidden() and dlg.hint.isHidden())
+        dlg.server.setText("social.example")
+        self.assertEqual(dlg.b1.text(), i18n._("login_step1"))
+        self.assertFalse(dlg.code.isHidden())
+        dlg.close()
+
     def tearDown(self):
         self.win.quitting = True
         self.win.tray = None
