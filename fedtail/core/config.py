@@ -448,6 +448,8 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "max_relays": 12,          # at most so many relays a question goes to
         "timeout_seconds": 8,      # how long the relays' answers are waited for
         "mentions_from": "followed",  # mentions from: followed | all
+        "search_relays": [],       # relays asked words (NIP-50); [] — mine that can
+        "counts": True,            # replies, reposts, likes of each post counted
     },
     "backup": {
         "dir": "",           # where the dated folders of the lists' backup go; "" — the
@@ -890,7 +892,8 @@ FILE_LAYOUT = (
     ("servers", _keys("servers", "dislike_button dislike_count post_title circles antennas "
                                  "thread_follow event_answers delivery_report "
                                  "own_notifications server_inline_images")),
-    ("nostr", _keys("nostr", "relays verify outbox max_relays timeout_seconds mentions_from")),
+    ("nostr", _keys("nostr", "relays verify outbox max_relays timeout_seconds mentions_from "
+                    "search_relays counts")),
     ("storage", _keys("storage", "max_mb keep_per_lane keep_activity gc_hours grace_hours")),
     ("debug", _keys("debug", "level mode log_dir log_mb keep_mb stats_minutes trim_memory "
                              "watchdog_seconds stall_ms slow_request_seconds rss_warn_mb "

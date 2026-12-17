@@ -145,8 +145,13 @@ class PollMixin(CoreState):
     def _start_stream(self):
         """poll.stream: the server's live stream wakes the poller when something
         arrives. The stream itself fetches nothing: the poll does, as always."""
-        if self.cfg["poll"].get("stream", "auto") == "off" or not self.auth or \
-                not getattr(self.api, "has_stream", False):  # a test's fake API has none
+        if self.cfg["poll"].get("stream", "auto") == "off" or not self.auth:
+            return
+        if callable(getattr(type(self.api), "live", None)):  # its own (Nostr's relays)
+            self._stream = self.api.live(self._poll_soon)
+            self._stream.start()
+            return
+        if not getattr(self.api, "has_stream", False):  # a test's fake API has none
             return
         stream = self.proto.stream
         base = self._stream_url()

@@ -14,6 +14,11 @@
   event's signature (`nostr.verify`, BIP-340 in pure Python) and builds Home, threads,
   mentions, reposts, quotes, CW and pictures as for any other account. Following someone
   works without a key (kept in the profile, not published); writing comes in stage N2.
+  New posts come at once (subscriptions kept open on the relays, like a server's live
+  stream); each post shows its replies, reposts and likes (`nostr.counts`); "Whom to
+  follow" suggests the people your follows follow most (or, with no follows yet, whom the
+  relays' people follow most); words find people and posts, and make search lanes, on
+  relays that can search (NIP-50; `nostr.search_relays`).
 - **The live stream's handshake checked right** — the WebSocket key's constant had two
   digits swapped, so every server's answer was logged as "not what was expected".
 - **The settings window says what its switches are** — "Show settings:" before "Main ·

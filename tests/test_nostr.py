@@ -273,6 +273,95 @@ class ClientTest(unittest.TestCase):
             parse_login("nsec1qqqq")
 
 
+class ReadingTest(unittest.TestCase):
+    """Reading made whole: counts, whom to read, words, the live stream."""
+
+    def test_replies_reposts_and_likes_counted(self):
+        pool, ev = world()
+        a2 = ev["a2"]["id"]
+        like = [["e", a2], ["p", pubkey(ALICE)]]
+        pool.note(BOB, "+", T0 - 70, tags=like, kind=events.REACTION)
+        pool.note(BOB, "🤙", T0 - 69, tags=like, kind=events.REACTION)  # Bob once
+        pool.note(CAROL, "-", T0 - 68, tags=like, kind=events.REACTION)  # a dislike
+        pool.note(MALLORY, "+", T0 - 67, tags=like, kind=events.REACTION)
+        pool.note(CAROL, "", T0 - 66, tags=like, kind=events.REPOST)
+        api = client(pool, me=pubkey(MALLORY))
+        st = api.status(a2)
+        # b1 answers it; c1 answers b1, not it
+        self.assertEqual((st["replies_count"], st["reblogs_count"], st["favourites_count"]),
+                         (1, 1, 2))
+        self.assertTrue(st["favourited"])  # Mallory is me
+        self.assertFalse(st["reblogged"])
+        asked = len(pool.asked)
+        api.status(a2)  # counted a moment ago: not asked again
+        self.assertEqual(len(pool.asked), asked)
+        off = client(pool, counts=False).status(a2)
+        self.assertEqual(off["favourites_count"], 0)
+
+    def test_whom_to_read(self):
+        pool = FakePool()
+        x, y, z = 21, 22, 23
+        for n, name in ((x, "xena"), (y, "yuri")):  # z has no profile: left out
+            pool.note(n, json.dumps({"name": name}), T0 - 900, kind=events.PROFILE)
+        lists = {ALICE: [x, y, z], BOB: [x, y], CAROL: [x, z]}
+        for who, whom in lists.items():
+            pool.note(who, "", T0 - 800, kind=events.CONTACTS,
+                      tags=[["p", pubkey(n)] for n in whom])
+        api = client(pool)
+        # nobody followed: what the relays' contact lists follow most
+        got = api.suggestions()
+        self.assertEqual([s["account"]["username"] for s in got], ["xena", "yuri"])
+        self.assertEqual(got[0]["source"], "global")
+        for who in lists:
+            api.follow(pubkey(who))
+        api._suggested = (0.0, [])
+        got = api.suggestions()
+        self.assertEqual([s["account"]["username"] for s in got], ["xena", "yuri"])
+        self.assertEqual(got[0]["source"], "friends_of_friends")
+        api.dismiss_suggestion(pubkey(x))
+        self.assertEqual([s["account"]["username"] for s in api.suggestions()], ["yuri"])
+        api.follow(pubkey(y))
+        self.assertEqual(api.suggestions(), [])  # followed: not suggested
+
+    def test_words_on_a_relay_that_searches(self):
+        pool, _ev = world()
+        api = client(pool)
+        self.assertEqual(api.search("second")["statuses"], [])  # no search relay
+        api = client(pool, search_relays=[RELAY])
+        found = api.search("second")
+        self.assertEqual([s["content"] for s in found["statuses"]],
+                         ["<p>reply to second</p>", "<p>second</p>"])
+        self.assertIn("reply to second", json.dumps(api.search_statuses("reply second")))
+        # a relay says what it can (NIP-11): asked once a day
+        from unittest import mock
+        api = client(pool)
+        with mock.patch("fedtail.protocols.nostr.api.relay_info",
+                        return_value={"supported_nips": [1, 50]}) as info:
+            self.assertTrue(api.search("second")["statuses"])
+            api.search("first")
+        self.assertEqual(info.call_count, 1)
+
+    def test_live_wakes_on_what_comes(self):
+        pool, _ev = world()
+        api = client(pool, me=pubkey(CAROL))
+        api.follow(pubkey(ALICE))
+        woke = threading.Event()
+        live = api.live(woke.set)
+        live.start()
+        self.addCleanup(live.stop)
+        _wait(lambda: pool.watches and pool.watches[-1].started)
+        w = pool.watches[-1]
+        authors = w.filters[0]["authors"]
+        self.assertEqual(set(authors), {pubkey(CAROL), pubkey(ALICE)})
+        self.assertEqual(w.filters[1]["#p"], [pubkey(CAROL)])  # what answers me
+        w.deliver(events.make(secret(BOB), 1, "unrelated", created_at=int(time.time()) + 5))
+        self.assertFalse(woke.is_set())
+        w.deliver(events.make(secret(ALICE), 1, "new", created_at=int(time.time()) + 5))
+        self.assertTrue(woke.wait(2))
+        live.stop()
+        self.assertTrue(w.stopped)
+
+
 class AddAccountTest(unittest.TestCase):
     """ "Add an account…" takes an address as well as a name: a relay typed there
     ("wss://relay.zclan.net" — "won't do", 17.12) makes a profile and goes on."""
@@ -389,13 +478,42 @@ class RelayTest(unittest.TestCase):
         with self.assertRaises(relay.StreamError):
             pool.query([{"kinds": [1]}], ["ws://127.0.0.1:9"])  # nobody there
 
+    def test_a_silent_relay_holds_no_question(self):
+        from fedtail.protocols.nostr import relay
+        good = events.make(secret(ALICE), 1, "hello", created_at=T0)
+        quick, silent = _TinyRelay([good]), _TinyRelay([], eose=False)
+        for r in (quick, silent):
+            self.addCleanup(r.close)
+        pool = relay.Pool(timeout=20)
+        self.addCleanup(pool.close)
+        t = time.monotonic()
+        got = pool.query([{"kinds": [1]}], [quick.url, silent.url])
+        self.assertEqual([e["id"] for e in got], [good["id"]])
+        self.assertLess(time.monotonic() - t, 6)  # not the 20 s of the timeout
+
+    def test_a_watch_stays_open_and_closes(self):
+        from fedtail.protocols.nostr import relay
+        good = events.make(secret(ALICE), 1, "hello", created_at=T0)
+        server = _TinyRelay([good])
+        self.addCleanup(server.close)
+        pool = relay.Pool(timeout=5)
+        self.addCleanup(pool.close)
+        got = []
+        w = pool.watch([{"kinds": [1], "since": T0}], [server.url], got.append).start()
+        _wait(lambda: got)
+        self.assertEqual([e["id"] for e in got], [good["id"]])
+        self.assertEqual(server.closed, [])  # kept open past EOSE
+        w.stop()
+        _wait(lambda: server.closed)
+        self.assertEqual(server.closed, server.reqs)
+
 
 class _TinyRelay(threading.Thread):
     """A relay of one connection: every REQ answered with its events and EOSE."""
 
-    def __init__(self, evs):
+    def __init__(self, evs, eose=True):
         super().__init__(daemon=True)
-        self.evs = evs
+        self.evs, self.eose = evs, eose
         self.sock = socket.socket()
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(1)
@@ -448,7 +566,8 @@ class _TinyRelay(threading.Thread):
                     self.reqs.append(msg[1])
                     for e in self.evs:
                         self._send(conn, ["EVENT", msg[1], e])
-                    self._send(conn, ["EOSE", msg[1]])
+                    if self.eose:
+                        self._send(conn, ["EOSE", msg[1]])
                 elif msg[0] == "CLOSE":
                     self.closed.append(msg[1])
         except OSError:

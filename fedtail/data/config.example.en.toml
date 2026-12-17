@@ -3036,6 +3036,15 @@ timeout_seconds = 8
 # spam); all — from anyone.
 mentions_from = "followed"
 
+# Relays asked for words — people and posts found by what they say (NIP-50), and the
+# search:<words> lanes. [] — those of your relays that say they can (most can't: then
+# only names, npubs and name@domain are found).
+search_relays = []
+
+# Each post's replies, reposts and likes counted: one more question to the relays per
+# page. false — no numbers (faster, less traffic).
+counts = true
+
 
 # ══════════════════════════════════════════════════════════════════════════════════════
 #  16. Database and logs

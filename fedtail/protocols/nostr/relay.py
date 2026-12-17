@@ -25,6 +25,9 @@ log = logging.getLogger(__name__)
 IDLE_S = 300          # a relay asked nothing for this long: its connection closed
 CONNECT_FAIL_S = 120  # a relay that couldn't be reached: not tried again for this long
 MAX_EVENTS = 5000     # one question's answer at most (a relay that pours)
+GRACE_MIN_S = 1.5     # once one relay has answered, the others waited for so much more
+#                       (or as long again as it took): one silent relay holds no question
+#                       until the timeout (8 s a question, 22 s a first Home, 17.12)
 USER_AGENT = "fedtail"
 
 
@@ -168,6 +171,7 @@ class Pool:
         got, lock = {}, threading.Lock()
         pending = set()
         done = threading.Event()
+        first = []  # when the first relay said EOSE
 
         def on(url):
             def cb(msg):
@@ -180,6 +184,8 @@ class Pool:
                     return
                 if kind in ("EOSE", "CLOSED"):
                     with lock:
+                        if kind == "EOSE" and not first:
+                            first.append(time.monotonic())
                         pending.discard(url)
                         if not pending:
                             done.set()
@@ -211,9 +217,18 @@ class Pool:
                         done.set()
         asking = [threading.Thread(target=ask, args=(u,), daemon=True,
                                    name="fedtail-relay-ask") for u in relays]
+        start = time.monotonic()
         for t in asking:
             t.start()
-        done.wait(timeout)
+        end = start + timeout
+        while not done.is_set():
+            with lock:
+                if first:
+                    end = min(end, first[0] + max(GRACE_MIN_S, first[0] - start))
+            left = end - time.monotonic()
+            if left <= 0:
+                break
+            done.wait(min(left, 0.1))
         for t in asking:  # (a connection still being made: its own timeout ends it)
             t.join(0.01)
         if len(failed) == len(relays):
@@ -237,9 +252,91 @@ class Pool:
                 out.append(ev)
         return out
 
+    def watch(self, filters, relays, on_event):
+        """A subscription kept open (Watch, not started yet)."""
+        return Watch(self, filters, relays, on_event)
+
     def close(self):
         for r in list(self.relays.values()):
             r.close()
+
+
+class Watch:
+    """A subscription kept open on several relays (the live stream): every new event
+    that comes, checked, goes to on_event(event); a relay that drops or closes it is
+    subscribed again after RETRY_S, asking from a minute before it was lost."""
+
+    RETRY_S = 60
+
+    def __init__(self, pool, filters, relays, on_event):
+        self.pool, self.filters, self.on_event = pool, filters, on_event
+        self.relays = [u for u in dict.fromkeys(relays) if u]
+        self.sub = f"ftw{next(pool._ids)}"
+        self.active = {}  # url -> Relay subscribed
+        self.lost = {}    # url -> when its subscription ended (unix time)
+        self.lock = threading.Lock()
+        self.done = threading.Event()
+        self.thread = None
+
+    def start(self):
+        self.thread = threading.Thread(target=self._run, daemon=True, name="fedtail-watch")
+        self.thread.start()
+        return self
+
+    def _cb(self, url):
+        def cb(msg):
+            if msg[0] == "EVENT" and len(msg) > 2 and isinstance(msg[2], dict):
+                ev = msg[2]
+                if self.pool.ok(ev):
+                    try:
+                        self.on_event(dict(ev, _relay=url))
+                    except Exception:  # noqa: BLE001 — the listener's trouble, not the relay's
+                        log.exception("nostr watch: on_event")
+            elif msg[0] == "CLOSED":
+                with self.lock:
+                    r = self.active.pop(url, None)
+                    if r is not None:
+                        r.subs.pop(self.sub, None)
+                        self.lost[url] = time.time()
+        return cb
+
+    def _subscribe(self, url):
+        r = self.pool.relay(url)
+        filters = [dict(f) for f in self.filters]
+        since = self.lost.get(url)
+        if since is not None:  # what came while it was away
+            for f in filters:
+                if "since" in f:
+                    f["since"] = max(f["since"], int(since) - 60)
+        r.subs[self.sub] = self._cb(url)
+        try:
+            r.send(["REQ", self.sub, *filters])
+        except StreamError:
+            r.subs.pop(self.sub, None)
+            return
+        with self.lock:
+            self.active[url] = r
+
+    def _run(self):
+        while not self.done.is_set():
+            with self.lock:
+                want = [u for u in self.relays if u not in self.active]
+            for url in want:
+                if self.done.is_set():
+                    break
+                self._subscribe(url)
+            self.done.wait(self.RETRY_S)
+
+    def stop(self):
+        self.done.set()
+        with self.lock:
+            active, self.active = dict(self.active), {}
+        for r in active.values():
+            r.subs.pop(self.sub, None)
+            try:
+                r.send(["CLOSE", self.sub])
+            except StreamError:
+                pass
 
 
 def info(url, session=None, timeout=10):

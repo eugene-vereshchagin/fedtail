@@ -29,6 +29,10 @@ def matches(ev, f):
         return False
     if "until" in f and ev["created_at"] > f["until"]:
         return False
+    if "search" in f:  # NIP-50, as a relay that can: every word in the text
+        text = ev["content"].lower()
+        if not all(w in text for w in f["search"].lower().split()):
+            return False
     for k, want in f.items():
         if k.startswith("#") and not any(t and t[0] == k[1:] and len(t) > 1 and t[1] in want
                                          for t in ev["tags"]):
@@ -44,6 +48,7 @@ class FakePool:
         self.timeout = 1.0
         self.on = {}        # relay url -> [event]
         self.asked = []     # (relays, filters) of every question
+        self.watches = []   # FakeWatch of every live subscription
         self.lock = threading.Lock()
 
     def put(self, ev, *relays):
@@ -78,5 +83,28 @@ class FakePool:
                         out.append((ev, r))
         return [dict(ev, _relay=r) for ev, r in out if self.ok(ev)]
 
+    def watch(self, filters, relays, on_event):
+        """A kept-open subscription: deliver(ev) hands it what a relay would send."""
+        w = FakeWatch(self, filters, relays, on_event)
+        self.watches.append(w)
+        return w
+
     def close(self):
         pass
+
+
+class FakeWatch:
+    def __init__(self, pool, filters, relays, on_event):
+        self.pool, self.filters, self.relays, self.on_event = pool, filters, relays, on_event
+        self.started = self.stopped = False
+
+    def start(self):
+        self.started = True
+        return self
+
+    def stop(self):
+        self.stopped = True
+
+    def deliver(self, ev):
+        if self.started and not self.stopped and any(matches(ev, f) for f in self.filters):
+            self.on_event(dict(ev, _relay=self.relays[0]))

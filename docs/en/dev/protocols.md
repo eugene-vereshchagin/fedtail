@@ -329,9 +329,22 @@ and lists what it hasn't (`api.MISSING`).
   aren't http(s).
 * **Notifications**: mentions (`#p` me) — strangers' only with `nostr.mentions_from = "all"` —,
   reposts and reactions of my notes. Mutes and blocks are the profile's own lists.
-* **Not yet in N1:** a live subscription (polled like Friendica), NIP-50 search (names of people
-  already met are found), counts of replies and likes, the relays' NIP-11 page in Server info, a
-  deletion that comes after the post is stored.
+* **Reading made whole (after N1).** *Counts*: one more question a page — kinds 1, 6, 7, 16 with
+  `#e` = its notes (and the parents fetched with it), at the authors' read relays — gives
+  replies (direct ones), reposts and likes (kind 7 but "-", a person once) and whether I liked
+  or reposted; remembered for `COUNT_TTL`, so the core's `status()` of each parent asks nothing
+  (`nostr.counts`). *Whom to read* (`suggestions`): the people my follows' kind 3 name most;
+  with fewer than three follows, the people most named by 100 contact lists the relays carry;
+  only those with a profile, the dismissed ones kept in the store. *Words* (NIP-50): people and
+  notes, and the `search:` lanes (`search_statuses`), asked only of relays that say they search
+  (NIP-11 `supported_nips`, asked once a day and kept in the store) or of
+  `nostr.search_relays` — a relay that doesn't would answer anything. *Live*: the client has
+  `live(on_wake)` (in `CLIENT_EXTRA`); `poll._start_stream` starts it instead of a server's
+  stream: a `relay.Watch` keeps a REQ open (`since` now) for whom I follow and for what names me,
+  subscribed again a minute after a relay drops it and made anew every 10 minutes; whatever comes
+  wakes the poller (`poll.stream = "off"` turns it off as for a server).
+* **Not yet:** the relays' NIP-11 page in Server info, a deletion that comes after the post is
+  stored.
 
 ## Decisions
 

@@ -24,6 +24,7 @@ from ..mastodon.api import ApiError
 from ..mastodon.stream import StreamError
 from . import bech32, events
 from .relay import Pool
+from .relay import info as relay_info
 
 log = logging.getLogger(__name__)
 
@@ -37,7 +38,12 @@ ABSENT_S = 600  # an event the relays didn't have: "no such thing" for so long, 
 NIP05 = re.compile(r"^(?:nostr:)?([\w.+-]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)$", re.I)
 
 DEFAULTS: dict = {"relays": [], "verify": True, "outbox": True, "max_relays": 12,
-            "timeout_seconds": 8, "mentions_from": "followed"}
+                  "timeout_seconds": 8, "mentions_from": "followed", "search_relays": [],
+                  "counts": True}
+NIPS_TTL = 86400      # what a relay says it can (NIP-11) — asked again after a day
+SUGGEST_TTL = 600     # suggestions worked out — kept so long
+COUNT_TTL = 120       # a note's replies, reposts, likes — counted again after so long
+INTERACTIONS = (events.NOTE, events.REPOST, events.REACTION, events.GENERIC_REPOST)
 
 # what a Nostr account has none of (the core's feature words: Core.supports)
 MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled circles
@@ -47,7 +53,7 @@ MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled 
     filter_status followed_tags follow_tag friend_requests grouped interactions
     link_timeline mute_thread notification_policy notify_posts preferences push_subscribe
     push_unsubscribe quotes reactions remove_follower report scheduled set_note
-    set_notification_policy status_history suggestions thread_follow title translate
+    set_notification_policy status_history thread_follow title translate
     translation_languages trends_tags trends_statuses trends_links markers lists
     bookmarks favourites edit poll""".split())
 
@@ -168,7 +174,7 @@ class NostrApi:
     """The client the core talks to for a Nostr account (see the module's words)."""
 
     proto = PROTO
-    has_stream = False  # polled; the relays' live subscriptions come later
+    has_stream = False  # no server's stream: live() keeps the relays' subscriptions
 
     def __init__(self, server=SCHEME, token=None, session=None, pool=None):
         self.base = (server or SCHEME).strip()
@@ -199,6 +205,8 @@ class NostrApi:
         self._events = {}     # id -> event (bounded)
         self._deleted = {}    # id -> {pubkeys whose deletion names it} (NIP-09)
         self._absent = {}     # id -> when the relays (and its hints) had no such event
+        self._suggested = (0.0, [])  # (when, [(pubkey, source)])
+        self._counted = {}    # note id -> (when, (replies, reposts, likes, mine x2))
 
     # ---- what the core gives the client --------------------------------------------------
     def use(self, store=None, cfg=None):
@@ -434,7 +442,7 @@ class NostrApi:
                 log.info("nostr: events by id: %s", e)
         return have
 
-    def _statuses(self, evs, quotes=True, parents=True):
+    def _statuses(self, evs, quotes=True, parents=True, counts=True):
         """Events → statuses, newest first: notes and reposts; profiles asked for every
         author and every person named, the reposted and quoted notes fetched. parents:
         the notes these answer fetched too, in the same question, with their authors —
@@ -499,7 +507,72 @@ class NostrApi:
                     continue
                 out.append(events.status(ev, acc(ev["pubkey"]), reblog=note(got)))
         out.sort(key=lambda s: (s["created_at"], s["id"]), reverse=True)
+        if counts and out and self.cfg.get("counts", True):
+            self._count(out, also=[e["id"] for e in more.values()
+                                   if e["kind"] == events.NOTE])
         return out
+
+    def _count(self, statuses, also=()):
+        """Replies, reposts and likes of these notes (nostr.counts): one question for the
+        page — what answers them, at their authors' read relays (where the answers go,
+        NIP-65) — and whether I liked or reposted each. Likes are kind 7 but "-"; each
+        person counted once. also: more notes counted in the same question (the parents
+        fetched with a page: the core asks for each of them next, answered from memory);
+        what was counted a moment ago (COUNT_TTL) isn't asked again."""
+        notes = {}
+        for st in statuses:
+            t = st.get("reblog") or st
+            notes[t["id"]] = t
+        now = time.time()
+        with self._lock:
+            fresh = {i for i in list(notes) + list(also)
+                     if now - self._counted.get(i, (0, None))[0] < COUNT_TTL}
+        want = set([i for i in notes if i not in fresh][:200] +
+                   [i for i in also if i not in fresh and i not in notes][:100])
+        if want:
+            authors = list({notes[i]["account"]["id"] for i in want if i in notes})
+            try:
+                got = self._ask([{"kinds": list(INTERACTIONS), "#e": list(want),
+                                  "limit": min(100 * len(want), 3000)}],
+                                self._relays_for(authors, read=True))
+            except ApiError as e:
+                log.info("nostr: counts: %s", e)
+                got = None
+            if got is not None:
+                self._tally(got, want, now)
+        with self._lock:
+            for i, t in notes.items():
+                c = self._counted.get(i, (0, None))[1]
+                if c is None:
+                    continue
+                t["replies_count"], t["reblogs_count"], t["favourites_count"] = c[:3]
+                if self.me_key:
+                    t["reblogged"], t["favourited"] = c[3], c[4]
+
+    def _tally(self, got, want, now):
+        replies, reposts, likes = {}, {}, {}
+        for ev in got:
+            k = ev["kind"]
+            if k == events.NOTE:
+                parent = events.thread_refs(ev)[1]
+                if parent in want:
+                    replies.setdefault(parent, set()).add(ev["id"])
+            elif k in (events.REPOST, events.GENERIC_REPOST):
+                _inner, rid = events.reposted(ev)
+                if rid in want:
+                    reposts.setdefault(rid, set()).add(ev["pubkey"])
+            elif k == events.REACTION and (ev.get("content") or "+") != "-":
+                rid = events.reacted(ev)
+                if rid in want:
+                    likes.setdefault(rid, set()).add(ev["pubkey"])
+        with self._lock:
+            if len(self._counted) > 20000:
+                self._counted.clear()
+            for i in want:
+                self._counted[i] = (now, (len(replies.get(i, ())), len(reposts.get(i, ())),
+                                          len(likes.get(i, ())),
+                                          self.me_key in reposts.get(i, ()),
+                                          self.me_key in likes.get(i, ())))
 
     def _time(self, sid):
         with self._lock:
@@ -527,9 +600,12 @@ class NostrApi:
         f["limit"] = min(limit * 5, 500) if since is not None else limit + 10
         filters = [f]
         if deletions_of:
-            d = {"kinds": [events.DELETION], "authors": list(deletions_of)[:500]}
+            d = {"kinds": [events.DELETION], "authors": list(deletions_of)[:500],
+                 "limit": 200}  # (someone who deletes a lot: a thousand of them, 17.12)
             if since is not None:
                 d["since"] = since
+            if until is not None:
+                d["until"] = until + 86400
             filters.append(d)
         page = self._statuses(self._ask(filters, relays))
         if keep is not None:
@@ -849,6 +925,132 @@ class NostrApi:
         return [events.account(p, profiles.get(p) or {}) for p in keys]
 
     # ---- search --------------------------------------------------------------------------
+    # ---- whom to read --------------------------------------------------------------------
+    def suggestions(self, limit=40):
+        """Whom to follow: the people my follows follow most (friends of friends); with
+        few follows, the people most followed by the contact lists the relays carry.
+        Only people with a profile; those dismissed here left out. [{source, account}]"""
+        now = time.time()
+        with self._lock:
+            when, ranked = self._suggested
+        if now - when > SUGGEST_TTL or not ranked:
+            ranked = self._rank_suggestions()
+            with self._lock:
+                self._suggested = (now, ranked)
+        gone = set(self._get("dismissed", []) or []) | set(self.my_follows()) | \
+            {self.me_key} | self._muted()
+        ranked = [(p, src) for p, src in ranked if p not in gone]
+        profiles = self._profiles_of([p for p, _s in ranked[:limit * 2]])
+        out = []
+        for p, src in ranked[:limit * 2]:
+            if profiles.get(p):
+                out.append({"source": src, "sources": [src],
+                            "account": events.account(p, profiles[p])})
+        return out[:limit]
+
+    def _rank_suggestions(self):
+        follows = self.my_follows()
+        tally, source = {}, "friends_of_friends"
+        evs = []
+        if len(follows) >= 3:
+            sample = follows[:80]
+            try:
+                evs = self._ask([{"kinds": [events.CONTACTS], "authors": sample}],
+                                self._relays_for(sample))
+            except ApiError as e:
+                log.info("nostr: suggestions: %s", e)
+        if len({e["pubkey"] for e in evs}) < 3:  # few follows: what the relays' people read
+            source = "global"
+            try:
+                evs = self._ask([{"kinds": [events.CONTACTS], "limit": 100}])
+            except ApiError as e:
+                log.info("nostr: suggestions: %s", e)
+                evs = []
+        newest = {}
+        for ev in evs:
+            if ev["kind"] == events.CONTACTS and \
+                    ev["created_at"] >= newest.get(ev["pubkey"], {}).get("created_at", -1):
+                newest[ev["pubkey"]] = ev
+        for ev in newest.values():
+            for p in set(events.follows(ev)):
+                tally[p] = tally.get(p, 0) + 1
+        ranked = sorted((p for p, n in tally.items() if n > 1), key=lambda p: -tally[p])
+        return [(p, source) for p in ranked[:200]]
+
+    def dismiss_suggestion(self, acc_id):
+        pk = self._pubkey(acc_id)
+        if pk:
+            got = list(self._get("dismissed", []) or [])
+            if pk not in got:
+                self._set("dismissed", (got + [pk])[-2000:])
+        return {}
+
+    # ---- search by words (NIP-50) ---------------------------------------------------------
+    def _search_relays(self):
+        """The relays asked words: nostr.search_relays, or those of mine that say (NIP-11)
+        they search — a relay that doesn't would answer anything at all."""
+        conf = [r for r in (events.norm_relay(x) for x in
+                            self.cfg.get("search_relays") or ()) if r]
+        if conf:
+            return conf
+        return [u for u in self._base_relays() if 50 in self._nips(u)]
+
+    def _nips(self, url):
+        now = time.time()
+        known = dict(self._get("nips", {}) or {})
+        got = known.get(url)
+        if got and now - got[0] < NIPS_TTL:
+            return set(got[1])
+        nips = [n for n in (relay_info(url, self.session, timeout=5).get("supported_nips")
+                            or []) if isinstance(n, int)]
+        known[url] = [now, nips]
+        self._set("nips", dict(list(known.items())[-200:]))
+        return set(nips)
+
+    def search_statuses(self, q, limit=40, max_id=None, min_id=None):
+        """Notes found by words (a lane's search:<words>): the search relays (NIP-50)."""
+        relays = self._search_relays()
+        if not relays or not (q or "").strip():
+            return []
+        return self._window({"kinds": [events.NOTE], "search": q.strip()}, relays, limit,
+                            max_id, min_id)
+
+    def _search_words(self, q, kind, limit, out):
+        relays = self._search_relays()
+        if not relays:
+            return
+        if kind in (None, "accounts"):
+            try:
+                got = self._ask([{"kinds": [events.PROFILE], "search": q, "limit": limit}],
+                                relays)
+            except ApiError as e:
+                log.info("nostr: search: %s", e)
+                got = []
+            seen = {a["id"] for a in out["accounts"]}
+            for ev in got:
+                if ev["kind"] == events.PROFILE and ev["pubkey"] not in seen:
+                    seen.add(ev["pubkey"])
+                    with self._lock:
+                        old = self._profiles.get(ev["pubkey"], (0, None))[1]
+                        if old is None or old["created_at"] <= ev["created_at"]:
+                            self._profiles[ev["pubkey"]] = (time.time(), ev)
+                    out["accounts"].append(events.account(ev["pubkey"], events.profile(ev)))
+            out["accounts"] = out["accounts"][:max(limit, 5)]
+        if kind in (None, "statuses"):
+            try:
+                got = self._ask([{"kinds": [events.NOTE], "search": q, "limit": 20}], relays)
+            except ApiError as e:
+                log.info("nostr: search: %s", e)
+                got = []
+            out["statuses"] = self._statuses(got)[:20]
+
+    # ---- the live stream: subscriptions kept open on the relays ---------------------------
+    def live(self, on_wake):
+        """What the core starts as the live stream: new posts of whom I follow and what
+        answers me, as they come — on_wake() then (the core polls soon); the follows
+        looked at again every LIVE_RENEW_S."""
+        return _Live(self, on_wake)
+
     def search(self, q, kind=None, resolve=True, limit=5):
         """A name (npub, nprofile, note, nevent, nostr:…, an address holding one), a key
         or an event id in hex, a NIP-05 name (name@domain), #tag; other words — the
@@ -895,6 +1097,8 @@ class NostrApi:
             out["accounts"] = [events.account(p, pr) for p, pr in known
                                if low in (pr.get("name") or "").lower()
                                or low in (pr.get("display_name") or "").lower()][:limit]
+        if resolve:
+            self._search_words(q, kind, limit, out)
         if kind in (None, "hashtags") and re.fullmatch(r"\w+", word):
             out["hashtags"] = [{"name": word, "url": "nostr:t/" + word, "history": []}]
         return out
@@ -942,3 +1146,52 @@ class NostrApi:
         upload_media = update_credentials = vote = pin = react_status = \
         staticmethod(_read_only)
 
+
+
+LIVE_RENEW_S = 600  # the live subscription made anew (whom I follow may have changed)
+
+
+class _Live(threading.Thread):
+    """The live stream of a Nostr account (NostrApi.live): stop() ends it."""
+
+    def __init__(self, api, on_wake):
+        super().__init__(daemon=True, name="fedtail-nostr-live")
+        self.api, self.on_wake = api, on_wake
+        self.done = threading.Event()
+        self.watch = None
+
+    def _filters(self):
+        api = self.api
+        now = int(time.time())
+        authors = ([api.me_key] if api.me_key else []) + api.my_follows()
+        filters, relays = [], []
+        if authors:
+            filters.append({"kinds": list(events.POSTS), "authors": authors[:1000],
+                            "since": now})
+            relays += api._relays_for(authors)
+        if api.me_key:  # what answers me, where it is sent: my read relays
+            filters.append({"kinds": list(INTERACTIONS), "#p": [api.me_key], "since": now})
+            relays += api._relays_for([api.me_key], read=True)
+        return filters, list(dict.fromkeys(relays))
+
+    def run(self):
+        while not self.done.is_set():
+            try:
+                filters, relays = self._filters()
+            except ApiError as e:
+                log.info("nostr live: %s", e)
+                filters, relays = [], []
+            if filters and relays:
+                log.info("nostr live: %d relays", len(relays))
+                self.watch = self.api.pool.watch(filters, relays,
+                                                 lambda _ev: self.on_wake())
+                self.watch.start()
+            self.done.wait(LIVE_RENEW_S if filters else 120)
+            if self.watch is not None:
+                self.watch.stop()
+                self.watch = None
+
+    def stop(self):
+        self.done.set()
+        if self.watch is not None:
+            self.watch.stop()

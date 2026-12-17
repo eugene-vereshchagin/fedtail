@@ -101,9 +101,12 @@ CLIENT = frozenset("""
 # the core calls them after asking Capabilities.has(feature) — dislike for the first
 # three; circles, events, delivery_report, thread_follow, friend_requests for GtS++'s
 # — and use(store, cfg): a client keeping state of its own (Nostr's: whom it follows
-# without a key, its relays) is given the profile's store and settings (Core._client)
+# without a key, its relays) is given the profile's store and settings (Core._client);
+# live(on_wake): a client keeping its own live stream (Nostr's relay subscriptions),
+# started by the core instead of a server's (poll._start_stream)
 CLIENT_EXTRA = frozenset("""dislike undislike disliked_by circles event_answer
-    delivery_report follow_thread friend_requests answer_friend_request use""".split())
+    delivery_report follow_thread friend_requests answer_friend_request use
+    live""".split())
 
 # what is known of a server without asking it: (software, feature) -> there or not
 # features only some software has: offered there alone (not "yes until it says no")
