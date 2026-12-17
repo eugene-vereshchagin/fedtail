@@ -20,6 +20,8 @@ class LoginDialog(QDialog):
         self.server.setPlaceholderText("example.social")
         if expect:
             self.server.setText(expect[0].split("://")[-1].rstrip("/"))
+        else:  # what "Add an account…" was given, if it was an address
+            self.server.setText(self.core.login_address_typed())
         lay.addWidget(self.server)
         nostr = QLabel(_("login_nostr_hint"))  # how a Nostr account logs in here
         nostr.setWordWrap(True)

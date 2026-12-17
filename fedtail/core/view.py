@@ -84,6 +84,7 @@ PASS = {
     "lane_for_event",
     "start_polling", "shutdown", "connect",
     "logged_in", "begin_login", "finish_login", "NO_CODE", "login_needs_browser",
+    "login_address_typed",
     "bg", "paths", "posts_only",
     "load_older", "older_ahead", "auth", "activity_unread", "activity_unread_now", "events_lane",
     "mark_activity_seen", "answer_follow",

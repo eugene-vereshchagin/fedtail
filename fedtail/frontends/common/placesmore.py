@@ -287,15 +287,15 @@ class AccountPlaces:
         return Out(message=_("made_main", profile=core.paths.profile), refresh=True)
 
     def _a_accounts_add(self, _d, _v, _c, answer):
-        from ...core import paths, profiles
+        from ...core import profiles
         from .places import Out
         if answer is None:
             return Out(ask=(_("account_add").rstrip("…"), _("account_add_q"), ""))
-        name = str(answer).strip()
-        taken = {p["name"] for p in profiles.listing()}
-        if not name or name in taken or name in profiles.NOT_PROFILES or \
-                not paths._PROFILE_RE.match(name):
-            return Out(error=_("account_bad_name", name=name))
+        try:  # a name, or an address the name is made from (profiles.new_profile)
+            name, address = profiles.new_profile(answer)
+        except ValueError:
+            return Out(error=_("account_bad_name", name=str(answer).strip()))
+        profiles.put_login_address(name, address)
         return Out(open={"page": "login", "arg": name})
 
     def _a_accounts_relogin(self, _d, _v, confirmed, _ans):
@@ -344,6 +344,12 @@ class AccountPlaces:
             server = ""
             if name == core.paths.profile and core.auth:
                 server = core.auth["server"].split("://")[-1].rstrip("/")
+            else:  # what "Add an account…" was given, if it was an address
+                from ...core import paths, profiles
+                try:
+                    server = profiles.take_login_address(paths.resolve(name))
+                except ValueError:
+                    server = ""
             page.form = (Field("server", _("login_server").rstrip(":"), server,
                                tip="example.social"),)
             if core.cfg["net"].get("proxy_at_login"):  # before the first request

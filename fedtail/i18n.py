@@ -551,11 +551,12 @@ _STRINGS = {
                               "fedtail перезапустится",
         "via_tip": "Получено аккаунтом {acct}: ответ, лайк и буст уйдут от него",
         "not_logged_in": "(не вошёл)", "account_add": "Добавить аккаунт…",
-        "account_add_q": "Имя профиля для нового аккаунта (латиница, цифры, _ . -),\n"
-                         "например work или nostr. Откроется окно входа — там и сервер,\n"
-                         "и Nostr (npub и релеи wss://).",
-        "account_bad_name": "«{name}» не подходит: такой профиль уже есть или в имени "
-                            "что-то кроме латиницы, цифр, _ . -",
+        "account_add_q": "Адрес нового аккаунта — сервер (social.example) или Nostr\n"
+                         "(npub и релеи wss://…, или nostr wss://…), — или имя профиля\n"
+                         "(латиница, цифры, _ . -). Откроется окно входа.",
+        "account_bad_name": "«{name}» не подходит: это не адрес сервера, не npub и не "
+                            "wss://, а как имя профиля — такой уже есть или в нём что-то "
+                            "кроме латиницы, цифр, _ . -",
         "lang_default": "Язык: как в настройках",
         "lang_tip": "Язык поста — по нему фильтруют и переводят. По умолчанию — post.language",
         "viewer_save_tip": "Оригинал — в папку для загрузок (media.save_dir), клавиша S",
@@ -2659,10 +2660,11 @@ _STRINGS = {
                               "fedtail restarts",
         "via_tip": "Received by {acct}: a reply, a like or a boost goes from it",
         "not_logged_in": "(not logged in)", "account_add": "Add an account…",
-        "account_add_q": "A profile name for the new account (latin letters, digits, _ . -),\n"
-                         "like work or nostr. The login window opens — a server there,\n"
-                         "or Nostr (an npub and wss:// relays).",
-        "account_bad_name": "\"{name}\" won't do: that profile exists, or the name has "
+        "account_add_q": "The new account's address — a server (social.example) or Nostr\n"
+                         "(an npub and wss://… relays, or nostr wss://…) — or a profile\n"
+                         "name (latin letters, digits, _ . -). The login window opens.",
+        "account_bad_name": "\"{name}\" won't do: it is no server's address, npub or "
+                            "wss://, and as a profile name it exists already or has "
                             "something besides latin letters, digits, _ . -",
         "lang_default": "Language: as in settings",
         "lang_tip": "The post's language — used for filters and translation. "

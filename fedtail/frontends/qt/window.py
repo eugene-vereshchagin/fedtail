@@ -1146,17 +1146,17 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(200, self.quit)
 
     def add_profile(self):
-        from ...core import paths as paths_module
         from ...core import profiles
-        taken = {p["name"] for p in profiles.listing()}
-        name, ok = QInputDialog.getText(self, _("account_add"), _("account_add_q"))
-        name = name.strip()
-        if not ok or not name:
+        answer, ok = QInputDialog.getText(self, _("account_add"), _("account_add_q"))
+        if not ok or not answer.strip():
             return
-        if name in taken or name in profiles.NOT_PROFILES or \
-                not paths_module._PROFILE_RE.match(name):
-            QMessageBox.warning(self, _("account_add"), _("account_bad_name", name=name))
+        try:  # a name, or an address the name is made from (profiles.new_profile)
+            name, address = profiles.new_profile(answer)
+        except ValueError:
+            QMessageBox.warning(self, _("account_add"),
+                                _("account_bad_name", name=answer.strip()))
             return
+        profiles.put_login_address(name, address)
         self.switch_profile(name)  # a new profile starts with the login window
 
     def _app_menu(self):

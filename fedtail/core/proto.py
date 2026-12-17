@@ -51,3 +51,18 @@ def login_address(text):
 def login_needs_browser(text):
     """A login with this typed text goes through a page and a code (not Nostr's)."""
     return protocols.for_login(text) != "nostr"
+
+
+def login_is_address(text):
+    """Is this an account's address to log in with — Nostr's words, or a server's
+    (a dot in it, a scheme, @me@host) — not a bare name?"""
+    t = str(text or "").strip()
+    if protocols.for_login(t) == "nostr":
+        return True
+    if "." not in t and "://" not in t:
+        return False
+    try:
+        address(t)
+    except ValueError:
+        return False
+    return True

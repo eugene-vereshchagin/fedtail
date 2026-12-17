@@ -3115,7 +3115,9 @@ class LoginScreen(Screen, Ui):
 
     def compose(self) -> ComposeResult:
         yield Static(_("tui_login_server"), id="ask")
-        yield Input(placeholder="example.social", id="answer")
+        # what "Add an account…" was given, if it was an address
+        yield Input(self.app.core.login_address_typed(), placeholder="example.social",
+                    id="answer")
         yield Static(_("login_nostr_hint"), id="nostr-hint")
         signup = self.app.core.signup_url()
         if signup:  # an account is made on a server: where to find one

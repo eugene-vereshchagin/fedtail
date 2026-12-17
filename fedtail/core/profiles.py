@@ -33,6 +33,65 @@ def config_root():
 HANDLE, NAME = "acct", "display_name"  # ours: a file of fedtail's, not the server's object
 
 
+ADDRESS_FILE = "login_address.txt"  # what "Add an account" was given, for the login field
+
+
+def new_profile(answer, taken=None):
+    """What "Add an account…" was answered → (the new profile's name, the address its
+    login window starts with, or ""). A free name is a name; an address — a server's,
+    an npub, wss://relays, "nostr …" — makes the name itself ("nostr", the server's
+    first word; a number after it when taken) and goes on to the login. ValueError
+    (its words) when it is neither."""
+    import re
+
+    from . import proto
+    text = str(answer or "").strip()
+    taken = {p["name"] for p in listing()} if taken is None else set(taken)
+
+    def free(name):
+        return name not in taken and name not in NOT_PROFILES and \
+            bool(paths._PROFILE_RE.match(name))
+    if free(text) and not proto.login_is_address(text):
+        return text, ""
+    if not text or not proto.login_is_address(text):
+        raise ValueError(text)
+    if not proto.login_needs_browser(text):
+        base = "nostr"
+    else:
+        try:
+            host = proto.login_address(text)[0].split("://", 1)[-1]
+        except ValueError:
+            raise ValueError(text) from None
+        base = re.sub(r"[^A-Za-z0-9_.-]", "", host.split(".")[0]) or "account"
+    name, n = base, 2
+    while not free(name):
+        name, n = f"{base}{n}", n + 1
+    return name, text
+
+
+def put_login_address(name, text):
+    """The address "Add an account" was given, for the new profile's login window."""
+    if not text:
+        return
+    d = paths.resolve(name).data_dir
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        (d / ADDRESS_FILE).write_text(text, "utf-8")
+    except OSError as e:
+        log.warning("login address for %s: %s", name, e)
+
+
+def take_login_address(where):
+    """The address left for this profile's login window (once: the file goes), or ""."""
+    f = where.data_dir / ADDRESS_FILE
+    try:
+        text = f.read_text("utf-8").strip()
+        f.unlink()
+    except OSError:
+        return ""
+    return text[:2000]
+
+
 def remember(where, me, server):
     """Write who this profile is (on connect)."""
     from .proto import raw  # (here, not at the top: listing profiles needs no protocol)

@@ -1383,16 +1383,16 @@ class MainWindow(Gtk.ApplicationWindow):
         win.present()
 
     def add_account(self):
-        from ...core import paths as paths_module
         from ...core import profiles
         from . import dialogs
-        taken = {p["name"] for p in profiles.listing()}
 
-        def made(name):
-            if name in taken or name in profiles.NOT_PROFILES or \
-                    not paths_module._PROFILE_RE.match(name):
-                self.error(_("account_bad_name", name=name))
+        def made(answer):
+            try:  # a name, or an address the name is made from (profiles.new_profile)
+                name, address = profiles.new_profile(answer)
+            except ValueError:
+                self.error(_("account_bad_name", name=str(answer).strip()))
                 return
+            profiles.put_login_address(name, address)
             self.switch_profile(name)  # a new profile starts with the login window
         dialogs.ask_text(self, _("account_add"), _("account_add_q"), made)
 

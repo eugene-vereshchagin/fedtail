@@ -531,6 +531,11 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             return url
         return self.submit(job)
 
+    def login_address_typed(self):
+        """The address "Add an account…" was given for this new profile (once), or ""."""
+        from . import profiles
+        return profiles.take_login_address(self.paths)
+
     @staticmethod
     def login_needs_browser(text):
         """Does a login with what is typed go through the server's page and a code (a

@@ -273,6 +273,37 @@ class ClientTest(unittest.TestCase):
             parse_login("nsec1qqqq")
 
 
+class AddAccountTest(unittest.TestCase):
+    """ "Add an account…" takes an address as well as a name: a relay typed there
+    ("wss://relay.zclan.net" — "won't do", 17.12) makes a profile and goes on."""
+
+    def test_an_address_or_a_name(self):
+        from fedtail.core.profiles import new_profile
+        npub = bech32.npub(pubkey(ALICE))
+        self.assertEqual(new_profile("work", taken=()), ("work", ""))
+        self.assertEqual(new_profile("wss://relay.zclan.net", taken=()),
+                         ("nostr", "wss://relay.zclan.net"))
+        self.assertEqual(new_profile(npub + " wss://a.test", taken={"nostr"}),
+                         ("nostr2", npub + " wss://a.test"))
+        self.assertEqual(new_profile("social.example", taken=()),
+                         ("social", "social.example"))
+        for bad in ("", "work", "две слова"):
+            with self.assertRaises(ValueError):
+                new_profile(bad, taken={"work"})
+
+    def test_the_address_waits_for_the_login_window(self):
+        import os
+        from unittest import mock
+
+        from fedtail.core import paths, profiles
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.dict(os.environ, {"XDG_DATA_HOME": d, "XDG_CONFIG_HOME": d}):
+            profiles.put_login_address("nostr", "nostr wss://a.test")
+            where = paths.resolve("nostr")
+            self.assertEqual(profiles.take_login_address(where), "nostr wss://a.test")
+            self.assertEqual(profiles.take_login_address(where), "")  # once
+
+
 class AccountTest(unittest.TestCase):
     """A whole Nostr account through the core: logged in with an npub and a relay, a
     person followed without a key, their posts in Home after a round."""

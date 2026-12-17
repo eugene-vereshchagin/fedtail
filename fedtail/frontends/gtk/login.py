@@ -18,6 +18,8 @@ class LoginDialog(Gtk.Window):
         self.server = Gtk.Entry(placeholder_text="example.social")
         if expect:
             self.server.set_text(expect[0].split("://")[-1].rstrip("/"))
+        else:  # what "Add an account…" was given, if it was an address
+            self.server.set_text(self.core.login_address_typed())
         self.server.connect("activate", lambda _e: self.step1())
         box.append(self.server)
         nostr = Gtk.Label(label=_("login_nostr_hint"), xalign=0, wrap=True, selectable=True)
