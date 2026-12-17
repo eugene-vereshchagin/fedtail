@@ -259,6 +259,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Acting as another account | ✓ |   |   |   |   |   | ✓ |   |   | ✓ |   |   |   |   |
 | A Friendica server | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: read and follow without a key | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Nostr: writing — with a key from the system's keyring, or a remote signer | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | A GtS++ server | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## The application
@@ -296,4 +297,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **91** features of the 232 compared.
+Only in fedtail — **92** features of the 233 compared.

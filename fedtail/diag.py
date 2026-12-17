@@ -1394,7 +1394,8 @@ def debug_context(paths, cfg, ui):
 # ---- bug report ----------------------------------------------------------------------------------
 # sync_auth.json: 0.21's sync login (a token) — gone since, but a profile may still hold one
 REPORT_SKIP = {"auth.json", "login.json", "state.db", "state.db-wal", "state.db-shm", "sync.key",
-               "sync_auth.json", "sync_invite.json", "sync_webdav.json"}
+               "sync_auth.json", "sync_invite.json", "sync_webdav.json",
+               "nostr_signer.json"}  # a Nostr remote signer's address and our key for it
 
 
 def full_snapshot(paths, cfg=None, census=None, dest_dir=None):

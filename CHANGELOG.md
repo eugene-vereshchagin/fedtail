@@ -19,6 +19,12 @@
   follow" suggests the people your follows follow most (or, with no follows yet, whom the
   relays' people follow most); words find people and posts, and make search lanes, on
   relays that can search (NIP-50; `nostr.search_relays`).
+- **Nostr, writing (stage N2)** — log in with your `nsec1…` (the key goes into the
+  system's keyring — KWallet, GNOME Keyring, KeePassXC — and nowhere else) or a remote
+  signer's `bunker://…` (NIP-46: nsec.app, Amber; the key stays there). Then posts,
+  replies, quotes, CW, likes, emoji reactions, reposts, deleting, your profile's name and
+  "about", and following — published to your follow list without losing anyone in it.
+  Nostr is public only: a "followers only" or direct post is refused, not sent.
 - **The live stream's handshake checked right** — the WebSocket key's constant had two
   digits swapped, so every server's answer was logged as "not what was expected".
 - **The settings window says what its switches are** — "Show settings:" before "Main ·

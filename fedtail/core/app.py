@@ -498,7 +498,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 # (npub1…, nostr:name@domain, wss://relay…: a Nostr account, its relays)
                 where, settings = proto.login_address(server)
             except ValueError:
-                raise ValueError(_("login_bad_server", server=str(server).strip())) from None
+                raise ValueError(_("login_bad_server",
+                                   server=proto.login_shown(server))) from None
             if settings:
                 self._keep_login_settings(settings)
             if not remote.cleartext_ok(where):
@@ -506,6 +507,15 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 # at home (localhost, a private address, .local/.lan) may be http://
                 raise ValueError(_("login_insecure"))
             api = self._client(where)
+            if getattr(type(api), "login_with", None) is not None:  # a key, a signer
+                def allow(url):  # a remote signer asks to be allowed at its page
+                    self.emit("error", _("login_nostr_allow", url=url))
+                try:
+                    api.login_with(server, on_auth_url=allow)
+                except ValueError as e:
+                    code = str(e.args[0]) if e.args else "signer"
+                    why = str(e.args[1]) if len(e.args) > 1 else ""
+                    raise ValueError(_("login_nostr_" + code, why=why)) from None
             back = {"redirect": redirect} if redirect else {}
             host = where.split("://", 1)[-1]
             try:
@@ -571,7 +581,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         api = cls(server, token) if token is not None else cls(server)
         use = getattr(type(api), "use", None)
         if use is not None:
-            api.use(store=self.store, cfg=self.cfg)
+            api.use(store=self.store, cfg=self.cfg, data_dir=self.paths.data_dir)
         return api
 
     def signup_url(self):

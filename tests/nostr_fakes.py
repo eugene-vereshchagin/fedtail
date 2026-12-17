@@ -49,6 +49,8 @@ class FakePool:
         self.on = {}        # relay url -> [event]
         self.asked = []     # (relays, filters) of every question
         self.watches = []   # FakeWatch of every live subscription
+        self.published = []  # every event sent to it
+        self.on_publish = []  # hooks: (event) → None
         self.lock = threading.Lock()
 
     def put(self, ev, *relays):
@@ -83,6 +85,20 @@ class FakePool:
                         out.append((ev, r))
         return [dict(ev, _relay=r) for ev, r in out if self.ok(ev)]
 
+    def publish(self, ev, relays, timeout=None):
+        """An event sent: kept on every relay named (the signature checked, as a relay
+        does), each one says OK; on_publish hooks (a fake signer) see it."""
+        ok = self.ok(ev)
+        if ok:
+            self.put({k: v for k, v in ev.items() if not k.startswith("_")}, *relays)
+            self.published.append(ev)
+            for w in list(self.watches):
+                if any(r in w.relays for r in relays):
+                    w.deliver(ev)
+            for hook in list(self.on_publish):
+                hook(ev)
+        return {r: (ok, "" if ok else "invalid: bad signature") for r in relays}
+
     def watch(self, filters, relays, on_event):
         """A kept-open subscription: deliver(ev) hands it what a relay would send."""
         w = FakeWatch(self, filters, relays, on_event)
@@ -108,3 +124,71 @@ class FakeWatch:
     def deliver(self, ev):
         if self.started and not self.stopped and any(matches(ev, f) for f in self.filters):
             self.on_event(dict(ev, _relay=self.relays[0]))
+
+
+
+class MemKeys:
+    """keystore's face for the tests: keys kept in memory (keystore.use(MemKeys()))."""
+
+    name = "memory"
+
+    def __init__(self):
+        self.keys = {}
+
+    def usable(self):
+        return True
+
+    def put(self, account, secret):
+        self.keys[account] = secret
+
+    def get(self, account):
+        return self.keys.get(account)
+
+    def drop(self, account):
+        self.keys.pop(account, None)
+
+
+class FakeBunker:
+    """A remote signer (NIP-46) holding a user's key, on a FakePool: it answers connect,
+    get_public_key and sign_event the way nsec.app or Amber does."""
+
+    def __init__(self, pool, user, remote, secret="s3cret"):
+        import json as _json
+
+        from fedtail.protocols.nostr import nip44
+        self.pool, self.user, self.remote, self.secret = pool, user, remote, secret
+        self.calls = []
+        self._json, self._nip44 = _json, nip44
+        pool.on_publish.append(self.on_publish)
+
+    @property
+    def url(self):
+        return f"bunker://{pubkey(self.remote)}?relay=wss://relay.test&secret={self.secret}"
+
+    def on_publish(self, ev):
+        if ev["kind"] != 24133 or ["p", pubkey(self.remote)] not in ev["tags"]:
+            return
+        ck = self._nip44.conversation_key(secret(self.remote), ev["pubkey"])
+        msg = self._json.loads(self._nip44.decrypt(ev["content"], ck))
+        self.calls.append(msg["method"])
+        if msg["method"] == "connect":
+            res, err = ("ack", None) if msg["params"][1:] == [self.secret] else \
+                (None, "bad secret")
+        elif msg["method"] == "get_public_key":
+            res, err = pubkey(self.user), None
+        elif msg["method"] == "sign_event":
+            ue = self._json.loads(msg["params"][0])
+            res = self._json.dumps(events.make(secret(self.user), ue["kind"], ue["content"],
+                                               ue["tags"], created_at=ue["created_at"]))
+            err = None
+        else:
+            res, err = None, "unknown method"
+        body = {"id": msg["id"], "result": res}
+        if err:
+            body["error"] = err
+        answer = events.make(secret(self.remote), 24133,
+                             self._nip44.encrypt(self._json.dumps(body), ck),
+                             [["p", ev["pubkey"]]])
+        self.pool.put(answer)
+        for w in list(self.pool.watches):
+            w.deliver(answer)

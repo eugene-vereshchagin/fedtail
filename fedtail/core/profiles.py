@@ -8,6 +8,7 @@ never the token) so the list can say "@me@server" without logging in.
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -71,8 +72,8 @@ def new_profile(answer, taken=None):
 
 def put_login_address(name, text):
     """The address "Add an account" was given, for the new profile's login window."""
-    if not text:
-        return
+    if not text or re.search(r"(?i)nsec1|bunker://", text):
+        return  # a secret is never written down: the login field opens empty then
     d = paths.resolve(name).data_dir
     try:
         d.mkdir(parents=True, exist_ok=True)

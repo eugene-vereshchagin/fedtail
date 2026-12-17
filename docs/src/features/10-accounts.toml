@@ -151,12 +151,33 @@ details.ru = """
 Аккаунт Nostr — в окне входа вместо адреса сервера: свой `npub1…`, `nprofile1…`, `nostr:имя@домен` (NIP-05) или просто слово `nostr` — без аккаунта; за ним через пробел адреса релеев `wss://…` (они запоминаются в `nostr.relays`). Ни сервера, ни браузера, ни кода: fedtail сам спрашивает релеи и сам собирает ленты — те же «Свои», ответы, треды деревом, отметки прочитанного и короткие номера, что у аккаунта Mastodon; можно держать рядом с аккаунтами федиверса в одном окне.
 Подписаться — найти человека (его npub, nprofile, NIP-05 или имя уже встреченного) и нажать «Подписаться»: подписка хранится в профиле, без ключа она не публикуется. Свой список подписок (NIP-02) и свои релеи (NIP-65) читаются, если вошёл своим npub; посты каждого берутся и с его собственных релеев (outbox, `nostr.outbox`). Каждое событие проверяется — id и подпись BIP-340 (`nostr.verify`); удаления (NIP-09) и срок жизни (NIP-40) соблюдаются; репосты, цитаты, CW, картинки с описаниями, ссылки `nostr:` — внутри fedtail. Упоминания — только от тех, на кого подписан (`nostr.mentions_from`), заглушить человека — здесь же, на клиенте.
 Новое приходит сразу: fedtail держит подписку на релеях открытой, как живой поток сервера (`poll.stream`). У каждого поста — число ответов, репостов и лайков (`nostr.counts`). «Кого читать» подсказывает тех, на кого больше всего подписаны твои подписки, а пока подписок нет — на кого больше всего подписаны люди с твоих релеев. Поиск по словам находит людей и посты и делает ленты поиска — на релеях, которые умеют искать (NIP-50; сами говорят об этом, или `nostr.search_relays`).
-Писать, лайкать и репостить — этап N2 (ключ в системном хранилище или внешний подписчик NIP-46)."""
+Писать — после входа со своим ключом или через удалённого подписчика (запись «Nostr: писать»)."""
 details.en = """
 A Nostr account — in the login window instead of a server's address: your `npub1…`, an `nprofile1…`, `nostr:name@domain` (NIP-05) or just the word `nostr` for no account; after it, separated by spaces, the relays' `wss://…` addresses (kept in `nostr.relays`). No server, no browser, no code: fedtail asks the relays itself and builds the lanes — the same Home, replies, threads as trees, read marks and short ids as a Mastodon account's; it can sit beside fediverse accounts in one window.
 To follow, find a person (their npub, nprofile, NIP-05 or the name of someone met already) and press Follow: the follow is kept in the profile and, without a key, not published. Your own follow list (NIP-02) and relays (NIP-65) are read when you log in with your npub; each person's posts are taken from their own relays too (outbox, `nostr.outbox`). Every event is checked — its id and its BIP-340 signature (`nostr.verify`); deletions (NIP-09) and expiry (NIP-40) are honoured; reposts, quotes, CW, pictures with descriptions, `nostr:` links stay inside fedtail. Mentions come only from people you follow (`nostr.mentions_from`); muting is done here, on the client.
 New posts come at once: fedtail keeps its subscriptions on the relays open, like a server's live stream (`poll.stream`). Each post shows its number of replies, reposts and likes (`nostr.counts`). "Whom to follow" suggests the people your follows follow most — and while you follow nobody, whom the people on your relays follow most. Words find people and posts and make search lanes — on relays that can search (NIP-50; they say so themselves, or `nostr.search_relays`).
-Writing, liking and reposting are stage N2 (a key in the system's keyring, or a NIP-46 remote signer)."""
+To write, log in with your key or through a remote signer (the entry "Nostr: writing")."""
+
+[[feature]]
+id = "nostr-writing"
+status = "has"
+android = "partly"
+android_note.ru = "только через удалённого подписчика (bunker://): хранилища ключей Android у fedtail пока нет"
+android_note.en = "through a remote signer (bunker://) only: fedtail has no use of Android's Keystore yet"
+since = "next"
+name.ru = "Nostr: писать — ключом из системного хранилища или удалённым подписчиком"
+name.en = "Nostr: writing — with a key from the system's keyring, or a remote signer"
+api.ru = "NIP-01, 02, 09, 10, 18, 25, 27, 36, 44, 46"
+api.en = "NIP-01, 02, 09, 10, 18, 25, 27, 36, 44, 46"
+others.ru = "Damus, Amethyst, Primal, Coracle, Gossip"
+others.en = "Damus, Amethyst, Primal, Coracle, Gossip"
+clients = []
+details.ru = """
+Чтобы писать, в окне входа вместо npub вписывают свой `nsec1…` — ключ сразу уходит в системное хранилище ключей (KWallet, GNOME Keyring, KeePassXC — через модуль `keyring`, `secretstorage`, `secret-tool` или `kwallet-query`) и больше нигде не лежит: ни в конфиге, ни в файлах профиля, ни в логе, ни в отчёте об ошибке. Нет хранилища — ключ не принимается. Второй путь — удалённый подписчик (NIP-46): адрес `bunker://…` из nsec.app, Amber и подобных; ключ остаётся у него, fedtail просит подписать каждое событие, разговор зашифрован (NIP-44); сам fedtail хранит только адрес подписчика и свой ключ для разговора с ним (`nostr_signer.json`, только владельцу).
+Пишется всё обычным окном: посты, ответы (NIP-10), цитаты (NIP-18), CW (NIP-36), упоминания и хэштеги (NIP-27); лайки и реакции эмодзи (NIP-25), репосты, их отмена и удаление своих постов (NIP-09); имя и «о себе» в профиле; подписка и отписка публикуют список подписок (NIP-02), сохраняя в нём всё остальное — а если релеи его сейчас не отдают, не публикуют ничего, чтобы не стереть подписки. Всё в Nostr публично: пост «только подписчикам» или личный не отправляется вовсе (личные сообщения — этап N4). Картинки, опросы и правка постов — позже."""
+details.en = """
+To write, put your `nsec1…` in the login window instead of the npub: the key goes straight into the system's keyring (KWallet, GNOME Keyring, KeePassXC — through the `keyring` module, `secretstorage`, `secret-tool` or `kwallet-query`) and nowhere else: not in the config, the profile's files, the log or the bug report. No keyring — the key isn't taken. The other way is a remote signer (NIP-46): a `bunker://…` address from nsec.app, Amber and the like; the key stays there, fedtail asks it to sign each event, the talk encrypted (NIP-44); fedtail keeps only the signer's address and its own key for talking to it (`nostr_signer.json`, readable by the owner only).
+Everything is written in the usual window: posts, replies (NIP-10), quotes (NIP-18), CW (NIP-36), mentions and hashtags (NIP-27); likes and emoji reactions (NIP-25), reposts, taking them back, and deleting your posts (NIP-09); the name and "about" of your profile; following and unfollowing publish your follow list (NIP-02) with everything else in it kept — and when the relays don't give it now, nothing is published, so no follow is wiped. Everything on Nostr is public: a "followers only" or direct post isn't sent at all (direct messages are stage N4). Pictures, polls and editing come later."""
 
 [[feature]]
 id = "gtspp-server"

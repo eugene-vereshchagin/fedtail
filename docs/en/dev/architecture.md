@@ -84,13 +84,16 @@ fedtail/
       counters.py    honest counters: ask the post's own server
       raw.py         the server's objects read by what a thing is: the core names no field
       probe.py       Server info → What it can do: harmless GETs, one per feature
-    nostr/           Nostr (stage N1, reading): relays asked by fedtail itself, their events
+    nostr/           Nostr (N1 reading, N2 writing): relays asked by fedtail itself, their events
                      given to the core in the Mastodon dialect (protocols.md, "Nostr")
       api.py         NostrApi: home from whom I follow, threads, mentions, people, search
       relay.py       Pool: one WebSocket per relay, a REQ to several at once, EOSE gathered
       events.py      an event checked and laid out: NIP-10 replies, reposts, quotes, CW, text
       bech32.py      NIP-19 names (npub, note, nprofile, nevent, naddr)
       schnorr.py     BIP-340 signatures checked, pure Python (coincurve when installed)
+      signer.py      who signs: the key from the keyring, or a remote signer (NIP-46)
+      keystore.py    the key kept in the system's keyring only (keyring, secretstorage, …)
+      nip44.py       NIP-44 v2 encryption (ECDH, HKDF, ChaCha20, HMAC), pure Python
   core/              everything that is not GUI
     view.py          View: the core as frontends see it — model in, model out (Post,
                      Share, Account, ThreadItem…), cached per lane; cli, tui and web use

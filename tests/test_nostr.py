@@ -10,9 +10,10 @@ import time
 import unittest
 from pathlib import Path
 
+from fedtail.protocols.mastodon.api import ApiError
 from fedtail.protocols.nostr import bech32, events, schnorr
 from fedtail.protocols.nostr.api import ANON, NostrApi, parse_login, wants
-from tests.nostr_fakes import T0, FakePool, pubkey, secret
+from tests.nostr_fakes import T0, FakeBunker, FakePool, MemKeys, pubkey, secret
 
 ALICE, BOB, CAROL, MALLORY = 11, 12, 13, 14
 RELAY = "wss://relay.test"
@@ -258,7 +259,7 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(e.exception.status, 404)  # the core hides the feature
         with self.assertRaises(ApiError) as e:
             api.post_status("hello")
-        self.assertEqual(e.exception.status, 501)  # writing: stage N2
+        self.assertEqual(e.exception.status, 403)  # no key, no signer: reading only
 
     def test_the_login_words(self):
         npub = bech32.npub(pubkey(ALICE))
@@ -362,6 +363,158 @@ class ReadingTest(unittest.TestCase):
         self.assertTrue(w.stopped)
 
 
+def nsec(n):
+    return bech32.encode("nsec", bytes.fromhex(secret(n)))
+
+
+class WritingTest(unittest.TestCase):
+    """Stage N2: a key in the keyring or a remote signer; notes, answers, likes, reposts,
+    deletions, the profile and the follow list published."""
+
+    def setUp(self):
+        from fedtail.protocols.nostr import keystore
+        self.keys = MemKeys()
+        keystore.use(self.keys)
+        self.addCleanup(keystore._chosen.clear)
+
+    def logged_in(self, pool, who=ALICE):
+        api = client(pool)
+        api.login_with(nsec(who) + " " + RELAY)
+        return api
+
+    def test_nip44_and_chacha20(self):
+        from fedtail.protocols.nostr import nip44
+        key, nonce = bytes(range(32)), bytes.fromhex("000000000000004a00000000")
+        ct = nip44.chacha20_py(key, nonce, b"Ladies and Gentlemen of the class of '99",
+                               counter=1)
+        self.assertEqual(ct[:16].hex(), "6e2e359a2568f98041ba0728dd0d6981")  # RFC 8439
+        ck = nip44.conversation_key(secret(1), pubkey(2))  # NIP-44's first vector
+        self.assertEqual(ck.hex(),
+                         "c41c775356fd92eadc63ff5a0dc1da211b268cbea22316767095b2871ea1412d")
+        p = nip44.encrypt("a", ck, nonce=bytes(31) + b"\x01")
+        self.assertEqual(p, "AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABee0G5VSK0/9YypIObAtDKf"
+                            "YEAjD35uVkHyB0F4DwrcNaCXlCWZKaArsGrY6M9wnuTMxWfp1RTN9Xga8no+kF5Vsb")
+        self.assertEqual(nip44.decrypt(nip44.encrypt("привет " * 50, ck), ck), "привет " * 50)
+        with self.assertRaises(nip44.Nip44Error):
+            nip44.decrypt(p[:-4] + "AAAA", ck)
+
+    def test_the_key_goes_to_the_keyring_only(self):
+        pool, _ev = world()
+        api = self.logged_in(pool)
+        self.assertEqual(api.me_key, pubkey(ALICE))
+        self.assertEqual(self.keys.keys, {"nostr:" + pubkey(ALICE): secret(ALICE)})
+        self.assertEqual(parse_login(nsec(ALICE)), ("nostr:" + bech32.npub(pubkey(ALICE)), []))
+        from fedtail.core import proto
+        self.assertNotIn(nsec(ALICE)[5:], proto.login_shown("x " + nsec(ALICE)))
+        from fedtail.protocols.nostr import keystore
+        keystore.use(None)
+        with self.assertRaises(ValueError) as e:
+            client(pool).login_with(nsec(BOB))
+        self.assertEqual(e.exception.args[0], "no_keyring")
+        with self.assertRaises(ApiError):  # reading only: no key, no signer
+            client(pool, me=pubkey(BOB)).post_status("hi", visibility="public")
+
+    def test_notes_answers_and_quotes(self):
+        pool, ev = world()
+        api = self.logged_in(pool)
+        st = api.post_status("hello #Nostr npub" + bech32.npub(pubkey(BOB))[4:],
+                             visibility="public")
+        sent = pool.published[-1]
+        self.assertTrue(events.valid(sent, True))
+        self.assertEqual(sent["pubkey"], pubkey(ALICE))
+        self.assertIn(["t", "nostr"], sent["tags"])
+        self.assertIn(["p", pubkey(BOB)], sent["tags"])
+        self.assertIn("nostr:npub1", sent["content"])  # NIP-27
+        self.assertEqual(st["id"], sent["id"])
+        api.post_status("deeper still", visibility="public", in_reply_to_id=ev["b1"]["id"])
+        reply = pool.published[-1]
+        self.assertEqual(events.thread_refs(reply), (ev["a2"]["id"], ev["b1"]["id"]))
+        self.assertIn(["p", pubkey(BOB)], reply["tags"])
+        api.post_status("look", visibility="public", quoted_status_id=ev["a1"]["id"])
+        self.assertEqual(events.quoted(pool.published[-1]), ev["a1"]["id"])
+        for v in ("private", "direct"):  # everything on Nostr is public: refused
+            with self.assertRaises(ApiError):
+                api.post_status("secret", visibility=v)
+        self.assertNotIn("secret", json.dumps(pool.published))
+        api.post_status("cw", visibility="public", spoiler_text="spoilers")
+        self.assertIn(["content-warning", "spoilers"], pool.published[-1]["tags"])
+
+    def test_likes_reactions_reposts_and_deletions(self):
+        pool, ev = world()
+        api = self.logged_in(pool, CAROL)
+        a2 = ev["a2"]["id"]
+        st = api.favourite(a2)
+        self.assertEqual(pool.published[-1]["kind"], events.REACTION)
+        self.assertTrue(st["favourited"])
+        self.assertEqual(st["favourites_count"], 1)
+        st = api.favourite(a2, on=False)
+        self.assertEqual(pool.published[-1]["kind"], events.DELETION)
+        self.assertFalse(st["favourited"])
+        st = api.react_status(a2, "🔥")
+        self.assertEqual(st["emoji_reactions"], [{"name": "🔥", "count": 1, "me": True}])
+        st = api.reblog(a2)
+        rep = pool.published[-1]
+        self.assertEqual((rep["kind"], events.reposted(rep)[1]), (events.REPOST, a2))
+        self.assertTrue(st["reblogged"])
+        self.assertFalse(api.reblog(a2, on=False)["reblogged"])
+        mine = api.post_status("oops", visibility="public")
+        gone = api.delete_status(mine["id"])
+        self.assertEqual(gone["text"], "oops")
+        self.assertEqual(set(events.deleted_ids(pool.published[-1])), {mine["id"]})
+        with self.assertRaises(ApiError):
+            api.delete_status(a2)  # Alice's
+        api.update_credentials(display_name="Carol C.", note="hi")
+        prof = json.loads(pool.published[-1]["content"])
+        self.assertEqual((prof["display_name"], prof["about"]), ("Carol C.", "hi"))
+
+    def test_the_follow_list_keeps_everyone_else(self):
+        pool, _ev = world()
+        pool.note(ALICE, '{"wss://relay.test":{"read":true,"write":true}}', T0 - 1000,
+                  kind=events.CONTACTS, tags=[["p", pubkey(BOB), "", "bob"]])
+        api = self.logged_in(pool)
+        self.assertEqual(api.my_follows(), [pubkey(BOB)])
+        api.follow(pubkey(CAROL))
+        sent = pool.published[-1]
+        self.assertEqual(sent["kind"], events.CONTACTS)
+        self.assertEqual(events.follows(sent), [pubkey(BOB), pubkey(CAROL)])
+        self.assertIn(["p", pubkey(BOB), "", "bob"], sent["tags"])  # its petname kept
+        self.assertIn("relay.test", sent["content"])
+        api.follow(pubkey(BOB), on=False)
+        self.assertEqual(events.follows(pool.published[-1]), [pubkey(CAROL)])
+        # the relays have no list of mine now, though one was seen: nothing sent
+        pool.on["wss://relay.test"] = [e for e in pool.on["wss://relay.test"]
+                                       if e["kind"] != events.CONTACTS]
+        n = len(pool.published)
+        with self.assertRaises(ApiError):
+            api.follow(pubkey(MALLORY))
+        self.assertEqual(len(pool.published), n)
+
+    def test_a_remote_signer(self):
+        pool, ev = world()
+        bunker = FakeBunker(pool, user=ALICE, remote=21)
+        with tempfile.TemporaryDirectory() as d:
+            api = client(pool)
+            api.use(data_dir=d)
+            api.login_with(bunker.url)
+            self.assertEqual(api.me_key, pubkey(ALICE))
+            self.assertEqual(bunker.calls, ["connect", "get_public_key"])
+            kept = Path(d, "nostr_signer.json")
+            self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
+            self.assertNotIn(secret(ALICE), kept.read_text())  # her key stays there
+            self.assertEqual(self.keys.keys, {})
+            again = NostrApi("nostr:", pubkey(ALICE), pool=pool).use(
+                cfg={"nostr": {"relays": [RELAY]}}, data_dir=d)
+            self.assertEqual(again.signer().kind, "bunker")
+            again.post_status("signed afar", visibility="public",
+                              in_reply_to_id=ev["a2"]["id"])
+            sent = pool.published[-1]
+            self.assertEqual((sent["pubkey"], sent["content"]), (pubkey(ALICE), "signed afar"))
+            self.assertTrue(events.valid(sent, True))
+        with self.assertRaises(ValueError) as e:
+            client(pool).login_with(bunker.url.replace("s3cret", "wrong"))
+        self.assertEqual(e.exception.args[0], "signer")
+
+
 class AddAccountTest(unittest.TestCase):
     """ "Add an account…" takes an address as well as a name: a relay typed there
     ("wss://relay.zclan.net" — "won't do", 17.12) makes a profile and goes on."""
@@ -447,6 +600,42 @@ class AccountTest(unittest.TestCase):
                 bech32.nevent(ev["a2"]["id"])}
         self.assertEqual(core._complete_thread(root, set()), [])
         self.assertEqual(asked, [])
+
+
+    def test_login_with_a_key_and_write(self):
+        import logging
+
+        from fedtail.core import config, paths, proto
+        from fedtail.core.app import Core
+        from fedtail.protocols.nostr import keystore
+        keys = MemKeys()
+        keystore.use(keys)
+        self.addCleanup(keystore._chosen.clear)
+        pool, ev = world()
+        cfg, _ = config.load(self.tmp / "c.toml")
+        p = paths.resolve("n", config=str(self.tmp / "c.toml"), data=str(self.tmp / "d"))
+        core = Core(cfg, p)
+        real = proto.client_at
+        proto.client_at = lambda server: _Bound(pool)
+        self.addCleanup(setattr, proto, "client_at", real)
+        self.addCleanup(core.shutdown)
+        with self.assertLogs(level=logging.DEBUG) as logs:
+            core.begin_login(nsec(CAROL) + " " + RELAY).result(10)
+            core.finish_login(core.NO_CODE).result(10)
+            core.connect().result(10)
+            st = core.post("from fedtail", "public", reply_to=ev["a2"]["id"]).result(10)
+        self.assertEqual(core.auth["server"], "nostr:" + bech32.npub(pubkey(CAROL)))
+        sent = pool.published[-1]
+        self.assertEqual((sent["pubkey"], sent["content"]), (pubkey(CAROL), "from fedtail"))
+        self.assertTrue(st)
+        hidden = secret(CAROL), nsec(CAROL)
+        core.store.flush() if hasattr(core.store, "flush") else None
+        for f in Path(self.tmp).rglob("*"):  # nowhere in the profile's files and base…
+            if f.is_file():
+                text = f.read_bytes()
+                self.assertFalse(any(h.encode() in text for h in hidden), f)
+        self.assertFalse(any(h in "\n".join(logs.output) for h in hidden))  # …nor the log
+        self.assertEqual(keys.keys, {"nostr:" + pubkey(CAROL): secret(CAROL)})
 
 
 class _Bound:

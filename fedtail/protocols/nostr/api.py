@@ -14,19 +14,23 @@ mentions from people not followed are left out unless ``nostr.mentions_from = "a
 Every other method of the Mastodon client the core may call answers "no such thing here"
 (404), so the core hides the feature (Capabilities); writing answers 501 until stage N2."""
 
+import json
 import logging
 import re
 import threading
 import time
+from typing import Any
 
 from ..base import CLIENT, CLIENT_EXTRA, Budget, Capabilities
 from ..mastodon.api import ApiError
 from ..mastodon.stream import StreamError
-from . import bech32, events
+from . import bech32, events, keystore
+from . import signer as signer_mod
 from .relay import Pool
 from .relay import info as relay_info
 
 log = logging.getLogger(__name__)
+_UNSET = object()
 
 PROTO = "nostr"
 SCHEME = "nostr:"
@@ -52,15 +56,15 @@ MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled 
     domain_blocks endorse events familiar featured_tags featured_tag_suggestions filters
     filter_status followed_tags follow_tag friend_requests grouped interactions
     link_timeline mute_thread notification_policy notify_posts preferences push_subscribe
-    push_unsubscribe quotes reactions remove_follower report scheduled set_note
+    push_unsubscribe quotes remove_follower report scheduled set_note
     set_notification_policy status_history thread_follow title translate
     translation_languages trends_tags trends_statuses trends_links markers lists
     bookmarks favourites edit poll""".split())
 
 
 def capabilities(inst=None, v2=None):
-    """What a Nostr account can do here (stage N1): read."""
-    caps = Capabilities(software="nostr", software_sure=True, version="N1",
+    """What a Nostr account can do here (stage N2): read, and write with a signer."""
+    caps = Capabilities(software="nostr", software_sure=True, version="N2",
                         max_characters=100000, max_media=0)
     caps.missing |= set(MISSING)
     return caps
@@ -72,8 +76,8 @@ def wants(text):
     words = _words(text)
     return bool(words) and all(_is_ours(w) for w in words) and any(
         w.lower() in ("nostr", "nostr:") or w.lower().startswith(
-            ("npub1", "nprofile1", "nostr:", "wss://", "ws://")) or events._HEX.match(w)
-        for w in words)
+            ("npub1", "nprofile1", "nostr:", "wss://", "ws://", "nsec1", "bunker://"))
+        or events._HEX.match(w) for w in words)
 
 
 def _words(text):
@@ -83,17 +87,32 @@ def _words(text):
 def _is_ours(word):
     low = word.lower()
     return low in ("nostr", "nostr:") or low.startswith(("npub1", "nprofile1", "nostr:",
-                                                         "wss://", "ws://")) or \
+                                                         "wss://", "ws://", "nsec1",
+                                                         "bunker://")) or \
         bool(events._HEX.match(low))
 
 
 def parse_login(text, session=None):
     """What was typed → (the account's address "nostr:npub1…" — "nostr:" with no key —,
-    the relays it names). ValueError if it names nothing Nostr can read."""
+    the relays it names). ValueError if it names nothing Nostr can read. An nsec1… names
+    its own account (the key itself goes to the client: NostrApi.login_with); a
+    bunker://… names none until its signer says whose key it holds."""
     who, relays = None, []
     for w in _words(text):
         low = w.lower()
         if low in ("nostr", "nostr:"):
+            continue
+        if low.startswith("bunker://"):
+            try:
+                signer_mod.parse_bunker(w)
+            except ValueError:
+                raise ValueError("bunker") from None
+            continue
+        if low.startswith("nsec1"):
+            try:
+                who = signer_mod.pubkey_of(signer_mod.secret_of(w) or "")
+            except ValueError:
+                raise ValueError("nsec") from None
             continue
         if low.startswith(("wss://", "ws://")):
             r = events.norm_relay(w)
@@ -206,11 +225,16 @@ class NostrApi:
         self._deleted = {}    # id -> {pubkeys whose deletion names it} (NIP-09)
         self._absent = {}     # id -> when the relays (and its hints) had no such event
         self._suggested = (0.0, [])  # (when, [(pubkey, source)])
-        self._counted = {}    # note id -> (when, (replies, reposts, likes, mine x2))
+        self._counted = {}    # note id -> (when, (replies, reposts, likes, mine x2, emoji))
+        self.data_dir = None  # the profile's data folder (the remote signer's file)
+        self._signer: Any = _UNSET
 
     # ---- what the core gives the client --------------------------------------------------
-    def use(self, store=None, cfg=None):
-        """The profile's store (where follows without a key are kept) and its settings."""
+    def use(self, store=None, cfg=None, data_dir=None):
+        """The profile's store (where follows without a key are kept), its settings and
+        its data folder (where a remote signer's address is kept)."""
+        if data_dir is not None:
+            self.data_dir = str(data_dir)
         if store is not None:
             self.store = store
         if cfg is not None:
@@ -548,9 +572,11 @@ class NostrApi:
                 t["replies_count"], t["reblogs_count"], t["favourites_count"] = c[:3]
                 if self.me_key:
                     t["reblogged"], t["favourited"] = c[3], c[4]
+                if c[5]:
+                    t["emoji_reactions"] = c[5]
 
     def _tally(self, got, want, now):
-        replies, reposts, likes = {}, {}, {}
+        replies, reposts, likes, emoji = {}, {}, {}, {}
         for ev in got:
             k = ev["kind"]
             if k == events.NOTE:
@@ -563,8 +589,13 @@ class NostrApi:
                     reposts.setdefault(rid, set()).add(ev["pubkey"])
             elif k == events.REACTION and (ev.get("content") or "+") != "-":
                 rid = events.reacted(ev)
-                if rid in want:
+                if rid not in want:
+                    continue
+                c = (ev.get("content") or "+").strip()
+                if c == "+":
                     likes.setdefault(rid, set()).add(ev["pubkey"])
+                else:  # an emoji (a custom one: :name: and its emoji tag, NIP-30)
+                    emoji.setdefault(rid, {}).setdefault(c, set()).add(ev["pubkey"])
         with self._lock:
             if len(self._counted) > 20000:
                 self._counted.clear()
@@ -572,7 +603,12 @@ class NostrApi:
                 self._counted[i] = (now, (len(replies.get(i, ())), len(reposts.get(i, ())),
                                           len(likes.get(i, ())),
                                           self.me_key in reposts.get(i, ()),
-                                          self.me_key in likes.get(i, ())))
+                                          self.me_key in likes.get(i, ()),
+                                          [{"name": e.strip(":"), "count": len(who),
+                                            "me": self.me_key in who}
+                                           for e, who in sorted(
+                                               emoji.get(i, {}).items(),
+                                               key=lambda x: -len(x[1]))][:20]))
 
     def _time(self, sid):
         with self._lock:
@@ -860,11 +896,14 @@ class NostrApi:
         return self._relationship(acc_id)
 
     def follow(self, acc_id, on=True):
-        """Followed here, without a key: kept in the profile's store, my home lane takes
-        their posts; the contact list on the relays is not changed (stage N2 signs)."""
+        """With a signer: my contact list published with them in or out. Without one:
+        followed here — kept in the profile's store, my home lane takes their posts, the
+        relays' list not changed."""
         pk = self._pubkey(acc_id)
         if not pk:
             raise ApiError(404, "Nostr: not a public key")
+        if self.me_key and self.signer() is not None:
+            self._publish_follow(pk, on)
         with self._lock:
             local = dict(self._get("follows", {}) or {})
             add = [p for p in local.get("add") or [] if p != pk]
@@ -874,7 +913,9 @@ class NostrApi:
             else:
                 drop.append(pk)
             self._set("follows", {"add": add, "drop": drop})
-        log.info("nostr: %s here (not published: no key)", "followed" if on else "let go")
+        if self._signer is None or not self.me_key:
+            log.info("nostr: %s here (not published: no key)",
+                     "followed" if on else "let go")
         return self._relationship(pk)
 
     def following(self, acc_id, max_id=None):
@@ -1141,10 +1182,278 @@ class NostrApi:
     def instance_rules(self):
         return []
 
-    # ---- writing: stage N2 -------------------------------------------------------------------
-    post_status = edit_status = delete_status = favourite = reblog = bookmark = \
-        upload_media = update_credentials = vote = pin = react_status = \
-        staticmethod(_read_only)
+    # ---- writing (stage N2): signed by the account's key or its remote signer -----------
+    def signer(self):
+        """Who signs for this account (signer.load), or None: reading only."""
+        if self._signer is _UNSET:
+            self._signer = signer_mod.load(self.data_dir, self.pool, self.me_key) \
+                if self.me_key else None
+        return self._signer
+
+    def login_with(self, text, on_auth_url=None):
+        """What the login field holds, read for its secrets (Core.begin_login): an nsec1…
+        goes into the keyring, a bunker://… is connected to and kept. ValueError(code):
+        bad_key, no_keyring, bad_bunker, signer (+ its words). Nothing secret is logged."""
+        for w in _words(text):
+            low = w.lower()
+            if low.startswith("nsec1"):
+                try:
+                    sk = signer_mod.secret_of(w)
+                except ValueError:
+                    raise ValueError("bad_key") from None
+                try:
+                    self._signer = signer_mod.LocalSigner.keep(sk)
+                except keystore.NoKeyring as e:
+                    log.info("nostr: no keyring for the key: %s", e)
+                    raise ValueError("no_keyring") from None
+                self.me_key = self._signer.pubkey
+                return
+            if low.startswith("bunker://"):
+                try:
+                    remote, relays, secret = signer_mod.parse_bunker(w)
+                except ValueError:
+                    raise ValueError("bad_bunker") from None
+                b = signer_mod.BunkerSigner(self.pool, remote, relays)
+                b.on_auth_url = on_auth_url
+                try:
+                    pk = b.connect(secret)
+                except signer_mod.SignerError as e:
+                    raise ValueError("signer", str(e)) from None
+                if self.data_dir:
+                    signer_mod.save(self.data_dir, b)
+                self._signer, self.me_key = b, pk
+                log.info("nostr: a remote signer for %s…", pk[:12])
+                return
+
+    def _write_relays(self):
+        """Where my events go: my write relays (NIP-65) and the configured ones."""
+        base = [r for r in (events.norm_relay(x) for x in self.cfg.get("relays") or ()) if r]
+        mine = list(self._relays_of([self.me_key]).get(self.me_key, ((), (), 0))[0]) \
+            if self.me_key else []
+        return list(dict.fromkeys(mine + base))
+
+    def _publish(self, ev, to=()):
+        """Sign and send → the signed event. to: people whose read relays get it too
+        (whom it answers or names: outbox)."""
+        s = self.signer()
+        if s is None:
+            raise ApiError(403, "Nostr: reading only — log in with your nsec1… (kept in "
+                                "the system's keyring) or a bunker://… to write")
+        ev = dict(ev, created_at=int(time.time()))
+        try:
+            signed = s.sign(ev)
+        except signer_mod.SignerError as e:
+            raise ApiError(502, f"Nostr: {e}") from None
+        relays = self._write_relays()
+        people = [p for p in dict.fromkeys(to) if p and p != self.me_key][:10]
+        if people:
+            lists = self._relays_of(people)
+            for p in people:
+                relays += list(lists.get(p, ((), (), 0))[1])[:2]
+        relays = list(dict.fromkeys(relays))[:max(12, len(self._write_relays()))]
+        if not relays:
+            raise ApiError(503, "Nostr: no relay to write to — add one (nostr.relays)")
+        said = self.pool.publish(signed, relays)
+        took = [u for u, (ok, _w) in said.items() if ok]
+        log.info("nostr: kind %d sent: %d of %d relays took it", signed["kind"], len(took),
+                 len(said))
+        if not took:
+            raise ApiError(502, "Nostr: no relay took it — " + "; ".join(
+                f"{u}: {w}" for u, (_ok, w) in list(said.items())[:4]))
+        with self._lock:
+            self._events[signed["id"]] = dict(signed, _relay=took[0])
+        return signed
+
+    def _by_ref(self, sid):
+        ref = self._ref(sid)
+        return self._event(ref["id"], ref.get("relays") or ()) if ref else None
+
+    def _target(self, sid):
+        """The note a status id names (a repost's own id → the note inside)."""
+        ev = self._by_ref(sid)
+        if ev is None:
+            raise ApiError(404, "Nostr: no such note")
+        if ev["kind"] in (events.REPOST, events.GENERIC_REPOST):
+            got, rid = events.reposted(ev)
+            ev = got if got is not None and self.pool.ok(got) else self._event(rid)
+            if ev is None:
+                raise ApiError(404, "Nostr: no such note")
+        return ev
+
+    def _hint(self, ev):
+        return ev.get("_relay") or (self._write_relays() or [""])[0]
+
+    def _after_change(self, eid):
+        with self._lock:
+            self._counted.pop(eid, None)
+        return self.status(eid)
+
+    def post_status(self, text, visibility="public", in_reply_to_id=None, spoiler_text="",
+                    media_ids=(), markdown=False, language="", sensitive=False, poll=None,
+                    quoted_status_id=None, quote_policy="", interaction_policy=None,
+                    scheduled_at=None, idempotency_key=None, timeout=30, body_extra=None):
+        """A note (kind 1): a reply (NIP-10 marked tags), a quote (q tag, NIP-18), people
+        named (nostr:npub…, NIP-27) and #tags as tags, a content warning (NIP-36).
+        Everything on Nostr is public: "followers only" and "direct" are refused, not
+        published to all."""
+        if visibility in ("private", "direct"):
+            raise ApiError(422, "Nostr: every post is public — choose Public (direct "
+                                "messages come with stage N4)")
+        if media_ids or poll or scheduled_at:
+            raise ApiError(501, "Nostr: pictures, polls and scheduled posts come later")
+        text = re.sub(r"(?<![\w:/])@?((?:npub1|nprofile1|note1|nevent1|naddr1)"
+                      r"[02-9ac-hj-np-z]+)", r"nostr:\1", str(text or ""))
+        tags, to = [], []
+        if in_reply_to_id:
+            parent = self._target(in_reply_to_id)
+            root = events.thread_refs(parent)[0] or parent["id"]
+            if root == parent["id"]:
+                tags.append(["e", root, self._hint(parent), "root", parent["pubkey"]])
+            else:
+                tags.append(["e", root, "", "root"])
+                tags.append(["e", parent["id"], self._hint(parent), "reply",
+                             parent["pubkey"]])
+            to = [parent["pubkey"]] + [t[1] for t in events.tags_of(parent, "p")
+                                       if len(t) > 1]
+        if quoted_status_id:
+            q = self._target(quoted_status_id)
+            tags.append(["q", q["id"], self._hint(q), q["pubkey"]])
+            to.append(q["pubkey"])
+            text = text.rstrip() + "\n\nnostr:" + bech32.nevent(q["id"], [self._hint(q)],
+                                                                   q["pubkey"])
+        for m in bech32.FOUND.finditer(text):
+            try:
+                ref = bech32.parse(m.group(1))
+            except ValueError:
+                continue
+            if ref["type"] == "pubkey":
+                to.append(ref["pubkey"])
+        to = [p for p in dict.fromkeys(to) if p and events._HEX.match(p)]
+        tags += [["p", p] for p in to if p != self.me_key]
+        for tag in dict.fromkeys(t.lower() for t in re.findall(r"(?<![\w&/])#(\w+)", text)):
+            tags.append(["t", tag])
+        if spoiler_text or sensitive:
+            tags.append(["content-warning", str(spoiler_text or "")])
+        signed = self._publish({"kind": events.NOTE, "content": text, "tags": tags}, to)
+        return self._statuses([signed], counts=False)[0]
+
+    def delete_status(self, sid):
+        """A deletion (NIP-09) of my note → the note as it was (for "delete and redraft")."""
+        ev = self._by_ref(sid)
+        if ev is None or ev["pubkey"] != self.me_key:
+            raise ApiError(403, "Nostr: only your own posts can be deleted")
+        before = self._statuses([ev], counts=False)
+        self._publish({"kind": events.DELETION, "content": "",
+                       "tags": [["e", ev["id"]], ["k", str(ev["kind"])]]})
+        with self._lock:
+            self._deleted.setdefault(ev["id"], set()).add(self.me_key)
+        out = before[0] if before else {"id": ev["id"]}
+        return dict(out, text=ev.get("content") or "")
+
+    def _mine_to(self, kinds, eid, content=None):
+        """My events of these kinds that point at a note (my likes, reposts of it)."""
+        if not self.me_key:
+            return []
+        got = self._ask([{"kinds": list(kinds), "authors": [self.me_key], "#e": [eid]}],
+                        self._write_relays() or None)
+        return [e for e in got if (content is None or e.get("content") == content)
+                and (events.reacted(e) == eid if e["kind"] == events.REACTION
+                     else events.reposted(e)[1] == eid)]
+
+    def _undo(self, kinds, eid, content=None):
+        mine = self._mine_to(kinds, eid, content)
+        if mine:
+            self._publish({"kind": events.DELETION, "content": "",
+                           "tags": [["e", e["id"]] for e in mine] +
+                                   [["k", str(k)] for k in sorted({e["kind"] for e in mine})]})
+            with self._lock:
+                for e in mine:
+                    self._deleted.setdefault(e["id"], set()).add(self.me_key)
+
+    def favourite(self, sid, on=True):
+        """A like: kind 7 "+" (NIP-25); off — my likes of it deleted."""
+        return self.react_status(sid, "+", on)
+
+    def react_status(self, sid, name, on=True, style="pleroma"):
+        """A reaction (NIP-25): "+" a like, an emoji any other; off — mine deleted."""
+        ev = self._target(sid)
+        if on:
+            self._publish({"kind": events.REACTION, "content": name,
+                           "tags": [["e", ev["id"], self._hint(ev), ev["pubkey"]],
+                                    ["p", ev["pubkey"]], ["k", str(ev["kind"])]]},
+                          [ev["pubkey"]])
+        else:
+            self._undo([events.REACTION], ev["id"], content=None if name == "+" else name)
+        return self._after_change(ev["id"])
+
+    def reblog(self, sid, on=True):
+        """A repost (NIP-18): kind 6 with the note inside; off — mine deleted."""
+        ev = self._target(sid)
+        if on:
+            inner = {k: v for k, v in ev.items() if not k.startswith("_")}
+            self._publish({"kind": events.REPOST, "content": json.dumps(inner),
+                           "tags": [["e", ev["id"], self._hint(ev)], ["p", ev["pubkey"]]]},
+                          [ev["pubkey"]])
+        else:
+            self._undo([events.REPOST, events.GENERIC_REPOST], ev["id"])
+        return self._after_change(ev["id"])
+
+    def update_credentials(self, display_name=None, note=None, fields=None, locked=None,
+                           bot=None, discoverable=None, avatar=None, header=None,
+                           hide_collections=None, indexable=None, attribution_domains=None):
+        """My profile (kind 0): the newest one's fields kept, these changed."""
+        if avatar or header:
+            raise ApiError(501, "Nostr: pictures come with stage N3 (Blossom)")
+        got = self._ask([{"kinds": [events.PROFILE], "authors": [self.me_key]}],
+                        self._write_relays() or None) if self.me_key else []
+        newest = max((e for e in got if e["kind"] == events.PROFILE),
+                     key=lambda e: e["created_at"], default=None)
+        try:
+            prof = json.loads(newest["content"]) if newest else {}
+        except ValueError:
+            prof = {}
+        prof = prof if isinstance(prof, dict) else {}
+        if display_name is not None:
+            prof["display_name"] = display_name
+            prof.setdefault("name", display_name)
+        if note is not None:
+            prof["about"] = note
+        if bot is not None:
+            prof["bot"] = bool(bot)
+        signed = self._publish({"kind": events.PROFILE, "content": json.dumps(
+            prof, ensure_ascii=False), "tags": []})
+        with self._lock:
+            self._profiles[self.me_key] = (time.time(), signed)
+        return self._account(self.me_key)
+
+    def _publish_follow(self, pk, on):
+        """My contact list (NIP-02) with one person more or less: the newest one asked
+        afresh, every other tag and its content kept. Not sent when the relays can't be
+        asked, or have no list though one was seen: a list rebuilt from nothing would
+        drop every follow."""
+        relays = list(dict.fromkeys(self._write_relays() + self._relays_for([self.me_key])))
+        try:
+            got = self._ask([{"kinds": [events.CONTACTS], "authors": [self.me_key]}], relays)
+        except ApiError as e:
+            raise ApiError(503, f"Nostr: your follow list couldn't be read ({e})") from None
+        newest = max((e for e in got if e["kind"] == events.CONTACTS),
+                     key=lambda e: e["created_at"], default=None)
+        with self._lock:
+            seen = self._contacts.get(self.me_key, (0, [], 0))[2]
+        if newest is None and seen:
+            raise ApiError(503, "Nostr: your follow list wasn't found on the relays now; "
+                                "not changed, try again")
+        tags = [list(t) for t in (newest or {}).get("tags") or ()]
+        tags = [t for t in tags if not (t and t[0] == "p" and len(t) > 1 and t[1] == pk)]
+        if on:
+            tags.append(["p", pk])
+        signed = self._publish({"kind": events.CONTACTS,
+                                "content": (newest or {}).get("content") or "", "tags": tags})
+        with self._lock:
+            self._contacts[self.me_key] = (time.time(), events.follows(signed),
+                                           signed["created_at"])
+
+    bookmark = edit_status = upload_media = vote = pin = staticmethod(_read_only)
 
 
 

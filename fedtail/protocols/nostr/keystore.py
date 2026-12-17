@@ -1,0 +1,231 @@
+"""Where a Nostr account's secret key is kept: the system's keyring, never the config, the
+log, auth.json or the bug report (docs/en/dev/protocols.md, "Nostr", N2).
+
+The first that works of: the ``keyring`` module (any system: Secret Service, KWallet,
+macOS Keychain, Windows Credential Locker), ``secretstorage`` (Secret Service: GNOME
+Keyring, KeePassXC, KWallet 6), the ``secret-tool`` command (libsecret-tools), KDE's
+``kwallet-query`` (macOS, Windows: through ``keyring``). None — a key can't be kept here: a remote
+signer (NIP-46, signer.py) still works. A secret goes to a command on its standard input,
+never on its command line (where other users' ``ps`` would see it)."""
+
+import logging
+import shutil
+import subprocess
+import sys
+
+log = logging.getLogger(__name__)
+
+SERVICE = "fedtail-nostr"
+KWALLET_FOLDER = "Passwords"
+TIMEOUT_S = 60  # the keyring may ask to be unlocked: a person types a password
+
+
+class NoKeyring(Exception):
+    """No keyring to keep a key in (or it refused)."""
+
+
+def _run(args, stdin=None):
+    try:
+        r = subprocess.run(args, input=stdin, capture_output=True, text=True,
+                           timeout=TIMEOUT_S, check=False)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise NoKeyring(f"{args[0]}: {e}") from None
+    if r.returncode != 0:
+        raise NoKeyring(f"{args[0]}: {(r.stderr or r.stdout).strip()[:200]}")
+    return r.stdout
+
+
+class _KeyringModule:
+    name = "keyring"
+
+    @staticmethod
+    def usable():
+        try:
+            import keyring
+            from keyring.backends import fail
+        except ImportError:
+            return False
+        return not isinstance(keyring.get_keyring(), fail.Keyring)
+
+    @staticmethod
+    def put(account, secret):
+        import keyring
+        keyring.set_password(SERVICE, account, secret)
+
+    @staticmethod
+    def get(account):
+        import keyring
+        return keyring.get_password(SERVICE, account)
+
+    @staticmethod
+    def drop(account):
+        import keyring
+        try:
+            keyring.delete_password(SERVICE, account)
+        except keyring.errors.PasswordDeleteError:
+            pass
+
+
+class _SecretStorage:
+    name = "secretstorage"
+
+    @staticmethod
+    def usable():
+        try:
+            import secretstorage
+            with secretstorage.dbus_init() as bus:
+                return secretstorage.check_service_availability(bus)
+        except Exception:  # noqa: BLE001 — no module, no session bus, no service
+            return False
+
+    @staticmethod
+    def _items(bus, account):
+        import secretstorage
+        coll = secretstorage.get_default_collection(bus)
+        if coll.is_locked():
+            coll.unlock()
+        return coll, list(coll.search_items({"service": SERVICE, "account": account}))
+
+    @classmethod
+    def put(cls, account, secret):
+        import secretstorage
+        with secretstorage.dbus_init() as bus:
+            coll, _i = cls._items(bus, account)
+            coll.create_item(f"fedtail: Nostr {account[:16]}…",
+                             {"service": SERVICE, "account": account},
+                             secret.encode(), replace=True)
+
+    @classmethod
+    def get(cls, account):
+        import secretstorage
+        with secretstorage.dbus_init() as bus:
+            _c, items = cls._items(bus, account)
+            return items[0].get_secret().decode() if items else None
+
+    @classmethod
+    def drop(cls, account):
+        import secretstorage
+        with secretstorage.dbus_init() as bus:
+            for item in cls._items(bus, account)[1]:
+                item.delete()
+
+
+class _SecretTool:
+    name = "secret-tool"
+
+    @staticmethod
+    def usable():
+        return bool(shutil.which("secret-tool"))
+
+    @staticmethod
+    def put(account, secret):
+        _run(["secret-tool", "store", f"--label=fedtail: Nostr {account[:16]}…",
+              "service", SERVICE, "account", account], stdin=secret)
+
+    @staticmethod
+    def get(account):
+        try:
+            got = _run(["secret-tool", "lookup", "service", SERVICE, "account", account])
+        except NoKeyring:
+            return None  # (also: "no such secret")
+        return got.strip() or None
+
+    @staticmethod
+    def drop(account):
+        try:
+            _run(["secret-tool", "clear", "service", SERVICE, "account", account])
+        except NoKeyring:
+            pass
+
+
+class _KWallet:
+    name = "kwallet"
+
+    @staticmethod
+    def usable():
+        return bool(shutil.which("kwallet-query")) and sys.platform.startswith("linux")
+
+    @staticmethod
+    def _wallet():
+        try:
+            out = _run(["gdbus", "call", "--session", "--dest", "org.kde.kwalletd6",
+                        "--object-path", "/modules/kwalletd6",
+                        "--method", "org.kde.KWallet.networkWallet"])
+            name = out.strip().strip("(),'\" ")
+            return name or "kdewallet"
+        except NoKeyring:
+            return "kdewallet"
+
+    @classmethod
+    def put(cls, account, secret):
+        _run(["kwallet-query", "-w", f"{SERVICE}:{account}", "-f", KWALLET_FOLDER,
+              cls._wallet()], stdin=secret)
+
+    @classmethod
+    def get(cls, account):
+        try:
+            got = _run(["kwallet-query", "-r", f"{SERVICE}:{account}", "-f", KWALLET_FOLDER,
+                        cls._wallet()])
+        except NoKeyring:
+            return None
+        return got.strip() or None
+
+    @classmethod
+    def drop(cls, account):
+        # kwallet-query can't delete: the entry is emptied
+        try:
+            _run(["kwallet-query", "-w", f"{SERVICE}:{account}", "-f", KWALLET_FOLDER,
+                  cls._wallet()], stdin="")
+        except NoKeyring:
+            pass
+
+
+BACKENDS: list = [_KeyringModule, _SecretStorage, _SecretTool, _KWallet]
+_chosen: list = []  # the backend found (once), or a test's
+
+
+def backend():
+    """The keyring in use, or None."""
+    if not _chosen:
+        _chosen.append(next((b for b in BACKENDS if b.usable()), None))
+        log.info("nostr keystore: %s", _chosen[0].name if _chosen[0] else "none")
+    return _chosen[0]
+
+
+def use(b):
+    """A test's keyring (or None: none at all)."""
+    _chosen[:] = [b]
+
+
+def put(account, secret):
+    b = backend()
+    if b is None:
+        raise NoKeyring("no keyring")
+    try:
+        b.put(account, secret)
+    except NoKeyring:
+        raise
+    except Exception as e:  # noqa: BLE001 — a locked keyring refused, D-Bus went away
+        raise NoKeyring(f"{b.name}: {type(e).__name__}") from None
+    if get(account) != secret:
+        raise NoKeyring(f"{b.name}: the key wasn't kept")
+
+
+def get(account):
+    b = backend()
+    if b is None:
+        return None
+    try:
+        return b.get(account)
+    except Exception as e:  # noqa: BLE001
+        log.info("nostr keystore %s: %s", b.name, type(e).__name__)
+        return None
+
+
+def drop(account):
+    b = backend()
+    if b is not None:
+        try:
+            b.drop(account)
+        except Exception as e:  # noqa: BLE001
+            log.info("nostr keystore %s: drop: %s", b.name, type(e).__name__)

@@ -49,6 +49,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 |---|---|---|
 | A Friendica server | ◐ | the core and the post's JSON are ready; the phone's screens come later |
 | Nostr: read and follow without a key | ◐ | logging in with an npub as everywhere; the phone has no Nostr screens of its own |
+| Nostr: writing — with a key from the system's keyring, or a remote signer | ◐ | through a remote signer (bunker://) only: fedtail has no use of Android's Keystore yet |
 
 ### The application
 

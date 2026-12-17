@@ -252,6 +252,59 @@ class Pool:
                 out.append(ev)
         return out
 
+    def publish(self, ev, relays, timeout=None):
+        """Send a signed event to these relays → {url: (accepted, the relay's words)}.
+        Waits for each one's OK (NIP-01) — after the first acceptance only GRACE_MIN_S
+        more, or the timeout; a relay that said nothing is (False, "no answer")."""
+        relays = [u for u in dict.fromkeys(relays) if u]
+        timeout = self.timeout if timeout is None else timeout
+        said, lock, done = {}, threading.Lock(), threading.Event()
+        first = []
+
+        def on(url):
+            def cb(msg):
+                if msg[0] == "OK" and len(msg) > 2:
+                    with lock:
+                        said[url] = (bool(msg[2]), str(msg[3] if len(msg) > 3 else "")[:200])
+                        if msg[2] and not first:
+                            first.append(time.monotonic())
+                        if len(said) == len(relays):
+                            done.set()
+                elif msg[0] == "CLOSED":
+                    with lock:
+                        said.setdefault(url, (False, "connection lost"))
+                        if len(said) == len(relays):
+                            done.set()
+            return cb
+
+        def send(url):
+            r = self.relay(url)
+            r.subs[ev["id"]] = on(url)
+            try:
+                r.send(["EVENT", ev])
+            except StreamError as e:
+                with lock:
+                    said[url] = (False, str(e)[:200])
+                    if len(said) == len(relays):
+                        done.set()
+        start = time.monotonic()
+        for u in relays:
+            threading.Thread(target=send, args=(u,), daemon=True,
+                             name="fedtail-relay-publish").start()
+        end = start + timeout
+        while not done.is_set():
+            with lock:
+                if first:
+                    end = min(end, first[0] + GRACE_MIN_S)
+            left = end - time.monotonic()
+            if left <= 0:
+                break
+            done.wait(min(left, 0.1))
+        for u in relays:
+            self.relay(u).subs.pop(ev["id"], None)
+        with lock:
+            return {u: said.get(u, (False, "no answer")) for u in relays}
+
     def watch(self, filters, relays, on_event):
         """A subscription kept open (Watch, not started yet)."""
         return Watch(self, filters, relays, on_event)

@@ -346,6 +346,30 @@ and lists what it hasn't (`api.MISSING`).
 * **Not yet:** the relays' NIP-11 page in Server info, a deletion that comes after the post is
   stored.
 
+**N2 as built (17.12.2026).** Who signs is `signer.py`'s: `LocalSigner` — the key in the system's
+keyring (`keystore.py`: the `keyring` module, `secretstorage`, `secret-tool`, `kwallet-query`, the
+first that works; a secret goes to a command on stdin; none — no key taken), read at each
+signature; `BunkerSigner` — NIP-46 over the signer's relays, kind 24133, NIP-44 v2 (`nip44.py`,
+pure Python, checked against RFC 8439 and NIP-44's first vector); `connect` with the address's
+secret, `get_public_key`, `sign_event`, an `auth_url` answer shown as an error with the link
+(the core's `login_nostr_allow`). Its address and fedtail's own key for it go to
+`nostr_signer.json` (0600, in `diag.REPORT_SKIP`). The login field takes `nsec1…` and
+`bunker://…`: `parse_login` makes the address from an nsec (a bunker's: `nostr:`, the token
+says whose key), and the core hands the typed text to `login_with()` (`CLIENT_EXTRA`) before
+the app is registered; every message and log line shows it through `proto.login_shown` (the
+nsec and the bunker's secret cut out); `profiles.put_login_address` never writes one down.
+Writing (`api.py`): `_publish` signs, sends (`Pool.publish`: the relays' OKs, the others
+waited for `GRACE_MIN_S` after the first) to my write relays and the configured ones, plus the
+read relays of whom it answers or names (outbox), and fails when no relay took it.
+`post_status` (NIP-10 marked tags, `q` quotes with an `nevent` in the text, NIP-27 names, `t`,
+`content-warning`; private and direct refused — never published to all), `delete_status`,
+`favourite`/`react_status` (kind 7; off: mine deleted), `reblog` (kind 6 with the note inside),
+`update_credentials` (kind 0, the newest one's fields kept), `follow` (kind 3 asked afresh, every
+other tag and the content kept; not sent when the relays don't give a list seen before).
+Counts now carry emoji reactions (`emoji_reactions`; "nostr" is in `OPT_IN["reactions"]`).
+Not in N2: pictures (N3), polls, editing (NIP-41 isn't used), Android's Keystore (the phone logs
+in through a bunker).
+
 ## Decisions
 
 | question | decision |

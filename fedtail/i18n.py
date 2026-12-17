@@ -1172,11 +1172,22 @@ _STRINGS = {
         "profile_busy": "Профиль «{profile}» уже открыт в своём окне — переключись там",
         "login_title": "Вход — профиль {profile}",
         "login_server": "Адрес сервера (или npub Nostr и релеи wss://):",
-        "login_nostr_hint": "Nostr: вместо адреса сервера — свой npub (или слово nostr, если "
-                            "аккаунта нет) и через пробел адреса релеев, например\n"
+        "login_nostr_hint": "Nostr: вместо адреса сервера — свой npub (читать), nsec1… "
+                            "(писать: ключ уйдёт в системное хранилище ключей) или "
+                            "bunker://… (удалённый подписчик), или слово nostr без "
+                            "аккаунта; через пробел — адреса релеев, например\n"
                             "nostr wss://relay.example wss://other.example\n"
-                            "Браузер и код не нужны: вход сразу, только чтение.",
+                            "Браузер и код не нужны.",
         "login_nostr_go": "Войти в Nostr",
+        "login_nostr_bad_key": "Это не ключ nsec1… — проверь, что он скопирован целиком.",
+        "login_nostr_no_keyring": "Ключу негде храниться: в системе нет хранилища ключей "
+                                  "(KWallet, GNOME Keyring, KeePassXC…). В конфиг fedtail "
+                                  "его не пишет. Войди через удалённого подписчика "
+                                  "(bunker://…) или поставь python3-secretstorage.",
+        "login_nostr_bad_bunker": "Адрес подписчика должен быть bunker://ключ?relay=wss://…",
+        "login_nostr_signer": "Подписчик Nostr: {why}",
+        "login_nostr_allow": "Подписчик Nostr просит разрешить fedtail на своей странице: "
+                             "{url}",
         "login_step1": "1. Открыть страницу входа в браузере",
         "login_hint": "Залогинься там, разреши доступ и вставь сюда показанный код:",
         "login_no_account": "Нет аккаунта? Его заводят на сервере, не в fedtail: выбери "
@@ -3282,11 +3293,21 @@ _STRINGS = {
         "profile_busy": "Profile “{profile}” is open in its own window — switch there",
         "login_title": "Log in — profile {profile}",
         "login_server": "Server address (or a Nostr npub and wss:// relays):",
-        "login_nostr_hint": "Nostr: instead of a server's address, your npub (or the word "
-                            "nostr if you have no account) and the relays' addresses after "
-                            "it, like\nnostr wss://relay.example wss://other.example\n"
-                            "No browser, no code: logged in at once, reading only.",
+        "login_nostr_hint": "Nostr: instead of a server's address, your npub (to read), "
+                            "nsec1… (to write: the key goes into the system's keyring) or "
+                            "bunker://… (a remote signer), or the word nostr for no "
+                            "account; then the relays' addresses, like\n"
+                            "nostr wss://relay.example wss://other.example\n"
+                            "No browser, no code.",
         "login_nostr_go": "Log in to Nostr",
+        "login_nostr_bad_key": "That's no nsec1… key — check it was copied whole.",
+        "login_nostr_no_keyring": "Nowhere to keep the key: the system has no keyring "
+                                  "(KWallet, GNOME Keyring, KeePassXC…), and fedtail doesn't "
+                                  "write it into its config. Log in through a remote signer "
+                                  "(bunker://…), or install python3-secretstorage.",
+        "login_nostr_bad_bunker": "A signer's address is bunker://key?relay=wss://…",
+        "login_nostr_signer": "Nostr signer: {why}",
+        "login_nostr_allow": "The Nostr signer asks you to allow fedtail at its page: {url}",
         "login_step1": "1. Open the login page in the browser",
         "login_hint": "Log in there, allow access and paste the code you get here:",
         "login_no_account": "No account? It is made on a server, not in fedtail: pick a "

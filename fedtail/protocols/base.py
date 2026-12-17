@@ -103,10 +103,11 @@ CLIENT = frozenset("""
 # — and use(store, cfg): a client keeping state of its own (Nostr's: whom it follows
 # without a key, its relays) is given the profile's store and settings (Core._client);
 # live(on_wake): a client keeping its own live stream (Nostr's relay subscriptions),
-# started by the core instead of a server's (poll._start_stream)
+# started by the core instead of a server's (poll._start_stream); login_with(text): the
+# login field read for what it holds besides the address (Nostr's key or remote signer)
 CLIENT_EXTRA = frozenset("""dislike undislike disliked_by circles event_answer
     delivery_report follow_thread friend_requests answer_friend_request use
-    live""".split())
+    live login_with""".split())
 
 # what is known of a server without asking it: (software, feature) -> there or not
 # features only some software has: offered there alone (not "yes until it says no")
@@ -114,7 +115,7 @@ OPT_IN = {
     # emoji reactions to posts: Pleroma's and Akkoma's API, Fedibird's (the Misskey kin
     # that speak Mastodon's API take that one)
     "reactions": {"akkoma", "pleroma", "misskey", "sharkey", "firefish", "iceshrimp",
-                  "catodon", "foundkey", "cherrypick", "fedibird", "gtspp"},
+                  "catodon", "foundkey", "cherrypick", "fedibird", "gtspp", "nostr"},
     # what Friendica adds to the Mastodon API (protocols/friendica): dislikes, a post's
     # title (friendica[title]), a circle as the visibility
     "dislike": {"friendica"},

@@ -83,13 +83,16 @@ fedtail/
       counters.py    честные счётчики: спросить собственный сервер поста
       raw.py         объекты сервера, читаемые по смыслу: ядро не называет полей
       probe.py       «О сервере» → «Что умеет»: безобидные GET, по одному на возможность
-    nostr/           Nostr (этап N1, чтение): релеи спрашивает сам fedtail, их события
+    nostr/           Nostr (N1 чтение, N2 запись): релеи спрашивает сам fedtail, их события
                      отдаются ядру на диалекте Mastodon (protocols.md, «Nostr»)
       api.py         NostrApi: «Свои» из подписок, треды, упоминания, люди, поиск
       relay.py       Pool: по WebSocket на релей, REQ нескольким сразу, ждём EOSE
       events.py      событие проверено и разложено: ответы NIP-10, репосты, цитаты, CW, текст
       bech32.py      имена NIP-19 (npub, note, nprofile, nevent, naddr)
       schnorr.py     проверка подписей BIP-340 на чистом Python (coincurve, если стоит)
+      signer.py      кто подписывает: ключ из хранилища или удалённый подписчик (NIP-46)
+      keystore.py    ключ хранится только в системном хранилище (keyring, secretstorage, …)
+      nip44.py       шифрование NIP-44 v2 (ECDH, HKDF, ChaCha20, HMAC) на чистом Python
   core/              всё, что не GUI
     view.py          View: ядро, каким его видят фронтенды — на входе и выходе модель (Post,
                      Share, Account, ThreadItem…), с кэшем на ленту; им пользуются cli, tui,
