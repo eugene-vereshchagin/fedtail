@@ -14,6 +14,8 @@ from fedtail.frontends.common.places import Places
 from .davserver import Dav
 from .test_sync import Devices, need_crypto
 
+PASSWORD = "dav-pass-7q"  # a word no config says by itself (secret-service does: "secret")
+
 
 class DavBackendTest(Devices):
     def setUp(self):
@@ -22,7 +24,7 @@ class DavBackendTest(Devices):
         self.dav = Dav(self.tmp / "dav")
         self.addCleanup(self.dav.close)
 
-    def backend(self, folder="fed tail", password="secret"):
+    def backend(self, folder="fed tail", password=PASSWORD):
         return backends.WebDavBackend(self.dav.url + folder, "me", password)
 
     def test_the_journal_as_files(self):
@@ -58,7 +60,7 @@ class DavBackendTest(Devices):
         self.assertIn("webdav PUT /", text)
         self.assertIn("-> 201", text)
         self.assertIn("sent 4 B", text)
-        self.assertNotIn("secret", text)
+        self.assertNotIn(PASSWORD, text)
 
     def test_no_mkcol_for_a_folder_that_is_there(self):
         """Every round has a new backend: a folder that is there is asked about, not made
@@ -102,7 +104,7 @@ class DavBackendTest(Devices):
         core = self.desk
         core.cfg["sync"]["folder"] = ""
         core.sync_setup(webdav=self.dav.url + "fedtail")
-        self.assertIsNone(core.sync_webdav_login("me", "secret"))
+        self.assertIsNone(core.sync_webdav_login("me", PASSWORD))
         core.sync_now()
         self.dav.close()
         core.events_seen.clear()
@@ -124,18 +126,18 @@ class DavBackendTest(Devices):
             self.assertEqual(core.sync_status()["login"], "")
         self.assertIn("won't let in", self.desk.sync_webdav_login("me", "nope"))
         self.assertFalse(engine.webdav_path(self.desk.paths).exists())  # nothing kept
-        self.assertIsNone(self.desk.sync_webdav_login("me", "secret"))
+        self.assertIsNone(self.desk.sync_webdav_login("me", PASSWORD))
         f = engine.webdav_path(self.desk.paths)
         if os.name == "posix":
             self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
         text = self.desk.paths.config_file.read_text("utf-8")
-        self.assertNotIn("secret", text)
+        self.assertNotIn(PASSWORD, text)
         self.assertIn('webdav_user = "me"', text)
         self.assertEqual(self.desk.sync_status()["backend"], "webdav")
         self.assertEqual(self.desk.sync_status()["login"], "me")
         self.desk.mark_read(["101", "102"])
         self.assertEqual(self.desk.sync_now()[0], 1)
-        self.phone.sync_webdav_login("me", "secret")
+        self.phone.sync_webdav_login("me", PASSWORD)
         self.phone.sync_join(self.desk.sync_key())
         self.phone.sync_now()
         self.assertEqual(self.phone.store.read_set(["101", "102"]), {"101", "102"})
@@ -151,7 +153,7 @@ class DavBackendTest(Devices):
         core = self.desk
         core.cfg["sync"]["folder"] = ""
         core.sync_setup(webdav=self.dav.url + "fedtail")
-        core.sync_webdav_login("me", "secret")
+        core.sync_webdav_login("me", PASSWORD)
         for i in range(5):
             core.mark_read([f"10{i}"])
             core.sync_now()
@@ -179,7 +181,7 @@ class DavBackendTest(Devices):
         self.assertIn("won't let in", p.act("sync", "dav", "", {"user": "me",
                                                                 "password": "x"}).error)
         self.assertTrue(p.act("sync", "dav", "", {"user": "", "password": ""}).error)
-        out = p.act("sync", "dav", "", {"user": "me", "password": "secret"})
+        out = p.act("sync", "dav", "", {"user": "me", "password": PASSWORD})
         self.assertFalse(out.error, out.error)
         self.assertEqual(p.page("sync").tab, "key")  # on to the key, as a folder does
 

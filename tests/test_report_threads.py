@@ -54,6 +54,14 @@ class ThreadsTest(FreeBase):
         self.assertEqual([(n.status["id"], n.depth) for n in flat],
                          [("100", 0), ("101", 1), ("102", 1), ("103", 1), ("104", 1)])
         self.assertEqual({n.status["id"]: n.number for n in flat}, numbers)
+        # one written early but come late (a slow server) gets the next number and goes to
+        # the end: flat is the order they came, the numbers in a row (18.12: by the time
+        # written they jumped, /25 /27 /21 /22)
+        w.add(status("105", FRIEND, "100", "ME", minute=2))
+        flat = core._thread_nodes("100")
+        self.assertEqual([n.status["id"] for n in flat], ["100", "101", "102", "103", "104",
+                                                          "105"])
+        self.assertEqual([n.number for n in flat], [0, 1, 2, 3, 4, 5])
 
     def test_an_open_thread_grows_by_itself(self):
         core, w = self.make([])

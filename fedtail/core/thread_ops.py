@@ -3,6 +3,7 @@
 the parents a round needs, and the threads I follow."""
 
 import logging
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -18,9 +19,36 @@ from .state import CoreState
 
 log = logging.getLogger("fedtail.core.app")  # the Core's log: one name for all its parts
 
+VISITS_KEPT = 300   # threads whose last opening is remembered (thread_since_visit)
+VISIT_IDS = 3000    # the posts remembered of one thread
+_visits_lock = threading.Lock()
+
 
 class ThreadsMixin(CoreState):
     """A part of Core (core/app.py): see the module's words."""
+
+    def thread_since_visit(self, ids):
+        """threads.highlight_new: of a thread's posts as it is open now (ids, the root
+        first), those that weren't there when it was last open here — read since in a
+        lane or not (report 111: the answers read in Home and "To me" came to the thread
+        unlit, and which were new no one could tell); its first opening — none. This
+        opening is remembered for the next: asked again while it is open, only what came
+        meanwhile. Kept in the profile's state (kv "thread_visits"), the last VISITS_KEPT
+        threads."""
+        ids = [i for i in ids if isinstance(i, str)]
+        if not ids:
+            return set()
+        root = ids[0]
+        with _visits_lock:
+            visits = self.store.kv_get("thread_visits", {}) or {}
+            before = visits.pop(root, None)
+            seen = set(before or ())
+            kept = list(before or ()) + [i for i in ids if i not in seen]
+            visits[root] = kept[-VISIT_IDS:]  # the newest visited last
+            while len(visits) > VISITS_KEPT:
+                visits.pop(next(iter(visits)))
+            self.store.kv_set_soon("thread_visits", visits)
+        return set() if before is None else {i for i in ids[1:] if i not in seen}
 
     def subscribed(self, status):
         """Is the thread this post is in followed? (Knows only threads it has seen.)"""
@@ -314,6 +342,10 @@ class ThreadsMixin(CoreState):
         ctx = self.api.context(focus["id"])
         ancestors = ctx.get("ancestors", [])
         root = ancestors[0] if ancestors else focus
+        top = self._numbered_in(root)
+        if top is not None:  # a branch its server cut off: read from the thread it was in
+            ancestors = [top, root] + ancestors[1:] if ancestors else [top]
+            root = top
         roots = self._thread_root_of
         if len(roots) > 5000:
             roots.clear()
@@ -354,6 +386,7 @@ class ThreadsMixin(CoreState):
                 self.bg.submit(self._await_refresh, root["id"], *refresh)
         self._opened_threads[root["id"]] = time.monotonic()
         nums = self.store.number_comments(root["id"], everything + rest)
+        rest += self._numbered_lost(root["id"], nums, everything + rest)
         if self.cfg["feed"].get("thread_followed_only"):
             rest = self._followed_only(root, rest)
         nodes = threads.build(root, {"ancestors": [], "descendants": rest},
@@ -361,7 +394,61 @@ class ThreadsMixin(CoreState):
         for n in nodes:  # the kept numbers, not the place in the tree: /2 is always /2
             n.number = 0 if n.status["id"] == root["id"] else nums.get(n.status["id"],
                                                                       n.number)
+        if self.cfg["feed"].get("thread_layout") == "flat" and nodes:
+            # flat: in the order they came here — their numbers, /1 /2 /3 down the screen
+            # (by the time written the numbers jumped, /25 /27 /21 /22: 18.12); one not
+            # numbered yet after them, by its time
+            big = 1 << 30
+            nodes[1:] = sorted(nodes[1:], key=lambda n: (
+                nums.get(n.status["id"], big), n.status.get("created_at", "")))
         return nodes
+
+    def _numbered_in(self, post):
+        """The top post of the thread this one was numbered in as a comment — a post its
+        server now gives as a thread of its own, its parent lost (in_reply_to null: a
+        reply to a post that server never got; 18.12, a talk of 74 comments lost seven,
+        three of them mine, which opened as a thread apart) — or None."""
+        known = self.store.comment_numbers([post["id"]]).get(post["id"])
+        if not known or known[0] == post["id"]:
+            return None
+        top = self.store.get_status(known[0])
+        if top is None:
+            try:
+                top = real(self.api.status(known[0]))
+            except Exception as e:  # noqa: BLE001 — then as the server gives it
+                log.info("thread of %s: its top %s not to be had: %s", post["id"], known[0], e)
+                return None
+        log.info("thread of %s: numbered in %s, opened there", post["id"], known[0])
+        return top
+
+    def _numbered_lost(self, root_id, nums, have):
+        """The comments this thread numbered that its server's context no longer gives
+        (their parent lost on its server: _numbered_in), as stored — a number once said
+        stays in its thread; a comment deleted since stays out."""
+        shown = {st["id"] for st in have}
+        lost = [i for i in nums if i not in shown and i != root_id]
+        if not lost:
+            return []
+        gone = self.store.deleted_set()
+        got = self.store.get_statuses([i for i in lost if i not in gone])
+        out = [got[i] for i in lost if i in got]
+        # and what came under them since, stored (a mention to me, a round): the server's
+        # context of the thread doesn't hold that branch any more
+        shown |= {st["id"] for st in out}
+        ring = list(shown & set(got))
+        for _depth in range(50):  # a branch's depth, not a loop for ever
+            under = [st for st in self.store.replies_to(ring)
+                     if st["id"] not in shown and st["id"] not in gone]
+            if not under:
+                break
+            shown |= {st["id"] for st in under}
+            out += under
+            ring = [st["id"] for st in under]
+        if out:
+            self.store.number_comments(root_id, out)
+            log.info("thread %s: %d numbered comments its server left out, kept", root_id,
+                     len(out))
+        return out
 
     def _followed_only(self, root, rest):
         """feed.thread_followed_only: of the replies, those of people I follow and mine —

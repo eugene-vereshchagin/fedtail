@@ -573,6 +573,14 @@ class MergedCore:
         core, _tag, own = self.own(status)
         return core.subscribe(own)
 
+    def thread_since_visit(self, ids):
+        """A thread is one account's: its root's core says (ids prefixed back)."""
+        if not ids:
+            return set()
+        core, tag, _own = self.split(ids[0])
+        own = [x[2] for x in map(self.split, ids) if x[1] == tag]
+        return {self._p(tag, i) for i in core.thread_since_visit(own)}
+
     def thread_quiet(self, status):
         core, _tag, own = self.own(status)
         return core.thread_quiet(own)

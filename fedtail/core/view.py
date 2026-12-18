@@ -533,6 +533,20 @@ class View:
             return [ThreadItem(real(self.entry(n.status)), n.depth, n.number) for n in nodes]
         return _then(self._core.thread(post_id), made)
 
+    def thread_since_visit(self, posts):
+        """threads.highlight_new: the ids of a thread's posts (root first) that came since
+        it was last open here (Core.thread_since_visit); this opening remembered."""
+        return self._core.thread_since_visit([e.id for e in self._only(posts)])
+
+    def thread_lit(self, posts):
+        """The comments of a thread lit as new as it is drawn now: unread, or come since
+        it was last open (threads.highlight_new; off — none). One rule for every
+        interface; each keeps what it lit for the visit."""
+        posts = self._only(posts)
+        if not posts or not (self._core.cfg.get("feed") or {}).get("highlight_new", True):
+            return set()
+        return (set(self.unread(posts)) | self.thread_since_visit(posts)) - {posts[0].id}
+
     def thread_focus(self, sid, items, at="post"):
         """The post a thread opened at `sid` stands on (common/links.py THREAD_AT): the
         post itself, or with at = "first_unread" its first unread comment in reading

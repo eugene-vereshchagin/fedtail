@@ -1921,6 +1921,12 @@ class Web:
         for p in out:  # the post the thread was opened from: "you came from here"
             if p["sid"] == sid or p["id"] == sid:
                 p["came_from"] = _("came_from")
+        # lit as new: unread, or come since it was last open (threads.highlight_new: the
+        # core's rule) — the page and the phone keep these for the visit
+        lit = core.thread_lit(posts)
+        for n, p in zip(items, out, strict=True):
+            if n.post.id in lit:
+                p["fresh"] = True
         from ..common.lane import thread_read_on_open
         head = self.thread_head(posts, short)
         if head is not None:  # "to the next new one" (NOTES/15): the core's choice from

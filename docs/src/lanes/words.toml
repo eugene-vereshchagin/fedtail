@@ -28,6 +28,11 @@ ru = "Сужает все условия до этих источников. Б�
 en = "Narrows every condition to these sources. Without it the app picks the sources that can bring what the conditions ask for."
 takes = { ru = "источник или список: `\"home\"`, `[\"home\", \"subs\"]`", en = "a source or a list: `\"home\"`, `[\"home\", \"subs\"]`" }
 
+[rule.carry]
+ru = "Лента одного источника берёт и из этих: что правило пускает из них, кладётся в её поток (без места в серверной ленте — маркеры и подгрузка старого его не трогают). Так «Лента» получает ответы в моих тредах от тех, кого я не читаю: домашняя лента сервера их не даёт."
+en = "A lane of one source takes from these too: what the rule lets in from them is put into its stream (with no place in the server's list — markers and paging older leave it alone). That is how Home gets the answers in my threads from people I don't follow: the server's home timeline doesn't give them."
+takes = { ru = "источник или список: `[\"subs\", \"mentions\"]`", en = "a source or a list: `[\"subs\", \"mentions\"]`" }
+
 [rule.sort]
 ru = "Порядок постов: по приходу, по времени поста или по счётчикам (в час возраста). Лучшее лежит там, где начинается чтение."
 en = "Post order: by arrival, by the post's time, or by a counter (per hour of age). The best sit where reading starts."

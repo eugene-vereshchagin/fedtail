@@ -297,7 +297,72 @@ def update(user_text, example_text, report=None):
     rep = {} if report is None else report
     if not own:
         rep["sets"] = True  # the sets of lanes written into the file
+    else:
+        own = renew_sets(own, theirs, rep)
     return with_sets(_update(user_text, example_text, rep), own or theirs)
+
+
+def _set_blocks(lines):
+    """The sets' lines (cut_sets) a table each: [(header, lines)], a table's comments
+    above it with it; what stands before the first header goes with header None."""
+    heads = [i for i, x in enumerate(lines) if _HEADER.match(x)]
+    starts = []
+    for n, h in enumerate(heads):
+        low = heads[n - 1] + 1 if n else 0
+        start = h
+        while start > low and _is_comment(lines[start - 1]):
+            start -= 1
+        starts.append(start)
+    out = [(None, lines[:starts[0]])] if starts and starts[0] else []
+    for n, h in enumerate(heads):
+        out.append((lines[h].strip(), lines[starts[n]:starts[n + 1] if n + 1 < len(heads)
+                                            else len(lines)]))
+    return out or [(None, list(lines))]
+
+
+_SET_LANE = re.compile(r"^\[\[lanes\.sets\.([A-Za-z0-9_]+)\]\]")
+
+
+def _lane_of(header, block):
+    """(set, its lane's table) of a [[lanes.sets.<set>]] block, or None."""
+    import tomllib
+    m = _SET_LANE.match(header or "")
+    if not m:
+        return None
+    try:
+        got = tomllib.loads("\n".join(block))["lanes"]["sets"][m.group(1)]
+    except (tomllib.TOMLDecodeError, KeyError, TypeError):
+        return None
+    return (m.group(1), got[0]) if isinstance(got, list) and len(got) == 1 else None
+
+
+def renew_sets(own, theirs, report=None):
+    """The file's sets with each lane an older version wrote and nobody changed
+    (presets.renewed) put as the reference writes it now, its explanation too; the
+    others as they are. report["renewed"]: ["<set>.<lane>"]."""
+    from . import presets
+    fresh = {}
+    for header, block in _set_blocks(theirs):
+        lane = _lane_of(header, block)
+        if lane:
+            fresh[(lane[0], lane[1].get("name"))] = block
+    out, done = [], []
+    for header, block in _set_blocks(own):
+        lane = _lane_of(header, block)
+        key = (lane[0], lane[1].get("name")) if lane else None
+        if lane and key in fresh and presets.renewed(*lane) is not None:
+            new = list(fresh[key])
+            while new and not new[-1].strip():
+                new.pop()
+            blanks = 0
+            while blanks < len(block) and not block[len(block) - 1 - blanks].strip():
+                blanks += 1
+            block = new + [""] * blanks
+            done.append(f"{key[0]}.{key[1]}")
+        out.extend(block)
+    if done and report is not None:
+        report["renewed"] = done
+    return out
 
 
 def _update(user_text, example_text, rep):

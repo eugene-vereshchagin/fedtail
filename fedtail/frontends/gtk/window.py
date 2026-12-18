@@ -1951,9 +1951,8 @@ class MainWindow(Gtk.ApplicationWindow):
                 self.dock.follow(page)
             unread = self.view.unread(posts)
             page.items, page.new = items, set(unread)  # new as it opened (read at once)
-            from ..common import postkeys
-            if postkeys.lights_new(self.cfg):  # …and lit till the thread closes
-                page.fresh = getattr(page, "fresh", set()) | (set(unread) - {root})
+            # …and lit till the thread closes, with those come since it was last open
+            page.fresh = getattr(page, "fresh", set()) | self.view.thread_lit(posts)
             short = self.view.short_ids(posts)
             stand = self.view.thread_focus(root, items, at)
             focus = None

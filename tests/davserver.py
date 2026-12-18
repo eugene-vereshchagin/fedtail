@@ -14,7 +14,7 @@ BASE = "/remote.php/dav/files/me/"
 
 
 class Dav:
-    def __init__(self, root, user="me", password="secret"):
+    def __init__(self, root, user="me", password="dav-pass-7q"):
         self.root = Path(root)
         self.login = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
         self.calls = []

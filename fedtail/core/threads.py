@@ -18,7 +18,8 @@ def build(focus, context, flat=False):
     Children are sorted by time. Replies whose parent we can't see (deleted,
     private, blocked) are hung under the root so nothing silently disappears.
     flat (feed.thread_layout = "flat"): every reply right under the root, all by time —
-    the newest at the bottom, no branches (NOTES/21: a late answer to an early comment
+    the newest at the bottom, no branches (the Core puts them then in their numbers'
+    order: thread_ops._thread_nodes) (NOTES/21: a late answer to an early comment
     stood above the comments written before it).
     """
     ancestors = (context or {}).get("ancestors", [])

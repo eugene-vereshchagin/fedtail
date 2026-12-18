@@ -1149,7 +1149,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     private fun lit(posts: List<PostItem>, on: Boolean): List<PostItem> {
         if (!on) return posts
-        threadFresh = threadFresh + posts.drop(1).filter { it.unread }.map { it.sid }
+        threadFresh = threadFresh + posts.drop(1).filter { it.unread || it.fresh }.map { it.sid }
         return posts.map { if (it.sid in threadFresh) it.copy(fresh = true) else it }
     }
     private fun keepFolds() {
@@ -3022,6 +3022,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             html = str(o, "html"), url = str(o, "url"),
             shared = mine.optBoolean("shared"), bookmarked = mine.optBoolean("bookmarked"),
             unread = o.optBoolean("unread"),
+            fresh = o.optBoolean("fresh"),  // in a thread: come since it was last open
             sharedBy = by?.let { str(it, "name").ifBlank { str(it, "handle") } } ?: "",
             contextHandle = str(ctx, "handle"),
             contextText = str(ctx, "text"),

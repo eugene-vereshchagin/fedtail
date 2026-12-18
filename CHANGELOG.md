@@ -7,6 +7,23 @@
 
 ## What's next
 
+- **Home brings the whole of a thread you talk in** (report 111) — in the `fedtail` set a
+  reply in a thread of yours or one you follow came to Home only from the people you
+  follow: the server's home timeline gives no others, so a talk under your comment came
+  in scraps. What Home's rule takes of the checks of followed threads and of the
+  mentions is now carried into its stream (a lane's new key `carry`; one card a post when
+  the server brings it too, a late one at the lane's end); a stranger's post mentioning
+  you outside a thread stays in To me. A Home rule as an older
+  version wrote it into config.toml (and nobody changed) reads as the new one, and
+  `--update-config` rewrites it in the file; one changed by hand is left as it is.
+- **A branch whose server lost its parent stays in its thread** — a comment answering a
+  post its server never got came again with no parent, and its branch (seven comments
+  of 74, three of them yours) left the thread and opened as a thread apart. What a
+  thread once numbered stays in it, under the top post; opened from such a branch, the
+  whole thread opens.
+- **A thread lights what came since you last opened it** (`threads.highlight_new`,
+  report 111) — not only the unread: answers already read in Home or To me came to the
+  thread unlit, and which were new one couldn't tell. Every interface, the phone too.
 - **Nostr, reading (stage N1)** — a Nostr account in the login window: your `npub1…`
   (or an `nprofile1…`, `nostr:name@domain`, or the word `nostr` for none) and relays'
   `wss://…` addresses after it; no server, no browser, no code. fedtail asks the relays

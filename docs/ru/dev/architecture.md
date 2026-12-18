@@ -153,7 +153,9 @@ fedtail/
                      (paths.main_profile: метка главного профиля) передаётся при выходе
     atoms.py         что различимо в посте/событии; правила свободных лент (feeds.md)
     custom.py        ленты из правил: наборов и [[lanes.custom]]; виды или потоки custom:<имя>
-    presets.py       наборы лент (config.toml: [lanes.sets], [lanes.words])
+    presets.py       наборы лент (config.toml: [lanes.sets], [lanes.words]); ленту, которую
+                     записала старая версия и никто не правил, читает как сейчас
+                     (data/lanes_retired.toml)
     lanes.py         Lane = источник (или поток) + фильтр; разделы; ленты списков
     model.py         помощники над словарями статусов и аккаунтов (real(), snippet(), …)
     paths.py         где лежат файлы профиля (XDG)

@@ -141,6 +141,7 @@ program knows it.
 | `badge` | `hot`, `quiet` | The colour of the lane's counter in the sidebar: “hot” is something to answer, “quiet” is no hurry. Empty means the usual one. |
 | `bundle` | `author` | Each author's posts together, the busiest first: catching up by people. |
 | `buttons` | see below | The buttons under the lane's posts, in the order written. `[]` — none. Without the key they follow what the item is: a server's post gets reply, like, boost, thread, bookmark; an RSS item — “open” and bookmark. A button the post cannot take (boosting a private message) is not drawn; what is off the row stays in the ⋯ menu. |
+| `carry` | a source or a list: `["subs", "mentions"]` | A lane of one source takes from these too: what the rule lets in from them is put into its stream (with no place in the server's list — markers and paging older leave it alone). That is how Home gets the answers in my threads from people I don't follow: the server's home timeline doesn't give them. |
 | `filter_context` | `account`, `home`, `notifications`, `public`, `thread` | The server's filters of this context hide or fold the lane's posts, whatever source they came from. |
 | `group` | a word: `standard` or a name of your own | The sidebar section the lane sits in: `standard`, `personal`, or a name of your own — any word makes a section called that. The sections' order is `lanes.section_order`. |
 | `hide_empty` | `true` | `true` shows the lane in the sidebar only when something is in it. |

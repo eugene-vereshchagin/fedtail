@@ -31,14 +31,43 @@ def reference():
     return {k: lanes.get(k) or {} for k in TABLES}
 
 
+@functools.cache
+def _retired():
+    """{set: [lane tables]} as older versions wrote them (data/lanes_retired.toml)."""
+    text = resources.files("fedtail").joinpath("data", "lanes_retired.toml") \
+        .read_text("utf-8")
+    return tomllib.loads(text)
+
+
+def renewed(set_name, table):
+    """The reference's lane of this name now, when `table` is one an older version wrote
+    and nobody changed (equal to a retired one, value for value); else None."""
+    if not isinstance(table, dict) or table not in (_retired().get(set_name) or []):
+        return None
+    now = next((t for t in reference()["sets"].get(set_name) or []
+                if isinstance(t, dict) and t.get("name") == table.get("name")), None)
+    return copy.deepcopy(now) if now is not None and now != table else None
+
+
+def _renew_sets(sets):
+    """A config's own sets with every lane an older version wrote put as it is now."""
+    out = {}
+    for name, tables in sets.items():
+        if isinstance(tables, list):
+            tables = [renewed(name, t) or t for t in tables]
+        out[name] = tables
+    return out
+
+
 def merged(own):
     """The reference's tables with a config's own over them (own: {"sets": …, …} as its
     file wrote them, any missing): a set of the file whole in the place of the
-    reference's of that name, or beside them; a lane's words key by key; the sections —
-    the file's, when it has any (their order is theirs); old names added."""
+    reference's of that name, or beside them — a lane of it an older version wrote and
+    nobody changed, as the reference has it now (renewed); a lane's words key by key; the
+    sections — the file's, when it has any (their order is theirs); old names added."""
     ref = copy.deepcopy(reference())
     own = own or {}
-    out = {"sets": {**ref["sets"], **(own.get("sets") or {})},
+    out = {"sets": {**ref["sets"], **_renew_sets(own.get("sets") or {})},
            "words": {n: dict(w) for n, w in ref["words"].items()},
            "sections": own.get("sections") or ref["sections"],
            "renamed": {**ref["renamed"], **(own.get("renamed") or {})},

@@ -1067,6 +1067,19 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         got = custom.route(self.store, self.customs, new_by_source, world)
         for name in got:
             self.store.prune(name, self.keep_per_lane())
+        # `carry`: what a lane of one stream takes from others, into its stream (Home: the
+        # answers in my threads from people I don't follow, report 111)
+        for c in self.customs:
+            if c.rule.carry and not c.routed and c.stream and \
+                    custom.carry_stored(self.store, c, world):
+                refilled[c.name] = []
+        carried = custom.carry(self.store, self.customs, new_by_source, world,
+                               at_end=bool(self.cfg["feed"].get("late_at_end", True)))
+        for stream, ids in carried.items():
+            got[stream] = list(new_by_source.get(stream) or ()) + ids
+            for lane in self.lanes:  # a lane of that stream: its cards drawn anew
+                if lane.source == stream and not ids:
+                    refilled[lane.name] = []
         if self._unsorted_on:  # lanes.unsorted (shown or waiting to have something)
             # what a lane has taken since (a list's, a tag lane's): out of Unsorted
             if self.store.drop_held(lanes.UNSORTED,
@@ -1076,6 +1089,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 # and nothing in it)
                 refilled[lanes.UNSORTED] = []
             taken = {sid for name in got for sid in got[name]}
+            taken |= {sid[len(custom.CARRIED):] for ids in carried.values() for sid in ids}
             left = custom.unsorted(self.store, self.lanes, new_by_source, self._ctx(), taken)
             if left:
                 got[lanes.UNSORTED] = left

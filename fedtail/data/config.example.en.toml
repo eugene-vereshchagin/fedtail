@@ -371,15 +371,21 @@ switches = ["posts_only", "unread_only"]  # ⇠ posts_only, unread_only
 start = true
 group = "standard"  # ⇠ standard, personal, …
 source = "home"  # ⇠ bookmarks, bubble, context, direct, favourites, federated, home, local, mentions, mine, server_bubble, subs, trends, watched, list:…, tags:…, account:…, remote:…, link:…, quotes:…, search:…, rss:…, bookmarks:…, channel:…
-# Home: a reply only when it is mine, to me, or in a thread of mine or one I follow.
+carry = ["subs", "mentions"]
+# Home: a reply only when it is mine, to me, or in a thread of mine or one I follow —
+# from whoever writes it: the server's home feed brings only the followed, so what the rule
+# takes of the checks of followed threads (subs) and of the mentions is carried into it
+# (`carry`, report 111). A post that is no reply comes from the home feed only: a
+# stranger's @me waits in "To me".
 # Mastodon's home also brings what the followed say to each other in their threads and an
 # author's replies to themselves; left out here, they wait in Unsorted (lanes.unsorted).
 # `kind = "self_thread"` in the first condition takes the authors' own threads back.
 any = [
   { any = [
-    { kind = ["post", "boost"] },
+    { kind = ["post", "boost"], source = "home" },
     { author = "me" },
-    { me = ["reply", "mention", "in_my_thread"] },
+    { me = ["reply", "in_my_thread"] },
+    { me = "mention", source = "home" },
     { state = "subscribed" },
   ] },
   { via = "tag", switch = "@chip_tags" },
@@ -2002,8 +2008,9 @@ thread_recheck_for_minutes = 30
 thread_followed_only = false
 
 # How a thread's comments stand: "tree" — each under the one it answers, branch by branch;
-# "flat" — all in the order they were written, the newest at the bottom, no indent (who
-# answers whom — by the @name in the text). Every interface and the phone.
+# "flat" — all in the order they came here, by their numbers (/1, /2, /3…), the newest at
+# the bottom, no indent (who answers whom — by the @name in the text). Every interface and
+# the phone.
 thread_layout = "tree"
 
 # While replies come from the author's server — "⇣ fetching replies: 3 of 12" in the
@@ -2018,7 +2025,9 @@ remember_folded = false
 # Highlight of new comments in an open thread: the ones that were new when it opened stay
 # lit — a tinted background — until
 # the thread is closed: read on screen at once, their mark of the new would go before you
-# looked. Those that come while it is open are lit too. false — only the mark of the new.
+# looked. New is unread, or come since the thread was last open here — read meanwhile in
+# Home or "To me" too. Those that come while it is open are lit too. false — only the mark
+# of the new.
 highlight_new = true
 
 # A thread opened again while its tab is still open (the windows: a card's comments, a

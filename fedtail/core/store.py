@@ -931,6 +931,50 @@ class Store:
                 "SELECT DISTINCT reply_to FROM statuses WHERE author = ? AND reply_to IS NOT "
                 "NULL AND reply_to <> ''", (author_id,))]
 
+    def in_stream(self, source, status_ids):
+        """Those of status_ids some item of this stream holds."""
+        ids = list(dict.fromkeys(status_ids))
+        out = set()
+        with self._reading() as db:
+            for i in range(0, len(ids), 500):
+                chunk = ids[i:i + 500]
+                marks = ",".join("?" * len(chunk))
+                out |= {r[0] for r in db.execute(
+                    f"SELECT status_id FROM items WHERE source=? AND status_id IN ({marks})",
+                    [source, *chunk])}
+        return out
+
+    def drop_twins(self, source, status_ids):
+        """The items fedtail put in itself ("mine:" + id) for these posts, now that the
+        server's stream has them as its own: one card a post. → the ids dropped."""
+        ids = [i for i in dict.fromkeys(status_ids) if i]
+        if not ids:
+            return []
+        gone = []
+        with self._tx() as db:
+            for sid in ids:
+                cur = db.execute("DELETE FROM items WHERE source=? AND item_id=? AND EXISTS "
+                                 "(SELECT 1 FROM items WHERE source=? AND status_id=? AND "
+                                 "item_id NOT LIKE 'mine:%')",
+                                 (source, "mine:" + sid, source, sid))
+                if cur.rowcount:
+                    gone.append(sid)
+            if gone:
+                self._bump(source)
+        return gone
+
+    def replies_to(self, parent_ids):
+        """[reply] of every stored reply to these posts, whoever wrote it."""
+        ids = list(parent_ids)
+        out = []
+        with self._reading() as db:
+            for i in range(0, len(ids), 500):
+                chunk = ids[i:i + 500]
+                marks = ",".join("?" * len(chunk))
+                out += [self._parse(sid, data) for sid, data in db.execute(
+                    f"SELECT id, data FROM statuses WHERE reply_to IN ({marks})", chunk)]
+        return out
+
     def replies_by(self, parent_ids, author_id):
         """{parent id: [replies by author, oldest first]}"""
         ids = list(parent_ids)

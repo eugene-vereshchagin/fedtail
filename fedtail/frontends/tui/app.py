@@ -730,6 +730,7 @@ class ThreadScreen(Screen, PostsMixin):
         self.root = None
         self.nodes = []
         self.new = set()  # new as it opened: the thread is read on screen at once
+        self.fresh = set()  # lit till it closes (threads.highlight_new: View.thread_lit)
 
     def compose(self) -> ComposeResult:
         yield Static(_("thread_loading"), id="title")
@@ -815,8 +816,9 @@ class ThreadScreen(Screen, PostsMixin):
         short = core.short_ids(posts)
         unread = core.unread(posts)
         self.new |= set(unread)
+        self.fresh |= core.thread_lit(posts)  # threads.highlight_new
         from ..common import postkeys
-        lit = postkeys.lights_new(core.cfg)  # threads.highlight_new
+        lit = postkeys.lights_new(core.cfg)  # turned off while open: dark at once
         if self.stand is None:  # the first time: where it was asked to stand
             self.stand = core.thread_focus(self.status_id, items_in, self.at)
         items, focus = [], 0
@@ -836,7 +838,7 @@ class ThreadScreen(Screen, PostsMixin):
             item.depth = n.depth
             if dm in ("frame", "fill"):
                 item.add_class("dm-" + dm)
-            if i and lit and n.post.id in self.new:  # new as it opened: lit till it closes
+            if lit and n.post.id in self.fresh:  # new as it opened: lit till it closes
                 item.add_class("fresh")
             items.append(item)
             if n.post.id == self.stand:

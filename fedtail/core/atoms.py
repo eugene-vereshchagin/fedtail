@@ -720,7 +720,8 @@ def _author_word(word, have):
 # what a free lane's table may hold besides its conditions (feeds.md §4)
 RULE_KEYS = {"name", "title", "tip", "any", "none", "source", "sort", "read", "group", "mode",
              "window", "filter_context", "icon", "per_author", "bundle", "view", "open_at",
-             "start", "hide_empty", "badge", "switches", "threads_shown", "buttons", "marks"}
+             "start", "hide_empty", "badge", "switches", "threads_shown", "buttons", "marks",
+             "carry"}
 # what a lane's rule may mark it for (`marks`) — what the options that pick lanes mean by
 # "marked" (lanes.MARKED): a note about its news (notify.lanes), a sound (sound.lanes),
 # its count on the icon (tray.icon_count), the languages read (lanes.languages_in), no
@@ -775,6 +776,9 @@ class Rule:
     any: list = field(default_factory=list)
     none: list = field(default_factory=list)
     source: set = field(default_factory=set)
+    # streams whose new posts the rule takes are put into the lane's own stream too
+    # (custom.carry: Home's answers in my threads from strangers, report 111)
+    carry: set = field(default_factory=set)
     sort: str = "arrival"
     read: str = "through"
     group: str = ""
@@ -828,6 +832,10 @@ class Rule:
             for s in _words(table["source"]):
                 if _check_value("source", s, warnings.append):
                     rule.source.add(s)
+        if "carry" in table:
+            for s in _words(table["carry"]):
+                if _check_value("source", s, warnings.append):
+                    rule.carry.add(s)
         for key, words in _RULE_WORDS.items():
             if key in table:
                 if table[key] in words:
@@ -898,7 +906,8 @@ class Rule:
             else set()
 
     def _narrowed(self, facts):
-        return not self.source or bool(facts.source & self.source)
+        # the streams it carries from (`carry`) are asked through the same rule
+        return not self.source or bool(facts.source & (self.source | self.carry))
 
     def taken_by(self, facts, now=None):
         """The condition that takes this post (the first of `any`, by priority), or None."""

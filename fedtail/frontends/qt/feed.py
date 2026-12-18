@@ -959,9 +959,8 @@ class ThreadWidget(QWidget):
         posts = [n.post for n in items]
         self.statuses = {p.id for p in posts}
         unread = self.core.unread(posts)
-        from ..common import postkeys
-        if postkeys.lights_new(self.core.cfg):  # new as it opened, or come since: lit
-            self.fresh |= set(unread) - {posts[0].id if posts else None}
+        # new as it opened (unread, or come since it was last open), or come since: lit
+        self.fresh |= self.core.thread_lit(posts)  # threads.highlight_new
         short = self.core.short_ids(posts)
         private = only_private(items)  # all private: none marked out (model.only_private)
         specs = [make_spec(self.core, n.post.id, n.post, depth=n.depth,

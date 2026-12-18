@@ -1,0 +1,26 @@
+# Lanes as fedtail once wrote them into config.toml, set by set ([[<set>]] a table each).
+# A config's lane equal to one of these, value for value (written out by an older version
+# and never changed since), reads as the reference config's lane of that name now, and
+# --update-config writes the new one into the file (core/presets.py renewed). A lane
+# someone changed by hand is theirs: left as it is. Comments here are not compared.
+
+# Home until 0.25.7: from the server's home feed only — a stranger's answer in a thread
+# of mine never came (report 111).
+[[fedtail]]
+name = "home"
+switches = ["posts_only", "unread_only"]
+start = true
+group = "standard"
+source = "home"
+any = [
+  { any = [
+    { kind = ["post", "boost"] },
+    { author = "me" },
+    { me = ["reply", "mention", "in_my_thread"] },
+    { state = "subscribed" },
+  ] },
+  { via = "tag", switch = "@chip_tags" },
+  { kind = "boost", switch = "@chip_boosts" },
+  { state = "new_replies", switch = "@chip_threads_new" },
+]
+none = [{ author = "hidden_home" }, { author = "bot" }]

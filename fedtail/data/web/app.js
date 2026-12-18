@@ -2407,7 +2407,7 @@ async function openThread(id, at, show, grown, again) {
       const here = show ? p.sid === show || p.id === show : p.sid === t.focus || p.id === t.focus;
       if (here) { card.classList.add("cursor"); focus = card; }
       if (t.highlight_new && p !== t.posts[0]) {
-        if (p.unread) fresh.add(p.sid);
+        if (p.unread || p.fresh) fresh.add(p.sid);  // fresh: come since last open
         if (fresh.has(p.sid)) card.classList.add("fresh");
       }
       if (p.branch && p.branch.length) card.append(foldButton(card, p.branch));

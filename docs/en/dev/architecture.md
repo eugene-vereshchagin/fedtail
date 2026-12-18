@@ -151,7 +151,8 @@ fedtail/
                      (paths.main_profile: the main-profile mark) handed over on logout
     atoms.py         what can be told apart about a post/event; free lanes' rules (feeds.md)
     custom.py        lanes of rules: the sets' and [[lanes.custom]]; views, or streams custom:<name>
-    presets.py       the sets of lanes (config.toml: [lanes.sets], [lanes.words])
+    presets.py       the sets of lanes (config.toml: [lanes.sets], [lanes.words]); a lane an
+                     older version wrote, unchanged, reads as now (data/lanes_retired.toml)
     lanes.py         Lane = a source (or a stream) + a filter; sections; list lanes
     model.py         helpers over status/account dicts (real(), snippet(), …)
     paths.py         where a profile's files live (XDG)

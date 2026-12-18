@@ -306,6 +306,8 @@ def main(argv=None):
                            ("moved to its chapter", report.get("moved", [])),
                            ("added", report["added"]),
                            ("explanation refreshed", report["refreshed"]),
+                           ("lane as this version writes it (was an older one's)",
+                            report.get("renewed", [])),
                            ("dropped (no longer exists, was commented out)",
                             report["dropped"])):
             if keys:

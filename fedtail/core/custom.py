@@ -256,8 +256,11 @@ def _unsourced(cond):
 
 def rule_key(rule):
     """What decides a lane's contents: when it changes, the lane is filled anew."""
-    return {"any": [c.raw for c in rule.any], "none": [c.raw for c in rule.none],
-            "source": sorted(rule.source)}
+    key = {"any": [c.raw for c in rule.any], "none": [c.raw for c in rule.none],
+           "source": sorted(rule.source)}
+    if rule.carry:  # only when said: the other lanes keep their digests (no refill)
+        key["carry"] = sorted(rule.carry)
+    return key
 
 
 # ---- the lanes of a config: the set's, with config.toml's own over them ----------------
@@ -443,6 +446,71 @@ def route(store, customs, new_by_source, world):
             if taken:  # stored already, the feed's: only linked into the lane
                 out.setdefault(c.stream, []).extend(store.link_items(c.stream, taken))
     return {k: v for k, v in out.items() if v}  # by stream, as new_by_source is
+
+
+CARRIED = "mine:"  # an item fedtail put in itself: no place in the server's list (store)
+
+
+def carry(store, customs, new_by_source, world, at_end=True):
+    """A lane of one stream whose rule says `carry`: the new posts of those streams it
+    takes go into its own stream too — Home, a view of the server's home timeline, gets
+    the answers in my threads from people I don't follow, which that timeline never
+    brings (report 111). Each is an item of fedtail's own ("mine:" + the post's id): the
+    server's markers and paging leave it alone (store.LOCAL_ITEM). One older than the
+    stream's newest goes where the lane ends (feed.late_at_end, as a late post does).
+    A post already in the stream isn't put twice; one the server brings after it takes
+    the carried one's place (drop_twins). → {stream: [new item ids]}"""
+    out = {}
+    for c in customs:
+        if c.routed or not c.stream or not c.rule.carry:
+            continue
+        twins = store.drop_twins(c.stream, [st["id"] for _i, st in store.items_by_id(
+            c.stream, set(new_by_source.get(c.stream) or ()))])
+        rows = []
+        for source in sorted(c.rule.carry):
+            ids = set(new_by_source.get(source) or ())
+            if ids and source != c.stream:
+                rows += [st for _i, st in store.items_by_id(source, ids)
+                         if c.takes(st, world, source)]
+        new = _carry_rows(store, c.stream, rows, at_end)
+        if new or twins:
+            out[c.stream] = new
+    return out
+
+
+def carry_stored(store, c, world, limit=400):
+    """A lane that carries, for the first time since its rule said so (or changed): what
+    its streams hold now, by the posts' own time — history, not news."""
+    key = f"carried:{c.name}"
+    if store.kv_get(key) == c.digest:
+        return []
+    rows = []
+    for source in sorted(c.rule.carry):
+        if source != c.stream:
+            rows += [st for _i, st in store.items(source, limit)
+                     if c.takes(st, world, source)]
+    new = _carry_rows(store, c.stream, rows, at_end=False)
+    store.kv_set(key, c.digest)
+    return new
+
+
+def _carry_rows(store, stream, rows, at_end):
+    seen, fresh = store.in_stream(stream, [st["id"] for st in rows]), []
+    for st in rows:
+        if st["id"] not in seen:
+            seen.add(st["id"])
+            fresh.append(st)
+    if not fresh:
+        return []
+    entries = [(CARRIED + st["id"], st, st.get("created_at", "")) for st in fresh]
+    top = store.newest_sort(stream) if at_end else None
+    if top is None:
+        return store.link_items(stream, entries)
+    from .store import now_iso, sort_key
+    end = store.last_sort(stream)
+    return store.link_items(stream, [e for e in entries if sort_key(e[2], e[0]) >= top]) + \
+        store.link_items(stream, [e for e in entries if sort_key(e[2], e[0]) < top],
+                         arrived=now_iso(), end=end)
 
 
 def take(store, custom, statuses, world, source):
