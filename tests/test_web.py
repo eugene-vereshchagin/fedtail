@@ -1363,6 +1363,8 @@ class WebTest(TmpDir):
         self.assertEqual(new, ["002"])  # Bob's answer, unread
         self.assertEqual(head["next_new"][nodes[0]["id"]], "002")
         self.assertIn("↓", head["next_new_label"])
+        # the phone's floating button says only the number (and which way)
+        self.assertEqual(head["next_new_n"], len(new))
         code, _h, body = self.req("/api/account?id=B")
         self.assertEqual(code, 200)
         got = json.loads(body)

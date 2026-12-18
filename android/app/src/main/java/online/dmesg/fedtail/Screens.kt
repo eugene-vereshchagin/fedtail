@@ -79,6 +79,7 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -96,6 +97,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -455,25 +457,47 @@ private fun ThreadPlace(
             }
             else PostList(model.threadShown, state, null, act, model.hideSensitive,
                 thread = true, focus = focus,
-                header = head?.let { h -> @Composable {
-                    ThreadHead(h, model.threadProgress, onNext = {
-                        // "to the next new one" (NOTES/15): the core named the next new
-                        // comment after every post; here only the card on top is found
-                        val map = h.optJSONObject("next_new") ?: return@ThreadHead
-                        val posts = model.threadShown
-                        val top = (state.firstVisibleItemIndex - 1).coerceAtLeast(0)
-                        val idx = { id: String? -> posts.indexOfFirst { it.id == id } }
-                        var from = posts.getOrNull(top)?.id
-                        val went = nextWent.value
-                        if (went != null && idx(went) > idx(from)) from = went
-                        val to = from?.let { map.optString(it).takeIf { s -> s.isNotBlank() } }
-                            ?: return@ThreadHead
+                header = head?.let { h -> @Composable { ThreadHead(h, model.threadProgress) } })
+            // "to the next new one" (NOTES/15), floating over the thread so it is at hand
+            // wherever one reads (in the head it scrolled away with the post): the core
+            // named the next new comment after every post — none after it, the first
+            // above —; here only the card on top is found, and the arrow says which way
+            val nextMap = head?.optJSONObject("next_new")
+            if (nextMap != null && nextMap.length() > 0 && model.threadPosts.isNotEmpty()) {
+                val posts = model.threadShown
+                val idx = { id: String? -> posts.indexOfFirst { it.id == id } }
+                val nextTo by remember(posts, nextMap) { derivedStateOf {
+                    // the head is the list's first item: the card on top is one less
+                    var from = posts.getOrNull((state.firstVisibleItemIndex - 1)
+                        .coerceAtLeast(0))?.id
+                    val went = nextWent.value
+                    if (went != null && idx(went) > idx(from)) from = went
+                    from?.let { nextMap.optString(it).takeIf { s -> s.isNotBlank() } }
+                } }
+                val to = nextTo
+                if (to != null) {
+                    val up = idx(to) in 0 until (state.firstVisibleItemIndex - 1)
+                    val words = head.optString("next_new_label").removePrefix("↓ ")
+                    SmallFloatingActionButton(onClick = {
                         model.unfoldFor(to)  // the next new one sits in a folded branch
                         val i = model.threadShown.indexOfFirst { it.id == to }
-                        if (i < 0) return@ThreadHead
-                        nextWent.value = to
-                        scope.launch { state.animateScrollToItem(i + 1) }
-                    }) } })
+                        if (i >= 0) {
+                            nextWent.value = to
+                            scope.launch { state.animateScrollToItem(i + 1) }
+                        }
+                    },
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.align(Alignment.BottomEnd)
+                            .padding(end = 16.dp,
+                                bottom = if (root != null && model.threadReplyBar) 80.dp else 16.dp)
+                            .semantics { contentDescription = words }) {
+                        Text((if (up) "↑ " else "↓ ") + head.optInt("next_new_n"), fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp))
+                    }
+                }
+            }
             // a reply to the thread, by the thumb (09.11): whom it answers and who will see
             // it said; a tap — the editor, the post answered above its text. Any comment is
             // answered from its own ↩.
@@ -502,17 +526,16 @@ private fun ThreadPlace(
 }
 
 /** The windows' head over a thread, what of it isn't in the bar (the count and Follow
- *  are there): why it reaches me when not followed, "to the next new one", the replies
- *  being fetched. None of these — nothing: the thread starts with its post. */
+ *  are there): why it reaches me when not followed, the replies being fetched ("to the
+ *  next new one" floats over the thread). None of these — nothing: the thread starts
+ *  with its post. */
 @Composable
-private fun ThreadHead(head: org.json.JSONObject, progress: String, onNext: () -> Unit) {
+private fun ThreadHead(head: org.json.JSONObject, progress: String) {
     val via = head.optString("via")
-    val next = (head.optJSONObject("next_new")?.length() ?: 0) > 0
-    if (via.isBlank() && !next && progress.isBlank()) return
+    if (via.isBlank() && progress.isBlank()) return
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         if (via.isNotBlank()) Text(via, fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (next) TextButton(onClick = onNext) { Text(head.optString("next_new_label")) }
         if (progress.isNotBlank()) Text(progress, fontSize = 12.sp,  // threads.thread_progress
             color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
         HorizontalDivider(Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)

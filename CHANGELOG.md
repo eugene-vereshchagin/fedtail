@@ -7,6 +7,10 @@
 
 ## What's next
 
+- **The phone's "to the next new one" floats over the thread** — it sat in the thread's
+  head and scrolled away with the post, so deep in a talk there was none. Now a small
+  button "↓ N" stays at hand at the bottom of the screen; its arrow turns up when the
+  next new comment is above the one you read (no new ones after it: the first above).
 - **Home brings the whole of a thread you talk in** (report 111) — in the `fedtail` set a
   reply in a thread of yours or one you follow came to Home only from the people you
   follow: the server's home timeline gives no others, so a talk under your comment came

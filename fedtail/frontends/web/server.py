@@ -1937,7 +1937,7 @@ class Web:
             tools = lanetools.thread_tools(core.cfg)  # ui.thread_tools
             head.update({"tools": tools, "next_new": nxt if n and tools["next_new"] else {},
                          "next_new_label":
-                         "↓ " + _("thread_next_new", n=n),
+                         "↓ " + _("thread_next_new", n=n), "next_new_n": n,
                          "next_new_tip": _("thread_next_new_tip")})
         return {"focus": core.thread_focus(sid, items, at if at in ("post", "first_unread")
                                            else "post"),
