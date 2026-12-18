@@ -102,6 +102,10 @@
 - **Nostr, lanes of relays, communities and groups (stage N5)** — the `channel:` source
   takes `relay:wss://…`, `relays:<your relay set>`, `community:<address>` (NIP-72, approved
   posts; `nostr.community_unapproved`) and `group:wss://…'<id>` (NIP-29).
+- **Nostr, zaps (stage N6)** — each post's zaps (NIP-57 receipts) show as a "⚡<sats>"
+  reaction counting them. With `nostr.zaps = true` and a wallet (`nostr+walletconnect://…`
+  typed after your key at login, kept in a file of the profile's), reacting ⚡ sends
+  `nostr.zap_sats` sats through the author's Lightning address and your wallet (NIP-47).
 - **The live stream's handshake checked right** — the WebSocket key's constant had two
   digits swapped, so every server's answer was logged as "not what was expected".
 - **The settings window says what its switches are** — "Show settings:" before "Main ·

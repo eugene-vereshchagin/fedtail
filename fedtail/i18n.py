@@ -1189,6 +1189,8 @@ _STRINGS = {
                                   "KeePassXC) — или nostr.keyring = \"file\": файл профиля, только "
                                   "тебе.",
         "login_nostr_bad_bunker": "Адрес подписчика должен быть bunker://ключ?relay=wss://…",
+        "login_nostr_bad_wallet": "Адрес кошелька должен быть "
+                                  "nostr+walletconnect://ключ?relay=wss://…&secret=…",
         "login_nostr_signer": "Подписчик Nostr: {why}",
         "login_nostr_allow": "Подписчик Nostr просит разрешить fedtail на своей странице: "
                              "{url}",
@@ -3318,6 +3320,8 @@ _STRINGS = {
                                   "Keyring, KeePassXC) — or nostr.keyring = \"file\": a file "
                                   "of the profile's, yours only.",
         "login_nostr_bad_bunker": "A signer's address is bunker://key?relay=wss://…",
+        "login_nostr_bad_wallet": "A wallet's address is "
+                                  "nostr+walletconnect://key?relay=wss://…&secret=…",
         "login_nostr_signer": "Nostr signer: {why}",
         "login_nostr_allow": "The Nostr signer asks you to allow fedtail at its page: {url}",
         "login_step1": "1. Open the login page in the browser",

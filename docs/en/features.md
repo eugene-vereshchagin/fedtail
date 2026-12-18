@@ -866,6 +866,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Nostr: direct messages — sealed and gift-wrapped | has | next | — | NIP-17, 44, 59; NIP-04 (read only) | Amethyst, 0xchat, Coracle, Damus |
 | Nostr: mutes, bookmarks and lists — on the relays | has | next | `nostr.private_lists` | NIP-51, 09, 44 | Amethyst, Coracle, Primal, listr |
 | Nostr: lanes of a relay, a relay set, a community, a group | has | next | `nostr.community_unapproved` | NIP-51 (kind 30002), 72, 29, 42 | Coracle, Amethyst, 0xchat, Flotilla |
+| Nostr: zaps — shown on each post, sent by reacting ⚡ | has | next | `nostr.zaps`, `nostr.zap_sats` | NIP-57, 47; LUD-06, LUD-16; BOLT-11 | Damus, Amethyst, Primal, Zeus |
 
 <details><summary>In detail</summary>
 
@@ -913,6 +914,9 @@ Messages come into the direct messages lane as conversations, as Mastodon's: a t
 
 
 **Nostr: lanes of a relay, a relay set, a community, a group.** Lanes that live somewhere rather than with someone — the `channel:` source in a lane's rule (the same as Friendica's channels): `channel:relay:wss://…` — everything one relay carries; `channel:relays:<name>` — your relay set (NIP-51, kind 30002); `channel:community:<34550:key:name or naddr1…>` — a community (NIP-72): the posts its moderators approved (`nostr.community_unapproved = true` — the others too); `channel:group:wss://…'<id>` — a group (NIP-29): its messages and threads on its relay, a closed one after signing in to the relay (NIP-42). fedtail can't write into a community or a group yet.
+
+
+**Nostr: zaps — shown on each post, sent by reacting ⚡.** Zaps are bitcoin over Lightning to a post's author (NIP-57). Each post shows them as one "⚡<sum>" reaction, its count how many zaps there were (the sum by the invoices themselves, BOLT-11). fedtail sends none by default: with `nostr.zaps = true`, reacting ⚡ to a post sends `nostr.zap_sats` sats (21): fedtail asks the author's Lightning address (lud16 or lud06) for an invoice with its signed zap request inside, and your wallet pays it over Nostr Wallet Connect (NIP-47). The wallet's `nostr+walletconnect://…` address is typed into the login window after your key and kept in a file of the profile's own (`nostr_wallet.json`, the owner's only) — not in the config, the log or the bug report. A zap can't be taken back: it is paid.
 
 
 </details>
@@ -1245,6 +1249,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | Nostr: direct messages — sealed and gift-wrapped | ◐ | through a remote signer (bunker://) only: without the key no message opens |
 | Nostr: mutes, bookmarks and lists — on the relays | ◐ | the private part through a remote signer (bunker://) only |
 | Nostr: lanes of a relay, a relay set, a community, a group | ◐ | the same lanes; the phone has no Nostr screens of its own — the source goes into a lane's rule |
+| Nostr: zaps — shown on each post, sent by reacting ⚡ | ◐ | zaps shown as everywhere; sent with a remote signer (bunker://) and a wallet given at login |
 
 ### The application
 

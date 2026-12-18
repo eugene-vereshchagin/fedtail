@@ -959,6 +959,85 @@ class WritingTest(unittest.TestCase):
         with self.assertRaises(ApiError):
             api.list_timeline("channel:nothing:x")
 
+    def test_zaps(self):
+        """Stage N6: zap receipts (NIP-57) counted into one "⚡<sats>" reaction; a zap
+        sent (nostr.zaps) by reacting ⚡ — an invoice from the author's Lightning
+        address with my zap request in it, paid by my wallet over NIP-47; the wallet's
+        address kept in a file of the profile's, never in the log."""
+        import logging
+
+        from fedtail.protocols.nostr import nip04, zaps
+        pool, ev = world()
+        pool.note(BOB, json.dumps({"name": "bob", "lud16": "bob@ln.test"}), T0 - 400,
+                  kind=events.PROFILE)
+        req = events.make(secret(CAROL), events.ZAP_REQUEST, "",
+                          [["e", ev["a2"]["id"]], ["p", pubkey(ALICE)], ["amount", "2100000"]])
+        pool.note(40, "", T0 - 10, kind=events.ZAP_RECEIPT,
+                  tags=[["e", ev["a2"]["id"]], ["p", pubkey(ALICE)],
+                        ["bolt11", "lnbc21u1pjunk"], ["description", json.dumps(req)]])
+        pool.note(40, "", T0 - 9, kind=events.ZAP_RECEIPT,
+                  tags=[["e", ev["a2"]["id"]], ["bolt11", "lnbc100n1pjunk"]])
+        api = self.logged_in(pool)
+        st = api.status(ev["a2"]["id"])
+        chip = [r for r in st.get("emoji_reactions") or () if r["name"].startswith("⚡")]
+        self.assertEqual(chip, [{"name": "⚡2.1k", "count": 2, "me": False,
+                                 "zap_sats": 2110}])
+        self.assertEqual(zaps.invoice_sats("lnbc2500u1pvjluezpp5"), 250000)
+        # sending: off by default
+        with self.assertRaises(ApiError):
+            api.react_status(ev["b1"]["id"], "⚡")
+        api.cfg["zaps"] = True
+        wallet_key = 41
+        url = (f"nostr+walletconnect://{pubkey(wallet_key)}?relay=wss://wallet.test"
+               f"&secret={secret(42)}")
+        paid = []
+
+        def wallet(e):  # the wallet service: pays and answers
+            if e["kind"] != zaps.NWC_REQUEST:
+                return
+            body = json.loads(nip04.decrypt(e["content"], secret(wallet_key), e["pubkey"]))
+            paid.append(body["params"]["invoice"])
+            answer = events.make(secret(wallet_key), zaps.NWC_RESPONSE, nip04.encrypt(
+                json.dumps({"result_type": "pay_invoice", "result": {"preimage": "ab"}}),
+                secret(wallet_key), e["pubkey"]), [["p", e["pubkey"]], ["e", e["id"]]])
+            pool.put(answer, "wss://wallet.test")
+            for w in list(pool.watches):
+                w.deliver(answer)
+        pool.on_publish.append(wallet)
+        asked = []
+
+        class Ln:
+            def get(self, u, timeout=None):
+                asked.append(u)
+                if u == "https://ln.test/.well-known/lnurlp/bob":
+                    return _Json({"callback": "https://ln.test/cb", "allowsNostr": True,
+                                  "nostrPubkey": pubkey(40), "minSendable": 1000,
+                                  "maxSendable": 10 ** 9})
+                if u.startswith("https://ln.test/cb?"):
+                    return _Json({"pr": "lnbc210n1pjunk"})
+                raise AssertionError(u)
+        api.session = Ln()
+        with tempfile.TemporaryDirectory() as d:
+            api.use(data_dir=d)
+            with self.assertRaises(ApiError):  # no wallet yet
+                api.react_status(ev["b1"]["id"], "⚡")
+            with self.assertLogs(level=logging.DEBUG) as logs:
+                api.login_with(nsec(ALICE) + " " + url)
+            kept = Path(d, zaps.WALLET_FILE)
+            self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
+            self.assertNotIn(secret(42), "\n".join(logs.output))
+            api.react_status(ev["b1"]["id"], "⚡")
+        self.assertEqual(paid, ["lnbc210n1pjunk"])
+        from urllib.parse import parse_qs, urlsplit
+        q = parse_qs(urlsplit(asked[-1]).query)
+        self.assertEqual(q["amount"], ["21000"])
+        zr = json.loads(q["nostr"][0])
+        self.assertTrue(events.valid(zr, True))
+        self.assertEqual((zr["kind"], zr["pubkey"]), (events.ZAP_REQUEST, pubkey(ALICE)))
+        self.assertIn(["e", ev["b1"]["id"]], zr["tags"])
+        with self.assertRaises(ApiError):
+            api.react_status(ev["b1"]["id"], "⚡", on=False)
+
     def test_polls(self):
         """Stage N3: a poll (NIP-88, kind 1068) made, read and voted in (kind 1018); a
         person's newest vote counts, a vote after the end doesn't."""
@@ -1167,6 +1246,14 @@ class AccountTest(unittest.TestCase):
                 self.assertFalse(any(h.encode() in text for h in hidden), f)
         self.assertFalse(any(h in "\n".join(logs.output) for h in hidden))  # …nor the log
         self.assertEqual(keys.keys, {"nostr:" + pubkey(CAROL): secret(CAROL)})
+
+
+class _Json:
+    def __init__(self, body):
+        self.body = body
+
+    def json(self):
+        return self.body
 
 
 class _Bound:

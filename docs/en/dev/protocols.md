@@ -473,6 +473,19 @@ or a moderator wrote them, all with `nostr.community_unapproved`; `group:<relay>
 kinds 9 and 11 (`events.GROUP_CHAT`, `GROUP_THREAD`, in `NOTES`; 11's title the post's), 1
 and 1111 with `#h` on that relay. Writing into them is not done.
 
+**N6 as built — zaps (19.12.2026).** `zaps.py`: receipts (9735, in `INTERACTIONS`) counted by
+`_tally` — `receipt` (the `e`, the BOLT-11 amount in sats, the sender from the zap request in
+`description`) — into one reaction `chip` "⚡<short sats>" (its count the zaps, `me` when I
+sent one, `zap_sats` the sum), so every interface draws it. Sending (`nostr.zaps`, off):
+`react_status` with a "⚡…" name calls `zap(sid, nostr.zap_sats)` (taking one back is
+refused) — `lnurl_of` (lud16 → `/.well-known/lnurlp/`, lud06 decoded), `invoice` (LUD-06: the
+service must allow Nostr; the sum within its bounds; the callback https; the invoice for the
+sum asked) with a zap request (9734: `relays`, `amount`, `p`, `e`, `k`, signed, not
+published), `pay` (NIP-47: 23194 by the address's own key, NIP-04 — NIP-44 when the wallet's
+13194 says `nip44_v2` —, the 23195 answer by `e`, its error said). The wallet: a
+`nostr+walletconnect://` word at login (`parse_login` takes it, `login_with` keeps it in
+`nostr_wallet.json`, 0600, in `diag.REPORT_SKIP`; `proto.login_shown` cuts its `secret=`).
+
 ## Decisions
 
 | question | decision |

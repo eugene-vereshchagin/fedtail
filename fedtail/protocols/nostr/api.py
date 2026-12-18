@@ -29,6 +29,7 @@ from . import bech32, events, keystore
 from . import dm as dm_mod
 from . import media as media_mod
 from . import signer as signer_mod
+from . import zaps as zaps_mod
 from .channels import ChannelsMixin
 from .relay import Pool
 from .relay import info as relay_info
@@ -49,11 +50,13 @@ NIP05 = re.compile(r"^(?:nostr:)?([\w.+-]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)$", re
 DEFAULTS: dict = {"relays": [], "verify": True, "outbox": True, "max_relays": 12,
                   "timeout_seconds": 8, "mentions_from": "followed", "search_relays": [],
                   "counts": True, "keyring": "auto", "media_servers": [],
-                  "private_lists": True, "relay_auth": True, "community_unapproved": False}
+                  "private_lists": True, "relay_auth": True, "community_unapproved": False,
+                  "zaps": False, "zap_sats": 21}
 NIPS_TTL = 86400      # what a relay says it can (NIP-11) — asked again after a day
 SUGGEST_TTL = 600     # suggestions worked out — kept so long
 COUNT_TTL = 120       # a note's replies, reposts, likes — counted again after so long
-INTERACTIONS = (events.NOTE, events.REPOST, events.REACTION, events.GENERIC_REPOST)
+INTERACTIONS = (events.NOTE, events.REPOST, events.REACTION, events.GENERIC_REPOST,
+                events.ZAP_RECEIPT)
 
 MAX_MEDIA = 4  # pictures in a note: as a Mastodon server's (they are links in the text)
 
@@ -110,7 +113,8 @@ def _is_ours(word):
     low = word.lower()
     return low in ("nostr", "nostr:") or low.startswith(("npub1", "nprofile1", "nostr:",
                                                          "wss://", "ws://", "nsec1",
-                                                         "bunker://")) or \
+                                                         "bunker://",
+                                                         "nostr+walletconnect://")) or \
         bool(events._HEX.match(low))
 
 
@@ -129,6 +133,12 @@ def parse_login(text, session=None):
                 signer_mod.parse_bunker(w)
             except ValueError:
                 raise ValueError("bunker") from None
+            continue
+        if low.startswith("nostr+walletconnect://"):  # a wallet for zaps (N6): no account
+            try:
+                zaps_mod.parse_wallet(w)
+            except ValueError:
+                raise ValueError("wallet") from None
             continue
         if low.startswith("nsec1"):
             try:
@@ -985,9 +995,14 @@ class NostrApi(ChannelsMixin, SetsMixin):
                     t["emoji_reactions"] = c[5]
 
     def _tally(self, got, want, now):
-        replies, reposts, likes, emoji = {}, {}, {}, {}
+        replies, reposts, likes, emoji, zaps = {}, {}, {}, {}, {}
         for ev in got:
             k = ev["kind"]
+            if k == events.ZAP_RECEIPT:  # NIP-57: who paid how much (its invoice says)
+                got_zap = zaps_mod.receipt(ev)
+                if got_zap and got_zap["e"] in want:
+                    zaps.setdefault(got_zap["e"], {})[ev["id"]] = got_zap
+                continue
             if k == events.NOTE:
                 parent = events.thread_refs(ev)[1]
                 if parent in want:
@@ -1017,7 +1032,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
                                             "me": self.me_key in who}
                                            for e, who in sorted(
                                                emoji.get(i, {}).items(),
-                                               key=lambda x: -len(x[1]))][:20]))
+                                               key=lambda x: -len(x[1]))][:20] +
+                                          zaps_mod.chip(zaps.get(i, {}), self.me_key)))
 
     def _time(self, sid):
         with self._lock:
@@ -1650,7 +1666,15 @@ class NostrApi(ChannelsMixin, SetsMixin):
     def login_with(self, text, on_auth_url=None):
         """What the login field holds, read for its secrets (Core.begin_login): an nsec1…
         goes into the keyring, a bunker://… is connected to and kept. ValueError(code):
-        bad_key, no_keyring, bad_bunker, signer (+ its words). Nothing secret is logged."""
+        bad_key, no_keyring, bad_bunker, signer (+ its words). Nothing secret is logged.
+        A wallet's nostr+walletconnect://… (zaps, N6) is kept beside the signer's file."""
+        for w in _words(text):
+            if w.lower().startswith("nostr+walletconnect://") and self.data_dir:
+                try:
+                    zaps_mod.save_wallet(self.data_dir, zaps_mod.parse_wallet(w))
+                except ValueError:
+                    raise ValueError("bad_wallet") from None
+                log.info("nostr: a wallet kept for zaps")
         for w in _words(text):
             low = w.lower()
             if low.startswith("nsec1"):
@@ -1973,7 +1997,12 @@ class NostrApi(ChannelsMixin, SetsMixin):
         return self.react_status(sid, "+", on)
 
     def react_status(self, sid, name, on=True, style="pleroma"):
-        """A reaction (NIP-25): "+" a like, an emoji any other; off — mine deleted."""
+        """A reaction (NIP-25): "+" a like, an emoji any other; off — mine deleted. "⚡"
+        (or the zaps' own reaction) is a zap (N6): nostr.zap_sats sent, when on."""
+        if zaps_mod.is_zap(name):
+            if not on:
+                raise ApiError(422, "Nostr: a zap is paid — it can't be taken back")
+            return self.zap(sid, int(self.cfg.get("zap_sats") or 21))
         ev = self._target(sid)
         if on:
             self._publish({"kind": events.REACTION, "content": name,
@@ -1982,6 +2011,44 @@ class NostrApi(ChannelsMixin, SetsMixin):
                           [ev["pubkey"]])
         else:
             self._undo([events.REACTION], ev["id"], content=None if name == "+" else name)
+        return self._after_change(ev["id"])
+
+    def zap(self, sid, sats):
+        """A zap (NIP-57) of so many sats to a post's author: an invoice asked of their
+        Lightning address with my zap request in it, paid by my wallet (NIP-47) — only
+        with nostr.zaps on and a wallet given at login. → the post."""
+        if not self.cfg.get("zaps", False):
+            raise ApiError(403, "Nostr: zaps are off — nostr.zaps = true turns them on")
+        wallet = zaps_mod.load_wallet(self.data_dir)
+        if wallet is None:
+            raise ApiError(422, "Nostr: no wallet — log in again with your key and a "
+                                "nostr+walletconnect://… address after it")
+        if self.signer() is None:
+            self._publish({})  # says how to write
+        ev = self._target(sid)
+        prof = self._profiles_of([ev["pubkey"]]).get(ev["pubkey"]) or {}
+        endpoint = zaps_mod.lnurl_of(prof)
+        if endpoint is None:
+            raise ApiError(422, "Nostr: they have no Lightning address to zap")
+        msats = int(sats) * 1000
+        relays = list(dict.fromkeys(self._relays_for([self.me_key], read=True) +
+                                    self._relays_for([ev["pubkey"]], read=True)))[:6]
+        tags = [["relays", *relays], ["amount", str(msats)], ["p", ev["pubkey"]],
+                ["e", ev["id"]], ["k", str(ev["kind"])]]
+        if events.address(ev):
+            tags.append(["a", events.address(ev)])
+        try:
+            req = self.signer().sign({"kind": events.ZAP_REQUEST, "content": "",
+                                      "tags": tags, "created_at": int(time.time())})
+        except signer_mod.SignerError as e:
+            raise ApiError(502, f"Nostr: {e}") from None
+        import requests
+        try:
+            pr = zaps_mod.invoice(self.session or requests, endpoint, msats, req)
+            zaps_mod.pay(self.pool, wallet, pr)
+        except zaps_mod.ZapError as e:
+            raise ApiError(502, f"Nostr: no zap — {e}") from None
+        log.info("nostr: a zap of %d sats paid", int(sats))
         return self._after_change(ev["id"])
 
     def reblog(self, sid, on=True):

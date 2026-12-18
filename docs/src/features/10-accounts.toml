@@ -319,3 +319,25 @@ details.ru = """
 details.en = """
 Lanes that live somewhere rather than with someone — the `channel:` source in a lane's rule (the same as Friendica's channels): `channel:relay:wss://…` — everything one relay carries; `channel:relays:<name>` — your relay set (NIP-51, kind 30002); `channel:community:<34550:key:name or naddr1…>` — a community (NIP-72): the posts its moderators approved (`nostr.community_unapproved = true` — the others too); `channel:group:wss://…'<id>` — a group (NIP-29): its messages and threads on its relay, a closed one after signing in to the relay (NIP-42). fedtail can't write into a community or a group yet.
 """
+
+[[feature]]
+id = "nostr-zaps"
+status = "has"
+android = "partly"
+android_note.ru = "запы видны как везде; отправить — с удалённым подписчиком (bunker://) и кошельком, введённым при входе"
+android_note.en = "zaps shown as everywhere; sent with a remote signer (bunker://) and a wallet given at login"
+since = "next"
+name.ru = "Nostr: запы — видны у каждого поста, отправляются реакцией ⚡"
+name.en = "Nostr: zaps — shown on each post, sent by reacting ⚡"
+config = "`nostr.zaps`, `nostr.zap_sats`"
+api.ru = "NIP-57, 47; LUD-06, LUD-16; BOLT-11"
+api.en = "NIP-57, 47; LUD-06, LUD-16; BOLT-11"
+others.ru = "Damus, Amethyst, Primal, Zeus"
+others.en = "Damus, Amethyst, Primal, Zeus"
+clients = []
+details.ru = """
+Запы — биткоин через Lightning автору поста (NIP-57). У каждого поста они видны одной реакцией «⚡<сумма>», её число — сколько было запов (сумма — по самим счетам, BOLT-11). Отправлять запы fedtail по умолчанию не станет: `nostr.zaps = true` — и реакция ⚡ на пост отправляет `nostr.zap_sats` сатоши (21): fedtail спрашивает у Lightning-адреса автора (lud16 или lud06) счёт со своим подписанным запросом запа внутри, а платит твой кошелёк через Nostr Wallet Connect (NIP-47). Адрес кошелька `nostr+walletconnect://…` вписывается в окно входа после ключа и хранится в своём файле профиля (`nostr_wallet.json`, только владельцу) — не в конфиге, не в логе, не в отчёте об ошибке. Отменить зап нельзя: он уже оплачен.
+"""
+details.en = """
+Zaps are bitcoin over Lightning to a post's author (NIP-57). Each post shows them as one "⚡<sum>" reaction, its count how many zaps there were (the sum by the invoices themselves, BOLT-11). fedtail sends none by default: with `nostr.zaps = true`, reacting ⚡ to a post sends `nostr.zap_sats` sats (21): fedtail asks the author's Lightning address (lud16 or lud06) for an invoice with its signed zap request inside, and your wallet pays it over Nostr Wallet Connect (NIP-47). The wallet's `nostr+walletconnect://…` address is typed into the login window after your key and kept in a file of the profile's own (`nostr_wallet.json`, the owner's only) — not in the config, the log or the bug report. A zap can't be taken back: it is paid.
+"""

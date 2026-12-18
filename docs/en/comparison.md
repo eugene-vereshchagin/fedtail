@@ -266,6 +266,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Nostr: direct messages — sealed and gift-wrapped | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: mutes, bookmarks and lists — on the relays | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: lanes of a relay, a relay set, a community, a group | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Nostr: zaps — shown on each post, sent by reacting ⚡ | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## The application
 
@@ -302,4 +303,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **97** features of the 238 compared.
+Only in fedtail — **98** features of the 239 compared.

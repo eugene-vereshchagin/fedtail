@@ -603,6 +603,8 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `nostr.private_lists` | `true` | Your mutes, bookmarks and lists are kept on the relays (NIP-51), so your other Nostr clients have them. true — what fedtail adds goes into their private part, encrypted to you (as Mastodon keeps them to you alone); false — as public tags, which most clients write and anyone can read. Either is read. |
 | `nostr.relay_auth` | `true` | A relay may ask you to sign in before it lets you read or write there (NIP-42: relays for direct messages, paid and private ones do). true — fedtail signs in with your key when a relay refuses for want of it (it then knows who asks); false — never. |
 | `nostr.community_unapproved` | `false` | A community's lane (the source channel:community:<address>, NIP-72) shows the posts its moderators approved. true — the others too, as they come. |
+| `nostr.zaps` | `false` | Zaps (NIP-57): bitcoin over Lightning to a post's author. Each post's zaps are shown anyway (a "⚡<sats>" reaction). true — reacting ⚡ to a post sends one: it needs a wallet (Nostr Wallet Connect, NIP-47 — its nostr+walletconnect://… address typed after your key when you log in; kept in a file of the profile's, never here) and the author's Lightning address. false — none is sent. |
+| `nostr.zap_sats` | `21` | How many sats a zap sends. |
 
 ## 16. Database and logs
 

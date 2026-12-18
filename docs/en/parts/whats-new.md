@@ -8,6 +8,7 @@
 - Nostr: direct messages — sealed and gift-wrapped
 - Nostr: mutes, bookmarks and lists — on the relays
 - Nostr: lanes of a relay, a relay set, a community, a group
+- Nostr: zaps — shown on each post, sent by reacting ⚡
 
 **0.25.6:**
 
