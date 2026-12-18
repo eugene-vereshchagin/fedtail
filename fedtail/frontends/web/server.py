@@ -537,7 +537,7 @@ def post_json(view, entry, alias=None, unread=False, parent=None, number=None, d
 # a profile's buttons (common/profile.py): every one
 WEB_PROFILE_ACTS = ("details", "edit_profile", "follow", "bell", "boosts", "langs",
                     "home_hide", "watch_replies",
-                    "mention", "message", "mute", "block", "remove_follower", "endorse",
+                    "mention", "message", "zap", "mute", "block", "remove_follower", "endorse",
                     "lists",
                     "collections", "collect",
                     "following", "followers", "note", "alias", "nick_color",
