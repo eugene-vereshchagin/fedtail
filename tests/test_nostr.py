@@ -1177,12 +1177,71 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(server.closed, server.reqs)
 
 
+class RelayAuthTest(unittest.TestCase):
+    """NIP-42: a relay that asks to sign in is signed in to — with the account's key,
+    only when it refused for want of it — and the question or the event goes again."""
+
+    def test_signed_in_when_asked(self):
+        from fedtail.protocols.nostr import relay
+        good = events.make(secret(ALICE), 1, "hello", created_at=T0)
+        server = _TinyRelay([good], auth=True)
+        self.addCleanup(server.close)
+        pool = relay.Pool(timeout=5)
+        self.addCleanup(pool.close)
+        self.assertEqual(pool.query([{"kinds": [1]}], [server.url]), [])  # nobody to sign
+        signed = []
+
+        def sign(ev):
+            signed.append(ev)
+            return events.make(secret(BOB), ev["kind"], ev["content"], ev["tags"],
+                               created_at=ev["created_at"])
+        pool.authenticator = sign
+        got = pool.query([{"kinds": [1]}], [server.url])
+        self.assertEqual([e["id"] for e in got], [good["id"]])
+        self.assertEqual(server.authed, pubkey(BOB))
+        self.assertEqual(len(signed), 1)
+        note = events.make(secret(BOB), 1, "mine", created_at=T0)
+        self.assertEqual(pool.publish(note, [server.url])[server.url][0], True)
+        self.assertEqual(len(signed), 1)  # signed in once, for the connection
+
+    def test_an_event_refused_for_want_of_signing_in_goes_again(self):
+        from fedtail.protocols.nostr import relay
+        server = _TinyRelay([], auth=True)
+        self.addCleanup(server.close)
+        pool = relay.Pool(timeout=5)
+        self.addCleanup(pool.close)
+        note = events.make(secret(BOB), 1, "mine", created_at=T0)
+        self.assertFalse(pool.publish(note, [server.url])[server.url][0])
+        pool.authenticator = lambda ev: events.make(secret(BOB), ev["kind"], ev["content"],
+                                                    ev["tags"], created_at=ev["created_at"])
+        note2 = events.make(secret(BOB), 1, "again", created_at=T0)
+        self.assertTrue(pool.publish(note2, [server.url])[server.url][0])
+        self.assertEqual([e["id"] for e in server.stored], [note2["id"]])
+
+    def test_the_account_signs_in_only_when_allowed(self):
+        from fedtail.protocols.nostr import keystore
+        keys = MemKeys()
+        keystore.use(keys)
+        self.addCleanup(keystore._chosen.clear)
+        pool, _ev = world()
+        api = client(pool)
+        api.login_with(nsec(ALICE) + " " + RELAY)
+        ev = {"kind": 22242, "content": "", "created_at": T0,
+              "tags": [["relay", "wss://r.test"], ["challenge", "c"]]}
+        self.assertEqual(pool.authenticator(ev)["pubkey"], pubkey(ALICE))
+        api.cfg["relay_auth"] = False
+        from fedtail.protocols.nostr.signer import SignerError
+        with self.assertRaises(SignerError):
+            pool.authenticator(ev)
+
+
 class _TinyRelay(threading.Thread):
     """A relay of one connection: every REQ answered with its events and EOSE."""
 
-    def __init__(self, evs, eose=True):
+    def __init__(self, evs, eose=True, auth=False):
         super().__init__(daemon=True)
-        self.evs, self.eose = evs, eose
+        self.evs, self.eose, self.auth = evs, eose, auth
+        self.authed, self.stored = None, []
         self.sock = socket.socket()
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(1)
@@ -1208,6 +1267,8 @@ class _TinyRelay(threading.Thread):
         conn.sendall(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"
                       f"Connection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n").encode())
         buf = b""
+        if self.auth:  # NIP-42: a challenge at once; nothing without signing in
+            self._send(conn, ["AUTH", "chal-1"])
 
         def read(n):
             nonlocal buf
@@ -1231,6 +1292,25 @@ class _TinyRelay(threading.Thread):
                 if b0 & 0x0F != 1:
                     continue
                 msg = json.loads(data)
+                if msg[0] == "AUTH":
+                    ev = msg[1]
+                    ok = events.valid(ev, True) and ev["kind"] == 22242 and \
+                        ["challenge", "chal-1"] in ev["tags"] and \
+                        ["relay", self.url] in ev["tags"]
+                    self.authed = ev["pubkey"] if ok else None
+                    self._send(conn, ["OK", ev["id"], ok, "" if ok else "bad auth"])
+                    continue
+                if msg[0] == "EVENT":
+                    if self.auth and not self.authed:
+                        self._send(conn, ["OK", msg[1]["id"], False, "auth-required: sign in"])
+                    else:
+                        self.stored.append(msg[1])
+                        self._send(conn, ["OK", msg[1]["id"], True, ""])
+                    continue
+                if msg[0] == "REQ" and self.auth and not self.authed:
+                    self.reqs.append(msg[1])
+                    self._send(conn, ["CLOSED", msg[1], "auth-required: sign in"])
+                    continue
                 if msg[0] == "REQ":
                     self.reqs.append(msg[1])
                     for e in self.evs:

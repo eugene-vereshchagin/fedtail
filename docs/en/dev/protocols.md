@@ -456,6 +456,13 @@ Nostr has none); bookmarks (10003, `e` or `a`): `bookmark`, `bookmarks` (the las
 (`lists`, `list_accounts`, `create_list`, `update_list`, `delete_list` — kind 5 with `a`,
 newer than the list —, `list_add`, `list_remove`, `list_timeline` by outbox).
 
+**N5 as built — NIP-42 (19.12.2026).** `relay.Relay` keeps the `AUTH` challenge a relay sends
+(forgotten with the connection); `Pool.authenticator` signs kind 22242 (`relay`, `challenge`)
+— `NostrApi._auth_sign`, the account's signer, unless `nostr.relay_auth` is off or the relay is
+a remote signer's own. Signed in lazily: `query` on `CLOSED … auth-required:`, `publish` on
+`OK false auth-required:`, a `Watch` after such a `CLOSED` — `Pool.authenticate` (once per
+connection, the OK waited for), then the REQ or EVENT goes once more.
+
 ## Decisions
 
 | question | decision |

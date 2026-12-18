@@ -48,7 +48,7 @@ NIP05 = re.compile(r"^(?:nostr:)?([\w.+-]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)$", re
 DEFAULTS: dict = {"relays": [], "verify": True, "outbox": True, "max_relays": 12,
                   "timeout_seconds": 8, "mentions_from": "followed", "search_relays": [],
                   "counts": True, "keyring": "auto", "media_servers": [],
-                  "private_lists": True}
+                  "private_lists": True, "relay_auth": True}
 NIPS_TTL = 86400      # what a relay says it can (NIP-11) — asked again after a day
 SUGGEST_TTL = 600     # suggestions worked out — kept so long
 COUNT_TTL = 120       # a note's replies, reposts, likes — counted again after so long
@@ -242,6 +242,7 @@ class NostrApi(SetsMixin):
             self.me_key = str(token)
         self.cfg: dict = dict(DEFAULTS)
         self.pool = pool or Pool(verify=True, timeout=DEFAULTS["timeout_seconds"])
+        self.pool.authenticator = self._auth_sign  # NIP-42, when a relay asks
         self.store = None
         self._kv = {}
         self._lock = threading.RLock()
@@ -1628,6 +1629,16 @@ class NostrApi(SetsMixin):
         return []
 
     # ---- writing (stage N2): signed by the account's key or its remote signer -----------
+    def _auth_sign(self, ev):
+        """A relay's sign-in (NIP-42) signed as me — when nostr.relay_auth lets, and not
+        to a remote signer's own relays (it would be asked over the very relay)."""
+        s = self.signer()
+        relay = events.tag_value(ev, "relay")
+        if not self.cfg.get("relay_auth", True) or s is None or \
+                relay in (getattr(s, "relays", None) or ()):
+            raise signer_mod.SignerError("not signing in to relays")
+        return s.sign(ev)
+
     def signer(self):
         """Who signs for this account (signer.load), or None: reading only."""
         if self._signer is _UNSET:

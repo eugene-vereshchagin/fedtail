@@ -96,6 +96,9 @@
   bookmarking and lists (follow sets, with their own lanes) are kept on the relays, so
   your other Nostr clients see them; what fedtail adds is private, encrypted to you
   (`nostr.private_lists`), and public entries are read too.
+- **Nostr, signing in to relays (stage N5)** — a relay that refuses for want of it
+  (NIP-42: relays for messages, paid, private ones) is signed in to with your key and
+  asked again; `nostr.relay_auth = false` never signs in.
 - **The live stream's handshake checked right** — the WebSocket key's constant had two
   digits swapped, so every server's answer was logged as "not what was expected".
 - **The settings window says what its switches are** — "Show settings:" before "Main ·

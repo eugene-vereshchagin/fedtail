@@ -3079,6 +3079,11 @@ media_servers = []
 # clients write and anyone can read. Either is read.
 private_lists = true
 
+# A relay may ask you to sign in before it lets you read or write there (NIP-42: relays
+# for direct messages, paid and private ones do). true — fedtail signs in with your key
+# when a relay refuses for want of it (it then knows who asks); false — never.
+relay_auth = true
+
 
 # ══════════════════════════════════════════════════════════════════════════════════════
 #  16. Database and logs

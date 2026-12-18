@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 IDLE_S = 300          # a relay asked nothing for this long: its connection closed
 CONNECT_FAIL_S = 120  # a relay that couldn't be reached: not tried again for this long
 MAX_EVENTS = 5000     # one question's answer at most (a relay that pours)
+AUTH_KIND = 22242     # NIP-42: signing in to a relay
 GRACE_MIN_S = 1.5     # once one relay has answered, the others waited for so much more
 #                       (or as long again as it took): one silent relay holds no question
 #                       until the timeout (8 s a question, 22 s a first Home, 17.12)
@@ -44,6 +45,9 @@ class Relay:
         self.used = time.monotonic()
         self.failed_at = None
         self.notices = []
+        self.challenge = None  # NIP-42: what the relay asked to be signed, if it did
+        self.authed = False
+        self.auth_lock = threading.Lock()
 
     def _ensure(self):
         with self.lock:
@@ -95,6 +99,9 @@ class Relay:
                 continue
             if not isinstance(msg, list) or not msg:
                 continue
+            if msg[0] == "AUTH" and len(msg) > 1 and isinstance(msg[1], str):
+                self.challenge, self.authed = msg[1][:256], False  # signed when it says so
+                continue
             if msg[0] == "NOTICE":
                 self.notices = (self.notices + [str(msg[1:2])[:200]])[-5:]
                 log.debug("relay %s notice: %s", self.url, str(msg[1:2])[:200])
@@ -109,6 +116,7 @@ class Relay:
         with self.lock:
             if self.ws is ws:
                 self.ws = None
+                self.challenge, self.authed = None, False
         try:
             ws.close()
         except Exception:  # noqa: BLE001
@@ -135,6 +143,9 @@ class Pool:
         self._ids = itertools.count(1)
         self._checked = {}  # event id -> True (valid) / False
         self.asked = 0  # questions asked (for the log, the tests)
+        # NIP-42: signs an unsigned event (kind 22242) as my account; None — I never
+        # sign in to a relay (no key, or nostr.relay_auth off)
+        self.authenticator = None
 
     def relay(self, url):
         with self.lock:
@@ -158,6 +169,51 @@ class Pool:
                 log.info("nostr: an event that isn't what it says, dropped (%s…)", eid[:12])
         return got
 
+    def authenticate(self, r, timeout=None):
+        """Sign in to a relay that asked (NIP-42: kind 22242 naming it and its
+        challenge) → did it take it. Only when it refused something for want of it."""
+        sign = self.authenticator
+        if sign is None:
+            return False
+        timeout = self.timeout if timeout is None else timeout
+        with r.auth_lock:
+            if r.authed:
+                return True
+            end = time.monotonic() + min(2.0, timeout)
+            while r.challenge is None and time.monotonic() < end:
+                time.sleep(0.05)  # (the challenge may come a moment after the refusal)
+            if r.challenge is None:
+                return False
+            try:
+                ev = sign({"kind": AUTH_KIND, "content": "", "created_at": int(time.time()),
+                           "tags": [["relay", r.url], ["challenge", r.challenge]]})
+            except Exception as e:  # noqa: BLE001 — a signer that refused: not signed in
+                log.info("relay %s: not signed in: %s", r.url, e)
+                return False
+            came, said = threading.Event(), []
+
+            def cb(msg):
+                if msg[0] == "OK" and len(msg) > 2:
+                    said.append(bool(msg[2]))
+                    came.set()
+                elif msg[0] == "CLOSED":
+                    came.set()
+            r.subs[ev["id"]] = cb
+            try:
+                r.send(["AUTH", ev])
+                came.wait(timeout)
+            except StreamError:
+                return False
+            finally:
+                r.subs.pop(ev["id"], None)
+            r.authed = bool(said and said[0])
+            log.info("relay %s: signed in (NIP-42): %s", r.url, r.authed)
+            return r.authed
+
+    @staticmethod
+    def _wants_auth(msg, at):
+        return len(msg) > at and str(msg[at]).startswith("auth-required")
+
     def query(self, filters, relays, timeout=None, limit=MAX_EVENTS):
         """[event] — what the relays answer to these filters, each event once, checked.
         Relays that can't be reached are skipped; none answering is no error (an empty
@@ -172,10 +228,31 @@ class Pool:
         pending = set()
         done = threading.Event()
         first = []  # when the first relay said EOSE
+        retried = set()
+
+        def again(url):  # NIP-42: signed in, the question asked once more
+            r = self.relay(url)
+            if self.authenticate(r) and not over.is_set():
+                r.subs[sub] = on(url)
+                try:
+                    r.send(["REQ", sub, *filters])
+                    return
+                except StreamError:
+                    pass
+            with lock:
+                pending.discard(url)
+                if not pending:
+                    done.set()
 
         def on(url):
             def cb(msg):
                 kind = msg[0]
+                if kind == "CLOSED" and self._wants_auth(msg, 2) and url not in retried \
+                        and self.authenticator is not None:
+                    retried.add(url)
+                    threading.Thread(target=again, args=(url,), daemon=True,
+                                     name="fedtail-relay-auth").start()
+                    return
                 if kind == "EVENT" and len(msg) > 2 and isinstance(msg[2], dict):
                     ev = msg[2]
                     with lock:
@@ -260,9 +337,30 @@ class Pool:
         timeout = self.timeout if timeout is None else timeout
         said, lock, done = {}, threading.Lock(), threading.Event()
         first = []
+        retried = set()
+
+        def again(url):  # NIP-42: signed in, the event sent once more
+            r = self.relay(url)
+            if self.authenticate(r):
+                try:
+                    r.send(["EVENT", ev])
+                    return
+                except StreamError:
+                    pass
+            with lock:
+                said.setdefault(url, (False, "auth-required: not signed in"))
+                if len(said) == len(relays):
+                    done.set()
 
         def on(url):
             def cb(msg):
+                if msg[0] == "OK" and len(msg) > 2 and not msg[2] and \
+                        self._wants_auth(msg, 3) and url not in retried and \
+                        self.authenticator is not None:
+                    retried.add(url)
+                    threading.Thread(target=again, args=(url,), daemon=True,
+                                     name="fedtail-relay-auth").start()
+                    return
                 if msg[0] == "OK" and len(msg) > 2:
                     with lock:
                         said[url] = (bool(msg[2]), str(msg[3] if len(msg) > 3 else "")[:200])
@@ -327,6 +425,7 @@ class Watch:
         self.sub = f"ftw{next(pool._ids)}"
         self.active = {}  # url -> Relay subscribed
         self.lost = {}    # url -> when its subscription ended (unix time)
+        self.auth = set()  # relays that closed it for want of signing in (NIP-42)
         self.lock = threading.Lock()
         self.done = threading.Event()
         self.thread = None
@@ -347,6 +446,8 @@ class Watch:
                         log.exception("nostr watch: on_event")
             elif msg[0] == "CLOSED":
                 with self.lock:
+                    if self.pool._wants_auth(msg, 2):
+                        self.auth.add(url)
                     r = self.active.pop(url, None)
                     if r is not None:
                         r.subs.pop(self.sub, None)
@@ -361,6 +462,8 @@ class Watch:
             for f in filters:
                 if "since" in f:
                     f["since"] = max(f["since"], int(since) - 60)
+        if url in self.auth and self.pool.authenticate(r):  # NIP-42: signed in first
+            self.auth.discard(url)
         r.subs[self.sub] = self._cb(url)
         try:
             r.send(["REQ", self.sub, *filters])

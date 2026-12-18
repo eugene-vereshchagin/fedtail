@@ -455,6 +455,14 @@ tz, location) — из него адаптер ставит `Post.is_event`, а 
 `list_accounts`, `create_list`, `update_list`, `delete_list` — вид 5 с `a`, новее списка, —
 `list_add`, `list_remove`, `list_timeline` по outbox).
 
+**N5 как построено — NIP-42 (19.12.2026).** `relay.Relay` хранит вызов `AUTH`, присланный
+релеем (забывается вместе с соединением); `Pool.authenticator` подписывает вид 22242
+(`relay`, `challenge`) — это `NostrApi._auth_sign`, подписчик аккаунта, если только не
+выключен `nostr.relay_auth` и релей — не собственный релей удалённого подписчика. Вход —
+по требованию: `query` на `CLOSED … auth-required:`, `publish` на `OK false auth-required:`,
+`Watch` после такого `CLOSED` — `Pool.authenticate` (раз на соединение, с ожиданием OK), и
+REQ или EVENT уходит ещё раз.
+
 ## Решения
 
 | вопрос | решение |
