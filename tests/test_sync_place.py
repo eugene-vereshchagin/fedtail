@@ -231,6 +231,8 @@ class NostrKeyBackupTest(Devices):
         kept = self.desk.store.kv_get("nostr_backup")
         self.assertTrue(kept["ncryptsec"].startswith("ncryptsec1"))
         self.assertNotIn(secret(ALICE), str(kept))  # sealed
+        # a packed journal keeps it: the snapshot carries it like any setting carried whole
+        self.assertIn("nostr_backup", [o.get("k") for o in self.desk.sync.state_ops()])
         keys.keys.clear()  # the phone is another machine: its keyring holds nothing
         self.desk.sync_now()
         self.phone.sync_join(self.desk.sync_key())
