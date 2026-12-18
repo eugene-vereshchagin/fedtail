@@ -551,6 +551,19 @@ no kind 10050 → `_send_legacy_dm` (kind 4; signers' `nip04_encrypt`). NIP-13:
 refused by every relay with "pow: …N", mines N (≤ `POW_MAX` 28) and sends again. `reblog`:
 a non-note → kind 16 with `k` (and `a`); `events.protected` (NIP-70) → an empty content.
 
+**More kinds read, as built (19.12.2026).** `events.py`: PICTURE 20, VIDEO 21,
+SHORT_VIDEO 22, VIDEO_AT 34235/34236, VOICE 1222, VOICE_REPLY 1244, HIGHLIGHT 9802, WIKI
+30818, CLASSIFIED 30402, LIVE 30311, WEB_BOOKMARK 39701; `READ_KINDS` go into `OWN` (the
+lanes ask them) and `NOTES`; the addressable ones into `ADDRESSABLE` (naddr, newest version),
+all but LIVE into `EDITABLE` (`edit_status`). `kind_text(ev)` → (text, media): imeta media
+for pictures and video, the content's URL as audio for voice, `❝…❞` with `comment` and
+`highlight_source` (r marked source, a, e), LIVE's status/summary/streaming, B0's d as
+https; CLASSIFIED goes the article's Markdown way under `classified_line` (price, location,
+summary) with its `image` tags attached. `thread_refs`: READ_KINDS answer nothing (their e
+names a source), VOICE_REPLY reads NIP-22's E/e, `context` asks it. NIP-14: `subject` (or
+`title`) → `friendica.title`. NIP-31: `alt_shown(ev)` — a kind not read here, with `alt`, not
+a list or a reaction — shown by `status()` only (`_statuses(alt=True)`).
+
 ## Decisions
 
 | question | decision |

@@ -19,6 +19,7 @@ What's new in the latest versions, and the plans.
 - Nostr: the key carried to another device by sync, under its own password
 - Nostr: dislikes, my likes, a post's quotes
 - Nostr: proof of work and protected events
+- Nostr: pictures, video, voice, highlights, wiki, ads, live streams
 
 **0.25.6:**
 

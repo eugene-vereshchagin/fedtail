@@ -402,3 +402,23 @@ details.en = """
 Some relays take only events with proof of work (NIP-13): so many zero bits at the start of the id. With `nostr.pow = N` fedtail does that work for everything it publishes; and when a relay refuses saying how many bits it wants ("pow: …"), the work is done and the event sent again (up to 28 bits) — with `nostr.pow = 0` too. A post marked "its author only" (NIP-70, a `-` tag) isn't copied into a repost of it — only a reference goes. An article, a calendar event or any other non-note is reposted as a generic repost (kind 16) with its kind and address.
 """
 
+[[feature]]
+id = "nostr-more-kinds"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Nostr: картинки, видео, голосовые, цитаты, вики, объявления, трансляции"
+name.en = "Nostr: pictures, video, voice, highlights, wiki, ads, live streams"
+config = ""
+api.ru = "NIP-68, 71, A0, 84, 54, 99, 53, B0, 14, 31"
+api.en = "NIP-68, 71, A0, 84, 54, 99, 53, B0, 14, 31"
+others.ru = "Olas, Primal, Amethyst, Highlighter, Shopstr, zap.stream"
+others.en = "Olas, Primal, Amethyst, Highlighter, Shopstr, zap.stream"
+clients = []
+details.ru = """
+Посты Nostr не только заметки, и fedtail читает их все лентой, как обычные посты: картинки (NIP-68) и видео (NIP-71, и короткие) — вложениями с подписями и размерами; голосовые (NIP-A0) — звуком, ответы на них — в треде под ними; выделенная цитата (NIP-84) — «❝…❞», комментарий к ней и откуда она (страница, заметка, статья); статья вики (NIP-54) — с заголовком (AsciiDoc показывается текстом); объявление (NIP-99) — цена, место, кратко и картинки над текстом; трансляция (NIP-53) — идёт ли она (🔴), о чём и ссылка на поток; закладка на страницу (NIP-B0) — ссылка и что о ней сказано. Тема заметки (NIP-14, `subject`) — её заголовок. Событие вида, которого fedtail не знает, открытое по ссылке, показывается своим описанием `alt` (NIP-31). Свои вики, объявления, видео и закладки можно править, как статьи.
+"""
+details.en = """
+Nostr posts aren't only notes, and fedtail reads them all in the lanes as posts: pictures (NIP-68) and videos (NIP-71, short ones too) as attachments with their captions and sizes; voice messages (NIP-A0) as audio, their answers in a thread under them; a highlight (NIP-84) as "❝…❞", its comment and where it is from (a page, a note, an article); a wiki article (NIP-54) with its title (AsciiDoc shown as text); an ad (NIP-99) with its price, place, summary and pictures over its text; a live stream (NIP-53) — is it on (🔴), what about, and a link to the stream; a web bookmark (NIP-B0) — the link and what's said of it. A note's subject (NIP-14) is its title. An event of a kind fedtail doesn't know, opened by a link, shows its `alt` description (NIP-31). Your own wiki pages, ads, videos and bookmarks can be edited, as articles.
+"""
+

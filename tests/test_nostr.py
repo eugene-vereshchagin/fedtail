@@ -612,6 +612,81 @@ class WritingTest(unittest.TestCase):
         self.assertIn("bad &lt;b&gt;raw&lt;/b&gt;", out)
         self.assertTrue(out.endswith("<p>⁂</p>"))
 
+    def test_more_kinds_read(self):
+        """Pictures (NIP-68), video (NIP-71), voice (NIP-A0, an answer to one under it),
+        highlights (NIP-84), wiki (NIP-54), ads (NIP-99), live streams (NIP-53), web
+        bookmarks (NIP-B0) read as posts with their media and titles; a note's subject
+        (NIP-14) its title; a kind not known here shown by its alt (NIP-31)."""
+        from fedtail.protocols.nostr import bech32 as b32
+        pool, _ev = world()
+        pic = pool.note(BOB, "sunset", T0 - 70, kind=events.PICTURE,
+                        tags=[["title", "Evening"], ["imeta", "url https://p.test/s.jpg",
+                                                     "m image/jpeg", "alt the sea",
+                                                     "dim 800x600"]])
+        vid = pool.note(BOB, "a walk", T0 - 69, kind=events.VIDEO_AT[0],
+                        tags=[["d", "w"], ["title", "Walk"],
+                              ["imeta", "url https://p.test/w", "m video/mp4"]])
+        voice = pool.note(BOB, "https://p.test/v.ogg", T0 - 68, kind=events.VOICE)
+        answer = pool.note(CAROL, "https://p.test/r.ogg", T0 - 67, kind=events.VOICE_REPLY,
+                           tags=[["E", voice["id"]], ["e", voice["id"]], ["K", "1222"],
+                                 ["k", "1222"], ["P", pubkey(BOB)], ["p", pubkey(BOB)]])
+        hl = pool.note(BOB, "to be or not", T0 - 66, kind=events.HIGHLIGHT,
+                       tags=[["r", "https://books.test/hamlet", "source"],
+                             ["comment", "still true"], ["e", _ev["a1"]["id"]]])
+        wiki = pool.note(BOB, "= Tea\nA drink.", T0 - 65, kind=events.WIKI,
+                         tags=[["d", "tea"], ["title", "Tea"]])
+        ad = pool.note(BOB, "Barely used.", T0 - 64, kind=events.CLASSIFIED,
+                       tags=[["d", "bike"], ["title", "A bike"], ["price", "50", "EUR"],
+                             ["location", "Riga"], ["summary", "red, fast"],
+                             ["image", "https://p.test/bike.jpg"]])
+        live = pool.note(BOB, "", T0 - 63, kind=events.LIVE,
+                         tags=[["d", "s1"], ["title", "Coding"], ["status", "live"],
+                               ["summary", "we write a client"],
+                               ["streaming", "https://tv.test/s1.m3u8"]])
+        mark = pool.note(BOB, "a good read", T0 - 62, kind=events.WEB_BOOKMARK,
+                         tags=[["d", "blog.test/post"], ["title", "Post"], ["t", "reading"]])
+        subj = pool.note(BOB, "body", T0 - 61, tags=[["subject", "Hello there"]])
+        odd = pool.note(BOB, "{}", T0 - 60, kind=31337, tags=[["alt", "a song: Tea"]])
+        api = self.logged_in(pool)
+        got = {s["id"]: s for s in api.account_statuses(pubkey(BOB), limit=40)}
+        st = got[pic["id"]]
+        self.assertEqual(st["friendica"]["title"], "Evening")
+        self.assertEqual([(m["type"], m["description"], m["meta"]["original"]["width"])
+                          for m in st["media_attachments"]], [("image", "the sea", 800)])
+        st = got[vid["id"]]
+        self.assertEqual([m["type"] for m in st["media_attachments"]], ["video"])
+        self.assertTrue(st["url"].startswith("nostr:naddr1"))
+        self.assertTrue(st["editable"])
+        st = got[voice["id"]]
+        self.assertEqual([(m["type"], m["url"]) for m in st["media_attachments"]],
+                         [("audio", "https://p.test/v.ogg")])
+        self.assertNotIn("v.ogg", st["content"])
+        talk = api.context(voice["id"])
+        self.assertEqual([s["id"] for s in talk["descendants"]], [answer["id"]])
+        st = got[hl["id"]]
+        self.assertIsNone(st["in_reply_to_id"])  # its e names the source, not a thread
+        self.assertIn("still true", st["content"])
+        self.assertIn("❝to be or not❞", st["content"])
+        self.assertIn("https://books.test/hamlet", st["content"])
+        self.assertEqual(got[wiki["id"]]["friendica"]["title"], "Tea")
+        st = got[ad["id"]]
+        self.assertEqual(st["friendica"]["title"], "A bike")
+        self.assertIn("💰 50 EUR", st["content"])
+        self.assertIn("📍 Riga", st["content"])
+        self.assertIn("<em>red, fast</em>", st["content"])
+        self.assertEqual([m["url"] for m in st["media_attachments"]],
+                         ["https://p.test/bike.jpg"])
+        st = got[live["id"]]
+        self.assertIn("🔴", st["content"])
+        self.assertIn("https://tv.test/s1.m3u8", st["content"])
+        self.assertFalse(st["editable"])
+        self.assertIn("https://blog.test/post", got[mark["id"]]["content"])
+        self.assertEqual(got[subj["id"]]["friendica"]["title"], "Hello there")
+        self.assertIsNone(b32.parse(got[pic["id"]]["url"][6:]).get("kind") and None)
+        self.assertNotIn(odd["id"], got)  # not asked for in a lane...
+        shown = api.status(odd["id"])  # ...but opened (a link to it): its alt said
+        self.assertIn("a song: Tea", shown["content"])
+
     def test_articles(self):
         """Stage N3: an article (NIP-23, kind 30023) read with its title and Markdown,
         its newest version only, opened by its naddr, answered (by id and by address);

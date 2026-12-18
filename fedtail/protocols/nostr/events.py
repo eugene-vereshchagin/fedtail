@@ -28,13 +28,25 @@ REPORT = 1984  # NIP-56: a report, public
 ZAP_REQUEST, ZAP_RECEIPT = 9734, 9735  # NIP-57: a zap asked for, a zap paid (zaps.py)
 DATE_EVENT, TIME_EVENT, RSVP = 31922, 31923, 31925  # NIP-52: a day's event, a timed one
 CALENDAR = (DATE_EVENT, TIME_EVENT)
-ADDRESSABLE = (ARTICLE,) + CALENDAR  # replaced by a newer one: same author, kind, d tag
+PICTURE, VIDEO, SHORT_VIDEO = 20, 21, 22  # NIP-68: pictures; NIP-71: a video, a short one
+VIDEO_AT = (34235, 34236)  # NIP-71: the same, addressable
+VOICE, VOICE_REPLY = 1222, 1244  # NIP-A0: a voice message, an answer to one (NIP-22's tags)
+HIGHLIGHT = 9802  # NIP-84: a passage quoted from something (a page, a note, an article)
+WIKI = 30818  # NIP-54: a wiki article (AsciiDoc)
+CLASSIFIED = 30402  # NIP-99: an ad — a thing for sale, a service (Markdown, a price)
+LIVE = 30311  # NIP-53: a live stream or meeting
+WEB_BOOKMARK = 39701  # NIP-B0: a web page bookmarked, said about
+MEDIA_KINDS = (PICTURE, VIDEO, SHORT_VIDEO) + VIDEO_AT
+ADDRESSABLE = (ARTICLE,) + CALENDAR + VIDEO_AT + (WIKI, CLASSIFIED, LIVE, WEB_BOOKMARK)
+EDITABLE = tuple(k for k in ADDRESSABLE if k != LIVE)  # a stream is its stream's to change
 FOLLOW_SET = 30000  # NIP-51: a list of people of mine (sets.py)
 REPLACEABLE_AT = ADDRESSABLE + (RSVP, FOLLOW_SET, 30002, 30003)  # deleted by address too
 GROUP_CHAT, GROUP_THREAD = 9, 11  # NIP-29: a group's message, a thread in it (channels.py)
 CHAT_CREATE, CHAT_META, CHAT_MSG = 40, 41, 42  # NIP-28: a public chat made, renamed, said in
-NOTES = (NOTE, POLL, ARTICLE, COMMENT, GROUP_CHAT, GROUP_THREAD, CHAT_MSG) + CALENDAR
-OWN = (NOTE, POLL, ARTICLE) + CALENDAR  # one's own posts (a comment answers another's)
+READ_KINDS = MEDIA_KINDS + (VOICE, HIGHLIGHT, WIKI, CLASSIFIED, LIVE, WEB_BOOKMARK)
+NOTES = (NOTE, POLL, ARTICLE, COMMENT, GROUP_CHAT, GROUP_THREAD, CHAT_MSG, VOICE_REPLY) + \
+    CALENDAR + READ_KINDS
+OWN = (NOTE, POLL, ARTICLE) + CALENDAR + READ_KINDS  # one's own posts (not answers)
 POSTS = OWN + (REPOST, GENERIC_REPOST)  # what a lane asks for
 SHOWN = NOTES + (REPOST, GENERIC_REPOST)
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".heic", ".jxl")
@@ -124,12 +136,14 @@ def thread_refs(ev):
     that answers nothing. A ``mention`` e tag is no answer. A comment (NIP-22) names
     its thread's top in ``E`` and what it answers in ``e``; under an article only
     (``a``), it answers nothing known by id here — address_answered() says which."""
-    if ev.get("kind") == COMMENT:
+    if ev.get("kind") in (COMMENT, VOICE_REPLY):
         root = tag_value(ev, "E")
         parent = tag_value(ev, "e")
         root = root if root and _HEX.match(root) else None
         parent = parent if parent and _HEX.match(parent) else None
         return root or parent, parent or root
+    if ev.get("kind") in READ_KINDS:  # their e tags name a source, not a thread
+        return None, None
     es = [t for t in tags_of(ev, "e") if len(t) > 1 and _HEX.match(t[1])]
     root = reply = None
     marked = [t for t in es if len(t) > 3 and t[3] in ("root", "reply")]
@@ -579,20 +593,27 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
     emojis = {t[1]: t[2] for t in tags_of(ev, "emoji") if len(t) > 2 and _web(t[2])}
     qid = quoted(ev)
     meta = imeta(ev)
-    if ev["kind"] == ARTICLE:  # NIP-23: Markdown; its pictures are the attachments
+    if ev["kind"] in ADDRESSABLE:  # its name: kind, author and d (NIP-19's naddr)
+        name = bech32.naddr(ev["kind"], ev["pubkey"], tag_value(ev, "d") or "",
+                            list(relays)[:2])
+        base.update(uri="nostr:" + name, url="nostr:" + name)
+    if ev["kind"] in (ARTICLE, CLASSIFIED):  # NIP-23, 99: Markdown; pictures attached
         linked, mentions, tags, found, _notes = _linker(emojis, name_of, quote_id=qid)
-        content, pics = markdown.render(ev.get("content") or "", linked)
+        body = ev.get("content") or ""
+        if ev["kind"] == CLASSIFIED:
+            body = classified_line(ev) + "\n\n" + body
+        content, pics = markdown.render(body, linked)
         for url, alt in pics:
             if url not in {f[0] for f in found}:
                 found.append((url, media_kind(url) or "image"))
             if alt and not (meta.get(url) or {}).get("alt"):
                 meta[url] = dict(meta.get(url) or {}, alt=alt)
+        for url in [t[1] for t in tags_of(ev, "image") if len(t) > 1 and _web(t[1])]:
+            if url not in {f[0] for f in found} and ev["kind"] == CLASSIFIED:
+                found.append((url, "image"))  # an ad's pictures are its image tags
         title = (tag_value(ev, "title") or "").strip()
         if title:
             base["friendica"]["title"] = title  # the dialect's title (adapter.py)
-        name = bech32.naddr(ARTICLE, ev["pubkey"], tag_value(ev, "d") or "",
-                            list(relays)[:2])
-        base.update(uri="nostr:" + name, url="nostr:" + name)
         published = tag_value(ev, "published_at")  # its first version's time: this one
         if published and str(published).isdigit() and int(published) < ts - 60:
             base["edited_at"] = iso(ts)  # is an edit (the lanes keep the event's time)
@@ -603,15 +624,22 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
             text = calendar_line(cal) + ("\n\n" + text if text.strip() else "")
             if cal["title"]:
                 base["friendica"]["title"] = cal["title"]
-            name = bech32.naddr(ev["kind"], ev["pubkey"], tag_value(ev, "d") or "",
-                                list(relays)[:2])
-            base.update(uri="nostr:" + name, url="nostr:" + name,
-                        event={k: cal[k] for k in ("start", "end", "all_day", "tz",
+            base.update(event={k: cal[k] for k in ("start", "end", "all_day", "tz",
                                                    "location")})
-        if ev["kind"] == GROUP_THREAD and (tag_value(ev, "title") or "").strip():
-            base["friendica"]["title"] = tag_value(ev, "title").strip()
+        extra = []
+        if ev["kind"] in READ_KINDS + (VOICE_REPLY,):
+            text, extra = kind_text(ev, relays)
+        elif ev["kind"] not in NOTES and (tag_value(ev, "alt") or "").strip():
+            text = tag_value(ev, "alt")  # NIP-31: a kind not known here says what it is
+        title = (tag_value(ev, "title") or tag_value(ev, "subject") or "").strip()
+        if title and ev["kind"] in (GROUP_THREAD, NOTE) + READ_KINDS and \
+                ev["kind"] != HIGHLIGHT:  # NIP-14's subject: a note's title
+            base["friendica"]["title"] = title
         content, mentions, tags, found, _notes = _text_html(text, emojis, name_of,
                                                            quote_id=qid)
+        for url, kind in extra:
+            if url not in {f[0] for f in found}:
+                found.append((url, kind))
     media = []
     for i, (url, kind) in enumerate(found):
         info = meta.get(url) or {}
@@ -649,7 +677,7 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
         emojis=[{"shortcode": k, "url": v, "static_url": v, "visible_in_picker": False}
                 for k, v in emojis.items()],
         nostr={"root": root, "kind": ev["kind"], "address": address(ev)},
-        editable=ev["kind"] in ADDRESSABLE,  # replaced by a newer version; a note can't be
+        editable=ev["kind"] in EDITABLE,  # replaced by a newer version; a note can't be
     )
     if ev["kind"] == POLL:
         base["poll"] = poll_dict(ev)
@@ -657,6 +685,101 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
         base["quote"] = {"state": "accepted", "quoted_status": quote} if quote else \
             {"state": "accepted", "quoted_status_id": qid}
     return base
+
+
+def alt_shown(ev):
+    """NIP-31: an event of a kind not read here that says what it is (``alt``) — shown
+    by that when opened; reactions, deletions, lists and the like never."""
+    k = ev.get("kind")
+    return k not in SHOWN and bool((tag_value(ev, "alt") or "").strip()) and \
+        not (k in (CONTACTS, DELETION, REACTION, ZAP_REQUEST, ZAP_RECEIPT, REPORT, RELAYS)
+             or 10000 <= k < 20000 or 20000 <= k < 30000 or 30000 <= k < 30020)
+
+
+# ---- the kinds read as posts: pictures, video, voice, highlights, wiki, ads, live --------
+LIVE_STATUS = {"live": "🔴 LIVE", "planned": "🗓", "ended": "⏹"}
+
+
+def kind_text(ev, relays=()):
+    """(text, [(url, media kind)]) of an event of READ_KINDS (and a voice answer): what
+    its card says, and the media its tags hold beside its text."""
+    kind, content = ev["kind"], ev.get("content") or ""
+    media = []
+    for url, info in imeta(ev).items():
+        if _web(url):
+            media.append((url, media_kind(url, info.get("m", "")) or
+                          ("image" if kind == PICTURE else "video")))
+    if kind in MEDIA_KINDS:  # NIP-68, 71: the text describes; imeta holds the media
+        return content, media
+    if kind in (VOICE, VOICE_REPLY):  # NIP-A0: the content is the audio's URL
+        url = content.strip()
+        if _web(url):
+            return "", [(url, "audio")] + [m for m in media if m[0] != url]
+        return content, media
+    if kind == HIGHLIGHT:  # NIP-84: the passage, then where it comes from
+        lines = []
+        said = (tag_value(ev, "comment") or "").strip()
+        if said:
+            lines.append(said)
+        lines.append("❝" + content.strip() + "❞")
+        source = highlight_source(ev, relays)
+        if source:
+            lines.append("— " + source)
+        return "\n\n".join(lines), media
+    if kind == WIKI:  # NIP-54: AsciiDoc, shown as text (its headings and links stay read)
+        return content, media
+    if kind == LIVE:  # NIP-53: is it on, what about, where to watch
+        state = LIVE_STATUS.get(tag_value(ev, "status") or "", "")
+        starts = tag_value(ev, "starts")
+        when = iso(int(starts))[:16].replace("T", " ") if starts and starts.isdigit() else ""
+        head = " ".join(x for x in (state, when) if x)
+        summary = (tag_value(ev, "summary") or content).strip()
+        watch = tag_value(ev, "streaming") or tag_value(ev, "recording") or ""
+        img = tag_value(ev, "image")
+        if img and _web(img):
+            media.append((img, "image"))
+        return "\n\n".join(x for x in (head, summary, watch if _web(watch) else "") if x), media
+    if kind == WEB_BOOKMARK:  # NIP-B0: d is the page's address without its scheme
+        d = tag_value(ev, "d") or ""
+        url = d if d.startswith(("http://", "https://")) else "https://" + d if d else ""
+        return "\n\n".join(x for x in ("🔖 " + url if url else "", content) if x), media
+    return content, media
+
+
+def highlight_source(ev, relays=()):
+    """Where a highlight comes from: its ``r`` (a page — the one marked source, else the
+    first), its ``a`` (an article) or ``e`` (a note), as a link; ""."""
+    pages = [t for t in tags_of(ev, "r") if len(t) > 1 and _web(t[1])]
+    marked = [t for t in pages if len(t) > 2 and t[2] == "source"]
+    if marked or pages:
+        return (marked or pages)[0][1]
+    for t in tags_of(ev, "a"):
+        parts = str(t[1] if len(t) > 1 else "").split(":", 2)
+        if len(parts) == 3 and parts[0].isdigit() and _HEX.match(parts[1]):
+            return "nostr:" + bech32.naddr(int(parts[0]), parts[1], parts[2],
+                                           list(relays)[:1])
+    for t in tags_of(ev, "e"):
+        if len(t) > 1 and _HEX.match(t[1]):
+            return "nostr:" + bech32.nevent(t[1], list(relays)[:1])
+    return ""
+
+
+def classified_line(ev):
+    """NIP-99: the price, the place and the summary over an ad's text."""
+    bits = []
+    for t in tags_of(ev, "price"):
+        if len(t) > 2:
+            per = f" / {t[3]}" if len(t) > 3 and t[3] else ""
+            bits.append(f"💰 {t[1]} {t[2]}{per}")
+            break
+    where = tag_value(ev, "location")
+    if where:
+        bits.append("📍 " + where)
+    if (tag_value(ev, "status") or "") == "sold":
+        bits.append("🚫")  # sold
+    summary = (tag_value(ev, "summary") or "").strip()
+    line = " · ".join(bits)
+    return "\n\n".join(x for x in (line, "*" + summary + "*" if summary else "") if x)
 
 
 # ---- NIP-13: proof of work --------------------------------------------------------------

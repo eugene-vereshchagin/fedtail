@@ -554,6 +554,19 @@ Nostr; `favourites` (мои «+», `favourites_next` = «t<время>»), `quot
 раз. `reblog`: не-заметка → kind 16 с `k` (и `a`); `events.protected` (NIP-70) → пустое
 содержимое.
 
+**Ещё виды — как построено (19.12.2026).** `events.py`: PICTURE 20, VIDEO 21, SHORT_VIDEO
+22, VIDEO_AT 34235/34236, VOICE 1222, VOICE_REPLY 1244, HIGHLIGHT 9802, WIKI 30818,
+CLASSIFIED 30402, LIVE 30311, WEB_BOOKMARK 39701; `READ_KINDS` входят в `OWN` (их спрашивают
+ленты) и `NOTES`; адресуемые — в `ADDRESSABLE` (naddr, новейшая версия), все кроме LIVE — в
+`EDITABLE` (`edit_status`). `kind_text(ev)` → (текст, медиа): медиа из imeta у картинок и
+видео, URL из содержимого как звук у голосовых, `❝…❞` с `comment` и `highlight_source` (r с
+пометкой source, a, e), у LIVE — status/summary/streaming, у B0 — d как https; CLASSIFIED идёт
+путём статьи (Markdown) под `classified_line` (цена, место, кратко), теги `image` — вложения.
+`thread_refs`: READ_KINDS ни на что не отвечают (их e — источник), VOICE_REPLY читает E/e из
+NIP-22, `context` его спрашивает. NIP-14: `subject` (или `title`) → `friendica.title`.
+NIP-31: `alt_shown(ev)` — вид, который тут не читается, с `alt`, не список и не реакция —
+показывается только через `status()` (`_statuses(alt=True)`).
+
 ## Решения
 
 | вопрос | решение |

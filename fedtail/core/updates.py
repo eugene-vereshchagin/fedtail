@@ -51,6 +51,12 @@ def _made_up(hosts):
         tuple("." + e for e in _EXAMPLES)) for h in hosts)
 
 
+def _relay_hosts(cfg):
+    from urllib.parse import urlparse
+    relays = (cfg.get("nostr") or {}).get("relays") or ()
+    return {(urlparse(str(r)).hostname or "").lower() for r in relays} - {""}
+
+
 def _system():
     if sys.platform.startswith("linux"):
         from .. import diag
@@ -65,8 +71,8 @@ class UpdatesMixin(CoreState):
         u = self.cfg["updates"]
         if not u.get("check") or not str(u.get("url") or "").startswith("https://"):
             return False
-        if _made_up(self._own_hosts()):  # a demo, a screenshot, a test tool: not counted
-            return False
+        if _made_up(self._own_hosts() | _relay_hosts(self.cfg)):  # a demo, a screenshot, a
+            return False  # test (a Nostr account's: by its relays — it has no server)
         every = max(1, int(u.get("every_hours") or 24)) * 3600
         return time.time() - float(self.store.kv_get("updates.at") or 0) >= every
 

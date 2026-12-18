@@ -114,6 +114,9 @@
 - **Nostr, more of NIP-51** — the mute list's words and hashtags as a filter that hides,
   muted threads in it (their mentions quiet), bookmark folders (bookmark sets), pinned notes
   on your profile, followed hashtags (their posts in Home).
+- **Nostr, more kinds read** — pictures, videos, voice messages (answers in a thread),
+  highlights, wiki pages, ads, live streams, web bookmarks; a note's subject as its title;
+  an unknown kind by its `alt`.
 - **Nostr, zaps of a sum you choose** — ⚡21 / ⚡100 / ⚡1000 among a post's reactions
   (`nostr.zap_amounts`), and "⚡ Zap" on a profile, to a person.
 - **Nostr, messages the old way when asked** — `nostr.dm_legacy`: to one with no NIP-17

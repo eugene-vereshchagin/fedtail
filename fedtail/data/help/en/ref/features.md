@@ -870,6 +870,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Nostr: the key carried to another device by sync, under its own password | has | next | `sync.nostr_key` | NIP-49 (ncryptsec); fedtail-sync | Amethyst, nostr-tools (ncryptsec exported by hand) |
 | Nostr: dislikes, my likes, a post's quotes | has | next | `servers.dislike_button`, `servers.dislike_count` | NIP-25 ("-"), NIP-18 (`q`) | Amethyst, Primal |
 | Nostr: proof of work and protected events | has | next | `nostr.pow` | NIP-13, NIP-70, NIP-18 | Amethyst, noStrudel |
+| Nostr: pictures, video, voice, highlights, wiki, ads, live streams | has | next | — | NIP-68, 71, A0, 84, 54, 99, 53, B0, 14, 31 | Olas, Primal, Amethyst, Highlighter, Shopstr, zap.stream |
 
 <details><summary>In detail</summary>
 
@@ -929,6 +930,9 @@ Messages come into the direct messages lane as conversations, as Mastodon's: a t
 
 
 **Nostr: proof of work and protected events.** Some relays take only events with proof of work (NIP-13): so many zero bits at the start of the id. With `nostr.pow = N` fedtail does that work for everything it publishes; and when a relay refuses saying how many bits it wants ("pow: …"), the work is done and the event sent again (up to 28 bits) — with `nostr.pow = 0` too. A post marked "its author only" (NIP-70, a `-` tag) isn't copied into a repost of it — only a reference goes. An article, a calendar event or any other non-note is reposted as a generic repost (kind 16) with its kind and address.
+
+
+**Nostr: pictures, video, voice, highlights, wiki, ads, live streams.** Nostr posts aren't only notes, and fedtail reads them all in the lanes as posts: pictures (NIP-68) and videos (NIP-71, short ones too) as attachments with their captions and sizes; voice messages (NIP-A0) as audio, their answers in a thread under them; a highlight (NIP-84) as "❝…❞", its comment and where it is from (a page, a note, an article); a wiki article (NIP-54) with its title (AsciiDoc shown as text); an ad (NIP-99) with its price, place, summary and pictures over its text; a live stream (NIP-53) — is it on (🔴), what about, and a link to the stream; a web bookmark (NIP-B0) — the link and what's said of it. A note's subject (NIP-14) is its title. An event of a kind fedtail doesn't know, opened by a link, shows its `alt` description (NIP-31). Your own wiki pages, ads, videos and bookmarks can be edited, as articles.
 
 
 </details>

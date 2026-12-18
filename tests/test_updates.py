@@ -22,6 +22,12 @@ class VersionsTest(unittest.TestCase):
             self.assertTrue(updates._made_up({host}), host)
         for host in ("mastodon.social", "dmesg.online", "myexample.org"):
             self.assertFalse(updates._made_up({host}), host)
+        # a Nostr account has no server: its relays tell a test's world (relay.test)
+        self.assertEqual(updates._relay_hosts({"nostr": {"relays": ["wss://relay.test/",
+                                                                    "nonsense"]}}),
+                         {"relay.test"})
+        self.assertTrue(updates._made_up(updates._relay_hosts(
+            {"nostr": {"relays": ["wss://relay.test"]}})))
 
     def test_newer(self):
         self.assertTrue(updates.newer("0.22.4", "0.22.3"))

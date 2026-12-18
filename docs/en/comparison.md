@@ -270,6 +270,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Nostr: the key carried to another device by sync, under its own password | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: dislikes, my likes, a post's quotes | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: proof of work and protected events | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Nostr: pictures, video, voice, highlights, wiki, ads, live streams | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## The application
 
@@ -306,4 +307,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **101** features of the 242 compared.
+Only in fedtail — **102** features of the 243 compared.

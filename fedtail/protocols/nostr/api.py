@@ -527,13 +527,14 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 log.info("nostr: events by id: %s", e)
         return have
 
-    def _statuses(self, evs, quotes=True, parents=True, counts=True):
+    def _statuses(self, evs, quotes=True, parents=True, counts=True, alt=False):
         """Events → statuses, newest first: notes and reposts; profiles asked for every
         author and every person named, the reposted and quoted notes fetched. parents:
         the notes these answer fetched too, in the same question, with their authors —
         the core asks for each parent by itself (status()), and is answered from memory
         then, not with a question to the relays each (19 s of a first round, 17.12)."""
-        evs = _newest_versions([e for e in evs if e["kind"] in events.SHOWN
+        evs = _newest_versions([e for e in evs if (e["kind"] in events.SHOWN or
+                                                   alt and events.alt_shown(e))
                                 and not self._gone(e)])
         muted = self._muted()
         inner, want = {}, []
@@ -550,7 +551,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
             for rep, rid, _h in want:
                 if rid in found:
                     inner[rep] = found[rid]
-        notes = [e for e in evs if e["kind"] in events.NOTES] + \
+        notes = [e for e in evs if e["kind"] in events.NOTES or events.alt_shown(e)] + \
             [e for e in inner.values() if e["kind"] in events.NOTES]
         qids = {events.quoted(e) for e in notes if quotes and events.quoted(e)}
         pids = {events.thread_refs(e)[1] for e in notes if parents} - {None}
@@ -584,7 +585,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
         for ev in evs:
             if ev["pubkey"] in muted:
                 continue
-            if ev["kind"] in events.NOTES:
+            if ev["kind"] in events.NOTES or events.alt_shown(ev):
                 out.append(note(ev))
             else:
                 got = inner.get(ev["id"])
@@ -1283,7 +1284,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
             return self._dm_statuses([self._dm_load()[str(sid)]])[0]
         if ev is None or self._gone(ev):
             raise ApiError(404, "Nostr: no such event on the relays asked")
-        got = self._statuses([ev], parents=False)  # (a parent asked for: its own not yet)
+        got = self._statuses([ev], parents=False, alt=True)  # (a parent: its own not yet;
+        # a kind not known here shown by its alt, NIP-31, when opened by a link to it)
         if not got:
             raise ApiError(404, "Nostr: not a note")
         return got[0]
@@ -1322,7 +1324,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
         root = events.thread_refs(ev)[0] or top["id"]
         authors = {ev["pubkey"]} | {e["pubkey"] for e in up}
         relays = self._relays_for(list(authors), read=True) + events.relay_hints(ev)
-        answers = [events.NOTE, events.COMMENT]
+        answers = [events.NOTE, events.COMMENT, events.VOICE_REPLY]
         filters = [{"kinds": answers, "#e": list({root, ev["id"]}), "limit": 500},
                    {"kinds": answers, "#E": [root], "limit": 500}]
         addr = events.address(top)  # an article's thread: answers by its address too
@@ -2060,7 +2062,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
         ev = self._target(sid)
         if ev["pubkey"] != self.me_key:
             raise ApiError(403, "Nostr: not your post")
-        if events.address(ev) is None or ev["kind"] not in events.ADDRESSABLE:
+        if events.address(ev) is None or ev["kind"] not in events.EDITABLE:
             raise ApiError(422, "Nostr: a note can't be changed — delete it and post anew")
         tags = [list(t) for t in ev.get("tags") or ()
                 if t and t[0] not in ("content-warning", "t")]
