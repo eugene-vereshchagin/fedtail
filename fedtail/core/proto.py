@@ -74,7 +74,7 @@ def login_shown(text):
     import re
     t = re.sub(r"(?i)nsec1[0-9a-z]+", "nsec1…", str(text or "").strip())
     t = re.sub(r"(?i)(secret=)[^&\s]+", r"\1…", t)
-    from ..protocols.nostr.api import _phrase_apart, _words
-    if _phrase_apart(_words(t))[1]:  # a seed phrase (NIP-06): none of its words shown
+    plain = [w for w in re.split(r"[\s,;]+", t) if w.isascii() and w.isalpha()]
+    if len(plain) >= 9:  # a seed phrase (NIP-06) — or one a word short or long: none shown
         return "…"
     return t

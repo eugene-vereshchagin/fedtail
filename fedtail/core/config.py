@@ -433,7 +433,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     # (core/serverside.SWITCHES; shown only where my server has it)
     "servers": {
         "dislike_button": True,    # 👎 by the 👍 (Friendica, GtS++, Nostr)
-        "dislike_count": True,     # the number of dislikes a post has (Friendica, GtS++)
+        "dislike_count": True,     # the number of dislikes a post has (Friendica, Nostr)
         "post_title": True,        # the editor's title field (Friendica, GtS++, Nostr)
         "circles": True,           # my circles in "who sees it" (Friendica, GtS++; Nostr: places)
         "antennas": True,          # GtS++'s antennas among the lists

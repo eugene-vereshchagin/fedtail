@@ -308,6 +308,9 @@ class ClientTest(unittest.TestCase):
                 parse_login(bad)
         self.assertEqual(proto.login_shown(words + " " + RELAY), "…")
         self.assertNotIn("monkey", proto.login_shown(words.replace("bean", "beam")))
+        for off_by_one in (words + " extra", words.rsplit(" ", 1)[0]):  # 13, 11 words
+            self.assertEqual(proto.login_shown(off_by_one), "…")
+        self.assertEqual(proto.login_shown("nostr wss://a.test"), "nostr wss://a.test")
 
 
 class ReadingTest(unittest.TestCase):
@@ -639,6 +642,25 @@ class WritingTest(unittest.TestCase):
         self.assertNotIn("javascript", out)
         self.assertIn("bad &lt;b&gt;raw&lt;/b&gt;", out)
         self.assertTrue(out.endswith("<p>⁂</p>"))
+
+    def test_the_filter_only_hides(self):
+        """Nostr's mute list hides, everywhere, for good: asked to warn, to work in some
+        places only or to end, the filter is refused with words, not changed silently."""
+        from fedtail.core.serverside import zap_sums
+        pool, _ev = world()
+        api = self.logged_in(pool)
+        for kw in ({"action": "warn"}, {"action": "hide", "contexts": ["home"]},
+                   {"action": "hide", "expires_in": 3600}):
+            with self.assertRaises(ApiError) as e:
+                api.create_filter("x", ["word"], **kw)
+            self.assertEqual(e.exception.status, 422)
+        got = api.create_filter("x", ["word"], "hide",
+                                ["home", "notifications", "public", "thread", "account"])
+        self.assertEqual([k["keyword"] for k in got["keywords"]], ["word"])
+        with self.assertRaises(ApiError):
+            api.update_filter(got["id"], action="warn")
+        self.assertEqual(zap_sums({"nostr": {"zap_amounts": [True, 0, "21", 21, 5]}}),
+                         [21, 5])
 
     def test_more_kinds_read(self):
         """Pictures (NIP-68), video (NIP-71), voice (NIP-A0, an answer to one under it),
@@ -1595,6 +1617,14 @@ class AddAccountTest(unittest.TestCase):
             where = paths.resolve("nostr")
             self.assertEqual(profiles.take_login_address(where), "nostr wss://a.test")
             self.assertEqual(profiles.take_login_address(where), "")  # once
+            # a seed phrase (and a wallet's secret after it) is never written down
+            words = ("leader monkey parrot ring guide accident before fence cannon height "
+                     "naive bean")
+            for secret_text in (words, words + " nostr+walletconnect://" + "a" * 64 +
+                                "?relay=wss://w.test&secret=" + "b" * 64,
+                                "nostr+walletconnect://x?relay=wss://w.test&secret=s"):
+                profiles.put_login_address("nostr", secret_text)
+                self.assertEqual(profiles.take_login_address(where), "", secret_text)
 
 
 class AccountTest(unittest.TestCase):

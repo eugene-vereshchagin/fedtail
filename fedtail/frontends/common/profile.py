@@ -252,7 +252,8 @@ def do(key, acc, rel, view, host, changed):
         on = not rel.watched_replies
         host.call(view.watch_replies(acc.id, on), after(watched_replies=on), host.error)
     elif key == "zap":
-        amounts = (view.cfg.get("nostr") or {}).get("zap_amounts") or [21]
+        from ...core.serverside import zap_sums
+        amounts = zap_sums(view.cfg) or [21]
 
         def send(text):
             sats = text.strip()

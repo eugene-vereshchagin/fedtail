@@ -362,6 +362,23 @@ class MergedRoutingTest(TmpDir):
         self.assertEqual(m.act_as(st, None, "find").result(timeout=T)["id"], "701")
 
     # ---- people ---------------------------------------------------------------------
+    def test_zaps_through_their_account(self):
+        """A zap and the sums offered are the account's that has the person or post —
+        not the main one's (a Nostr account beside a Mastodon one)."""
+        from unittest import mock
+        m = self.m
+        with mock.patch.object(self.w, "zap_account") as zap, \
+                mock.patch.object(self.p, "zap_account") as main_zap:
+            m.zap_account("work~N", 100)
+        zap.assert_called_once_with("N", 100)
+        main_zap.assert_not_called()
+        st = m.wrap_status("work", {"id": "500", "account": {"id": "N"}}) \
+            if hasattr(m, "wrap_status") else {"id": "work~500"}
+        with mock.patch.object(self.w, "zap_amounts", return_value=[21]) as amounts, \
+                mock.patch.object(self.p, "zap_amounts", return_value=[]):
+            self.assertEqual(m.zap_amounts(st), [21])
+        amounts.assert_called_once()
+
     def test_people_through_their_account(self):
         m = self.m
         self.assertEqual(m.account("work~B").result(timeout=T)["id"], "work~B")

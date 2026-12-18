@@ -33,6 +33,12 @@ SWITCHES = {
 OFF_UNTIL_ON = {"zaps": ("nostr", "zaps")}  # money sent: nostr.zaps
 
 
+def zap_sums(cfg):
+    """nostr.zap_amounts cleaned: whole positive numbers, six at most."""
+    got = (cfg.get("nostr") or {}).get("zap_amounts") or []
+    return [x for x in got if type(x) is int and x > 0][:6]
+
+
 def switched_off(cfg, feature):
     """Has the user turned this feature of the server off ([servers], SWITCHES) — or not
     on, for one that waits for a yes (OFF_UNTIL_ON)?"""
@@ -61,8 +67,7 @@ class ServerSideMixin(CoreState):
         if not self.supports("zaps") or raw.platform(s) != "nostr" or \
                 (s.get("account") or {}).get("id") == (self.me or {}).get("id"):
             return []
-        got = (self.cfg.get("nostr") or {}).get("zap_amounts") or []
-        return [int(x) for x in got if isinstance(x, int) and x > 0][:6]
+        return zap_sums(self.cfg)
 
     def zap_account(self, acc_id, sats):
         """Zap a person (not a post): Future → None. Off — NotSupported."""

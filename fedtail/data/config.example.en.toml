@@ -2989,7 +2989,7 @@ pause_ms = 500
 # dislike — from Friendica, Hubzilla, Nostr — and "Dislike" in the ⋯ menu. false — none.
 dislike_button = true
 
-# The number of dislikes (Friendica): by a post's 👎 and in "Who disliked it (N)" of
+# The number of dislikes (Friendica, Nostr): by a post's 👎 and in "Who disliked it (N)" of
 # the ⋯ menu. false — the number is not shown.
 dislike_count = true
 

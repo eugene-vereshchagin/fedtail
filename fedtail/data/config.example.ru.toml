@@ -2975,7 +2975,7 @@ pause_ms = 500
 # дизлайкнуть, — из Friendica, Hubzilla, Nostr — и «Дизлайк» в меню ⋯. false — нигде.
 dislike_button = true
 
-# Число дизлайков (Friendica): у 👎 поста и в «Кто дизлайкнул (N)» меню ⋯.
+# Число дизлайков (Friendica, Nostr): у 👎 поста и в «Кто дизлайкнул (N)» меню ⋯.
 # false — число не показывается.
 dislike_count = true
 

@@ -43,7 +43,6 @@ def new_profile(answer, taken=None):
     an npub, wss://relays, "nostr …" — makes the name itself ("nostr", the server's
     first word; a number after it when taken) and goes on to the login. ValueError
     (its words) when it is neither."""
-    import re
 
     from . import proto
     text = str(answer or "").strip()
@@ -72,8 +71,10 @@ def new_profile(answer, taken=None):
 
 def put_login_address(name, text):
     """The address "Add an account" was given, for the new profile's login window."""
-    if not text or re.search(r"(?i)nsec1|bunker://", text):
-        return  # a secret is never written down: the login field opens empty then
+    from . import proto
+    if not text or proto.login_shown(text) != text:
+        return  # a secret (a key, a signer's or wallet's secret, a seed phrase) is never
+        # written down: the login field opens empty then
     d = paths.resolve(name).data_dir
     try:
         d.mkdir(parents=True, exist_ok=True)

@@ -387,9 +387,10 @@ class SetsMixin:
         f = self._words_filter()
         return [f] if f else []
 
-    def create_filter(self, title, keywords, action="warn", contexts=(), expires_in=None):
+    def create_filter(self, title, keywords, action="hide", contexts=(), expires_in=None):
         """Words (and #hashtags) into my mute list: on Nostr a filter hides, for good,
-        everywhere — the one filter there is."""
+        everywhere — the one filter there is; asked for anything else, refused."""
+        _hide_only(action, contexts, expires_in)
         for w in keywords or ():
             w = str(w).strip()
             if w:
@@ -401,11 +402,12 @@ class SetsMixin:
                       expires_in=None, add=(), remove=()):
         if str(filter_id) != WORDS_FILTER:
             raise ApiError(404, "Nostr: no such filter")
+        _hide_only(action, contexts, expires_in)
         for kid in remove or ():
             k = str(kid)
             self._toggle(MUTES, "", ["t", k[1:]] if k.startswith("#") else ["word", k],
                          False, head=[])
-        return self.create_filter(title, add)
+        return self.create_filter(title, add, "hide")
 
     def delete_filter(self, filter_id):
         if str(filter_id) != WORDS_FILTER:
@@ -466,4 +468,18 @@ class SetsMixin:
             self._deleted_at[addr] = sent["created_at"]
         self._my_sets(BOOKMARK_SET).pop(d, None)
         return {}
+
+
+ALL_CONTEXTS = {"home", "notifications", "public", "thread", "account"}
+
+
+def _hide_only(action, contexts, expires_in):
+    """Nostr's mute list hides, everywhere, for good: a warning, some places only or an
+    end are refused, not dropped without a word."""
+    if action not in (None, "", "hide"):
+        raise ApiError(422, "Nostr: a filter there only hides — choose Hide")
+    if contexts and not ALL_CONTEXTS <= set(contexts):
+        raise ApiError(422, "Nostr: a filter there works everywhere — choose every place")
+    if expires_in:
+        raise ApiError(422, "Nostr: a filter there is for good — no end")
 

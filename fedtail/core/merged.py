@@ -526,6 +526,14 @@ class MergedCore:
     def event_answer(self, status, answer):
         return self._act("event_answer", status, answer)
 
+    def zap_amounts(self, status):
+        """Asked of the account that has the post: its zaps, its switch."""
+        core, _tag, own = self.own(status)
+        return core.zap_amounts(own)
+
+    def zap_account(self, acc_id, sats):
+        return self._acc("zap_account", acc_id, sats)
+
     def delivery_report(self, status):
         """Asked of the account that has the post (a report, not a post: not wrapped)."""
         core, _tag, own = self.own(status)
