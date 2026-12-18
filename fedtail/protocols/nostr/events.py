@@ -7,7 +7,8 @@ What each NIP gives here: 10 — which post a note answers and the thread's top;
 reposts and quotes (a ``q`` tag); 19, 21, 27 — ``nostr:`` names in the text made links
 (people and posts inside fedtail); 30 — the author's own emoji; 36 — the content warning;
 40 — an event past its expiry is no more; 92 — a picture's description and size
-(``imeta``); 09 — deletions are applied by the client (api.py)."""
+(``imeta``); 09 — deletions are applied by the client (api.py); 23 — an article, its
+Markdown made HTML (markdown.py), its title the post's; 22 — a comment under one."""
 
 import hashlib
 import html
@@ -16,13 +17,17 @@ import re
 import time
 from datetime import UTC, datetime
 
-from . import bech32, schnorr
+from . import bech32, markdown, schnorr
 
 PROFILE, NOTE, CONTACTS, DELETION, REPOST, REACTION, GENERIC_REPOST = 0, 1, 3, 5, 6, 7, 16
 RELAYS = 10002  # NIP-65: where a person writes and reads
 POLL, POLL_ANSWER = 1068, 1018  # NIP-88: a poll, a vote in it
-NOTES = (NOTE, POLL)  # what is shown as a post of its own
-POSTS = NOTES + (REPOST, GENERIC_REPOST)
+ARTICLE, COMMENT = 30023, 1111  # NIP-23: a long article; NIP-22: a comment (under one)
+ADDRESSABLE = (ARTICLE,)  # replaced by a newer one of the same author, kind and d tag
+NOTES = (NOTE, POLL, ARTICLE, COMMENT)  # what is shown as a post of its own
+OWN = (NOTE, POLL, ARTICLE)  # posts of one's own (a comment answers something else)
+POSTS = OWN + (REPOST, GENERIC_REPOST)  # what a lane asks for
+SHOWN = NOTES + (REPOST, GENERIC_REPOST)
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".heic", ".jxl")
 VIDEO_EXT = (".mp4", ".webm", ".mov", ".m4v", ".mkv", ".ogv")
 AUDIO_EXT = (".mp3", ".ogg", ".oga", ".opus", ".m4a", ".flac", ".wav")
@@ -107,7 +112,15 @@ def unix(iso_text):
 def thread_refs(ev):
     """(root id, the id it answers) of a note — NIP-10's marked e tags, or the old
     positional ones (the first the root, the last the parent); (None, None) for a post
-    that answers nothing. A ``mention`` e tag is no answer."""
+    that answers nothing. A ``mention`` e tag is no answer. A comment (NIP-22) names
+    its thread's top in ``E`` and what it answers in ``e``; under an article only
+    (``a``), it answers nothing known by id here — address_answered() says which."""
+    if ev.get("kind") == COMMENT:
+        root = tag_value(ev, "E")
+        parent = tag_value(ev, "e")
+        root = root if root and _HEX.match(root) else None
+        parent = parent if parent and _HEX.match(parent) else None
+        return root or parent, parent or root
     es = [t for t in tags_of(ev, "e") if len(t) > 1 and _HEX.match(t[1])]
     root = reply = None
     marked = [t for t in es if len(t) > 3 and t[3] in ("root", "reply")]
@@ -122,6 +135,25 @@ def thread_refs(ev):
     if not plain:
         return None, None
     return plain[0][1], plain[-1][1]
+
+
+def address(ev):
+    """An addressable event's address, "<kind>:<pubkey>:<d>"; None for others."""
+    if ev.get("kind") not in ADDRESSABLE:
+        return None
+    return f"{ev['kind']}:{ev['pubkey']}:{tag_value(ev, 'd') or ''}"
+
+
+def address_answered(ev):
+    """The address (an article's) a note or comment answers by its ``a`` tag (NIP-22's
+    ``a``/``A``, a note's ``a``), when no ``e`` tag says which event; None."""
+    if thread_refs(ev)[1]:
+        return None
+    for name in ("a", "A"):
+        for t in tags_of(ev, name):
+            if len(t) > 1 and str(t[1]).startswith(tuple(f"{k}:" for k in ADDRESSABLE)):
+                return t[1]
+    return None
 
 
 def parent_author(ev, parent):
@@ -181,6 +213,13 @@ def reacted(ev):
 def deleted_ids(ev):
     """NIP-09: what a deletion (kind 5) takes away — its e tags."""
     return {t[1] for t in tags_of(ev, "e") if len(t) > 1 and _HEX.match(t[1])}
+
+
+def deleted_addresses(ev):
+    """NIP-09: the addresses a deletion takes away (its a tags) — its own author's only:
+    every version of the article up to the deletion's time."""
+    return {t[1] for t in tags_of(ev, "a") if len(t) > 1 and
+            str(t[1]).split(":")[1:2] == [ev.get("pubkey")]}
 
 
 def follows(ev):
@@ -370,8 +409,17 @@ def _text_html(text, emojis, name_of, quote_id=None):
     [(url, kind)], note ids linked). URLs made links, pictures taken out to be
     attachments, nostr: names made links inside fedtail, #tags, :emoji: kept for the
     custom emoji list, paragraphs and line breaks."""
+    linked, mentions, tags, media, notes = _linker(emojis, name_of, quote_id)
+    body = linked(text).strip()
+    paras = [p.strip() for p in re.split(r"\n\s*\n", body) if p.strip()]
+    content = "".join("<p>" + p.replace("\n", "<br>") + "</p>" for p in paras)
+    return content, mentions, tags, media, notes
+
+
+def _linker(emojis, name_of, quote_id=None):
+    """(linked(text) → its HTML, and what it found as it went: mentions, tags, media,
+    notes) — the note's own way with a run of text, the article's too (markdown.py)."""
     mentions, tags, media, notes = {}, [], [], []
-    out = []
 
     def one(m):
         if m.group("url"):
@@ -405,6 +453,9 @@ def _text_html(text, emojis, name_of, quote_id=None):
                 notes.append(ref["id"])
                 shown = html.escape(word.split(":", 1)[-1][:14] + "…")
                 return f'<a href="fedtail:thread/{ref["id"]}">{shown}</a>'
+            if ref["type"] == "address" and ref["kind"] in ADDRESSABLE:
+                name = word.split(":", 1)[-1]  # opened by its address (api.status)
+                return f'<a href="fedtail:thread/{name}">{html.escape(name[:14] + "…")}</a>'
             return html.escape(word)
         if m.group("tag"):
             name = m.group("tagname")
@@ -415,16 +466,16 @@ def _text_html(text, emojis, name_of, quote_id=None):
             return html.escape(m.group(0))
         return html.escape(m.group(0))
 
-    pos = 0
-    for m in _TOKEN.finditer(text):
-        out.append(html.escape(text[pos:m.start()]))
-        out.append(one(m))
-        pos = m.end()
-    out.append(html.escape(text[pos:]))
-    body = "".join(out).strip()
-    paras = [p.strip() for p in re.split(r"\n\s*\n", body) if p.strip()]
-    content = "".join("<p>" + p.replace("\n", "<br>") + "</p>" for p in paras)
-    return content, mentions, tags, media, notes
+    def linked(text):
+        out, pos = [], 0
+        for m in _TOKEN.finditer(text):
+            out.append(html.escape(text[pos:m.start()]))
+            out.append(one(m))
+            pos = m.end()
+        out.append(html.escape(text[pos:]))
+        return "".join(out)
+
+    return linked, mentions, tags, media, notes
 
 
 def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=()):
@@ -449,9 +500,27 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
         return base
     emojis = {t[1]: t[2] for t in tags_of(ev, "emoji") if len(t) > 2 and _web(t[2])}
     qid = quoted(ev)
-    content, mentions, tags, found, _notes = _text_html(ev.get("content") or "", emojis,
-                                                       name_of, quote_id=qid)
     meta = imeta(ev)
+    if ev["kind"] == ARTICLE:  # NIP-23: Markdown; its pictures are the attachments
+        linked, mentions, tags, found, _notes = _linker(emojis, name_of, quote_id=qid)
+        content, pics = markdown.render(ev.get("content") or "", linked)
+        for url, alt in pics:
+            if url not in {f[0] for f in found}:
+                found.append((url, media_kind(url) or "image"))
+            if alt and not (meta.get(url) or {}).get("alt"):
+                meta[url] = dict(meta.get(url) or {}, alt=alt)
+        title = (tag_value(ev, "title") or "").strip()
+        if title:
+            base["friendica"] = {"title": title}  # the dialect's title (adapter.py)
+        name = bech32.naddr(ARTICLE, ev["pubkey"], tag_value(ev, "d") or "",
+                            list(relays)[:2])
+        base.update(uri="nostr:" + name, url="nostr:" + name)
+        published = tag_value(ev, "published_at")  # its first version's time: this one
+        if published and str(published).isdigit() and int(published) < ts - 60:
+            base["edited_at"] = iso(ts)  # is an edit (the lanes keep the event's time)
+    else:
+        content, mentions, tags, found, _notes = _text_html(ev.get("content") or "",
+                                                           emojis, name_of, quote_id=qid)
     media = []
     for i, (url, kind) in enumerate(found):
         info = meta.get(url) or {}
@@ -488,7 +557,7 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
         tags=[{"name": t, "url": "nostr:t/" + t} for t in tags],
         emojis=[{"shortcode": k, "url": v, "static_url": v, "visible_in_picker": False}
                 for k, v in emojis.items()],
-        nostr={"root": root, "kind": ev["kind"]},
+        nostr={"root": root, "kind": ev["kind"], "address": address(ev)},
     )
     if ev["kind"] == POLL:
         base["poll"] = poll_dict(ev)

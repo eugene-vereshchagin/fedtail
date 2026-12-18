@@ -433,7 +433,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     "servers": {
         "dislike_button": True,    # 👎 by the 👍 (Friendica, GtS++)
         "dislike_count": True,     # the number of dislikes a post has (Friendica, GtS++)
-        "post_title": True,        # the editor's title field (Friendica, GtS++)
+        "post_title": True,        # the editor's title field (Friendica, GtS++, Nostr)
         "circles": True,           # my circles in the editor's "who sees it" (Friendica, GtS++)
         "antennas": True,          # GtS++'s antennas among the lists
         "thread_follow": True,     # a thread followed here is followed on the server (GtS++)

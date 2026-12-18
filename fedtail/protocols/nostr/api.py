@@ -60,14 +60,24 @@ MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled 
     filter_status followed_tags follow_tag friend_requests grouped interactions
     link_timeline mute_thread notification_policy notify_posts preferences push_subscribe
     push_unsubscribe quotes remove_follower report scheduled set_note
-    set_notification_policy status_history thread_follow title translate
+    set_notification_policy status_history thread_follow translate
     translation_languages trends_tags trends_statuses trends_links markers lists
     bookmarks favourites edit""".split())
 
 
+def _newest_versions(evs):
+    """Of an article's versions (one address, NIP-23), the newest only; the rest as given."""
+    best = {}
+    for e in evs:
+        a = events.address(e)
+        if a and (a not in best or e["created_at"] > best[a]["created_at"]):
+            best[a] = e
+    return [e for e in evs if not events.address(e) or best[events.address(e)] is e]
+
+
 def capabilities(inst=None, v2=None):
-    """What a Nostr account can do here (stage N2): read, and write with a signer."""
-    caps = Capabilities(software="nostr", software_sure=True, version="N2",
+    """What a Nostr account can do here (stage N3): read, and write with a signer."""
+    caps = Capabilities(software="nostr", software_sure=True, version="N3",
                         max_characters=100000, max_media=MAX_MEDIA, max_poll_options=10)
     caps.missing |= set(MISSING)
     return caps
@@ -232,6 +242,7 @@ class NostrApi:
         self._contacts = {}   # pubkey -> (when asked, [pubkeys], created_at)
         self._events = {}     # id -> event (bounded)
         self._deleted = {}    # id -> {pubkeys whose deletion names it} (NIP-09)
+        self._deleted_at = {}  # an address -> the time of its author's deletion of it
         self._absent = {}     # id -> when the relays (and its hints) had no such event
         self._suggested = (0.0, [])  # (when, [(pubkey, source)])
         self._counted = {}    # note id -> (when, (replies, reposts, likes, mine x2, emoji))
@@ -311,6 +322,9 @@ class NostrApi:
                 if ev["kind"] == events.DELETION:
                     for d in events.deleted_ids(ev):
                         self._deleted.setdefault(d, set()).add(ev["pubkey"])
+                    for a in events.deleted_addresses(ev):
+                        self._deleted_at[a] = max(self._deleted_at.get(a, 0),
+                                                  ev["created_at"])
             if len(self._deleted) > 50000:
                 self._deleted.clear()
             for ev in got:
@@ -323,8 +337,12 @@ class NostrApi:
         return out
 
     def _gone(self, ev):
-        """Deleted (NIP-09) — by its own author: anyone else's deletion is nothing."""
-        return ev["pubkey"] in self._deleted.get(ev["id"], ())
+        """Deleted (NIP-09) — by its own author: anyone else's deletion is nothing; an
+        article, by its address too (every version not newer than the deletion)."""
+        if ev["pubkey"] in self._deleted.get(ev["id"], ()):
+            return True
+        addr = events.address(ev)
+        return bool(addr) and ev["created_at"] <= self._deleted_at.get(addr, -1)
 
     def _relays_of(self, pubkeys):
         """{pubkey: (write, read, asked)} — NIP-65 lists, asked for those not known."""
@@ -484,7 +502,8 @@ class NostrApi:
         the notes these answer fetched too, in the same question, with their authors —
         the core asks for each parent by itself (status()), and is answered from memory
         then, not with a question to the relays each (19 s of a first round, 17.12)."""
-        evs = [e for e in evs if e["kind"] in events.POSTS and not self._gone(e)]
+        evs = _newest_versions([e for e in evs if e["kind"] in events.SHOWN
+                                and not self._gone(e)])
         muted = self._muted()
         inner, want = {}, []
         for ev in evs:
@@ -798,7 +817,7 @@ class NostrApi:
 
     def federated(self, limit=40, max_id=None, min_id=None):
         """What the configured relays carry, everyone's."""
-        return self._window({"kinds": [events.NOTE]}, self._base_relays(), limit, max_id,
+        return self._window({"kinds": list(events.OWN)}, self._base_relays(), limit, max_id,
                             min_id)
 
     def account_statuses(self, acc_id, limit=40, max_id=None, min_id=None,
@@ -807,7 +826,7 @@ class NostrApi:
         pk = self._pubkey(acc_id)
         if not pk:
             return []
-        kinds = [events.NOTE] if exclude_reblogs else list(events.POSTS)
+        kinds = list(events.OWN if exclude_reblogs else events.POSTS)
         flt = {"kinds": kinds, "authors": [pk]}
         if tagged:
             flt["#t"] = [tagged.lstrip("#").lower()]
@@ -820,7 +839,7 @@ class NostrApi:
                             deletions_of=[pk])
 
     def tag_timeline(self, tag, limit=40, max_id=None, min_id=None, **_more):
-        return self._window({"kinds": [events.NOTE], "#t": [tag.lstrip("#").lower()]},
+        return self._window({"kinds": list(events.OWN), "#t": [tag.lstrip("#").lower()]},
                             self._base_relays(), limit, max_id, min_id)
 
     def mentions(self, limit=40, max_id=None, min_id=None):
@@ -832,7 +851,7 @@ class NostrApi:
         if not self.me_key:
             return []
         types = set(types or ())
-        kinds = ([events.NOTE] if "mention" in types else []) + \
+        kinds = (list(events.NOTES) if "mention" in types else []) + \
             ([events.REPOST, events.GENERIC_REPOST] if "reblog" in types else []) + \
             ([events.REACTION] if "favourite" in types else [])
         if not kinds:
@@ -853,14 +872,14 @@ class NostrApi:
         strangers = self.cfg.get("mentions_from", "followed") == "all"
         muted = self._muted()
         got = [e for e in got if e["pubkey"] not in muted and
-               (strangers or e["kind"] != events.NOTE or e["pubkey"] in follows)]
+               (strangers or e["kind"] not in events.NOTES or e["pubkey"] in follows)]
         notes = {s["id"]: s for s in self._statuses([e for e in got
-                                                      if e["kind"] == events.NOTE])}
+                                                      if e["kind"] in events.NOTES])}
         targets = {}
         for e in got:
             if e["kind"] == events.REACTION:
                 targets[e["id"]] = events.reacted(e)
-            elif e["kind"] != events.NOTE:
+            elif e["kind"] not in events.NOTES:
                 targets[e["id"]] = events.reposted(e)[1]
         mine = {s["id"]: s for s in self._statuses(
             list(self._events_by_id([t for t in targets.values() if t]).values()))}
@@ -869,7 +888,7 @@ class NostrApi:
         for e in got:
             n = {"id": e["id"], "created_at": events.iso(e["created_at"]),
                  "account": events.account(e["pubkey"], profiles.get(e["pubkey"]) or {})}
-            if e["kind"] == events.NOTE:
+            if e["kind"] in events.NOTES:
                 if e["id"] not in notes:
                     continue
                 n.update(type="mention", status=notes[e["id"]])
@@ -897,8 +916,7 @@ class NostrApi:
 
     # ---- posts and threads -------------------------------------------------------------------
     def status(self, sid):
-        ref = self._ref(sid)
-        ev = self._event(ref["id"], ref.get("relays") or ()) if ref else None
+        ev = self._by_ref(sid)
         if ev is None or self._gone(ev):
             raise ApiError(404, "Nostr: no such event on the relays asked")
         got = self._statuses([ev], parents=False)  # (a parent asked for: its own not yet)
@@ -927,14 +945,23 @@ class NostrApi:
                 break
             up.insert(0, p)
             cur = p
-        root = events.thread_refs(ev)[0] or (up[0]["id"] if up else ev["id"])
+        top = up[0] if up else ev
+        root = events.thread_refs(ev)[0] or top["id"]
         authors = {ev["pubkey"]} | {e["pubkey"] for e in up}
         relays = self._relays_for(list(authors), read=True) + events.relay_hints(ev)
-        got = self._ask([{"kinds": [events.NOTE], "#e": list({root, ev["id"]}),
-                          "limit": 500}], list(dict.fromkeys(relays)))
-        kids = {}
-        for e in got:
+        answers = [events.NOTE, events.COMMENT]
+        filters = [{"kinds": answers, "#e": list({root, ev["id"]}), "limit": 500},
+                   {"kinds": answers, "#E": [root], "limit": 500}]
+        addr = events.address(top)  # an article's thread: answers by its address too
+        if addr:
+            filters += [{"kinds": answers, "#a": [addr], "limit": 500},
+                        {"kinds": answers, "#A": [addr], "limit": 500}]
+        got = self._ask(filters, list(dict.fromkeys(relays)))
+        kids, by_address = {}, {}
+        for e in {g["id"]: g for g in got}.values():
             _r, parent = events.thread_refs(e)
+            if not parent and addr and events.address_answered(e) == addr:
+                parent = by_address[e["id"]] = top["id"]
             if parent:
                 kids.setdefault(parent, []).append(e)
         below, todo, seen = [], [ev["id"]], {ev["id"]}
@@ -946,6 +973,10 @@ class NostrApi:
                     todo.append(k["id"])
         anc = self._statuses(up)
         desc = self._statuses(below)
+        for st in desc:  # answered by the article's address only: under the article
+            if st["id"] in by_address:
+                st["in_reply_to_id"] = by_address[st["id"]]
+                st["in_reply_to_account_id"] = top["pubkey"]
         anc.sort(key=lambda s: (s["created_at"], s["id"]))
         desc.sort(key=lambda s: (s["created_at"], s["id"]))
         return {"ancestors": anc, "descendants": desc}
@@ -969,7 +1000,17 @@ class NostrApi:
             ref = bech32.parse(s)
         except ValueError:
             return None
+        if ref["type"] == "address" and ref["kind"] in events.ADDRESSABLE:
+            return ref
         return ref if ref["type"] == "event" else None
+
+    def _addressed(self, kind, author, d, relays=()):
+        """The newest event at an address (an article: kind, author, d tag); None."""
+        want = list(dict.fromkeys(list(relays) + self._relays_for([author])))
+        got = [e for e in self._ask([{"kinds": [kind], "authors": [author], "#d": [d],
+                                      "limit": 5}], want)
+               if events.tag_value(e, "d") == d and not self._gone(e)]
+        return max(got, key=lambda e: e["created_at"]) if got else None
 
     def account(self, acc_id):
         if acc_id == ANON:
@@ -1157,7 +1198,7 @@ class NostrApi:
         relays = self._search_relays()
         if not relays or not (q or "").strip():
             return []
-        return self._window({"kinds": [events.NOTE], "search": q.strip()}, relays, limit,
+        return self._window({"kinds": list(events.OWN), "search": q.strip()}, relays, limit,
                             max_id, min_id)
 
     def _search_words(self, q, kind, limit, out):
@@ -1370,6 +1411,8 @@ class NostrApi:
 
     def _by_ref(self, sid):
         ref = self._ref(sid)
+        if ref and ref.get("type") == "address":  # an article named by its naddr
+            return self._addressed(ref["kind"], ref["author"], ref["d"], ref["relays"])
         return self._event(ref["id"], ref.get("relays") or ()) if ref else None
 
     def _target(self, sid):
@@ -1395,11 +1438,13 @@ class NostrApi:
     def post_status(self, text, visibility="public", in_reply_to_id=None, spoiler_text="",
                     media_ids=(), markdown=False, language="", sensitive=False, poll=None,
                     quoted_status_id=None, quote_policy="", interaction_policy=None,
-                    scheduled_at=None, idempotency_key=None, timeout=30, body_extra=None):
+                    scheduled_at=None, idempotency_key=None, timeout=30, body_extra=None,
+                    title=""):
         """A note (kind 1): a reply (NIP-10 marked tags), a quote (q tag, NIP-18), people
-        named (nostr:npub…, NIP-27) and #tags as tags, a content warning (NIP-36).
-        Everything on Nostr is public: "followers only" and "direct" are refused, not
-        published to all."""
+        named (nostr:npub…, NIP-27) and #tags as tags, a content warning (NIP-36); with
+        a title, an article (NIP-23, kind 30023: the text its Markdown). Everything on
+        Nostr is public: "followers only" and "direct" are refused, not published to
+        all."""
         if visibility in ("private", "direct"):
             raise ApiError(422, "Nostr: every post is public — choose Public (direct "
                                 "messages come with stage N4)")
@@ -1407,6 +1452,9 @@ class NostrApi:
             raise ApiError(501, "Nostr: no scheduled posts — the relays keep none")
         if poll and media_ids:
             raise ApiError(422, "Nostr: a poll or pictures, not both")
+        title = str(title or "").strip()
+        if title and (poll or in_reply_to_id):
+            raise ApiError(422, "Nostr: an article is neither a poll nor an answer")
         files = []
         for mid in media_ids or ():
             m = self._uploads.get(str(mid))
@@ -1427,6 +1475,10 @@ class NostrApi:
                              parent["pubkey"]])
             to = [parent["pubkey"]] + [t[1] for t in events.tags_of(parent, "p")
                                        if len(t) > 1]
+            addr = events.address(parent) or next(
+                (t[1] for t in events.tags_of(parent, "a") if len(t) > 1), None)
+            if addr:  # an article answered (or a thread under one): its address said
+                tags.append(["a", addr, self._hint(parent)])
         if quoted_status_id:
             q = self._target(quoted_status_id)
             tags.append(["q", q["id"], self._hint(q), q["pubkey"]])
@@ -1458,10 +1510,21 @@ class NostrApi:
             if poll.get("expires_in"):
                 tags.append(["endsAt", str(int(time.time()) + int(poll["expires_in"]))])
             tags += [["relay", r] for r in self._write_relays()[:3]]
-        if files:  # NIP-92: the addresses in the text, what they are in imeta tags
+        if files and title:  # an article's pictures: Markdown's own
+            text = (text.rstrip() + "\n\n" if text.strip() else "") + "\n\n".join(
+                "![" + (m.get("alt") or "").replace("]", " ") + "](" + m["url"] + ")"
+                for m in files)
+            tags += [media_mod.imeta_tag(m, m.get("alt", "")) for m in files]
+        elif files:  # NIP-92: the addresses in the text, what they are in imeta tags
             text = (text.rstrip() + "\n\n" if text.strip() else "") + \
                 "\n".join(m["url"] for m in files)
             tags += [media_mod.imeta_tag(m, m.get("alt", "")) for m in files]
+        if title:  # NIP-23: addressed by a d tag of its own, never replaced by another
+            kind = events.ARTICLE
+            now = int(time.time())
+            slug = re.sub(r"[^\w]+", "-", title.lower()).strip("-")[:48]
+            tags = [["d", f"{slug}-{now:x}" if slug else f"{now:x}"], ["title", title],
+                    ["published_at", str(now)]] + tags
         signed = self._publish({"kind": kind, "content": text, "tags": tags}, to)
         return self._statuses([signed], counts=False)[0]
 
@@ -1535,8 +1598,13 @@ class NostrApi:
         if ev is None or ev["pubkey"] != self.me_key:
             raise ApiError(403, "Nostr: only your own posts can be deleted")
         before = self._statuses([ev], counts=False)
-        self._publish({"kind": events.DELETION, "content": "",
-                       "tags": [["e", ev["id"]], ["k", str(ev["kind"])]]})
+        tags = [["e", ev["id"]], ["k", str(ev["kind"])]]
+        if events.address(ev):  # an article: every version of it, by its address
+            tags.insert(1, ["a", events.address(ev)])
+        sent = self._publish({"kind": events.DELETION, "content": "", "tags": tags})
+        if events.address(ev):
+            with self._lock:
+                self._deleted_at[events.address(ev)] = sent["created_at"]
         with self._lock:
             self._deleted.setdefault(ev["id"], set()).add(self.me_key)
         out = before[0] if before else {"id": ev["id"]}

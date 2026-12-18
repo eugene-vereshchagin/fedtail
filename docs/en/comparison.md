@@ -260,6 +260,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | A Friendica server | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: read and follow without a key | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: writing — with a key from the system's keyring, or a remote signer | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Nostr: articles — long posts with a title and Markdown | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## The application
 
@@ -296,4 +297,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **91** features of the 232 compared.
+Only in fedtail — **92** features of the 233 compared.

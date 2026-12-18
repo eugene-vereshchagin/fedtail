@@ -181,3 +181,27 @@ details.en = """
 To write, put your `nsec1…` in the login window instead of the npub: the key goes straight into the system's keyring (`nostr.keyring`: the Secret Service first — GNOME Keyring, KeePassXC, unlocked when you log in, so nothing asks; then the `keyring` module; KWallet last, it asks for its own password; or `file` — a file of the profile's beside `auth.json`, the owner's only, as the servers' tokens) and nowhere else: not in the config, the profile's files, the log or the bug report. No keyring — the key isn't taken. The other way is a remote signer (NIP-46): a `bunker://…` address from nsec.app, Amber and the like; the key stays there, fedtail asks it to sign each event, the talk encrypted (NIP-44); fedtail keeps only the signer's address and its own key for talking to it (`nostr_signer.json`, readable by the owner only).
 Everything is written in the usual window: posts, replies (NIP-10), quotes (NIP-18), CW (NIP-36), mentions and hashtags (NIP-27); likes and emoji reactions (NIP-25), reposts, taking them back, and deleting your posts (NIP-09); the name and "about" of your profile; following and unfollowing publish your follow list (NIP-02) with everything else in it kept — and when the relays don't give it now, nothing is published, so no follow is wiped. Everything on Nostr is public: a "followers only" or direct post isn't sent at all (direct messages are stage N4). Editing comes later.
 Pictures, videos and sounds are attached as usual, up to four, with descriptions: the file goes to a Blossom media server (or, when the server can't, NIP-96), the request signed with your key; the servers are your own list's first (BUD-03, kind 10063), then `nostr.media_servers`; with none, fedtail says so and sends the file nowhere. The post carries the file's address and its description, size and hash (NIP-92). Polls (NIP-88) are read, made and voted in through the same window as Mastodon's: one answer or several, an end; each person's latest vote counts, votes after the end don't. Nostr can't have a poll and pictures in one post."""
+
+[[feature]]
+id = "nostr-articles"
+status = "has"
+android = "partly"
+android_note.ru = "читаются как везде; написать — только через удалённого подписчика (bunker://)"
+android_note.en = "read as everywhere; written through a remote signer (bunker://) only"
+since = "next"
+name.ru = "Nostr: статьи — длинные посты с заголовком и разметкой Markdown"
+name.en = "Nostr: articles — long posts with a title and Markdown"
+config = "`servers.post_title`"
+api.ru = "NIP-23, 22, 19 (naddr), 09"
+api.en = "NIP-23, 22, 19 (naddr), 09"
+others.ru = "Habla, Yakihonne, Highlighter, Primal"
+others.en = "Habla, Yakihonne, Highlighter, Primal"
+clients = []
+details.ru = """
+Статьи (NIP-23) приходят в ленты, профили и треды как посты: заголовок жирным над текстом, Markdown превращён в обычный текст поста — подзаголовки, выделение, ссылки, списки, цитаты, код; картинки из статьи становятся её вложениями с описаниями. Из нескольких версий статьи показывается самая новая, а правленая помечена правленой. Ссылка `nostr:naddr1…` открывает статью в fedtail. Ответы под статьёй — и обычные (по её id), и комментарии NIP-22 (по её адресу) — собираются в один тред, комментарии к твоим статьям приходят как упоминания.
+Написать статью — то же окно поста: заполнил поле «Заголовок» — и пост уходит статьёй (текст — её Markdown, картинки — в разметке). Удаление статьи убирает все её версии.
+"""
+details.en = """
+Articles (NIP-23) come into lanes, profiles and threads as posts: the title in bold over the text, the Markdown made a post's usual text — headings, emphasis, links, lists, quotes, code; the article's pictures become its attachments with their descriptions. Of an article's versions the newest is shown, marked edited when it is one. A `nostr:naddr1…` link opens the article in fedtail. Answers under an article — plain ones (by its id) and NIP-22 comments (by its address) — make one thread; comments on your articles come as mentions.
+To write one, use the usual post window: fill in the "Title" field and the post goes out as an article (the text its Markdown, pictures in it). Deleting an article takes every version of it away.
+"""

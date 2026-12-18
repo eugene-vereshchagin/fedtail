@@ -586,6 +586,95 @@ class WritingTest(unittest.TestCase):
         self.assertIn("media_servers", str(e.exception))
         self.assertEqual(http.calls, [])
 
+    def test_markdown_of_an_article(self):
+        """Stage N3: an article's Markdown made the HTML a post may hold — no raw HTML,
+        headings as bold paragraphs, pictures taken out with their descriptions."""
+        from fedtail.protocols.nostr import markdown
+        md = ("Title\n=====\n\n## Part *one*\n\nSome **bold**, _em_, ~~old~~ and `a<b>`\n"
+              "on two lines, a [link](https://x.test/a_b_) and https://y.test/_z_.\n\n"
+              "> quoted\n> still\n\n- one\n- two\n\n3. three\n4. four\n\n"
+              "```\n<script>x</script>\n```\n\n![a cat](https://p.test/cat.png)\n\n"
+              "[bad](javascript:alert(1)) <b>raw</b>\n\n---\n")
+        out, pics = markdown.render(md)
+        self.assertIn("<p><strong>Title</strong></p>", out)
+        self.assertIn("<p><strong>Part <em>one</em></strong></p>", out)
+        self.assertIn("Some <strong>bold</strong>, <em>em</em>, <del>old</del> and "
+                      "<code>a&lt;b&gt;</code> on two lines", out)
+        self.assertIn('<a href="https://x.test/a_b_" rel="nofollow noopener" '
+                      'target="_blank">link</a>', out)
+        self.assertIn("https://y.test/_z_.", out)  # an address is never emphasis
+        self.assertIn("<blockquote><p>quoted still</p></blockquote>", out)
+        self.assertIn("<ul><li>one</li><li>two</li></ul>", out)
+        self.assertIn('<ol start="3"><li>three</li><li>four</li></ol>', out)
+        self.assertIn("<pre><code>&lt;script&gt;x&lt;/script&gt;</code></pre>", out)
+        self.assertEqual(pics, [("https://p.test/cat.png", "a cat")])
+        self.assertNotIn("javascript", out)
+        self.assertIn("bad &lt;b&gt;raw&lt;/b&gt;", out)
+        self.assertTrue(out.endswith("<p>⁂</p>"))
+
+    def test_articles(self):
+        """Stage N3: an article (NIP-23, kind 30023) read with its title and Markdown,
+        its newest version only, opened by its naddr, answered (by id and by address);
+        a post with a title is one; deleting it takes every version away."""
+        from fedtail.protocols.mastodon import adapter
+        pool, _ev = world()
+        addr = f"30023:{pubkey(BOB)}:tea"
+        pool.note(BOB, "old text", T0 - 70, kind=events.ARTICLE,
+                  tags=[["d", "tea"], ["title", "On tea"], ["published_at", str(T0 - 700)]])
+        art = pool.note(BOB, "# Tea\n\nIt is **good**. ![leaves](https://p.test/l.jpg)",
+                        T0 - 60, kind=events.ARTICLE,
+                        tags=[["d", "tea"], ["title", "On tea"],
+                              ["published_at", str(T0 - 700)]])
+        by_id = pool.note(CAROL, "nice", T0 - 50, tags=[["e", art["id"], "", "root"],
+                                                        ["a", addr]])
+        by_addr = pool.note(ALICE, "agreed", T0 - 40, kind=events.COMMENT,
+                            tags=[["A", addr], ["a", addr], ["K", "30023"], ["k", "30023"],
+                                  ["P", pubkey(BOB)]])
+        api = self.logged_in(pool)
+        got = api.account_statuses(pubkey(BOB))
+        arts = [s for s in got if s.get("friendica")]
+        self.assertEqual([s["id"] for s in arts], [art["id"]])  # the newer version only
+        st = arts[0]
+        self.assertEqual(st["friendica"]["title"], "On tea")
+        self.assertIn("It is <strong>good</strong>.", st["content"])
+        self.assertEqual([(a["url"], a["description"]) for a in st["media_attachments"]],
+                         [("https://p.test/l.jpg", "leaves")])
+        self.assertTrue(st["url"].startswith("nostr:naddr1"))
+        self.assertIsNotNone(st["edited_at"])
+        post = adapter.post(st)
+        self.assertEqual(post.title, "On tea")
+        # opened by its address, as a nostr:naddr link in a note leads
+        name = bech32.naddr(events.ARTICLE, pubkey(BOB), "tea")
+        self.assertEqual(api.status(name)["id"], art["id"])
+        note = pool.note(CAROL, "read nostr:" + name, T0 - 30)
+        shown = api.status(note["id"])["content"]
+        self.assertIn(f'href="fedtail:thread/{name}"', shown)
+        ctx = api.context(art["id"])
+        below = {s["id"]: s["in_reply_to_id"] for s in ctx["descendants"]}
+        self.assertEqual(below, {by_id["id"]: art["id"], by_addr["id"]: art["id"]})
+        # answering it names its address
+        api.post_status("me too", in_reply_to_id=art["id"])
+        sent = pool.published[-1]
+        self.assertIn(["a", addr], [t[:2] for t in sent["tags"]])
+        # writing one
+        from fedtail.protocols.nostr.api import capabilities
+        self.assertTrue(capabilities().has("title"))
+        mine = api.post_status("Some *words*", title="My Day")
+        sent = pool.published[-1]
+        self.assertEqual(sent["kind"], events.ARTICLE)
+        self.assertEqual(events.tag_value(sent, "title"), "My Day")
+        self.assertTrue(events.tag_value(sent, "d").startswith("my-day-"))
+        self.assertEqual(mine["friendica"]["title"], "My Day")
+        with self.assertRaises(ApiError):
+            api.post_status("x", title="T", in_reply_to_id=art["id"])
+        api.delete_status(mine["id"])
+        gone = pool.published[-1]
+        myaddr = events.address(sent)
+        self.assertIn(["a", myaddr], gone["tags"])
+        older = pool.note(ALICE, "v0", sent["created_at"] - 5, kind=events.ARTICLE,
+                          tags=[["d", events.tag_value(sent, "d")]])
+        self.assertTrue(api._gone(older))
+
     def test_polls(self):
         """Stage N3: a poll (NIP-88, kind 1068) made, read and voted in (kind 1018); a
         person's newest vote counts, a vote after the end doesn't."""

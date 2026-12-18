@@ -74,6 +74,11 @@
   (kind 10063) first, then `nostr.media_servers` (empty by default: no server is chosen
   for you); the post names each file with its size and hash (NIP-92). Polls (NIP-88) are
   read, made and voted in through the usual poll window; each person's latest vote counts.
+- **Nostr, articles (stage N3)** — long posts (NIP-23) in lanes, profiles and threads:
+  the title over the text, the Markdown drawn (headings, emphasis, links, lists, quotes,
+  code), pictures as attachments, the newest version only; `nostr:naddr1…` links open
+  them; plain answers and NIP-22 comments under one make one thread. A post with a title
+  goes out as an article; deleting it takes every version away.
 - **The live stream's handshake checked right** — the WebSocket key's constant had two
   digits swapped, so every server's answer was logged as "not what was expected".
 - **The settings window says what its switches are** — "Show settings:" before "Main ·

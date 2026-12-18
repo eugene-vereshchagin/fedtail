@@ -119,7 +119,7 @@ OPT_IN = {
     # what Friendica adds to the Mastodon API (protocols/friendica): dislikes, a post's
     # title (friendica[title]), a circle as the visibility
     "dislike": {"friendica"},
-    "title": {"friendica"},
+    "title": {"friendica", "nostr"},  # Nostr's: an article (NIP-23)
     "circle_visibility": {"friendica", "gtspp"},
     # GtS++'s own (protocols/gtspp), not said in its list of extensions: offered there,
     # gone after a first "no such thing" (its admin has it off)

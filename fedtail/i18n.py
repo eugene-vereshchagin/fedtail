@@ -1340,7 +1340,8 @@ _STRINGS = {
         "origin_tip": "Пост пришёл с сервера {software} ({host})",
         "origin_tip_nohost": "Пост пришёл с сервера {software}",
         "compose_title": "Заголовок",
-        "compose_title_tip": "Заголовок поста (необязательно, Friendica)",
+        "compose_title_tip": "Заголовок поста (необязательно; Friendica, а в Nostr с ним "
+                             "пост — статья)",
         "circle_choice": "Круг: {name}", "pronouns": "Местоимения",
         "place_tip": "Где написан пост: {place}. Щелчок — на карте",
         "event_going": "Пойду", "event_maybe": "Может быть", "event_declined": "Не пойду",
@@ -3459,7 +3460,8 @@ _STRINGS = {
         "origin_tip": "From a {software} server ({host})",
         "origin_tip_nohost": "From a {software} server",
         "compose_title": "Title",
-        "compose_title_tip": "The post's title (optional, Friendica)",
+        "compose_title_tip": "The post's title (optional; Friendica, and on Nostr it makes "
+                             "the post an article)",
         "circle_choice": "Circle: {name}", "pronouns": "Pronouns",
         "place_tip": "Where the post was written: {place}. Click — on a map",
         "event_going": "Going", "event_maybe": "Maybe", "event_declined": "Not going",

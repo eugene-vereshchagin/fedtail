@@ -860,6 +860,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | A Friendica server | partly — the core and the page's JSON have it; the windows, the terminal and the phone draw it later | 0.25.6 | `servers.dislike_button`, `servers.dislike_count`, `servers.post_title`, `servers.circles` | Friendica's Mastodon API + `/api/friendica/*` | Raccoon for Friendica |
 | Nostr: read and follow without a key | partly — stage N1: reading only; writing (a key, signatures) is stage N2 | next | `nostr.relays`, `nostr.verify`, `nostr.outbox`, `nostr.max_relays`, `nostr.timeout_seconds`, `nostr.mentions_from`, `nostr.search_relays`, `nostr.counts` | Nostr relays over WebSocket; NIP-01, 02, 05, 09, 10, 11, 18, 19, 21, 27, 36, 40, 50, 65, 92 | Damus, Amethyst, Primal, Coracle, Gossip |
 | Nostr: writing — with a key from the system's keyring, or a remote signer | has | next | `nostr.keyring`, `nostr.media_servers` | NIP-01, 02, 09, 10, 18, 25, 27, 36, 44, 46, 88, 92, 96, 98; Blossom (BUD-02, 03) | Damus, Amethyst, Primal, Coracle, Gossip |
+| Nostr: articles — long posts with a title and Markdown | has | next | `servers.post_title` | NIP-23, 22, 19 (naddr), 09 | Habla, Yakihonne, Highlighter, Primal |
 
 <details><summary>In detail</summary>
 
@@ -887,6 +888,10 @@ To write, log in with your key or through a remote signer (the entry "Nostr: wri
 **Nostr: writing — with a key from the system's keyring, or a remote signer.** To write, put your `nsec1…` in the login window instead of the npub: the key goes straight into the system's keyring (`nostr.keyring`: the Secret Service first — GNOME Keyring, KeePassXC, unlocked when you log in, so nothing asks; then the `keyring` module; KWallet last, it asks for its own password; or `file` — a file of the profile's beside `auth.json`, the owner's only, as the servers' tokens) and nowhere else: not in the config, the profile's files, the log or the bug report. No keyring — the key isn't taken. The other way is a remote signer (NIP-46): a `bunker://…` address from nsec.app, Amber and the like; the key stays there, fedtail asks it to sign each event, the talk encrypted (NIP-44); fedtail keeps only the signer's address and its own key for talking to it (`nostr_signer.json`, readable by the owner only).
 Everything is written in the usual window: posts, replies (NIP-10), quotes (NIP-18), CW (NIP-36), mentions and hashtags (NIP-27); likes and emoji reactions (NIP-25), reposts, taking them back, and deleting your posts (NIP-09); the name and "about" of your profile; following and unfollowing publish your follow list (NIP-02) with everything else in it kept — and when the relays don't give it now, nothing is published, so no follow is wiped. Everything on Nostr is public: a "followers only" or direct post isn't sent at all (direct messages are stage N4). Editing comes later.
 Pictures, videos and sounds are attached as usual, up to four, with descriptions: the file goes to a Blossom media server (or, when the server can't, NIP-96), the request signed with your key; the servers are your own list's first (BUD-03, kind 10063), then `nostr.media_servers`; with none, fedtail says so and sends the file nowhere. The post carries the file's address and its description, size and hash (NIP-92). Polls (NIP-88) are read, made and voted in through the same window as Mastodon's: one answer or several, an end; each person's latest vote counts, votes after the end don't. Nostr can't have a poll and pictures in one post.
+
+**Nostr: articles — long posts with a title and Markdown.** Articles (NIP-23) come into lanes, profiles and threads as posts: the title in bold over the text, the Markdown made a post's usual text — headings, emphasis, links, lists, quotes, code; the article's pictures become its attachments with their descriptions. Of an article's versions the newest is shown, marked edited when it is one. A `nostr:naddr1…` link opens the article in fedtail. Answers under an article — plain ones (by its id) and NIP-22 comments (by its address) — make one thread; comments on your articles come as mentions.
+To write one, use the usual post window: fill in the "Title" field and the post goes out as an article (the text its Markdown, pictures in it). Deleting an article takes every version of it away.
+
 
 </details>
 
@@ -1212,6 +1217,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | A Friendica server | ◐ | the core and the post's JSON are ready; the phone's screens come later |
 | Nostr: read and follow without a key | ◐ | logging in with an npub as everywhere; the phone has no Nostr screens of its own |
 | Nostr: writing — with a key from the system's keyring, or a remote signer | ◐ | through a remote signer (bunker://) only: fedtail has no use of Android's Keystore yet |
+| Nostr: articles — long posts with a title and Markdown | ◐ | read as everywhere; written through a remote signer (bunker://) only |
 
 ### The application
 

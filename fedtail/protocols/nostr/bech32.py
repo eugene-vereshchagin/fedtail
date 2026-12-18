@@ -111,6 +111,13 @@ def nevent(hexid, relays=(), author=None, kind=None):
     return encode("nevent", _tlv_out(items))
 
 
+def naddr(kind, author, d, relays=()):
+    """An addressable event's name (NIP-19): its kind, author and d tag."""
+    items = [(0, str(d).encode())] + [(1, r.encode()) for r in relays[:3]] + \
+        [(2, bytes.fromhex(author)), (3, int(kind).to_bytes(4, "big"))]
+    return encode("naddr", _tlv_out(items))
+
+
 def nprofile(hexkey, relays=()):
     return encode("nprofile", _tlv_out([(0, bytes.fromhex(hexkey))] +
                                        [(1, r.encode()) for r in relays[:3]]))

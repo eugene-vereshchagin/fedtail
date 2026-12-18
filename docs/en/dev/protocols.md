@@ -387,6 +387,23 @@ before the file goes anywhere). The media dict's id is the file's sha256, kept i
 person's newest, none after the end; `vote()`, `post_status(poll=…)` (random option ids,
 `relay` tags of my write relays). A poll with pictures is refused (NIP-88's note has no media).
 
+**N3 as built — articles (19.12.2026).** `events.ARTICLE` (30023) is one of `events.OWN` (a
+lane's own posts, with notes and polls) and `events.NOTES` (shown, with `COMMENT`, NIP-22's
+1111, read in threads and mentions only). `status()` renders the text with `markdown.py` (a
+renderer of our own: escaped first, headings as bold paragraphs, emphasis, code, links —
+http(s) and nostr: only —, quotes, lists, rules; pictures taken out as attachments, their
+alt kept; the plain runs go through the note's own linker, `_linker`), puts the `title` tag
+into the dialect's title field (`friendica.title`, read by the adapter), the naddr as its
+url, `edited_at` when `published_at` is older. `_newest_versions` keeps one event per
+address; `_ref`/`_by_ref` take an naddr (`_addressed`: kind, author, `#d`), so a
+`fedtail:thread/naddr1…` link from a note's text opens it. `context()` of an article also
+asks `#a`/`#A` and `#E`; an answer by the address alone is put under the article
+(`address_answered`). `post_status(title=…)` makes kind 30023 (`d` from the title and the
+time, `title`, `published_at`; pictures as Markdown images plus imeta) — capability
+"title" ("nostr" in `OPT_IN["title"]`); a reply to an article carries its `a` tag. A
+deletion names the address too (`a`), and one read is applied to every version not newer
+(`_deleted_at`).
+
 ## Decisions
 
 | question | decision |

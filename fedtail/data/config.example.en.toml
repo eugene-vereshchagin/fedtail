@@ -2988,8 +2988,8 @@ dislike_button = true
 # the ⋯ menu. false — the number is not shown.
 dislike_count = true
 
-# The editor's "Title" field (Friendica): a post's own heading, which Friendica shows
-# above the text. false — no field.
+# The editor's "Title" field (Friendica; on Nostr a post with a title is an article):
+# a post's own heading, shown above the text. false — no field.
 post_title = true
 
 # Circles in "who sees it" (Friendica): a post only for the people of one of your
