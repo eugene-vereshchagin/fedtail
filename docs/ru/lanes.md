@@ -212,7 +212,7 @@ any = [{ author = "me" },
 | `local` | Все посты моего сервера. |
 | `mentions` | Посты, где меня упомянули, включая ответы мне. |
 | `mine` | Мои посты и ответы. |
-| `server_bubble` | Пузырь самого сервера — его лента `/timelines/bubble` (Akkoma, GtS++). |
+| `server_bubble` | Пузырь самого сервера — его лента `/timelines/bubble` (Akkoma). |
 | `subs` | Новые комментарии в тредах, на которые я подписан. |
 | `trends` | Тренды моего сервера (только просмотр). |
 | `watched` | Новые посты тех, кому я включил колокольчик. |
@@ -224,7 +224,7 @@ any = [{ author = "me" },
 | `quotes:…` | Цитаты одного поста: `quotes:<номер>`. |
 | `search:…` | Посты, найденные по словам: `search:<слова>`. |
 | `rss:…` | Лента сайта как посты только для чтения: `rss:<адрес>`. |
-| `bookmarks:…` | Одна папка закладок: `bookmarks:<номер>` (Pleroma, Akkoma, GtS++). |
+| `bookmarks:…` | Одна папка закладок: `bookmarks:<номер>` (Pleroma, Akkoma). |
 | `channel:…` | Канал Friendica: `channel:<имя>` — `foryou`, `discover`, `followers`, `images`… |
 
 ### Слова ключа `author`

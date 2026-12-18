@@ -71,7 +71,7 @@
   both levels list the chapters numbered without a gap (Main lacked Sync and the new Server
   software: 12 was followed by 14, 14 by 16; Advanced lacked 1: "Own lane sets", chapter 1's
   advanced part, is "1. Own lane sets" now, after "What is on the screen"); and the cards of
-  Server software are named by what each switches, not "Friendica, GtS++"; nor do two
+  Server software are named by what each switches, not by the servers; nor do two
   cards of any other chapter share a title any more ("In a profile" ×4, "In a thread",
   "The GTK interface", "The Qt window", "The editor's "Pictures:"" — each its own now).
 - **Fewer freezes** — the sidebar's count of a lane of events (Activity) is made in the
@@ -80,32 +80,17 @@
   0.3 s); the settings window reads its file once, not once per option (0.65 s → 0.13 s
   to open).
 - **Settings: a chapter of what servers have beyond Mastodon** — "Server software"
-  (`[servers]`): Friendica's and GtS++'s own things, each switched off on its own. New:
+  (`[servers]`): Friendica's own things and the like, each switched off on its own. New:
   👎 by the 👍 (`servers.dislike_button`), the number of dislikes (`servers.dislike_count`),
   the editor's title field (`servers.post_title`) and circles in "who sees it"
   (`servers.circles`) — they were always on where the server had them. Friendica's
   channels (foryou, discover…) are a lane's source: `channel:<name>`.
-- **GtS++ as a protocol of its own** — a server that lists `gtspp_capabilities` (or says
-  a `gtspp-…` version) is recognised as GtS++ and spoken to through `protocols/gtspp`, a
-  thin client on top of Mastodon's: what its admin has on is offered, what it doesn't
-  announce goes after the first "no such thing". Emoji reactions (Pleroma's routes, and
-  live: the stream's `emoji_reaction` redraws the post); Friendica's dislikes and a post's
-  title (`title`); its own circles in the editor's choice of who sees it; antennas among
-  the lists (`servers.antennas`) — a lane each, members put in and out as a list's, nobody
-  taken out of the other lanes for them; "Going / Maybe / Not going" on an event
-  (`servers.event_answers`); "Where it went" on your own post (`servers.delivery_report`); a
-  thread followed here is followed on the server too (`servers.thread_follow`); its own
-  notifications — who disliked your post, friend requests (answered from their row: yes
-  follows them back), emoji requests (`servers.own_notifications`); pictures in the text laid
-  out from your server's own text, no request to anyone (`servers.server_inline_images`);
-  pronouns in a profile (`people.profile_pronouns`).
-- **Where a post was written** — a post with a place (Friendica, Hubzilla, Streams send it;
-  GtS++ passes it on) shows "📍 Berlin" in its head, a link to the map (`card.place_mark`).
+- **Where a post was written** — a post with a place (Friendica, Hubzilla, Streams send it)
+  shows "📍 Berlin" in its head, a link to the map (`card.place_mark`).
 - **Bookmark folders and the server's bubble** — "Into a bookmark folder…" in a post's ⋯
-  menu where the server has folders (Pleroma, Akkoma, GtS++; `post.bookmark_folders`),
+  menu where the server has folders (Pleroma, Akkoma; `post.bookmark_folders`),
   a lane of one folder from the source `bookmarks:<id>`; the source `server_bubble` is the
-  server's own bubble timeline (Akkoma, GtS++). Server info's check asks for both, and for
-  GtS++'s circles, antennas and friend requests.
+  server's own bubble timeline (Akkoma). Server info's check asks for both.
 
 ## 0.25.6 — 2026-12-14
 

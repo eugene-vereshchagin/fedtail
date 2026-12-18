@@ -212,7 +212,7 @@ program knows it.
 | `local` | Every post of my server. |
 | `mentions` | Posts that mention me, including replies to me. |
 | `mine` | My posts and replies. |
-| `server_bubble` | The server's own bubble — its `/timelines/bubble` timeline (Akkoma, GtS++). |
+| `server_bubble` | The server's own bubble — its `/timelines/bubble` timeline (Akkoma). |
 | `subs` | New comments in the threads I follow. |
 | `trends` | My server's trending posts (view only). |
 | `watched` | New posts of people whose bell I rang. |
@@ -224,7 +224,7 @@ program knows it.
 | `quotes:…` | Quotes of one post: `quotes:<id>`. |
 | `search:…` | Posts found by words: `search:<words>`. |
 | `rss:…` | A site's feed as read-only posts: `rss:<url>`. |
-| `bookmarks:…` | One bookmark folder: `bookmarks:<id>` (Pleroma, Akkoma, GtS++). |
+| `bookmarks:…` | One bookmark folder: `bookmarks:<id>` (Pleroma, Akkoma). |
 | `channel:…` | One of Friendica's channels: `channel:<name>` — `foryou`, `discover`, `followers`, `images`… |
 
 ### The words of `author`

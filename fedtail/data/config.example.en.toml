@@ -1857,8 +1857,8 @@ visibility_mark = "always"
 origin_mark = true
 
 # Where a post was written, when its author said (Friendica, Hubzilla and Streams send the
-# place; a GtS++ server passes it on): "📍 Berlin" in the post's head, a link to the map
-# (OpenStreetMap). false — not shown.
+# place): "📍 Berlin" in the post's head, a link to the map (OpenStreetMap). false — not
+# shown.
 place_mark = true
 
 # The "Bookmark" button in the row under a post (otherwise — only in the ⋯ menu and with the m key).
@@ -2121,7 +2121,7 @@ profile_pinned = true
 # writes about: #tags") and whom they recommend (Mastodon 4.4+). false — don't ask.
 profile_featured = true
 
-# Pronouns in a profile — where the person's server says them (GtS++), as the first
+# Pronouns in a profile — where the person's server says them, as the first
 # line of the profile's table, in your language if they wrote them in it. false — not shown.
 profile_pronouns = true
 
@@ -2439,8 +2439,8 @@ alt_reminder = true
 # Pictures don't come back — the server deletes them with the post. false — no item.
 redraft = true
 
-# "Into a bookmark folder…" in a post's ⋯ menu, where the server has folders (Pleroma, Akkoma,
-# GtS++): the folders to choose from, or a new one. A lane of one folder: a lane whose source is
+# "Into a bookmark folder…" in a post's ⋯ menu, where the server has folders (Pleroma, Akkoma):
+# the folders to choose from, or a new one. A lane of one folder: a lane whose source is
 # "bookmarks:<the folder's id>". false — no item.
 bookmark_folders = true
 
@@ -2980,46 +2980,46 @@ pause_ms = 500
 # What one kind of server has and Mastodon hasn't. Each is offered only where your server has
 # it (it says so, or the first "no such thing here" tells); here each can be switched off.
 
-# The 👎 button by the 👍 (Friendica, GtS++): on posts that can take a dislike — from
-# Friendica, Hubzilla, GtS++ — and "Dislike" in the ⋯ menu. false — none.
+# The 👎 button by the 👍 (Friendica): on posts that can take a dislike — from
+# Friendica, Hubzilla — and "Dislike" in the ⋯ menu. false — none.
 dislike_button = true
 
-# The number of dislikes (Friendica, GtS++): by a post's 👎 and in "Who disliked it (N)" of
+# The number of dislikes (Friendica): by a post's 👎 and in "Who disliked it (N)" of
 # the ⋯ menu. false — the number is not shown.
 dislike_count = true
 
-# The editor's "Title" field (Friendica, GtS++): a post's own heading, which Friendica shows
+# The editor's "Title" field (Friendica): a post's own heading, which Friendica shows
 # above the text. false — no field.
 post_title = true
 
-# Circles in "who sees it" (Friendica, GtS++): a post only for the people of one of your
-# circles, in the editor (Friendica's circles are its lists, GtS++ has its own). false — none.
+# Circles in "who sees it" (Friendica): a post only for the people of one of your
+# circles, in the editor (Friendica's circles are its lists). false — none.
 circles = true
 
-# Antennas among the lists (GtS++): a lane gathering people, servers, tags and words, as
+# Antennas among the lists: a lane gathering people, servers, tags and words, as
 # Fedibird's, a lane each; people go in and out of one as of a list. Their people are not
 # taken out of other lanes (lists.hide_members). false — no antennas.
 antennas = true
 
-# Follow threads on the server too (GtS++): a thread you follow here is followed there, and
+# Follow threads on the server too: a thread you follow here is followed there, and
 # its new posts come as notifications, in any app you read in. Leaving it here leaves it
 # there. false — only here.
 thread_follow = true
 
-# Answers to events (GtS++): "Going / Maybe / Not going" in the ⋯ menu of an event (a post
+# Answers to events: "Going / Maybe / Not going" in the ⋯ menu of an event (a post
 # from Mobilizon, Friendica, Hubzilla…). false — no items.
 event_answers = true
 
-# Where your post went (GtS++): "Where it went" in the ⋯ menu of your own post — how many
+# Where your post went: "Where it went" in the ⋯ menu of your own post — how many
 # servers got it, which are still waiting and which refused. false — no item.
 delivery_report = true
 
-# The server's own notifications (GtS++), where it has them on (it says which): who disliked
+# The server's own notifications, where it has them on (it says which): who disliked
 # your post, who asks to be your friend (answered with the buttons of its row: yes — you
 # follow them back), what came of your request of a custom emoji. false — don't ask.
 own_notifications = true
 
-# Pictures in the text as your server put them (GtS++): it marks the attachments it shows
+# Pictures in the text as your server put them: it marks the attachments it shows
 # there, the post is laid out from that text, nothing is asked of anyone, and the pictures
 # stand where they are, not again in a grid. false — the grid at the end, as anywhere.
 server_inline_images = true

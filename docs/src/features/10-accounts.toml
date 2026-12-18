@@ -179,23 +179,3 @@ details.ru = """
 details.en = """
 To write, put your `nsec1…` in the login window instead of the npub: the key goes straight into the system's keyring (`nostr.keyring`: the Secret Service first — GNOME Keyring, KeePassXC, unlocked when you log in, so nothing asks; then the `keyring` module; KWallet last, it asks for its own password; or `file` — a file of the profile's beside `auth.json`, the owner's only, as the servers' tokens) and nowhere else: not in the config, the profile's files, the log or the bug report. No keyring — the key isn't taken. The other way is a remote signer (NIP-46): a `bunker://…` address from nsec.app, Amber and the like; the key stays there, fedtail asks it to sign each event, the talk encrypted (NIP-44); fedtail keeps only the signer's address and its own key for talking to it (`nostr_signer.json`, readable by the owner only).
 Everything is written in the usual window: posts, replies (NIP-10), quotes (NIP-18), CW (NIP-36), mentions and hashtags (NIP-27); likes and emoji reactions (NIP-25), reposts, taking them back, and deleting your posts (NIP-09); the name and "about" of your profile; following and unfollowing publish your follow list (NIP-02) with everything else in it kept — and when the relays don't give it now, nothing is published, so no follow is wiped. Everything on Nostr is public: a "followers only" or direct post isn't sent at all (direct messages are stage N4). Pictures, polls and editing come later."""
-
-[[feature]]
-id = "gtspp-server"
-status = "has"
-android = "has"
-since = "next"
-name.ru = "Сервер GtS++"
-name.en = "A GtS++ server"
-config = "`servers.antennas`, `servers.thread_follow`, `servers.own_notifications`, `servers.event_answers`, `servers.delivery_report`, `post.bookmark_folders`, `servers.server_inline_images`, `people.profile_pronouns`, `card.place_mark`"
-api.ru = "Mastodon API GtS++ + `gtspp_capabilities`, `/api/v1/gtspp/*`, `/api/v1/antennas`, `/api/v1/circles`, `/api/friendica/*`, `/api/v1/pleroma/*`"
-api.en = "GtS++'s Mastodon API + `gtspp_capabilities`, `/api/v1/gtspp/*`, `/api/v1/antennas`, `/api/v1/circles`, `/api/friendica/*`, `/api/v1/pleroma/*`"
-others.ru = "веб-клиент самого GtS++"
-others.en = "GtS++'s own web client"
-clients = []
-details.ru = """
-GtS++ — форк GoToSocial; сервер с `gtspp_capabilities` в `/api/v1/instance` (или версией `gtspp-…`) опознаётся как `gtspp`, и fedtail говорит с ним своим тонким протоколом поверх Mastodon (`fedtail/protocols/gtspp/`). Что включил админ, сервер сам перечисляет — то и предлагается; чего он не объявляет (круги, антенны, события…), то убирается после первого «такого нет».
-Что добавляется: эмодзи-реакции (в том числе вживую, по потоку); дизлайки и заголовок поста, как у Friendica; круги — свои, в выборе видимости редактора; антенны — среди списков, у каждой своя лента, люди в неё добавляются как в список, но из других лент не убираются; ответ на событие — «Пойду / Может быть / Не пойду» в меню ⋯; «Куда дошёл» у своего поста — по серверам; тред, на который подписан здесь, подписывается и на сервере; заявки в друзья — кнопками строки в Активности, дизлайки и заявки на эмодзи — там же; папки закладок и пузырь сервера; место поста («📍 Berlin», ссылка на карту); картинки в тексте — прямо из текста своего сервера, без запросов к чужим; местоимения в профиле. Всё это выключается своими ключами — в главе настроек «Особенности серверов» (`[servers]`)."""
-details.en = """
-GtS++ is a fork of GoToSocial; a server with `gtspp_capabilities` in `/api/v1/instance` (or a version `gtspp-…`) is recognised as `gtspp`, and fedtail speaks to it in a thin protocol of its own on top of Mastodon's (`fedtail/protocols/gtspp/`). What the admin has on, the server lists itself — that is what is offered; what it doesn't announce (circles, antennas, events…) goes after the first “no such thing here”.
-What it adds: emoji reactions (live too, by the stream); dislikes and a post's title, as Friendica's; circles of its own, in the editor's choice of who sees it; antennas among the lists — a lane each, people go into one as into a list, but aren't taken out of the other lanes; an answer to an event — “Going / Maybe / Not going” in the ⋯ menu; “Where it went” on your own post, server by server; a thread you follow here is followed on the server too; friend requests answered by the buttons of their row in Activity, dislikes and emoji requests there too; bookmark folders and the server's bubble; where a post was written (“📍 Berlin”, a link to the map); pictures in the text straight from your server's own text, nothing asked of other servers; pronouns in a profile. Each of it has its own switch — in the settings' chapter "Server software" (`[servers]`)."""

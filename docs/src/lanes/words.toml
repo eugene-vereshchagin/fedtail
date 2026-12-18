@@ -285,14 +285,14 @@ en = "My server's trending posts (view only)."
 ru = "Серверы, выбранные админом или мной (пузырь)."
 en = "Servers picked by the admin or by me (the bubble)."
 [word.source.server_bubble]
-ru = "Пузырь самого сервера — его лента `/timelines/bubble` (Akkoma, GtS++)."
-en = "The server's own bubble — its `/timelines/bubble` timeline (Akkoma, GtS++)."
+ru = "Пузырь самого сервера — его лента `/timelines/bubble` (Akkoma)."
+en = "The server's own bubble — its `/timelines/bubble` timeline (Akkoma)."
 [word.source."list:"]
 ru = "Участники списка: `list:<номер>`."
 en = "A list's members: `list:<id>`."
 [word.source."bookmarks:"]
-ru = "Одна папка закладок: `bookmarks:<номер>` (Pleroma, Akkoma, GtS++)."
-en = "One bookmark folder: `bookmarks:<id>` (Pleroma, Akkoma, GtS++)."
+ru = "Одна папка закладок: `bookmarks:<номер>` (Pleroma, Akkoma)."
+en = "One bookmark folder: `bookmarks:<id>` (Pleroma, Akkoma)."
 [word.source."channel:"]
 ru = "Канал Friendica: `channel:<имя>` — `foryou`, `discover`, `followers`, `images`…"
 en = "One of Friendica's channels: `channel:<name>` — `foryou`, `discover`, `followers`, `images`…"
