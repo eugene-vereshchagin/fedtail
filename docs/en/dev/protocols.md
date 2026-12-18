@@ -282,7 +282,7 @@ and builds the lanes itself. An account is a key pair; it mixes with fediverse a
 |---|---|---|
 | N1 | reading: events, profiles, follow list, the user's relays (outbox), threads, reposts, quotes, mentions, `nostr:` links, bech32 (npub/note/nevent/naddr), NIP-05, relay info, deletions, CW, expiry; lanes from relays without duplicates; add a relay and follow without a key (read-only) | 01, 02, 05, 09, 10, 11, 18, 19, 21, 27, 36, 40, 65 |
 | N2 | writing: posts, replies, reposts, quotes, reactions, custom emoji, deletion, profile and follow-list edits; signing by a remote signer (NIP-46 "bunker") or a key in the system keyring (Secret Service / Keychain / Android Keystore), never in the config | 01, 07, 25, 30, 46 |
-| N3 | long-form articles (Markdown), media (upload to Blossom / NIP-96, metadata), calendar events, polls, reports | 23, 52, 56, 68/69, 92, 94, 96 |
+| N3 | long-form articles (Markdown), media (upload to Blossom / NIP-96, metadata), calendar events, polls, reports | 23, 52, 56, 88, 92, 96, 98; Blossom |
 | N4 | direct messages: NIP-17 (sealed, gift-wrapped, NIP-44 encryption); NIP-04 read-only for old ones | 04, 17, 44, 59 |
 | N5 | lists, bookmarks, mutes, relay sets; communities and groups; search on search relays; relay auth | 28, 29, 42, 50, 51, 72 |
 | N6 | zaps: show receipts; sending only through the user's NWC wallet, off by default | 47, 57 |
@@ -371,6 +371,21 @@ other tag and the content kept; not sent when the relays don't give a list seen 
 Counts now carry emoji reactions (`emoji_reactions`; "nostr" is in `OPT_IN["reactions"]`).
 Not in N2: pictures (N3), polls, editing (NIP-41 isn't used), Android's Keystore (the phone logs
 in through a bunker).
+
+**N3 as built — pictures and polls (19.12.2026).** `media.py`: `upload` tries each server in
+turn — Blossom first (BUD-02 `PUT /upload`, `Authorization: Nostr <base64 event>`, kind 24242
+with `t upload`, `x <sha256>`, `expiration`; the server's own hash taken), NIP-96 when the
+server answers 404/405/501 (`/.well-known/nostr/nip96.json` → `api_url` or `delegated_to_url`,
+multipart POST, NIP-98 auth kind 27235 with `u`, `method`, `payload`; a 202's
+`processing_url` polled). The servers: my own list (BUD-03, kind 10063) first, then
+`nostr.media_servers` (default [] — no third party is chosen for the user; none — refused
+before the file goes anywhere). The media dict's id is the file's sha256, kept in `_uploads`
+(`update_media` changes the alt there); `post_status` puts the URLs at the text's end and an
+`imeta` tag each (NIP-92: url, m, x, dim from Pillow, alt); `max_media` 4. Polls are NIP-88:
+`events.POLL` (1068) is one of `events.NOTES`, read with `option <id> <label>`, `polltype`,
+`endsAt` into Mastodon's poll dict; answers (1018, `e`, `response`) counted by `_polls` — each
+person's newest, none after the end; `vote()`, `post_status(poll=…)` (random option ids,
+`relay` tags of my write relays). A poll with pictures is refused (NIP-88's note has no media).
 
 ## Decisions
 

@@ -453,6 +453,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "counts": True,            # replies, reposts, likes of each post counted
         "keyring": "auto",         # where the key is kept: auto | secret-service |
         #                            keyring | kwallet | file (protocols/nostr/keystore.py)
+        "media_servers": [],       # where pictures go (Blossom, NIP-96) after my own list
     },
     "backup": {
         "dir": "",           # where the dated folders of the lists' backup go; "" — the
@@ -899,7 +900,7 @@ FILE_LAYOUT = (
                                  "thread_follow event_answers delivery_report "
                                  "own_notifications server_inline_images")),
     ("nostr", _keys("nostr", "relays verify outbox max_relays timeout_seconds mentions_from "
-                    "search_relays counts keyring")),
+                    "search_relays counts keyring media_servers")),
     ("storage", _keys("storage", "max_mb keep_per_lane keep_activity gc_hours grace_hours")),
     ("debug", _keys("debug", "level mode log_dir log_mb keep_mb stats_minutes trim_memory "
                              "watchdog_seconds stall_ms slow_request_seconds rss_warn_mb "

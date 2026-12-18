@@ -1,6 +1,7 @@
 """In-memory Nostr relays for the tests: signed events kept per relay, NIP-01 filters
 answered as a relay would (newest first, limit), every question noted."""
 
+import json
 import threading
 
 from fedtail.protocols.nostr import events
@@ -192,3 +193,52 @@ class FakeBunker:
         self.pool.put(answer)
         for w in list(self.pool.watches):
             w.deliver(answer)
+
+
+class _Resp:
+    def __init__(self, status, body=None, text=""):
+        self.status_code = status
+        self.ok = 200 <= status < 300
+        self._body = body
+        self.text = text or (json.dumps(body) if body is not None else "")
+        self.content = self.text.encode()
+        self.headers = {}
+
+    def json(self):
+        return self._body
+
+
+class FakeMediaHttp:
+    """Media servers for the tests (protocols/nostr/media.py): blossom.test speaks
+    Blossom, nip96.test NIP-96 only, anything else is down. calls: (method, url, headers)."""
+
+    def __init__(self):
+        self.calls = []
+
+    def put(self, url, data=None, headers=None, timeout=None):
+        self.calls.append(("PUT", url, dict(headers or {})))
+        if url.startswith("https://blossom.test/"):
+            import hashlib
+            x = hashlib.sha256(data).hexdigest()
+            ext = {"image/png": ".png"}.get((headers or {}).get("Content-Type"), "")
+            return _Resp(200, {"url": f"https://blossom.test/{x}{ext}", "sha256": x,
+                               "size": len(data), "type": headers.get("Content-Type")})
+        if url.startswith("https://nip96.test/"):
+            return _Resp(404, text="Not Found")
+        raise ConnectionError(url)
+
+    def get(self, url, params=None, headers=None, timeout=None, **_kw):
+        self.calls.append(("GET", url, dict(headers or {})))
+        if url == "https://nip96.test/.well-known/nostr/nip96.json":
+            return _Resp(200, {"api_url": "https://nip96.test/api/upload"})
+        if url.startswith(("https://blossom.test/", "https://nip96.test/")):
+            return _Resp(404, text="Not Found")
+        raise ConnectionError(url)
+
+    def post(self, url, data=None, files=None, headers=None, timeout=None, **_kw):
+        self.calls.append(("POST", url, dict(headers or {})))
+        if url == "https://nip96.test/api/upload":
+            return _Resp(200, {"status": "success", "nip94_event": {"tags": [
+                ["url", "https://cdn.nip96.test/file.png"], ["m", "image/png"],
+                ["ox", "00" * 32], ["dim", "1x1"]]}})
+        raise ConnectionError(url)

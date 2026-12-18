@@ -3027,8 +3027,8 @@ server_inline_images = true
 [nostr]
 # A Nostr account (log in with your npub, an nprofile, nostr:name@domain, or just the
 # word nostr for no account at all, and the relays' wss:// addresses after it). There is no
-# server: fedtail asks the relays itself and builds the lanes. For now it only reads — you
-# can follow people (kept here, not published: that needs your key) and read them.
+# server: fedtail asks the relays itself and builds the lanes. With the npub only it reads
+# (follows are kept here, not published); with your key (nsec, or a bunker://) it writes.
 # Relays always asked, wss://… — a login adds the ones it names, your account's own
 # relays (NIP-65) are asked as well.
 relays = []
@@ -3067,6 +3067,11 @@ counts = true
 # file — a file of the profile's own (nostr_key.json beside auth.json, readable by you
 # only, as the servers' tokens are): nothing asks, the key is as safe as your disk.
 keyring = "auto"
+
+# Where your pictures (videos, sounds) go: media servers, https://… — Blossom ones, or
+# NIP-96 ones for those that can't. Your own list (kind 10063, as other clients publish
+# it) is tried first, then these. [] and no list of your own — no file can be attached.
+media_servers = []
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════

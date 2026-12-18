@@ -25,6 +25,7 @@ from ..base import CLIENT, CLIENT_EXTRA, Budget, Capabilities
 from ..mastodon.api import ApiError
 from ..mastodon.stream import StreamError
 from . import bech32, events, keystore
+from . import media as media_mod
 from . import signer as signer_mod
 from .relay import Pool
 from .relay import info as relay_info
@@ -43,11 +44,13 @@ NIP05 = re.compile(r"^(?:nostr:)?([\w.+-]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)$", re
 
 DEFAULTS: dict = {"relays": [], "verify": True, "outbox": True, "max_relays": 12,
                   "timeout_seconds": 8, "mentions_from": "followed", "search_relays": [],
-                  "counts": True, "keyring": "auto"}
+                  "counts": True, "keyring": "auto", "media_servers": []}
 NIPS_TTL = 86400      # what a relay says it can (NIP-11) — asked again after a day
 SUGGEST_TTL = 600     # suggestions worked out — kept so long
 COUNT_TTL = 120       # a note's replies, reposts, likes — counted again after so long
 INTERACTIONS = (events.NOTE, events.REPOST, events.REACTION, events.GENERIC_REPOST)
+
+MAX_MEDIA = 4  # pictures in a note: as a Mastodon server's (they are links in the text)
 
 # what a Nostr account has none of (the core's feature words: Core.supports)
 MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled circles
@@ -59,13 +62,13 @@ MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled 
     push_unsubscribe quotes remove_follower report scheduled set_note
     set_notification_policy status_history thread_follow title translate
     translation_languages trends_tags trends_statuses trends_links markers lists
-    bookmarks favourites edit poll""".split())
+    bookmarks favourites edit""".split())
 
 
 def capabilities(inst=None, v2=None):
     """What a Nostr account can do here (stage N2): read, and write with a signer."""
     caps = Capabilities(software="nostr", software_sure=True, version="N2",
-                        max_characters=100000, max_media=0)
+                        max_characters=100000, max_media=MAX_MEDIA, max_poll_options=10)
     caps.missing |= set(MISSING)
     return caps
 
@@ -177,6 +180,12 @@ def nip05(name, session=None, timeout=10):
     return pk, [r for r in (events.norm_relay(x) for x in relays if isinstance(x, str)) if r]
 
 
+def _option_id(i):
+    """A poll option's id (NIP-88: any short word): random, so two polls differ."""
+    import secrets
+    return f"{i}{secrets.token_hex(3)}"
+
+
 def _no(name):
     def method(*_a, **_kw):
         raise ApiError(404, f"Nostr: no {name}")
@@ -228,6 +237,8 @@ class NostrApi:
         self._counted = {}    # note id -> (when, (replies, reposts, likes, mine x2, emoji))
         self.data_dir = None  # the profile's data folder (the remote signer's file)
         self._signer: Any = _UNSET
+        self._poll_counts = {}  # poll id -> (when, ({option: votes}, voters, [mine]))
+        self._uploads = {}    # media id (the file's sha256) -> {url, type, sha256, dim, alt}
 
     # ---- what the core gives the client --------------------------------------------------
     def use(self, store=None, cfg=None, data_dir=None):
@@ -489,8 +500,8 @@ class NostrApi:
             for rep, rid, _h in want:
                 if rid in found:
                     inner[rep] = found[rid]
-        notes = [e for e in evs if e["kind"] == events.NOTE] + \
-            [e for e in inner.values() if e["kind"] == events.NOTE]
+        notes = [e for e in evs if e["kind"] in events.NOTES] + \
+            [e for e in inner.values() if e["kind"] in events.NOTES]
         qids = {events.quoted(e) for e in notes if quotes and events.quoted(e)}
         pids = {events.thread_refs(e)[1] for e in notes if parents} - {None}
         hints = [h for e in notes for h in events.relay_hints(e)][:6]
@@ -514,7 +525,7 @@ class NostrApi:
         def note(e, depth=0):
             q = None
             qid = events.quoted(e)
-            if qid and qid in quoted and depth < 1 and quoted[qid]["kind"] == events.NOTE:
+            if qid and qid in quoted and depth < 1 and quoted[qid]["kind"] in events.NOTES:
                 q = note(quoted[qid], depth + 1)
             return events.status(e, acc(e["pubkey"]), self._name, quote=q,
                                  relays=[e["_relay"]] if e.get("_relay") else ())
@@ -523,19 +534,111 @@ class NostrApi:
         for ev in evs:
             if ev["pubkey"] in muted:
                 continue
-            if ev["kind"] == events.NOTE:
+            if ev["kind"] in events.NOTES:
                 out.append(note(ev))
             else:
                 got = inner.get(ev["id"])
-                if got is None or got["kind"] != events.NOTE or self._gone(got) \
+                if got is None or got["kind"] not in events.NOTES or self._gone(got) \
                         or got["pubkey"] in muted:
                     continue
                 out.append(events.status(ev, acc(ev["pubkey"]), reblog=note(got)))
         out.sort(key=lambda s: (s["created_at"], s["id"]), reverse=True)
         if counts and out and self.cfg.get("counts", True):
             self._count(out, also=[e["id"] for e in more.values()
-                                   if e["kind"] == events.NOTE])
+                                   if e["kind"] in events.NOTES])
+        if any((s.get("reblog") or s).get("poll") for s in out):
+            self._polls(out)
         return out
+
+    # ---- polls (NIP-88, stage N3) ----------------------------------------------------------
+    def _polls(self, statuses, fresh=False):
+        """Each poll's votes (kind 1018 naming it, until it ends — a person's newest vote
+        counts), at its own relays and mine; what was counted a moment ago not asked
+        again (COUNT_TTL) unless fresh."""
+        polls = {}
+        for st in statuses:
+            t = st.get("reblog") or st
+            if t.get("poll"):
+                polls[t["id"]] = t
+        now = time.time()
+        with self._lock:
+            want = [i for i in polls if fresh or
+                    now - self._poll_counts.get(i, (0, None))[0] >= COUNT_TTL]
+        if want:
+            evs = {i: self._events.get(i) for i in want}
+            relays = list(self._base_relays())
+            for ev in evs.values():
+                relays += [t[1] for t in events.tags_of(ev or {}, "relay") if len(t) > 1]
+            try:
+                got = self._ask([{"kinds": [events.POLL_ANSWER], "#e": want, "limit": 5000}],
+                                list(dict.fromkeys(r for r in (events.norm_relay(x)
+                                                               for x in relays) if r)))
+            except ApiError as e:
+                log.info("nostr: poll votes: %s", e)
+                got = []
+            newest = {}  # (poll, pubkey) -> the vote
+            for v in got:
+                answers, pid = events.poll_answers(v)
+                ev = evs.get(pid)
+                ends = events.poll_of(ev)["ends"] if ev else None
+                if pid not in evs or (ends and v["created_at"] > ends):
+                    continue
+                k = (pid, v["pubkey"])
+                if k not in newest or v["created_at"] > newest[k]["created_at"]:
+                    newest[k] = v
+            with self._lock:
+                for i in want:
+                    ev = evs.get(i)
+                    if ev is None:
+                        continue
+                    multiple = events.poll_of(ev)["multiple"]
+                    votes, voters, mine = {}, 0, []
+                    for (pid, pk), v in newest.items():
+                        if pid != i:
+                            continue
+                        answers = list(dict.fromkeys(events.poll_answers(v)[0]))
+                        answers = answers if multiple else answers[:1]
+                        if not answers:
+                            continue
+                        voters += 1
+                        for a in answers:
+                            votes[a] = votes.get(a, 0) + 1
+                        if pk == self.me_key:
+                            mine = answers
+                    self._poll_counts[i] = (now, (votes, voters, mine))
+        with self._lock:
+            for i, t in polls.items():
+                ev = self._events.get(i)
+                got = self._poll_counts.get(i, (0, None))[1]
+                if ev is not None and got is not None:
+                    t["poll"] = events.poll_dict(ev, *got)
+
+    def poll(self, pid):
+        """A poll as it stands now (refresh_poll)."""
+        st = self.status(pid)
+        self._polls([st], fresh=True)
+        if not st.get("poll"):
+            raise ApiError(404, "Nostr: not a poll")
+        return st["poll"]
+
+    def vote(self, pid, choices):
+        """A vote (kind 1018): the options chosen by their indexes → the poll now."""
+        ev = self._target(pid)
+        if ev["kind"] != events.POLL:
+            raise ApiError(404, "Nostr: not a poll")
+        p = events.poll_of(ev)
+        if p["ends"] and p["ends"] <= time.time():
+            raise ApiError(422, "Nostr: the poll has ended")
+        ids = [p["options"][i][0] for i in choices
+               if isinstance(i, int) and 0 <= i < len(p["options"])]
+        if not ids:
+            raise ApiError(422, "Nostr: no such option")
+        if not p["multiple"]:
+            ids = ids[:1]
+        self._publish({"kind": events.POLL_ANSWER, "content": "",
+                       "tags": [["e", ev["id"]]] + [["response", i] for i in ids]},
+                      [ev["pubkey"]])
+        return self.poll(ev["id"])
 
     def _count(self, statuses, also=()):
         """Replies, reposts and likes of these notes (nostr.counts): one question for the
@@ -1300,8 +1403,16 @@ class NostrApi:
         if visibility in ("private", "direct"):
             raise ApiError(422, "Nostr: every post is public — choose Public (direct "
                                 "messages come with stage N4)")
-        if media_ids or poll or scheduled_at:
-            raise ApiError(501, "Nostr: pictures, polls and scheduled posts come later")
+        if scheduled_at:
+            raise ApiError(501, "Nostr: no scheduled posts — the relays keep none")
+        if poll and media_ids:
+            raise ApiError(422, "Nostr: a poll or pictures, not both")
+        files = []
+        for mid in media_ids or ():
+            m = self._uploads.get(str(mid))
+            if m is None:
+                raise ApiError(422, "Nostr: a picture not uploaded here — attach it again")
+            files.append(m)
         text = re.sub(r"(?<![\w:/])@?((?:npub1|nprofile1|note1|nevent1|naddr1)"
                       r"[02-9ac-hj-np-z]+)", r"nostr:\1", str(text or ""))
         tags, to = [], []
@@ -1335,8 +1446,88 @@ class NostrApi:
             tags.append(["t", tag])
         if spoiler_text or sensitive:
             tags.append(["content-warning", str(spoiler_text or "")])
-        signed = self._publish({"kind": events.NOTE, "content": text, "tags": tags}, to)
+        kind = events.NOTE
+        if poll:  # NIP-88: the text is the question, each option a tag
+            opts = [str(o).strip() for o in poll.get("options") or () if str(o).strip()]
+            if len(opts) < 2:
+                raise ApiError(422, "Nostr: a poll needs two options at least")
+            kind = events.POLL
+            tags += [["option", _option_id(i), o] for i, o in enumerate(opts)]
+            tags.append(["polltype", "multiplechoice" if poll.get("multiple")
+                         else "singlechoice"])
+            if poll.get("expires_in"):
+                tags.append(["endsAt", str(int(time.time()) + int(poll["expires_in"]))])
+            tags += [["relay", r] for r in self._write_relays()[:3]]
+        if files:  # NIP-92: the addresses in the text, what they are in imeta tags
+            text = (text.rstrip() + "\n\n" if text.strip() else "") + \
+                "\n".join(m["url"] for m in files)
+            tags += [media_mod.imeta_tag(m, m.get("alt", "")) for m in files]
+        signed = self._publish({"kind": kind, "content": text, "tags": tags}, to)
         return self._statuses([signed], counts=False)[0]
+
+    # ---- pictures (stage N3): Blossom or NIP-96, protocols/nostr/media.py ----------------
+    def _sign_only(self, ev):
+        """An event signed and not sent (an upload's authorization)."""
+        s = self.signer()
+        if s is None:
+            raise ApiError(403, "Nostr: reading only — log in with your nsec1… or a "
+                                "bunker://… to write")
+        try:
+            return s.sign(dict(ev, created_at=int(time.time())))
+        except signer_mod.SignerError as e:
+            raise ApiError(502, f"Nostr: {e}") from None
+
+    def _media_servers(self):
+        """Where files go: my own list (BUD-03, kind 10063), then nostr.media_servers."""
+        mine = []
+        if self.me_key:
+            got = self._ask([{"kinds": [media_mod.SERVER_LIST], "authors": [self.me_key],
+                              "limit": 1}])
+            if got:
+                mine = media_mod.servers_of(max(got, key=lambda e: e["created_at"]))
+        conf = [s for s in (media_mod._norm(x) for x in self.cfg.get("media_servers") or ())
+                if s]
+        return list(dict.fromkeys(mine + conf))
+
+    def upload_media(self, path, description="", focus=None, thumbnail=None):
+        """A picture (a video, a sound) put on a media server → the core's media dict;
+        its id is the file's hash, the note made with it names the address (post_status)."""
+        import mimetypes
+
+        import requests
+        mime = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+        if self.signer() is None:  # said before the file goes anywhere
+            self._sign_only({})
+        servers = self._media_servers()
+        if not servers:
+            raise ApiError(422, "Nostr: no media server to put the file on — publish your "
+                                "list (kind 10063) or name one in nostr.media_servers")
+        try:
+            m = media_mod.upload(self.session or requests, servers, str(path), mime,
+                                 self._sign_only, description or "")
+        except media_mod.UploadError as e:
+            raise ApiError(502, f"Nostr: no media server took the file — {e.args[-1]}") \
+                from None
+        m["alt"] = description or ""
+        self._uploads[m["sha256"]] = m
+        return self._media_dict(m)
+
+    def _media_dict(self, m):
+        w, _x, h = (m.get("dim") or "").partition("x")
+        meta = {"original": {"width": int(w), "height": int(h)}} \
+            if w.isdigit() and h.isdigit() else {}
+        return {"id": m["sha256"], "type": events.media_kind(m["url"], m.get("type", ""))
+                or "unknown", "url": m["url"], "preview_url": m["url"],
+                "description": m.get("alt") or None, "meta": meta}
+
+    def update_media(self, media_id, description=None, focus=None, thumbnail=None):
+        """The description of a file not yet posted: kept here, said in its imeta."""
+        m = self._uploads.get(str(media_id))
+        if m is None:
+            raise ApiError(404, "Nostr: no such file")
+        if description is not None:
+            m["alt"] = description
+        return self._media_dict(m)
 
     def delete_status(self, sid):
         """A deletion (NIP-09) of my note → the note as it was (for "delete and redraft")."""
@@ -1454,7 +1645,7 @@ class NostrApi:
             self._contacts[self.me_key] = (time.time(), events.follows(signed),
                                            signed["created_at"])
 
-    bookmark = edit_status = upload_media = vote = pin = staticmethod(_read_only)
+    bookmark = edit_status = pin = staticmethod(_read_only)
 
 
 

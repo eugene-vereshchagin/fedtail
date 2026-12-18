@@ -13,7 +13,15 @@ from pathlib import Path
 from fedtail.protocols.mastodon.api import ApiError
 from fedtail.protocols.nostr import bech32, events, schnorr
 from fedtail.protocols.nostr.api import ANON, NostrApi, parse_login, wants
-from tests.nostr_fakes import T0, FakeBunker, FakePool, MemKeys, pubkey, secret
+from tests.nostr_fakes import (
+    T0,
+    FakeBunker,
+    FakeMediaHttp,
+    FakePool,
+    MemKeys,
+    pubkey,
+    secret,
+)
 
 ALICE, BOB, CAROL, MALLORY = 11, 12, 13, 14
 RELAY = "wss://relay.test"
@@ -506,6 +514,116 @@ class WritingTest(unittest.TestCase):
         api.update_credentials(display_name="Carol C.", note="hi")
         prof = json.loads(pool.published[-1]["content"])
         self.assertEqual((prof["display_name"], prof["about"]), ("Carol C.", "hi"))
+
+    def test_pictures_go_to_a_media_server(self):
+        """Stage N3: a file put on a Blossom server (or a NIP-96 one when it isn't),
+        authorized by a signed event; the note names its address and an imeta tag."""
+        import base64
+        import hashlib
+        pool, _ev = world()
+        api = self.logged_in(pool)
+        http = FakeMediaHttp()
+        api.session = http
+        api.cfg["media_servers"] = ["https://nip96.test", "https://blossom.test"]
+        # my own list (BUD-03) comes first
+        pool.note(ALICE, "", T0 - 10, kind=10063, tags=[["server", "https://blossom.test"]])
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "cat.png"
+            from PIL import Image
+            Image.new("RGB", (3, 2), "red").save(path)
+            data = path.read_bytes()
+            m = api.upload_media(str(path), "a red cat")
+        x = hashlib.sha256(data).hexdigest()
+        self.assertEqual((m["id"], m["type"], m["description"]), (x, "image", "a red cat"))
+        self.assertEqual(m["meta"]["original"], {"width": 3, "height": 2})
+        method, url, headers = http.calls[0]
+        self.assertEqual((method, url), ("PUT", "https://blossom.test/upload"))
+        auth = json.loads(base64.b64decode(headers["Authorization"].split()[1]))
+        self.assertTrue(events.valid(auth, True))
+        self.assertEqual((auth["kind"], auth["pubkey"]), (24242, pubkey(ALICE)))
+        self.assertIn(["x", x], auth["tags"])
+        api.update_media(m["id"], description="a cat, red")
+        api.post_status("look", visibility="public", media_ids=[m["id"]])
+        sent = pool.published[-1]
+        self.assertTrue(sent["content"].endswith("https://blossom.test/" + x + ".png"))
+        meta = events.imeta(sent)["https://blossom.test/" + x + ".png"]
+        self.assertEqual((meta["m"], meta["x"], meta["dim"], meta["alt"]),
+                         ("image/png", x, "3x2", "a cat, red"))
+        st = api.status(sent["id"])
+        self.assertEqual([a["type"] for a in st["media_attachments"]], ["image"])
+        # no Blossom here: NIP-96, its own address back
+        http.calls.clear()
+        api.cfg["media_servers"] = ["https://nip96.test"]
+        pool.on[RELAY] = [e for e in pool.on[RELAY] if e["kind"] != 10063]
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "a.png"
+            Image.new("RGB", (1, 1)).save(path)
+            m = api.upload_media(str(path))
+        self.assertEqual(m["url"], "https://cdn.nip96.test/file.png")
+        self.assertEqual([c[:2] for c in http.calls],
+                         [("PUT", "https://nip96.test/upload"),
+                          ("GET", "https://nip96.test/.well-known/nostr/nip96.json"),
+                          ("POST", "https://nip96.test/api/upload")])
+        auth = json.loads(base64.b64decode(http.calls[-1][2]["Authorization"].split()[1]))
+        self.assertEqual(auth["kind"], 27235)
+        self.assertIn(["method", "POST"], auth["tags"])
+        with self.assertRaises(ApiError):  # a file never uploaded here
+            api.post_status("x", visibility="public", media_ids=["nope"])
+        api.cfg["media_servers"] = ["https://down.test"]
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "a.png"
+            Image.new("RGB", (1, 1)).save(path)
+            with self.assertRaises(ApiError) as e:
+                api.upload_media(str(path))
+        self.assertIn("down.test", str(e.exception))
+        api.cfg["media_servers"] = []  # none named, no list of my own: said, nothing sent
+        http.calls.clear()
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "a.png"
+            Image.new("RGB", (1, 1)).save(path)
+            with self.assertRaises(ApiError) as e:
+                api.upload_media(str(path))
+        self.assertIn("media_servers", str(e.exception))
+        self.assertEqual(http.calls, [])
+
+    def test_polls(self):
+        """Stage N3: a poll (NIP-88, kind 1068) made, read and voted in (kind 1018); a
+        person's newest vote counts, a vote after the end doesn't."""
+        pool, _ev = world()
+        api = self.logged_in(pool)
+        st = api.post_status("tea or coffee?", visibility="public",
+                             poll={"options": ["tea", "coffee", " "], "expires_in": 3600})
+        sent = pool.published[-1]
+        self.assertEqual(sent["kind"], events.POLL)
+        opts = events.poll_of(sent)["options"]
+        self.assertEqual([o[1] for o in opts], ["tea", "coffee"])
+        self.assertEqual(st["poll"]["options"][0], {"title": "tea", "votes_count": 0})
+        self.assertFalse(st["poll"]["multiple"])
+        self.assertTrue(st["poll"]["expires_at"])
+        ends = events.poll_of(sent)["ends"]
+        tea, coffee = opts[0][0], opts[1][0]
+        # Bob votes tea, then changes his mind; Carol votes after the end
+        pool.note(BOB, "", ends - 100, kind=events.POLL_ANSWER,
+                  tags=[["e", sent["id"]], ["response", tea]])
+        pool.note(BOB, "", ends - 50, kind=events.POLL_ANSWER,
+                  tags=[["e", sent["id"]], ["response", coffee], ["response", tea]])
+        pool.note(CAROL, "", ends + 10, kind=events.POLL_ANSWER,
+                  tags=[["e", sent["id"]], ["response", tea]])
+        p = api.poll(sent["id"])
+        self.assertEqual([o["votes_count"] for o in p["options"]], [0, 1])  # single choice
+        self.assertEqual((p["voters_count"], p["voted"]), (1, False))
+        p = api.vote(sent["id"], [0])
+        vote = pool.published[-1]
+        self.assertEqual((vote["kind"], events.poll_answers(vote)),
+                         (events.POLL_ANSWER, ([tea], sent["id"])))
+        self.assertEqual((p["voted"], p["own_votes"], p["voters_count"]), (True, [0], 2))
+        home = client(pool, pubkey(ALICE))
+        got = home.account_statuses(pubkey(ALICE))
+        self.assertTrue(any(s.get("poll") for s in got))  # polls come with the posts
+        with self.assertRaises(ApiError):
+            api.vote(sent["id"], [7])
+        with self.assertRaises(ApiError):
+            api.post_status("one?", visibility="public", poll={"options": ["only"]})
 
     def test_the_follow_list_keeps_everyone_else(self):
         pool, _ev = world()

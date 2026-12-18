@@ -69,6 +69,11 @@
   replies, quotes, CW, likes, emoji reactions, reposts, deleting, your profile's name and
   "about", and following — published to your follow list without losing anyone in it.
   Nostr is public only: a "followers only" or direct post is refused, not sent.
+- **Nostr, pictures and polls (stage N3)** — up to four pictures, videos or sounds with
+  descriptions, put on a Blossom media server (or a NIP-96 one): your own server list
+  (kind 10063) first, then `nostr.media_servers` (empty by default: no server is chosen
+  for you); the post names each file with its size and hash (NIP-92). Polls (NIP-88) are
+  read, made and voted in through the usual poll window; each person's latest vote counts.
 - **The live stream's handshake checked right** — the WebSocket key's constant had two
   digits swapped, so every server's answer was logged as "not what was expected".
 - **The settings window says what its switches are** — "Show settings:" before "Main ·

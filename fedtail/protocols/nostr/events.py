@@ -20,7 +20,9 @@ from . import bech32, schnorr
 
 PROFILE, NOTE, CONTACTS, DELETION, REPOST, REACTION, GENERIC_REPOST = 0, 1, 3, 5, 6, 7, 16
 RELAYS = 10002  # NIP-65: where a person writes and reads
-POSTS = (NOTE, REPOST, GENERIC_REPOST)
+POLL, POLL_ANSWER = 1068, 1018  # NIP-88: a poll, a vote in it
+NOTES = (NOTE, POLL)  # what is shown as a post of its own
+POSTS = NOTES + (REPOST, GENERIC_REPOST)
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".heic", ".jxl")
 VIDEO_EXT = (".mp4", ".webm", ".mov", ".m4v", ".mkv", ".ogv")
 AUDIO_EXT = (".mp3", ".ogg", ".oga", ".opus", ".m4a", ".flac", ".wav")
@@ -333,6 +335,36 @@ def imeta(ev):
     return out
 
 
+def poll_of(ev):
+    """NIP-88: a poll's {"options": [(id, label)], "multiple": bool, "ends": unix or None}."""
+    opts = [(str(t[1]), str(t[2])) for t in tags_of(ev, "option") if len(t) > 2 and t[1]]
+    ends = tag_value(ev, "endsAt")
+    return {"options": opts, "multiple": tag_value(ev, "polltype") == "multiplechoice",
+            "ends": int(ends) if ends and str(ends).isdigit() else None}
+
+
+def poll_answers(ev):
+    """NIP-88: the option ids a vote (kind 1018) names, and the poll it is for."""
+    return ([str(t[1]) for t in tags_of(ev, "response") if len(t) > 1],
+            tag_value(ev, "e"))
+
+
+def poll_dict(ev, votes=None, voters=0, mine=(), now=None):
+    """A poll in the core's (Mastodon's) shape. votes: {option id: count}, voters: how
+    many people voted, mine: the option ids I chose."""
+    p = poll_of(ev)
+    now = time.time() if now is None else now
+    votes = votes or {}
+    ids = [o[0] for o in p["options"]]
+    return {"id": ev["id"], "multiple": p["multiple"],
+            "expires_at": iso(p["ends"]) if p["ends"] else None,
+            "expired": bool(p["ends"] and p["ends"] <= now),
+            "votes_count": sum(votes.values()), "voters_count": voters,
+            "voted": bool(mine), "own_votes": [ids.index(m) for m in mine if m in ids],
+            "options": [{"title": label, "votes_count": votes.get(oid, 0)}
+                        for oid, label in p["options"]], "emojis": []}
+
+
 def _text_html(text, emojis, name_of, quote_id=None):
     """A note's plain text → (HTML, mentions {pubkey: name}, tags [names], media
     [(url, kind)], note ids linked). URLs made links, pictures taken out to be
@@ -458,6 +490,8 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
                 for k, v in emojis.items()],
         nostr={"root": root, "kind": ev["kind"]},
     )
+    if ev["kind"] == POLL:
+        base["poll"] = poll_dict(ev)
     if qid:
         base["quote"] = {"state": "accepted", "quoted_status": quote} if quote else \
             {"state": "accepted", "quoted_status_id": qid}

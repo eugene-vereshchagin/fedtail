@@ -590,7 +590,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 
 | Key | Default | What it does |
 |---|---|---|
-| `nostr.relays` | `[]` | A Nostr account (log in with your npub, an nprofile, nostr:name@domain, or just the word nostr for no account at all, and the relays' wss:// addresses after it). There is no server: fedtail asks the relays itself and builds the lanes. For now it only reads — you can follow people (kept here, not published: that needs your key) and read them. Relays always asked, wss://… — a login adds the ones it names, your account's own relays (NIP-65) are asked as well. |
+| `nostr.relays` | `[]` | A Nostr account (log in with your npub, an nprofile, nostr:name@domain, or just the word nostr for no account at all, and the relays' wss:// addresses after it). There is no server: fedtail asks the relays itself and builds the lanes. With the npub only it reads (follows are kept here, not published); with your key (nsec, or a bunker://) it writes. Relays always asked, wss://… — a login adds the ones it names, your account's own relays (NIP-65) are asked as well. |
 | `nostr.verify` | `true` | Every event's signature checked (BIP-340): a relay can't pass off someone else's post. false — only the event's id is checked (faster on a slow computer). |
 | `nostr.outbox` | `true` | Ask the people you follow where they write themselves (their NIP-65 relays, "outbox"), not only the relays above. false — only those. |
 | `nostr.max_relays` | `12` | A question goes to at most so many relays. |
@@ -599,6 +599,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `nostr.search_relays` | `[]` | Relays asked for words — people and posts found by what they say (NIP-50), and the search:<words> lanes. [] — those of your relays that say they can (most can't: then only names, npubs and name@domain are found). |
 | `nostr.counts` | `true` | Each post's replies, reposts and likes counted: one more question to the relays per page. false — no numbers (faster, less traffic). |
 | `nostr.keyring` | `"auto"` | Where your secret key (nsec) is kept — never in this file. auto — the Secret Service first (GNOME Keyring, KeePassXC: unlocked when you log in, so nothing asks), then the keyring module (macOS, Windows), KWallet last (it asks for its own password); secret-service — only that; keyring — only the keyring module; kwallet — only KWallet; file — a file of the profile's own (nostr_key.json beside auth.json, readable by you only, as the servers' tokens are): nothing asks, the key is as safe as your disk. |
+| `nostr.media_servers` | `[]` | Where your pictures (videos, sounds) go: media servers, https://… — Blossom ones, or NIP-96 ones for those that can't. Your own list (kind 10063, as other clients publish it) is tried first, then these. [] and no list of your own — no file can be attached. |
 
 ## 16. Database and logs
 
