@@ -1226,7 +1226,8 @@ _STRINGS = {
         "login_title": "Вход — профиль {profile}",
         "login_server": "Адрес сервера (или npub Nostr и релеи wss://):",
         "login_nostr_hint": "Nostr: вместо адреса сервера — свой npub (читать), nsec1… "
-                            "(писать: ключ уйдёт в системное хранилище ключей) или "
+                            "или сид-фраза из 12–24 слов (писать: ключ уйдёт в системное "
+                            "хранилище ключей) или "
                             "bunker://… (удалённый подписчик), или слово nostr без "
                             "аккаунта; через пробел — адреса релеев, например\n"
                             "nostr wss://relay.example wss://other.example\n"
@@ -1240,6 +1241,8 @@ _STRINGS = {
                                   "KeePassXC) — или nostr.keyring = \"file\": файл профиля, только "
                                   "тебе.",
         "login_nostr_bad_bunker": "Адрес подписчика должен быть bunker://ключ?relay=wss://…",
+        "login_nostr_bad_phrase": "Эти слова — не сид-фраза: в слове опечатка или "
+                                  "слова не в том порядке (проверяется контрольная сумма).",
         "login_nostr_bad_wallet": "Адрес кошелька должен быть "
                                   "nostr+walletconnect://ключ?relay=wss://…&secret=…",
         "login_nostr_signer": "Подписчик Nostr: {why}",
@@ -3409,7 +3412,8 @@ _STRINGS = {
         "login_title": "Log in — profile {profile}",
         "login_server": "Server address (or a Nostr npub and wss:// relays):",
         "login_nostr_hint": "Nostr: instead of a server's address, your npub (to read), "
-                            "nsec1… (to write: the key goes into the system's keyring) or "
+                            "nsec1… or a 12–24-word seed phrase (to write: the key goes into "
+                            "the system's keyring) or "
                             "bunker://… (a remote signer), or the word nostr for no "
                             "account; then the relays' addresses, like\n"
                             "nostr wss://relay.example wss://other.example\n"
@@ -3423,6 +3427,8 @@ _STRINGS = {
                                   "Keyring, KeePassXC) — or nostr.keyring = \"file\": a file "
                                   "of the profile's, yours only.",
         "login_nostr_bad_bunker": "A signer's address is bunker://key?relay=wss://…",
+        "login_nostr_bad_phrase": "These words aren't a seed phrase: a word is mistyped "
+                                  "or out of order (its checksum is checked).",
         "login_nostr_bad_wallet": "A wallet's address is "
                                   "nostr+walletconnect://key?relay=wss://…&secret=…",
         "login_nostr_signer": "Nostr signer: {why}",

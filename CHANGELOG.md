@@ -115,8 +115,10 @@
   muted threads in it (their mentions quiet), bookmark folders (bookmark sets), pinned notes
   on your profile, followed hashtags (their posts in Home).
 - **Nostr, more kinds read** — pictures, videos, voice messages (answers in a thread),
-  highlights, wiki pages, ads, live streams, web bookmarks; a note's subject as its title;
-  an unknown kind by its `alt`.
+  highlights, wiki pages, ads, live streams, web bookmarks, threads (NIP-7D), files, code
+  snippets; old `#[n]` mentions; a note's subject as its title; an unknown kind by its `alt`.
+- **Nostr, log in with a seed phrase** (NIP-06) — its checksum checked; the words kept
+  nowhere.
 - **Nostr, more on a profile** — the person's status, accounts elsewhere, badges (the
   really awarded only); a bridged post opens its original.
 - **Nostr, zaps of a sum you choose** — ⚡21 / ⚡100 / ⚡1000 among a post's reactions

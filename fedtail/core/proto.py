@@ -69,8 +69,12 @@ def login_is_address(text):
 
 
 def login_shown(text):
-    """What was typed at login, safe to show and log: a secret key (nsec1…) and a
-    remote signer's secret (bunker://…?secret=) cut out."""
+    """What was typed at login, safe to show and log: a secret key (nsec1…), a
+    remote signer's secret (bunker://…?secret=) and a seed phrase cut out."""
     import re
     t = re.sub(r"(?i)nsec1[0-9a-z]+", "nsec1…", str(text or "").strip())
-    return re.sub(r"(?i)(secret=)[^&\s]+", r"\1…", t)
+    t = re.sub(r"(?i)(secret=)[^&\s]+", r"\1…", t)
+    from ..protocols.nostr.api import _phrase_apart, _words
+    if _phrase_apart(_words(t))[1]:  # a seed phrase (NIP-06): none of its words shown
+        return "…"
+    return t

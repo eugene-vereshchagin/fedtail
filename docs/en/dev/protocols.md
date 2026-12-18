@@ -572,6 +572,16 @@ issuer's, names its address in `a` and pk in `p`. `events.identities`, `user_sta
 `badge_refs`, `extra_fields`. NIP-48: a `proxy` tag of activitypub/web/rss/atproto with an
 https id → the status's `url` (the browser opens the original), `uri` stays nostr.
 
+**Seed phrases, the last kinds, as built (19.12.2026).** `nip06.py`: BIP-39's checksum against
+`data/nostr/bip39-english.txt` (sha256 2f5eed53…, the canonical list), PBKDF2 seed, BIP-32
+down m/44'/1237'/0'/0/0 (compressed points from `schnorr`); NIP-06's two vectors in the
+tests. `api._phrase_apart`: 12–24 plain words typed are a phrase — `wants`, `parse_login`
+(ValueError "phrase" → the core's `login_nostr_bad_phrase`), `login_with` (the key → an
+nsec's way); `proto.login_shown` shows "…" for a phrase. Kinds: GROUP_THREAD (11) into
+`OWN` (NIP-7D; answered by `_answer_tags` as a comment), FILE 1063 (its plain tags as
+imeta), CODE 1337 (a fenced block under its `description`, `name` its title), NIP-08's
+`#[n]` → nostr:npub/note in kind 1.
+
 ## Decisions
 
 | question | decision |

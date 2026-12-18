@@ -36,6 +36,8 @@ WIKI = 30818  # NIP-54: a wiki article (AsciiDoc)
 CLASSIFIED = 30402  # NIP-99: an ad — a thing for sale, a service (Markdown, a price)
 LIVE = 30311  # NIP-53: a live stream or meeting
 WEB_BOOKMARK = 39701  # NIP-B0: a web page bookmarked, said about
+FILE = 1063  # NIP-94: a file shared with its metadata
+CODE = 1337  # NIP-C0: a code snippet
 MEDIA_KINDS = (PICTURE, VIDEO, SHORT_VIDEO) + VIDEO_AT
 ADDRESSABLE = (ARTICLE,) + CALENDAR + VIDEO_AT + (WIKI, CLASSIFIED, LIVE, WEB_BOOKMARK)
 EDITABLE = tuple(k for k in ADDRESSABLE if k != LIVE)  # a stream is its stream's to change
@@ -43,10 +45,12 @@ FOLLOW_SET = 30000  # NIP-51: a list of people of mine (sets.py)
 REPLACEABLE_AT = ADDRESSABLE + (RSVP, FOLLOW_SET, 30002, 30003, 30008, 30009, 30315)
 GROUP_CHAT, GROUP_THREAD = 9, 11  # NIP-29: a group's message, a thread in it (channels.py)
 CHAT_CREATE, CHAT_META, CHAT_MSG = 40, 41, 42  # NIP-28: a public chat made, renamed, said in
-READ_KINDS = MEDIA_KINDS + (VOICE, HIGHLIGHT, WIKI, CLASSIFIED, LIVE, WEB_BOOKMARK)
+READ_KINDS = MEDIA_KINDS + (VOICE, HIGHLIGHT, WIKI, CLASSIFIED, LIVE, WEB_BOOKMARK, FILE,
+                            CODE)
 NOTES = (NOTE, POLL, ARTICLE, COMMENT, GROUP_CHAT, GROUP_THREAD, CHAT_MSG, VOICE_REPLY) + \
     CALENDAR + READ_KINDS
-OWN = (NOTE, POLL, ARTICLE) + CALENDAR + READ_KINDS  # one's own posts (not answers)
+OWN = (NOTE, POLL, ARTICLE, GROUP_THREAD) + CALENDAR + READ_KINDS  # one's own posts (no
+# answers; 11 is NIP-7D's thread too — a title, its answers NIP-22's comments)
 POSTS = OWN + (REPOST, GENERIC_REPOST)  # what a lane asks for
 SHOWN = NOTES + (REPOST, GENERIC_REPOST)
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".heic", ".jxl")
@@ -662,15 +666,23 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
     emojis = {t[1]: t[2] for t in tags_of(ev, "emoji") if len(t) > 2 and _web(t[2])}
     qid = quoted(ev)
     meta = imeta(ev)
+    if ev["kind"] == FILE and tag_value(ev, "url"):  # NIP-94: the same, as plain tags
+        meta[tag_value(ev, "url")] = {k: tag_value(ev, k) or "" for k in
+                                      ("m", "alt", "dim", "blurhash")}
     if ev["kind"] in ADDRESSABLE:  # its name: kind, author and d (NIP-19's naddr)
         name = bech32.naddr(ev["kind"], ev["pubkey"], tag_value(ev, "d") or "",
                             list(relays)[:2])
         base.update(uri="nostr:" + name, url="nostr:" + name)
-    if ev["kind"] in (ARTICLE, CLASSIFIED):  # NIP-23, 99: Markdown; pictures attached
+    if ev["kind"] in (ARTICLE, CLASSIFIED, CODE):  # NIP-23, 99, C0: Markdown; pictures
         linked, mentions, tags, found, _notes = _linker(emojis, name_of, quote_id=qid)
         body = ev.get("content") or ""
         if ev["kind"] == CLASSIFIED:
             body = classified_line(ev) + "\n\n" + body
+        if ev["kind"] == CODE:  # the code as a block, what it is above it
+            lang = tag_value(ev, "l") or ""
+            said = (tag_value(ev, "description") or "").strip()
+            fence = "````" if "```" in body else "```"
+            body = (said + "\n\n" if said else "") + f"{fence}{lang}\n{body}\n{fence}"
         content, pics = markdown.render(body, linked)
         for url, alt in pics:
             if url not in {f[0] for f in found}:
@@ -680,7 +692,7 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
         for url in [t[1] for t in tags_of(ev, "image") if len(t) > 1 and _web(t[1])]:
             if url not in {f[0] for f in found} and ev["kind"] == CLASSIFIED:
                 found.append((url, "image"))  # an ad's pictures are its image tags
-        title = (tag_value(ev, "title") or "").strip()
+        title = (tag_value(ev, "title") or tag_value(ev, "name") or "").strip()
         if title:
             base["friendica"]["title"] = title  # the dialect's title (adapter.py)
         published = tag_value(ev, "published_at")  # its first version's time: this one
@@ -696,6 +708,8 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
             base.update(event={k: cal[k] for k in ("start", "end", "all_day", "tz",
                                                    "location")})
         extra = []
+        if ev["kind"] == NOTE and "#[" in text:  # NIP-08 (old): #[n] names the n-th tag
+            text = _old_mentions(ev, text)
         if ev["kind"] in READ_KINDS + (VOICE_REPLY,):
             text, extra = kind_text(ev, relays)
         elif ev["kind"] not in NOTES and (tag_value(ev, "alt") or "").strip():
@@ -808,11 +822,31 @@ def kind_text(ev, relays=()):
         if img and _web(img):
             media.append((img, "image"))
         return "\n\n".join(x for x in (head, summary, watch if _web(watch) else "") if x), media
+    if kind == FILE:  # NIP-94: its url, type, size and description in tags
+        url = tag_value(ev, "url") or ""
+        if _web(url):
+            media.append((url, media_kind(url, tag_value(ev, "m") or "") or "image"))
+        return content, media
     if kind == WEB_BOOKMARK:  # NIP-B0: d is the page's address without its scheme
         d = tag_value(ev, "d") or ""
         url = d if d.startswith(("http://", "https://")) else "https://" + d if d else ""
         return "\n\n".join(x for x in ("🔖 " + url if url else "", content) if x), media
     return content, media
+
+
+def _old_mentions(ev, text):
+    tags = ev.get("tags") or []
+
+    def one(m):
+        n = int(m.group(1))
+        t = tags[n] if n < len(tags) else None
+        if t and len(t) > 1 and _HEX.match(str(t[1])):
+            if t[0] == "p":
+                return "nostr:" + bech32.npub(t[1])
+            if t[0] == "e":
+                return "nostr:" + bech32.encode("note", bytes.fromhex(t[1]))
+        return m.group(0)
+    return re.sub(r"#\[(\d{1,3})\]", one, text)
 
 
 def highlight_source(ev, relays=()):

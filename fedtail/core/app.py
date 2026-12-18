@@ -497,7 +497,9 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             try:  # "social,example", " social.example ", @me@host, a link: the server's address
                 # (npub1…, nostr:name@domain, wss://relay…: a Nostr account, its relays)
                 where, settings = proto.login_address(server)
-            except ValueError:
+            except ValueError as e:
+                if e.args and e.args[0] == "phrase":  # a seed phrase that doesn't add up
+                    raise ValueError(_("login_nostr_bad_phrase")) from None
                 raise ValueError(_("login_bad_server",
                                    server=proto.login_shown(server))) from None
             if settings:

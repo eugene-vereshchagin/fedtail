@@ -25,7 +25,7 @@ from typing import Any
 from ..base import CLIENT, CLIENT_EXTRA, Budget, Capabilities
 from ..mastodon.api import ApiError
 from ..mastodon.stream import StreamError
-from . import bech32, events, keystore
+from . import bech32, events, keystore, nip06
 from . import dm as dm_mod
 from . import media as media_mod
 from . import signer as signer_mod
@@ -94,8 +94,10 @@ def capabilities(inst=None, v2=None):
 
 def wants(text):
     """Does what a person typed at login name a Nostr account (npub, nprofile, a key in
-    hex, nostr:…, a relay's wss:// address, the word "nostr")?"""
-    words = _words(text)
+    hex, nostr:…, a relay's wss:// address, the word "nostr", a seed phrase)?"""
+    words, phrase = _phrase_apart(_words(text))
+    if phrase:
+        return all(_is_ours(w) for w in words)
     return bool(words) and all(_is_ours(w) for w in words) and any(
         w.lower() in ("nostr", "nostr:") or w.lower().startswith(
             ("npub1", "nprofile1", "nostr:", "wss://", "ws://", "nsec1", "bunker://"))
@@ -104,6 +106,15 @@ def wants(text):
 
 def _words(text):
     return [w for w in re.split(r"[\s,;]+", (text or "").strip()) if w]
+
+
+def _phrase_apart(words):
+    """(the other words, a seed phrase's words — NIP-06 — or []): the plain lowercase
+    words typed, when there are 12–24 of them."""
+    plain = [w for w in words if w.isascii() and w.isalpha() and w.lower() != "nostr"]
+    if nip06.looks_like(plain):
+        return [w for w in words if w not in plain], plain
+    return words, []
 
 
 def _is_ours(word):
@@ -121,7 +132,13 @@ def parse_login(text, session=None):
     its own account (the key itself goes to the client: NostrApi.login_with); a
     bunker://… names none until its signer says whose key it holds."""
     who, relays = None, []
-    for w in _words(text):
+    words, phrase = _phrase_apart(_words(text))
+    if phrase:
+        try:
+            who = signer_mod.pubkey_of(nip06.secret_from(" ".join(phrase)).hex())
+        except ValueError:
+            raise ValueError("phrase") from None
+    for w in words:
         low = w.lower()
         if low in ("nostr", "nostr:"):
             continue
@@ -1779,7 +1796,13 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 except ValueError:
                     raise ValueError("bad_wallet") from None
                 log.info("nostr: a wallet kept for zaps")
-        for w in _words(text):
+        words, phrase = _phrase_apart(_words(text))
+        if phrase:  # NIP-06: the key it gives kept as an nsec1's; the words nowhere
+            try:
+                words = [bech32.encode("nsec", nip06.secret_from(" ".join(phrase)))]
+            except ValueError:
+                raise ValueError("bad_phrase") from None
+        for w in words:
             low = w.lower()
             if low.startswith("nsec1"):
                 try:

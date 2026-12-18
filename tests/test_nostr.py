@@ -12,6 +12,7 @@ from pathlib import Path
 
 from fedtail.protocols.mastodon.api import ApiError
 from fedtail.protocols.nostr import bech32, events, schnorr
+from fedtail.protocols.nostr import signer as signer_mod
 from fedtail.protocols.nostr.api import ANON, NostrApi, parse_login, wants
 from tests.nostr_fakes import (
     T0,
@@ -280,6 +281,33 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(parse_login("nostr wss://a.test"), ("nostr:", ["wss://a.test"]))
         with self.assertRaises(ValueError):
             parse_login("nsec1qqqq")
+
+    def test_a_seed_phrase(self):
+        """NIP-06: a seed phrase gives the key of its test vectors (BIP-39, path
+        m/44'/1237'/0'/0/0); a mistyped or reordered one is refused by its checksum, and
+        what is shown or logged of the login never holds its words."""
+        from fedtail.core import proto
+        from fedtail.protocols.nostr import nip06
+        words = "leader monkey parrot ring guide accident before fence cannon height naive bean"
+        self.assertEqual(nip06.secret_from(words).hex(),
+                         "7f7ff03d123792d6ac594bfa67bf6d0c0ab55b6b1fdb6249303fe861f1ccba9a")
+        long = ("what bleak badge arrange retreat wolf trade produce cricket blur garlic "
+                "valid proud rude strong choose busy staff weather area salt hollow arm fade")
+        self.assertEqual(nip06.secret_from(long).hex(),
+                         "c15d739894c81a2fcfd3a2df85a0d2c0dbc47a280d092799f144d73d7ae78add")
+        self.assertTrue(wants(words))
+        self.assertTrue(wants(words + " " + RELAY))
+        self.assertFalse(wants("leader monkey parrot"))  # three words: no phrase
+        pk = signer_mod.pubkey_of(nip06.secret_from(words).hex())
+        self.assertEqual(parse_login(words + " " + RELAY),
+                         ("nostr:" + bech32.npub(pk), [RELAY]))
+        for bad in (words.replace("bean", "beam"),  # a typo: another word, wrong sum
+                    words.replace("leader monkey", "monkey leader"),  # out of order
+                    words.replace("bean", "beanz")):  # no such word
+            with self.assertRaises(ValueError):
+                parse_login(bad)
+        self.assertEqual(proto.login_shown(words + " " + RELAY), "…")
+        self.assertNotIn("monkey", proto.login_shown(words.replace("bean", "beam")))
 
 
 class ReadingTest(unittest.TestCase):
@@ -647,6 +675,16 @@ class WritingTest(unittest.TestCase):
                          tags=[["d", "blog.test/post"], ["title", "Post"], ["t", "reading"]])
         subj = pool.note(BOB, "body", T0 - 61, tags=[["subject", "Hello there"]])
         odd = pool.note(BOB, "{}", T0 - 60, kind=31337, tags=[["alt", "a song: Tea"]])
+        thread = pool.note(BOB, "what do you drink?", T0 - 59, kind=events.GROUP_THREAD,
+                           tags=[["title", "Tea or coffee"]])
+        old = pool.note(BOB, "hi #[0], see #[1]", T0 - 58,
+                        tags=[["p", pubkey(CAROL)], ["e", _ev["a1"]["id"], "", "mention"]])
+        shared = pool.note(BOB, "the map", T0 - 57, kind=events.FILE,
+                           tags=[["url", "https://p.test/map.png"], ["m", "image/png"],
+                                 ["alt", "a map"], ["dim", "100x50"]])
+        code = pool.note(BOB, "print('hi')", T0 - 56, kind=events.CODE,
+                         tags=[["l", "python"], ["name", "hi.py"],
+                               ["description", "says hi"]])
         api = self.logged_in(pool)
         got = {s["id"]: s for s in api.account_statuses(pubkey(BOB), limit=40)}
         st = got[pic["id"]]
@@ -683,6 +721,20 @@ class WritingTest(unittest.TestCase):
         self.assertIn("https://blog.test/post", got[mark["id"]]["content"])
         self.assertEqual(got[subj["id"]]["friendica"]["title"], "Hello there")
         self.assertIsNone(b32.parse(got[pic["id"]]["url"][6:]).get("kind") and None)
+        st = got[thread["id"]]  # NIP-7D
+        self.assertEqual(st["friendica"]["title"], "Tea or coffee")
+        api.post_status("tea", in_reply_to_id=thread["id"])
+        self.assertEqual(pool.published[-1]["kind"], events.COMMENT)
+        st = got[old["id"]]  # NIP-08: the old #[n] mentions
+        self.assertNotIn("#[0]", st["content"])
+        self.assertEqual([m["id"] for m in st["mentions"]], [pubkey(CAROL)])
+        st = got[shared["id"]]  # NIP-94
+        self.assertEqual([(m["type"], m["description"], m["meta"]["original"]["height"])
+                          for m in st["media_attachments"]], [("image", "a map", 50)])
+        st = got[code["id"]]  # NIP-C0
+        self.assertEqual(st["friendica"]["title"], "hi.py")
+        self.assertIn("<pre><code>print(&#x27;hi&#x27;)</code></pre>", st["content"])
+        self.assertIn("says hi", st["content"])
         self.assertNotIn(odd["id"], got)  # not asked for in a lane...
         shown = api.status(odd["id"])  # ...but opened (a link to it): its alt said
         self.assertIn("a song: Tea", shown["content"])
@@ -1596,6 +1648,43 @@ class AccountTest(unittest.TestCase):
         self.assertEqual(core._complete_thread(root, set()), [])
         self.assertEqual(asked, [])
 
+
+    def test_login_with_a_seed_phrase(self):
+        """NIP-06 through the core: the key a phrase gives kept as an nsec's is; the words
+        in no file of the profile and no log line; a phrase not adding up refused with
+        words of its own, not shown back."""
+        import logging
+
+        from fedtail.core import config, paths, proto
+        from fedtail.core.app import Core
+        from fedtail.i18n import _
+        from fedtail.protocols.nostr import keystore, nip06
+        words = "leader monkey parrot ring guide accident before fence cannon height naive bean"
+        sk = nip06.secret_from(words).hex()
+        keys = MemKeys()
+        keystore.use(keys)
+        self.addCleanup(keystore._chosen.clear)
+        pool, _ev = world()
+        cfg, _c = config.load(self.tmp / "c.toml")
+        p = paths.resolve("n", config=str(self.tmp / "c.toml"), data=str(self.tmp / "d"))
+        core = Core(cfg, p)
+        real = proto.client_at
+        proto.client_at = lambda server: _Bound(pool)
+        self.addCleanup(setattr, proto, "client_at", real)
+        self.addCleanup(core.shutdown)
+        with self.assertRaises(ValueError) as e:
+            core.begin_login(words.replace("bean", "beam")).result(10)
+        self.assertEqual(str(e.exception), _("login_nostr_bad_phrase"))
+        with self.assertLogs(level=logging.DEBUG) as logs:
+            core.begin_login(words + " " + RELAY).result(10)
+            core.finish_login(core.NO_CODE).result(10)
+        pk = signer_mod.pubkey_of(sk)
+        self.assertEqual(core.auth["server"], "nostr:" + bech32.npub(pk))
+        self.assertEqual(keys.keys, {"nostr:" + pk: sk})
+        for f in Path(self.tmp).rglob("*"):
+            if f.is_file():
+                self.assertNotIn(b"monkey parrot", f.read_bytes(), f)
+        self.assertNotIn("monkey", "\n".join(logs.output))
 
     def test_login_with_a_key_and_write(self):
         import logging

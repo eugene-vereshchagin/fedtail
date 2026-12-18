@@ -575,6 +575,15 @@ NIP-31: `alt_shown(ev)` — вид, который тут не читается,
 `badge_refs`, `extra_fields`. NIP-48: тег `proxy` вида activitypub/web/rss/atproto с https-id
 → `url` статуса (браузер открывает оригинал), `uri` остаётся nostr.
 
+**Сид-фразы, последние виды — как построено (19.12.2026).** `nip06.py`: контрольная сумма
+BIP-39 по `data/nostr/bip39-english.txt` (sha256 2f5eed53…, канонический список), seed через
+PBKDF2, BIP-32 по пути m/44'/1237'/0'/0/0 (сжатые точки из `schnorr`); оба вектора NIP-06 — в
+тестах. `api._phrase_apart`: 12–24 простых слова — фраза: `wants`, `parse_login` (ValueError
+"phrase" → `login_nostr_bad_phrase` ядра), `login_with` (ключ → путём nsec);
+`proto.login_shown` показывает «…» вместо фразы. Виды: GROUP_THREAD (11) — в `OWN` (NIP-7D;
+`_answer_tags` отвечает комментарием), FILE 1063 (его простые теги как imeta), CODE 1337
+(блок кода под `description`, `name` — заголовок), `#[n]` из NIP-08 → nostr:npub/note в kind 1.
+
 ## Решения
 
 | вопрос | решение |
