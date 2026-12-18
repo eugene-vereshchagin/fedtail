@@ -446,6 +446,14 @@ private fun ThreadPlace(
                 model.threadAimed = model.threadOpening
                 model.threadAimAt = null
             }
+            // "in reply to /12" tapped on a card: that comment brought on top (unfolded)
+            LaunchedEffect(model.threadGoTo) {
+                val to = model.threadGoTo ?: return@LaunchedEffect
+                model.threadGoTo = null
+                model.unfoldFor(to)
+                val i = model.threadShown.indexOfFirst { it.id == to }
+                if (i >= 0) state.animateScrollToItem(i + if (model.threadHead != null) 1 else 0)
+            }
             MarkWhileScrolling(state, model.markOnScroll, model.dwellMs) { model.markRead(it, inThread = true) }
             if (model.threadPosts.isEmpty()) Centered {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {

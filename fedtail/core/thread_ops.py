@@ -401,7 +401,23 @@ class ThreadsMixin(CoreState):
             big = 1 << 30
             nodes[1:] = sorted(nodes[1:], key=lambda n: (
                 nums.get(n.status["id"], big), n.status.get("created_at", "")))
+        self._say_answered(nodes, nums)
         return nodes
+
+    def _say_answered(self, nodes, nums):
+        """Each comment told which comment it answers — "/34 in reply to /12", a click
+        on /12 goes there —, where threads.reply_to_number says: "flat" — in a flat
+        thread (no branches show it), "always" — in a tree too (an indent stops
+        growing deep down), "off" — never. An answer to the post itself says nothing."""
+        say = self.cfg["feed"].get("reply_to_number", "flat")
+        if say == "off" or (say == "flat" and
+                            self.cfg["feed"].get("thread_layout") != "flat"):
+            return
+        root = nodes[0].status["id"] if nodes else None
+        for n in nodes[1:]:
+            parent = n.status.get("in_reply_to_id")
+            if parent and parent != root and nums.get(parent):
+                n.answers, n.answers_id = nums[parent], str(parent)
 
     def _numbered_in(self, post):
         """The top post of the thread this one was numbered in as a comment — a post its

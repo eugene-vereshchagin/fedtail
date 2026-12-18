@@ -7,6 +7,14 @@
 
 ## What's next
 
+- **A flat thread says which comment each one answers** — "/34 in reply to /12" by the
+  number, a click (the `^` key in the terminal) goes to /12 in the open thread. In a flat
+  thread the branches are gone, so who answered whom was to be guessed by the @name. In
+  every interface and on the phone; `threads.reply_to_number` — `"flat"` (the default),
+  `"always"` (in a tree too) or `"off"`.
+- **A comment's number in a thread is its #id too** — "/13 … #h4xp0/13" said the number
+  twice: inside a thread a numbered comment's #id is no longer drawn apart, the number
+  stands for it (a click on it does what one on the #id did).
 - **The phone's "to the next new one" floats over the thread** — it sat in the thread's
   head and scrolled away with the post, so deep in a talk there was none. Now a small
   button "↓ N" stays at hand at the bottom of the screen; its arrow turns up when the

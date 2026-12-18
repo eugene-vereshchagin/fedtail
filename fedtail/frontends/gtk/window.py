@@ -64,6 +64,9 @@ class Ctx:
     def open_thread(self, post, at="post"):
         self.win.open_thread(post, at)
 
+    def go_to_comment(self, sid):
+        return self.win.go_to_comment(sid)
+
     def status(self, text):
         self.win.status(text)
 
@@ -1961,7 +1964,8 @@ class MainWindow(Gtk.ApplicationWindow):
             def make(it):
                 card = Card(ctx, it.post.id, it.post, unread=it.post.id in unread,
                             short_id=short.get(it.post.id), depth=it.depth,
-                            number=it.number, lane_private=private)
+                            number=it.number, lane_private=private,
+                            answers=(it.answers, it.answers_id))
                 if it.post.id in getattr(page, "fresh", ()):
                     card.add_css_class("ft-fresh")  # threads.highlight_new
                 if it.post.id == stand:
@@ -2010,6 +2014,20 @@ class MainWindow(Gtk.ApplicationWindow):
         if sid is None:
             return
         page.went = sid
+        self._bring_comment(page, sid)
+
+    def go_to_comment(self, sid):
+        """"In reply to /12" clicked: that comment in the thread tab holding it, as it
+        stands (not read again); False — no tab has it (then the thread opens)."""
+        for page in self.threads.values():
+            if any(p.id == sid for p in getattr(page, "posts", ())):
+                self.tabs.set_current_page(self.tabs.page_num(page))
+                self._bring_comment(page, sid)
+                return True
+        return False
+
+    def _bring_comment(self, page, sid):
+        """A comment of an open thread brought, put on top, marked as the focus."""
         if getattr(page, "keys", None) is not None:
             page.keys.unfold_for(sid)  # (folded away with its branch: shown again)
         window = getattr(page, "window", None)

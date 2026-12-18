@@ -76,7 +76,7 @@ def one_fill_at_a_time(fill):
             self._filling = False
     return one
 
-STYLE = {"num": "bold magenta", "alias": "cyan", "who": "bold", "name": "dim",
+STYLE = {"num": "bold magenta", "reply": "dim", "alias": "cyan", "who": "bold", "name": "dim",
          "time": "dim", "boost": "green", "direct": "yellow", "muted": "dim",
          "dm_badge": "bold white on red",
          "unread": "bold green", "quote": "italic", "myreply": "dim cyan",
@@ -714,6 +714,9 @@ class ThreadScreen(Screen, PostsMixin):
                 Binding("s", "follow_thread", _("sub_tip"), show=False),
                 # "to the next new one" (NOTES/15); n is "write" everywhere
                 Binding("N", "next_new", "↓ " + _("thread_next_new", n="N")),
+                # "in reply to /12": to that comment (threads.reply_to_number)
+                Binding("circumflex_accent", "to_answered", _("reply_to_num_tip"),
+                        show=False),
                 Binding("colon", "command", ":", show=False)])
     # the screen doesn't scroll as a whole, the list does (see ProfileScreen)
     CSS = """
@@ -788,6 +791,21 @@ class ThreadScreen(Screen, PostsMixin):
         lv = self.query_one("#posts", ListView)
         here = getattr(lv.highlighted_child, "key", None)
         sid, _n = self.app.core.thread_next_unread(self.nodes, here, new=self.new)
+        if not self.go_to(sid):  # nothing new (or no such key): say what the key does
+            self.app.notify(_("thread_next_new_tip"), timeout=3)
+
+    def action_to_answered(self):
+        """^: the comment the one under the cursor answers — its "in reply to /12"."""
+        lv = self.query_one("#posts", ListView)
+        here = getattr(lv.highlighted_child, "key", None)
+        node = next((n for n in self.nodes if n.post.id == here), None)
+        if node is None or not node.answers_id or not self.go_to(node.answers_id):
+            self.app.notify(_("reply_to_num_tip"), timeout=3)
+
+    def go_to(self, sid):
+        """The cursor on comment `sid` of this thread (unfolded if folded away); False —
+        not here."""
+        lv = self.query_one("#posts", ListView)
         items = list(lv.children)
         keys = [getattr(it, "key", None) for it in items]
         if sid in keys and getattr(self, "_folded", None):
@@ -799,8 +817,8 @@ class ThreadScreen(Screen, PostsMixin):
                 postkeys.remember(self.app.core, keys[0], self._folded)
         if sid in keys:
             lv.index = keys.index(sid)
-        else:  # nothing new (or no such key): say what the key does
-            self.app.notify(_("thread_next_new_tip"), timeout=3)
+            return True
+        return False
 
     @one_fill_at_a_time
     async def fill(self, items_in):
@@ -828,7 +846,8 @@ class ThreadScreen(Screen, PostsMixin):
             dm = direct_mark(core.cfg, None, n.post, private)
             wide = width - len(pad) - (4 if dm == "frame" else 0)  # the frame's own columns
             shown = show_post(core, n.post, short.get(n.post.id), n.post.id in unread,
-                              n.number, wide, open_cw=self.cw_open, lane_private=private)
+                              n.number, wide, open_cw=self.cw_open, lane_private=private,
+                              answers=n.answers)
             if n.post.id == self.status_id and i:  # where the reader came from
                 shown.above.insert(0, ("conv", "↘ " + _("came_from")))
             text = render(shown)

@@ -185,6 +185,10 @@ button.bar-ico { display: inline-flex; align-items: center; justify-content: cen
 .post .alias { font-family: ui-monospace, monospace; cursor: pointer; }
 .post .alias:hover { color: var(--accent); }
 .post .num { color: var(--accent); font-weight: 700; font-family: ui-monospace, monospace; }
+.post .answers { color: var(--muted); margin-left: 4px; }
+.post .answers a { color: var(--accent); text-decoration: none; font-family: ui-monospace, monospace; }
+.post .answers a:hover { text-decoration: underline; }
+.post .num.alias { cursor: pointer; }
 .post .ctx { display: block; max-width: 100%; box-sizing: border-box; text-decoration: none;
              background: var(--ctx); border-left: 3px solid var(--line); padding: 4px 8px;
              margin: 8px 0 2px; color: var(--muted); font-size: 14px; cursor: pointer;

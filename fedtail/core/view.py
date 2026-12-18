@@ -191,7 +191,8 @@ class View:
         if isinstance(x, tuple):
             return tuple(self._out(v) for v in x)
         if type(x).__name__ == "Node" and hasattr(x, "status"):  # core.threads.Node
-            return ThreadItem(real(self.entry(x.status)), x.depth, x.number)
+            return ThreadItem(real(self.entry(x.status)), x.depth, x.number, x.answers,
+                              x.answers_id)
         return x
 
     def model_of(self, x):
@@ -530,7 +531,8 @@ class View:
     def thread(self, post_id):
         """Future: [ThreadItem] in reading order, the root first."""
         def made(nodes):
-            return [ThreadItem(real(self.entry(n.status)), n.depth, n.number) for n in nodes]
+            return [ThreadItem(real(self.entry(n.status)), n.depth, n.number, n.answers,
+                               n.answers_id) for n in nodes]
         return _then(self._core.thread(post_id), made)
 
     def thread_since_visit(self, posts):

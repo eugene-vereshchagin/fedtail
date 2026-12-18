@@ -620,6 +620,10 @@ class ThreadItem:
     post: Post
     depth: int
     number: int
+    # "in reply to /12" by the number (threads.reply_to_number): the comment it answers,
+    # its number and id; 0 / None — not said
+    answers: int = 0
+    answers_id: str | None = None
 
     @property
     def indent(self):

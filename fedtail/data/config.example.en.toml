@@ -2009,9 +2009,15 @@ thread_followed_only = false
 
 # How a thread's comments stand: "tree" — each under the one it answers, branch by branch;
 # "flat" — all in the order they came here, by their numbers (/1, /2, /3…), the newest at
-# the bottom, no indent (who answers whom — by the @name in the text). Every interface and
+# the bottom, no indent (who answers whom — "in reply to /12", reply_to_number). Every interface and
 # the phone.
 thread_layout = "tree"
+
+# Which comment a comment answers, by its number: "/34 in reply to /12" — a click on it
+# goes to /12. "flat" — in a flat thread (thread_layout, where no branch shows it);
+# "always" — in a tree too; "off" — never. An answer to the post itself says nothing.
+# Every interface and the phone.
+reply_to_number = "flat"
 
 # While replies come from the author's server — "⇣ fetching replies: 3 of 12" in the
 # thread's head, then "replies fetched: N" (for a few seconds). Every interface and the phone.

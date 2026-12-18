@@ -10,6 +10,10 @@ class Node:
     status: dict
     depth: int
     number: int  # 0 for the root, then /1 /2 … in reading order, like Point
+    # the comment it answers, where the reader is told (threads.reply_to_number): its
+    # number and id; 0 / None — not said (the post itself answered, or not shown)
+    answers: int = 0
+    answers_id: str | None = None
 
 
 def build(focus, context, flat=False):

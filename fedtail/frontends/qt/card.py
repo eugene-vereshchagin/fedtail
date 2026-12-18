@@ -44,6 +44,7 @@ from ..common.cardtext import (
     late_bit,
     link_card,
     newcomer_bit,
+    number_alias,
     only_counts_differ,
     origin_bit,
     place_bit,
@@ -701,6 +702,32 @@ class PostRow(QWidget):
             lab.setToolTip(news.tip)
             v.addWidget(lab)
 
+    def _add_number(self, row):
+        """/N inside a thread, and which comment it answers — "in reply to /12", a click
+        goes there (threads.reply_to_number: the core says when)."""
+        if not self.spec.number:
+            return
+        # its #id (a3f/13) said by the number alone, a click on it the #id's
+        alias = number_alias(self.spec.number, self.spec.extra.get("short_id"))
+        num = QLabel(f"/{self.spec.number}" if not alias else
+                     link("alias", alias, f"/{self.spec.number}", self.theme.css("link")))
+        num.setObjectName("num")
+        if alias:
+            num.setToolTip(f"#{alias} — " + actions.short_id_tip(self.ctx.cfg))
+            num.setCursor(Qt.CursorShape.PointingHandCursor)
+            num.linkActivated.connect(self.ctx.on_link)
+        row.addWidget(num)
+        answers, to = self.spec.extra.get("answers"), self.spec.extra.get("answers_id")
+        if answers and to:
+            muted = self.theme.css("muted")
+            lab = QLabel(f'<span style="color:{muted};">{esc(_("reply_to_words"))}</span> '
+                         + link("comment", to, f"/{answers}", self.theme.css("link")))
+            lab.setObjectName("replyTo")
+            lab.setToolTip(_("reply_to_num_tip"))
+            lab.setCursor(Qt.CursorShape.PointingHandCursor)
+            lab.linkActivated.connect(self.ctx.on_link)
+            row.addWidget(lab)
+
     def _thread_at(self):
         """The link kind opening this card's thread where its lane says (the lane's
         open_at, else threads.open_at — common/links.py THREAD_AT), as the other
@@ -724,6 +751,8 @@ class PostRow(QWidget):
         if (self.theme.shape.get("short_id") or "header") != place or not self._part("alias"):
             return
         sid = self.spec.extra.get("short_id")
+        if sid and number_alias(self.spec.number, sid):  # the number says it (18.12)
+            return
         if sid:
             text = link("alias", sid, "#" + sid, self.theme.css("muted"))
             if place == "footer" and replies:
@@ -935,10 +964,7 @@ class PostRow(QWidget):
         if stacked:
             top = QHBoxLayout()
             top.setSpacing(6)
-        if self.spec.number:
-            num = QLabel(f"/{self.spec.number}")
-            num.setObjectName("num")
-            top.addWidget(num)
+        self._add_number(top)
         named = acc.color or self.theme.css("name")  # people.nick_colors: mine for them
         top.addWidget(self._head_text(self._emoji_label(
             self._who(acc, display_name(acc), named), acc.emojis, "name", wrap=False,
@@ -1024,10 +1050,7 @@ class PostRow(QWidget):
         h = QHBoxLayout()
         h.setSpacing(6)
         self._add_mark(h)
-        if self.spec.number:
-            num = QLabel(f"/{self.spec.number}")
-            num.setObjectName("num")
-            h.addWidget(num)
+        self._add_number(h)
         mine = acc.id == self.ctx.me_id
         color = self.theme.css("chat_me" if mine else "chat_them")
         when = self.theme.date(p.created, self.theme.words.get("chat_date")) \
@@ -1060,10 +1083,7 @@ class PostRow(QWidget):
         h = QHBoxLayout()
         h.setSpacing(8)
         self._add_mark(h)
-        if self.spec.number:
-            num = QLabel(f"/{self.spec.number}")
-            num.setObjectName("num")
-            h.addWidget(num)
+        self._add_number(h)
         size = min(int(self.theme.shape["avatar"]), 28)  # one line: a small face
         if self._part("avatar") and size:
             avatar = ClickLabel()

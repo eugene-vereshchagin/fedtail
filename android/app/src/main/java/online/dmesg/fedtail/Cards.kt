@@ -185,10 +185,12 @@ class CardActions(
     // the terminal's "-", the page's "− N"); folded — the comments whose branch is away
     val fold: (PostItem) -> Unit = {},
     val folded: Set<String> = emptySet(),
+    // "in reply to /12" tapped: to that comment of the thread (threads.reply_to_number)
+    val goTo: (String) -> Unit = {},
 )
 
 fun AppModel.cardActions(openBrowser: (String) -> Unit, cwOpen: Boolean = false) = CardActions(
-    fold = { toggleFold(it.id) }, folded = threadFolded,
+    fold = { toggleFold(it.id) }, folded = threadFolded, goTo = { threadGoTo = it },
     open = { openThread(it.sid, it.openAt) }, reply = { compose(it) }, like = { act(it, "like") }, act = { p, a -> act(p, a) },
     media = { list, i ->  // ui.image_viewer = "browser": a picture opens there
         if (mediaLook.viewerOutside && list[i].kind == "image") openBrowser(list[i].url)
@@ -775,8 +777,26 @@ fun ThreadRow(p: PostItem, focused: Boolean, act: CardActions, hideSensitive: Bo
                             .padding(horizontal = 8.dp, vertical = 2.dp))
                 }
                 p.number?.let {
+                    // its #id (a3f/13) said by the number alone: a tap — the #id's
+                    val tap = p.numberAlias && act.aliasTaps
                     Text("/$it", fontSize = 13.sp, fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = if (tap) Modifier.clickable { act.alias(p.alias) }
+                                   else Modifier)
+                }
+                // which comment it answers, by its number: a tap goes there (the core
+                // says when: threads.reply_to_number)
+                if (p.answersId.isNotBlank()) {
+                    Row(Modifier.clip(corners(6.dp))
+                        .clickable { act.goTo(p.answersId) }
+                        .semantics(mergeDescendants = true) { role = Role.Button }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)) {
+                        Text(p.answersWords + " ", fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("/${p.answersNumber}", fontSize = 13.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
             MetaLine(p, act, if ("via" in act.parts) p.via else "")
@@ -856,7 +876,8 @@ private fun Head(p: PostItem, act: CardActions, dim: Boolean) {
             Text(shownTime(p.created), fontSize = 13.sp, maxLines = 1,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (p.alias.isNotBlank() && "alias" in act.parts) {
+        // a numbered comment's #id (a3f/13) is said by its number alone (18.12)
+        if (p.alias.isNotBlank() && "alias" in act.parts && !p.numberAlias) {
             Text("#" + p.alias, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 // a tap puts it into the command line — only when there is one: off, the

@@ -181,7 +181,30 @@ function renderPost(p, inThread) {
     card.addEventListener("mouseenter", () => fillTools(p, tools));
   }
   const meta = el("div", "meta");
-  if (inThread) meta.append(el("span", "num", p.number ? "/" + p.number : "#"));
+  // ui.code_click: an #id clicked — the thread (the hand reaches for it, 08.11), or the
+  // command line
+  const aliasClick = () => {
+    if (state.me.code_click === "line") { const c = cmdInput(); c.value = "#" + p.alias + " "; c.focus(); }
+    else openThread(p.sid, "post");
+  };
+  if (inThread) {
+    const num = el("span", "num", p.number ? "/" + p.number : "#");
+    if (p.number_alias) {  // its #id (a3f/13) said by the number alone, a click the #id's
+      num.classList.add("alias");
+      num.title = "#" + p.alias + " — " + w("short_id_tip");
+      num.onclick = aliasClick;
+    }
+    meta.append(num);
+  }
+  if (inThread && p.answers) {  // "in reply to /12": a click goes there (the core says when)
+    const to = el("span", "answers", p.answers.words + " ");
+    const a = el("a", "", "/" + p.answers.n);
+    a.href = "#";
+    a.onclick = (e) => { e.preventDefault(); e.stopPropagation(); goToComment(p.answers.id); };
+    to.title = p.answers.tip;
+    to.append(a);
+    meta.append(to);
+  }
   if (p.unread && partOn("unread")) {  // the windows' mark of the new, its word on hover
     const dot = el("span", "dot", "●");
     dot.title = w("unread_tip");
@@ -199,14 +222,10 @@ function renderPost(p, inThread) {
     meta.append(v);
   }
   if (p.came_from) meta.append(el("span", "came-from", p.came_from));
-  if (p.alias && partOn("alias")) {
+  if (p.alias && partOn("alias") && !(inThread && p.number_alias)) {
     const a = el("span", "alias", "#" + p.alias);
     a.title = w("short_id_tip");
-    // ui.code_click: the thread (the hand reaches for it, 08.11), or the command line
-    a.onclick = () => {
-      if (state.me.code_click === "line") { const c = cmdInput(); c.value = "#" + p.alias + " "; c.focus(); }
-      else openThread(p.sid, "post");
-    };
+    a.onclick = aliasClick;
     meta.append(a);
   }
   if (VIS_MARK[p.visibility] && p.vis_mark !== false) {  // ui.visibility_mark
@@ -2465,6 +2484,21 @@ function foldButton(card, branch) {
   return b;
 }
 
+// A comment of the open thread brought to the top of the panel, the cursor on it
+// (unfolded if its branch was folded, as the windows': postkeys.unfold_for); false —
+// not in this thread
+function goToComment(to) {
+  const side = $("#side-body");
+  const card = [...side.querySelectorAll(".post[data-id]")].find((c) => c.dataset.id === to);
+  if (!card) return false;
+  for (const c of side.querySelectorAll(".post.folded"))
+    if (c.foldedBranch && c.foldedBranch.includes(to)) c.querySelector(".fold").click();
+  for (const c of side.querySelectorAll(".post.cursor")) c.classList.remove("cursor");
+  card.classList.add("cursor");
+  card.scrollIntoView({ block: "start" });
+  return true;
+}
+
 // a thread's head, as the windows': its first words, how many answers and #id (and why
 // it reaches me without following it), Follow, every warning opened or closed at once
 function threadHead(h, openedFrom) {
@@ -2515,15 +2549,7 @@ function threadHead(h, openedFrom) {
       let from = onTop ? onTop.dataset.id : null;
       if (went && (from === null || idx(went) > idx(from))) from = went;
       const to = from !== null ? nextMap[from] : Object.values(nextMap)[0];
-      const card = to ? cards[idx(to)] : null;
-      if (!card) return;
-      went = to;
-      // folded away with its branch: shown again (as the windows': postkeys.unfold_for)
-      for (const c of side.querySelectorAll(".post.folded"))
-        if (c.foldedBranch && c.foldedBranch.includes(to)) c.querySelector(".fold").click();
-      for (const c of side.querySelectorAll(".post.cursor")) c.classList.remove("cursor");
-      card.classList.add("cursor");
-      card.scrollIntoView({ block: "start" });
+      if (to && goToComment(to)) went = to;
     };
     row.append(nb);
   }

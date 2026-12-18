@@ -63,6 +63,71 @@ class ThreadsTest(FreeBase):
                                                           "105"])
         self.assertEqual([n.number for n in flat], [0, 1, 2, 3, 4, 5])
 
+    def test_flat_says_which_comment_it_answers(self):
+        """threads.reply_to_number (18.12): in a flat thread "/34 in reply to /12" — the
+        number and id of the comment answered; an answer to the post says nothing; a
+        tree says it only with "always"; "off" — never. Every interface draws it."""
+        from fedtail.core.view import View
+        core, w = self.make([])
+        core.connect().result()
+        self.thread(core, w)
+        w.add(status("104", FRIEND, "101", "B", minute=5))
+        said = lambda nodes: {n.status["id"]: (n.answers, n.answers_id)  # noqa: E731
+                              for n in nodes if n.answers}
+        self.assertEqual(said(core._thread_nodes("100")), {})  # a tree: its branches show it
+        core.cfg["feed"]["thread_layout"] = "flat"
+        nodes = core._thread_nodes("100")
+        num = {n.status["id"]: n.number for n in nodes}
+        self.assertEqual(said(nodes), {"102": (num["101"], "101"), "104": (num["101"], "101")})
+        items = View(core).thread("100").result()  # the interfaces' ThreadItem carry it
+        self.assertEqual({i.post.id: i.answers_id for i in items if i.answers},
+                         {"102": "101", "104": "101"})
+        core.cfg["feed"]["reply_to_number"] = "off"
+        self.assertEqual(said(core._thread_nodes("100")), {})
+        core.cfg["feed"]["thread_layout"] = "tree"
+        core.cfg["feed"]["reply_to_number"] = "always"
+        self.assertEqual(set(said(core._thread_nodes("100"))), {"102", "104"})
+
+    def test_number_says_the_comment_id_once(self):
+        """18.12: "/13 in reply to /12 … #h4xp0/13" said /13 twice — a numbered
+        comment's #id (its post's and its number) is said by the number alone."""
+        from fedtail.frontends.common.cardtext import number_alias
+        self.assertEqual(number_alias(13, "h4xp0/13"), "h4xp0/13")
+        self.assertIsNone(number_alias(13, "q7z"))  # threads.comment_ids = "own"
+        self.assertIsNone(number_alias(None, "h4xp0/13"))  # out of a thread
+        self.assertIsNone(number_alias(3, "h4xp0/13"))
+        from fedtail.frontends.tui.model import show_post
+        core, w = self.make([])
+        core.connect().result()
+        self.thread(core, w)
+        from fedtail.core.view import View
+        post = View(core).thread("100").result()[2].post
+        head = show_post(core, post, "h4xp0/2", number=2, answers=1).head
+        self.assertNotIn("alias", [k for k, _t in head])
+        self.assertIn(("num", "/2"), head)
+        self.assertTrue(any(k == "reply" and t.endswith("/1") for k, t in head))
+
+    def test_reply_to_link_goes_to_the_comment(self):
+        """fedtail:comment/<id> ("in reply to /12"): the interface brings that comment of
+        its open thread; none holds it — the thread opens there."""
+        from fedtail.frontends.common.links import Links
+
+        class Host:
+            def __init__(self, here):
+                self.here, self.went, self.opened = here, [], []
+
+            def go_to_comment(self, sid):
+                self.went.append(sid)
+                return self.here
+
+            def open_thread(self, sid, at="post"):
+                self.opened.append((sid, at))
+
+        for here, opened in ((True, []), (False, [("101", "post")])):
+            h = Host(here)
+            Links(None, h).open("fedtail:comment/101")
+            self.assertEqual((h.went, h.opened), (["101"], opened))
+
     def test_an_open_thread_grows_by_itself(self):
         core, w = self.make([])
         core.connect().result()

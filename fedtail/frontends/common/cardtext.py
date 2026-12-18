@@ -27,6 +27,14 @@ from .links import thread_url
 CONTEXT_CHARS = 160  # feed.reply_context_chars' default
 
 
+def number_alias(number, alias):
+    """In a thread a numbered comment's #id is its post's and its number ("a3f/13",
+    threads.comment_ids = "post"): drawn apart beside the number it says /13 twice
+    (18.12) — the number stands for it then, a click on it doing what one on the #id
+    does. That alias, or None (the #id drawn as always)."""
+    return alias if number and alias and str(alias).endswith(f"/{number}") else None
+
+
 def context_chars(cfg):
     """feed.reply_context_chars: the answered post's characters over a reply."""
     return int((cfg.get("feed") or {}).get("reply_context_chars", CONTEXT_CHARS))

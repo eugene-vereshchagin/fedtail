@@ -74,13 +74,15 @@ def poll_line(poll, date=None):
 
 
 def show_post(core, entry, alias=None, unread=False, number=None, width=80, parent=None,
-              spec=None, open_cw=False, lane_private=False):
+              spec=None, open_cw=False, lane_private=False, answers=0):
     """entry: a Post or a Share (core.view). parent: the Post this one answers (for the
     context line), "missing", or None. spec: its CardSpec (common/lane.py) — the card's
     words then are the windows' (common/cardtext.py): who boosted it and when, edited,
     old, the warning a filter folds, the quote, reactions, "you replied", the
     conversation. open_cw: the text under a warning shown too (a thread's "open every
-    CW"). lane_private: its lane or thread is private messages only (none marked out)."""
+    CW"). lane_private: its lane or thread is private messages only (none marked out).
+    answers: in a thread, the number of the comment it answers (threads.reply_to_number:
+    "in reply to /12"; ^ goes there), 0 — not said."""
     p = real(entry)
     acc = p.author
     out = Shown()
@@ -90,8 +92,12 @@ def show_post(core, entry, alias=None, unread=False, number=None, width=80, pare
         words = card_words(spec, core.cfg, when, in_thread=number is not None)
     if number is not None:
         out.head.append(("num", f"/{number}" if number else "#"))
+        if number and answers:
+            out.head.append(("reply", f"{_('reply_to_words')} /{answers}"))
     from ..common.cardparts import part_on, visibility_shown
-    if alias and part_on(core.cfg, "alias"):
+    from ..common.cardtext import number_alias
+    # a numbered comment's #id (a3f/13) is its number and the thread's #id: said once
+    if alias and part_on(core.cfg, "alias") and not number_alias(number, alias):
         out.head.append(("alias", f"#{alias}"))
     name = acc.name.strip()
     if name:  # feed.emoji off: the name without them (common/cardtext), as the windows

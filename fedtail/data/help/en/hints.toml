@@ -182,6 +182,11 @@ help = "reading.md#your-place-and-read-marks"
 text = "Ask the server for what's new now, without waiting for the poll."
 config = "poll.interval_seconds"
 
+[reply_to_num_tip]
+text = "By a comment's number — which comment it answers: \"/34 in reply to /12\". A click goes to /12 in the open thread. In the terminal — the ^ key."
+config = "feed.reply_to_number"
+help = "reading.md#threads"
+
 [thread_next_new_tip]
 text = "Goes to the thread's next new comment — after the one on top of the screen; none after it — to the first new one above. The button says how many are new. In the terminal — the N key."
 config = "feed.next_new"

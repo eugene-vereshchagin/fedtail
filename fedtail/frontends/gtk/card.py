@@ -114,7 +114,7 @@ class Card(Gtk.Box):
 
     def __init__(self, ctx, key, entry, parent=None, unread=False, short_id=None,
                  depth=0, number=None, my_replies=(), via=None, open_at=None,
-                 profile_of=None, lane_private=False, buttons=None):
+                 profile_of=None, lane_private=False, buttons=None, answers=None):
         # vertical, the face laid over the column's left margin: GTK 4.18 takes a
         # horizontal box's least height as its children's at their least width — the
         # text wrapped word by word — above the natural one at the width it has, and
@@ -127,6 +127,9 @@ class Card(Gtk.Box):
         self.open_at = open_at or (view.open_at() if hasattr(view, "open_at") else "post")
         self.buttons = buttons  # the lane's own, in order (CardSpec.buttons); None — usual
         self.short_id = short_id
+        # (its number, its id): the comment it answers, said by the number
+        # (threads.reply_to_number: the core says when)
+        self.answers = answers
         # on this person's own profile: their name and face lead nowhere new — no link
         # (as Qt's; 08.11: a link that did nothing)
         self.profile_of = profile_of
@@ -432,9 +435,25 @@ class Card(Gtk.Box):
                 via_lab = _label(text, ("ft-via",), markup=True)
                 tip(via_lab, _("via_tip", acct=self.via))
                 head.append(via_lab)
-            if number:
+            # its #id (a3f/13) said by the number alone, a click on it the #id's (18.12)
+            alias = cardtext.number_alias(number, self.short_id)
+            if number and alias:
+                num = _label(link_markup(f"fedtail:alias/{alias}", f"/{number}"),
+                             ("ft-mono",), markup=True)
+                num.connect("activate-link", self._link)
+                tip(num, f"#{alias} — " + actions.short_id_tip(self.ctx.cfg))
+                head.append(num)
+            elif number:
                 head.append(_label(f"/{number}", ("ft-mono",)))
-            if self.short_id and self._part("alias"):
+            if number and self.answers and self.answers[0] and self.answers[1]:
+                to = _label(GLib.markup_escape_text(_("reply_to_words")) + " " +
+                            link_markup(f"fedtail:comment/{self.answers[1]}",
+                                        f"/{self.answers[0]}"),
+                            ("ft-muted",), markup=True)
+                to.connect("activate-link", self._link)
+                tip(to, _("reply_to_num_tip"))
+                head.append(to)
+            if self.short_id and self._part("alias") and not alias:
                 sid = _label(link_markup(f"fedtail:alias/{self.short_id}", "#" + self.short_id),
                              ("ft-mono",), markup=True)
                 sid.connect("activate-link", self._link)

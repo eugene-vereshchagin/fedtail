@@ -2023,6 +2023,16 @@ class MainWindow(QMainWindow):
                 return
         self._add_tab(ThreadWidget(self, sid, at), _("thread_loading"))
 
+    def go_to_comment(self, sid):
+        """"In reply to /12" clicked: that comment in the thread tab holding it, as it
+        stands (not read again); False — no tab has it (then the thread opens)."""
+        for w in self.extra_tabs():
+            if isinstance(w, ThreadWidget) and sid in w.statuses:
+                self._front(w)
+                w.focus_on(sid)
+                return True
+        return False
+
     def close_all_tabs(self):
         """Every tab of the messages window closed (ui.split_tabs = "close"): threads,
         profiles, talks go, the lanes' tabs too; the window stays hidden."""

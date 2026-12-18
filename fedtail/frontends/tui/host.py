@@ -87,6 +87,14 @@ class TuiHost:
     def open_thread(self, sid, at="post"):
         self.app.push_screen(self.app.thread_screen(sid, at))
 
+    def go_to_comment(self, sid):
+        """"In reply to /12": the cursor there, in the thread on screen; False — not there."""
+        go = getattr(self.app.screen, "go_to", None)
+        try:
+            return bool(go(sid)) if go is not None else False
+        except Exception:  # noqa: BLE001 — a screen without its list: the thread opens
+            return False
+
     def open_account(self, acc_id):
         self.app.push_screen(self.app.profile_screen(acc_id))
 

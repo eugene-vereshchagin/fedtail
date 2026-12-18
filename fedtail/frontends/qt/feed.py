@@ -969,7 +969,10 @@ class ThreadWidget(QWidget):
                            unread=n.post.id in unread,
                            extra={"short_id": short.get(n.post.id),
                                   "lane_private": private,
-                                  "fresh": n.post.id in self.fresh}) for n in items]
+                                  "fresh": n.post.id in self.fresh,
+                                  # "in reply to /12" (threads.reply_to_number)
+                                  "answers": n.answers, "answers_id": n.answers_id})
+                 for n in items]
         # a big thread: only the cards near the screen, as a lane (FeedView.windowed)
         self.view.windowed = len(specs) > THREAD_WINDOWED
         if not self.loaded and posts:  # threads.remember_folded: as it was left

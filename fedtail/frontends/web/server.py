@@ -1908,6 +1908,7 @@ class Web:
         # a top comment's branch — the comments under it, as the windows' "-" folds them
         # (common/postkeys.branch, the one rule): the page folds and unfolds on a click
         from ..common import postkeys
+        from ..common.cardtext import number_alias
         keys_in_order = [n.post.id for n in items]
         depth = {n.post.id: n.depth for n in items}
         for n, p in zip(items, out, strict=True):
@@ -1927,6 +1928,11 @@ class Web:
         for n, p in zip(items, out, strict=True):
             if n.post.id in lit:
                 p["fresh"] = True
+            if n.answers and n.answers_id:  # "in reply to /12" (threads.reply_to_number)
+                p["answers"] = {"id": n.answers_id, "words": _("reply_to_words"),
+                                "n": n.answers, "tip": _("reply_to_num_tip")}
+            if number_alias(n.number, p.get("alias")):  # #a3f/13 said by /13 alone (18.12)
+                p["number_alias"] = True
         from ..common.lane import thread_read_on_open
         head = self.thread_head(posts, short)
         if head is not None:  # "to the next new one" (NOTES/15): the core's choice from

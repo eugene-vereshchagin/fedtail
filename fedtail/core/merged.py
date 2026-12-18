@@ -658,7 +658,8 @@ class MergedCore:
         if tag is None:
             return core.thread(own)
         return self._then(core.thread(own), lambda nodes: [
-            Node(self.wrap(tag, n.status), n.depth, n.number) for n in nodes])
+            Node(self.wrap(tag, n.status), n.depth, n.number, n.answers,
+                 self._p(tag, n.answers_id)) for n in nodes])
 
     # ---- the same post from another account (ui.act_as) ------------------------------
     def act_accounts(self, status):

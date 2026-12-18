@@ -190,6 +190,9 @@ data class PostItem(
     val lanePrivate: Boolean = false, // a lane of private messages only: none marked out
     val canBoost: Boolean = true,    // the core's word (common/actions.can_boost)
     val fresh: Boolean = false,      // a thread's comment new as it opened: lit till it closes
+    // "in reply to /12": the comment it answers, its id and the words (threads.reply_to_number)
+    val answersId: String = "", val answersWords: String = "", val answersNumber: Int = 0,
+    val numberAlias: Boolean = false,  // its #id (a3f/13) said by its number alone
     // the buttons under it, in order: the core's word (common/actions.button_words — the
     // lane's own `buttons`, else by what the post is)
     val buttons: List<String> = listOf("reply", "like", "boost", "bookmark"),
@@ -391,6 +394,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private var progressWatch: Job? = null
     var threadOpening by mutableStateOf(0) // grows when the thread should be aimed anew
     var threadAimed = 0                    // the opening the thread list last aimed at
+    var threadGoTo by mutableStateOf<String?>(null)  // "in reply to /12" tapped: go there
     var threadAimAt: String? = null        // where to stand then: a reply just sent
 
     var composeText by mutableStateOf("")
@@ -3022,7 +3026,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             html = str(o, "html"), url = str(o, "url"),
             shared = mine.optBoolean("shared"), bookmarked = mine.optBoolean("bookmarked"),
             unread = o.optBoolean("unread"),
-            fresh = o.optBoolean("fresh"),  // in a thread: come since it was last open
+            fresh = o.optBoolean("fresh"),
+            answersId = o.optJSONObject("answers")?.optString("id") ?: "",
+            answersWords = o.optJSONObject("answers")?.optString("words") ?: "",
+            answersNumber = o.optJSONObject("answers")?.optInt("n") ?: 0,
+            numberAlias = o.optBoolean("number_alias"),  // in a thread: come since it was last open
             sharedBy = by?.let { str(it, "name").ifBlank { str(it, "handle") } } ?: "",
             contextHandle = str(ctx, "handle"),
             contextText = str(ctx, "text"),

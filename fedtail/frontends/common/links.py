@@ -232,6 +232,10 @@ class Links:
             self._ask(h, "resolve_link", unquote(arg))
         elif action in ("thread", "threadnew"):
             h.open_thread(arg, "first_unread" if action == "threadnew" else "post")
+        elif action == "comment":  # "in reply to /12": to that comment in the thread open
+            go = getattr(h, "go_to_comment", None)  # (threads.reply_to_number)
+            if go is None or not go(arg):
+                h.open_thread(arg, "post")
         elif action == "account":
             self._ask(h, "open_account", arg)
         elif action == "place":  # one of fedtail's own pages (a device's row: ≡ → Sync)
