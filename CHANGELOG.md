@@ -7,6 +7,8 @@
 
 ## What's next
 
+- Russian: unmuting someone is «Снова показывать», no more «Вернуть звук» (a mute hides
+  posts, there was no sound).
 - **A flat thread says which comment each one answers** — "/34 in reply to /12" by the
   number, a click (the `^` key in the terminal) goes to /12 in the open thread. In a flat
   thread the branches are gone, so who answered whom was to be guessed by the @name. In
