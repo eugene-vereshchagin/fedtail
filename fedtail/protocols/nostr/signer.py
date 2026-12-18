@@ -6,7 +6,9 @@ account's), in the profile's data folder (``nostr_signer.json``, mode 0600; left
 the bug report and of sync).
 
 A signer: ``pubkey`` (the account's, hex) and ``sign(event)`` → the event with its
-pubkey, id and sig (the event given: kind, content, tags, created_at)."""
+pubkey, id and sig (the event given: kind, content, tags, created_at); and for direct
+messages (stage N4) ``nip44_encrypt(peer, text)``, ``nip44_decrypt(peer, payload)``,
+``nip04_decrypt(peer, payload)`` — the account's key with another's public one."""
 
 import json
 import logging
@@ -16,7 +18,7 @@ import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
-from . import bech32, events, keystore, nip44, schnorr
+from . import bech32, events, keystore, nip04, nip44, schnorr
 
 log = logging.getLogger(__name__)
 
@@ -87,11 +89,29 @@ class LocalSigner:
     def available(self):
         return keystore.get(_account(self.pubkey), self.where) is not None
 
-    def sign(self, ev):
+    def _secret(self):
         sk = keystore.get(_account(self.pubkey), self.where)
         if not sk:
             raise SignerError("the key isn't in the keyring")
-        return _sign_with(sk, ev)
+        return sk
+
+    def sign(self, ev):
+        return _sign_with(self._secret(), ev)
+
+    def nip44_encrypt(self, peer, text):
+        return nip44.encrypt(text, nip44.conversation_key(self._secret(), peer))
+
+    def nip44_decrypt(self, peer, payload):
+        try:
+            return nip44.decrypt(payload, nip44.conversation_key(self._secret(), peer))
+        except ValueError as e:
+            raise SignerError(f"not for this key ({e})") from None
+
+    def nip04_decrypt(self, peer, payload):
+        try:
+            return nip04.decrypt(payload, self._secret(), peer)
+        except ValueError as e:
+            raise SignerError(f"not for this key ({e})") from None
 
     def forget(self):
         keystore.drop(_account(self.pubkey), self.where)
@@ -203,6 +223,21 @@ class BunkerSigner:
                 signed.get("content") != unsigned["content"]:
             raise SignerError("the signer gave a wrong event")
         return signed
+
+    def _crypt(self, method, peer, text):
+        res = self._call(method, [peer, text], SIGN_TIMEOUT_S)
+        if not isinstance(res, str):
+            raise SignerError(f"the signer gave nothing to {method}")
+        return res
+
+    def nip44_encrypt(self, peer, text):
+        return self._crypt("nip44_encrypt", peer, text)
+
+    def nip44_decrypt(self, peer, payload):
+        return self._crypt("nip44_decrypt", peer, payload)
+
+    def nip04_decrypt(self, peer, payload):
+        return self._crypt("nip04_decrypt", peer, payload)
 
     def forget(self):
         pass

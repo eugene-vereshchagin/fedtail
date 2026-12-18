@@ -863,6 +863,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Nostr: articles — long posts with a title and Markdown | has | next | `servers.post_title` | NIP-23, 22, 19 (naddr), 09 | Habla, Yakihonne, Highlighter, Primal |
 | Nostr: calendar events and answers to them | has | next | `servers.event_answers` | NIP-52 | Flockstr, Coracle, Amethyst |
 | Nostr: reports — public ones | has | next | — | NIP-56 | Amethyst, Damus, Primal |
+| Nostr: direct messages — sealed and gift-wrapped | has | next | — | NIP-17, 44, 59; NIP-04 (read only) | Amethyst, 0xchat, Coracle, Damus |
 
 <details><summary>In detail</summary>
 
@@ -888,7 +889,7 @@ New posts come at once: fedtail keeps its subscriptions on the relays open, like
 To write, log in with your key or through a remote signer (the entry "Nostr: writing").
 
 **Nostr: writing — with a key from the system's keyring, or a remote signer.** To write, put your `nsec1…` in the login window instead of the npub: the key goes straight into the system's keyring (`nostr.keyring`: the Secret Service first — GNOME Keyring, KeePassXC, unlocked when you log in, so nothing asks; then the `keyring` module; KWallet last, it asks for its own password; or `file` — a file of the profile's beside `auth.json`, the owner's only, as the servers' tokens) and nowhere else: not in the config, the profile's files, the log or the bug report. No keyring — the key isn't taken. The other way is a remote signer (NIP-46): a `bunker://…` address from nsec.app, Amber and the like; the key stays there, fedtail asks it to sign each event, the talk encrypted (NIP-44); fedtail keeps only the signer's address and its own key for talking to it (`nostr_signer.json`, readable by the owner only).
-Everything is written in the usual window: posts, replies (NIP-10), quotes (NIP-18), CW (NIP-36), mentions and hashtags (NIP-27); likes and emoji reactions (NIP-25), reposts, taking them back, and deleting your posts (NIP-09); the name and "about" of your profile; following and unfollowing publish your follow list (NIP-02) with everything else in it kept — and when the relays don't give it now, nothing is published, so no follow is wiped. Everything on Nostr is public: a "followers only" or direct post isn't sent at all (direct messages are stage N4). Editing comes later.
+Everything is written in the usual window: posts, replies (NIP-10), quotes (NIP-18), CW (NIP-36), mentions and hashtags (NIP-27); likes and emoji reactions (NIP-25), reposts, taking them back, and deleting your posts (NIP-09); the name and "about" of your profile; following and unfollowing publish your follow list (NIP-02) with everything else in it kept — and when the relays don't give it now, nothing is published, so no follow is wiped. A Nostr post is either public or a direct message: a "followers only" one isn't sent at all. Editing comes later.
 Pictures, videos and sounds are attached as usual, up to four, with descriptions: the file goes to a Blossom media server (or, when the server can't, NIP-96), the request signed with your key; the servers are your own list's first (BUD-03, kind 10063), then `nostr.media_servers`; with none, fedtail says so and sends the file nowhere. The post carries the file's address and its description, size and hash (NIP-92). Polls (NIP-88) are read, made and voted in through the same window as Mastodon's: one answer or several, an end; each person's latest vote counts, votes after the end don't. Nostr can't have a poll and pictures in one post.
 
 **Nostr: articles — long posts with a title and Markdown.** Articles (NIP-23) come into lanes, profiles and threads as posts: the title in bold over the text, the Markdown made a post's usual text — headings, emphasis, links, lists, quotes, code; the article's pictures become its attachments with their descriptions. Of an article's versions the newest is shown, marked edited when it is one. A `nostr:naddr1…` link opens the article in fedtail. Answers under an article — plain ones (by its id) and NIP-22 comments (by its address) — make one thread; comments on your articles come as mentions.
@@ -899,6 +900,10 @@ To write one, use the usual post window: fill in the "Title" field and the post 
 
 
 **Nostr: reports — public ones.** "Report" on a Nostr post opens the same report window, but there is no server with moderators: the report (NIP-56) is published on the relays under your name, and the window says so first. The reasons are spam, illegal, other; there are no server rules and no "forward to the moderators". What to do with it is for the clients and relays that read reports.
+
+
+**Nostr: direct messages — sealed and gift-wrapped.** A direct message on Nostr is the same post with the "✉ Mentioned only" visibility: it goes to the people you name (`nostr:npub…`), and an answer in a talk to everyone in it. As NIP-17 has it, the message is sealed with your key and wrapped again by a throwaway key, for each receiver apart: the relays see neither who wrote, nor when (the wrap's time is made up), nor what. The wraps go to each receiver's relays for messages (kind 10050), and a copy to yours.
+Messages come into the direct messages lane as conversations, as Mastodon's: a talk opens as a thread, the read mark is kept in the profile. Opened messages are kept in the profile's database (the bug report never takes it), each opened once. Old NIP-04 messages are read too. With a remote signer (bunker://) it encrypts and decrypts — the key stays there.
 
 
 </details>
@@ -1228,6 +1233,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | Nostr: articles — long posts with a title and Markdown | ◐ | read as everywhere; written through a remote signer (bunker://) only |
 | Nostr: calendar events and answers to them | ◐ | read as everywhere; answered through a remote signer (bunker://) only |
 | Nostr: reports — public ones | ◐ | through a remote signer (bunker://) only |
+| Nostr: direct messages — sealed and gift-wrapped | ◐ | through a remote signer (bunker://) only: without the key no message opens |
 
 ### The application
 

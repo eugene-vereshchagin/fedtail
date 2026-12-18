@@ -752,6 +752,96 @@ class WritingTest(unittest.TestCase):
         self.assertNotIn("violation", actions.report_reasons(post))
         self.assertIsNone(actions.report_forward({}, "bob@example.org", post))
 
+    def test_direct_messages(self):
+        """Stage N4: a direct message (NIP-17) gift-wrapped to each receiver's relays
+        for messages (kind 10050) and to mine — nothing of who, when or what open on the
+        relays; read as Mastodon's conversations, answered in the talk, read marks kept
+        here; a seal not matching its rumor refused; NIP-04's kind 4 read."""
+        from fedtail.protocols.nostr import dm, nip04
+        pool, _ev = world()
+        pool.note(BOB, "", T0 - 400, kind=dm.DM_RELAYS, tags=[["relay", "wss://dm.test"]])
+        alice = self.logged_in(pool)
+        bob = self.logged_in(pool, BOB)
+        with self.assertRaises(ApiError):
+            alice.post_status("x", visibility="private")
+        with self.assertRaises(ApiError):  # to nobody
+            alice.post_status("hello?", visibility="direct")
+        st = alice.post_status("psst nostr:" + bech32.npub(pubkey(BOB)), visibility="direct")
+        self.assertEqual(st["visibility"], "direct")
+        wraps = [e for e in pool.published if e["kind"] == dm.GIFT_WRAP]
+        self.assertEqual(len(wraps), 2)  # Bob's and mine
+        for w in wraps:
+            self.assertNotEqual(w["pubkey"], pubkey(ALICE))  # a throwaway key signs
+            self.assertNotIn("psst", w["content"])
+            self.assertEqual([t[0] for t in w["tags"]], ["p"])
+        to_bob = next(w for w in wraps if w["tags"] == [["p", pubkey(BOB)]])
+        self.assertIn(to_bob, pool.on["wss://dm.test"])
+        convs = bob.conversations()
+        self.assertEqual(len(convs), 1)
+        c = convs[0]
+        self.assertTrue(c["unread"])
+        self.assertEqual([a["id"] for a in c["accounts"]], [pubkey(ALICE)])
+        self.assertIn("psst", c["last_status"]["content"])
+        self.assertEqual(c["last_status"]["visibility"], "direct")
+        bob.read_conversation(c["id"])
+        self.assertFalse(bob.conversations()[0]["unread"])
+        first = c["last_status"]["id"]
+        self.assertEqual(bob.status(first)["id"], first)
+        back = bob.post_status("hi Alice", visibility="direct", in_reply_to_id=first)
+        alice._dm_asked = 0
+        talk = alice.context(back["id"])
+        self.assertEqual([s["id"] for s in talk["ancestors"]], [first])
+        self.assertEqual(alice.status(back["id"])["in_reply_to_id"], first)
+        mine = alice.conversations()[0]
+        self.assertEqual(mine["last_status"]["id"], back["id"])
+        self.assertTrue(mine["unread"])
+        # a seal by Mallory around a rumor saying it is Alice's: not opened
+        rum = dm.rumor(pubkey(ALICE), "forged", [pubkey(BOB)])
+
+        class Mal:
+            def sign(self, ev):
+                return events.make(secret(MALLORY), ev["kind"], ev["content"], ev["tags"],
+                                   created_at=ev["created_at"])
+
+            def nip44_encrypt(self, peer, text):
+                from fedtail.protocols.nostr import nip44
+                return nip44.encrypt(text, nip44.conversation_key(secret(MALLORY), peer))
+        pool.put(dm.wrap(dm.seal(rum, pubkey(BOB), Mal()), pubkey(BOB)), "wss://dm.test")
+        # NIP-04, from Carol to Bob
+        pool.note(CAROL, nip04.encrypt("old style", secret(CAROL), pubkey(BOB)), T0 - 5,
+                  kind=dm.LEGACY, tags=[["p", pubkey(BOB)]])
+        bob._dm_asked = 0
+        texts = [c["last_status"]["content"] for c in bob.conversations()]
+        self.assertFalse(any("forged" in t for t in texts))
+        self.assertTrue(any("old style" in t for t in texts))
+        # kept in the profile: a new client has them without opening again
+        again = NostrApi("nostr:", pubkey(BOB), pool=pool)
+        again._kv = bob._kv
+        self.assertIn(first, again._dm_load())
+
+    def test_direct_messages_through_a_remote_signer(self):
+        """Stage N4: the seal made and the wraps opened by the remote signer (NIP-46's
+        nip44_encrypt / nip44_decrypt): the key never comes to fedtail."""
+        pool, _ev = world()
+        bunker = FakeBunker(pool, user=ALICE, remote=21)
+        bob = self.logged_in(pool, BOB)
+        with tempfile.TemporaryDirectory() as d:
+            api = client(pool)
+            api.use(data_dir=d)
+            api.login_with(bunker.url)
+            api.post_status("via bunker nostr:" + bech32.npub(pubkey(BOB)),
+                            visibility="direct")
+            self.assertIn("nip44_encrypt", bunker.calls)
+            got = bob.conversations()
+            self.assertIn("via bunker", got[0]["last_status"]["content"])
+            bob.post_status("ok", visibility="direct",
+                            in_reply_to_id=got[0]["last_status"]["id"])
+            api._dm_asked = 0
+            api._dms, api._dm_wraps = {}, set()
+            texts = [c["last_status"]["content"] for c in api.conversations()]
+            self.assertIn("nip44_decrypt", bunker.calls)
+            self.assertTrue(any("ok" in t for t in texts))
+
     def test_polls(self):
         """Stage N3: a poll (NIP-88, kind 1068) made, read and voted in (kind 1018); a
         person's newest vote counts, a vote after the end doesn't."""

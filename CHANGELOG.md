@@ -68,7 +68,7 @@
   signer's `bunker://…` (NIP-46: nsec.app, Amber; the key stays there). Then posts,
   replies, quotes, CW, likes, emoji reactions, reposts, deleting, your profile's name and
   "about", and following — published to your follow list without losing anyone in it.
-  Nostr is public only: a "followers only" or direct post is refused, not sent.
+  A "followers only" post is refused, not sent: Nostr has no such thing.
 - **Nostr, pictures and polls (stage N3)** — up to four pictures, videos or sounds with
   descriptions, put on a Blossom media server (or a NIP-96 one): your own server list
   (kind 10063) first, then `nostr.media_servers` (empty by default: no server is chosen
@@ -86,6 +86,12 @@
 - **Nostr, reports (stage N3)** — reporting a Nostr post publishes a NIP-56 report under
   your name; every report window says it is public first, and offers no server rules or
   forwarding there.
+- **Nostr, direct messages (stage N4)** — private talks as NIP-17 has them: each message
+  sealed with your key and gift-wrapped by a throwaway one, so the relays see neither
+  who wrote, nor when, nor what; sent to each person's relays for messages (kind 10050)
+  and a copy to yours. They come into the direct messages lane as conversations, a talk
+  opens as a thread, read marks are kept in the profile; old NIP-04 messages are read
+  too. A remote signer does the encryption, so the key stays there.
 - **The live stream's handshake checked right** — the WebSocket key's constant had two
   digits swapped, so every server's answer was logged as "not what was expected".
 - **The settings window says what its switches are** — "Show settings:" before "Main ·

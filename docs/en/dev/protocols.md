@@ -425,6 +425,25 @@ terminal and the page) ask `actions.report_public(p)` (a post whose url is `nost
 `report_note` says the report is public, `report_reasons` drops "violation", and
 `report_forward` offers no forwarding.
 
+**N4 as built — direct messages (19.12.2026).** `dm.py`: `rumor` (kind 14, an id, no
+signature; `p` each receiver, `e … reply` the message answered), `seal` (kind 13: NIP-44 to
+one receiver through the signer, signed by it, its time up to two days back), `wrap` (kind
+1059 by a throwaway key, `p` the receiver, its time made up too), `gift_wraps` (one per
+receiver and one to me), `unwrap` (the seal checked and its pubkey the rumor's, the rumor's
+id its hash), `legacy` (NIP-04's kind 4 through `nip04.py`: AES-256-CBC in pure Python,
+checked against FIPS-197; read only). The signer does the account key's part:
+`nip44_encrypt`/`nip44_decrypt`/`nip04_decrypt` — the local one with the keyring's key, the
+bunker by NIP-46's methods of those names. `api.py`: `_fetch_dms` asks for 1059 `#p` me and
+4 to and from me at my relays for messages (kind 10050) and my base ones (each wrap opened
+once: `opened`; the messages kept in the store's kv `nostr.dms`, the newest 3000 — the
+store, never synced nor in the report); `conversations()` gives Mastodon's shape, a talk
+keyed by its people, `unread` against `nostr.dm_read` (`read_conversation`); `status()` and
+`context()` of a message read its talk as a chain (each answers what it names, else the one
+before; an answer sorted after what it answers); `post_status(visibility="direct")` →
+`_send_dm`: whom the text names and, answering, the talk's people; each wrap to the
+receiver's 10050 relays (else their read relays, else mine), refused when one got none.
+"followers only" stays refused.
+
 ## Decisions
 
 | question | decision |

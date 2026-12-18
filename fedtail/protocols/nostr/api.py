@@ -26,6 +26,7 @@ from ..base import CLIENT, CLIENT_EXTRA, Budget, Capabilities
 from ..mastodon.api import ApiError
 from ..mastodon.stream import StreamError
 from . import bech32, events, keystore
+from . import dm as dm_mod
 from . import media as media_mod
 from . import signer as signer_mod
 from .relay import Pool
@@ -55,7 +56,7 @@ MAX_MEDIA = 4  # pictures in a note: as a Mastodon server's (they are links in t
 
 # what a Nostr account has none of (the core's feature words: Core.supports)
 MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled circles
-    circle_visibility collections conversations create_filter delete_filter
+    circle_visibility collections create_filter delete_filter
     delivery_report directory dislike dismiss dismiss_announcement dismiss_one
     domain_blocks endorse familiar featured_tags featured_tag_suggestions filters
     filter_status followed_tags follow_tag friend_requests grouped interactions
@@ -255,6 +256,9 @@ class NostrApi:
         self._signer: Any = _UNSET
         self._poll_counts = {}  # poll id -> (when, ({option: votes}, voters, [mine]))
         self._uploads = {}    # media id (the file's sha256) -> {url, type, sha256, dim, alt}
+        self._dms: dict | None = None  # message id -> the message (a rumor, opened): dm.py
+        self._dm_wraps = set()  # wraps (and kind 4s) opened or given up: not again
+        self._dm_asked = 0.0
 
     # ---- what the core gives the client --------------------------------------------------
     def use(self, store=None, cfg=None, data_dir=None):
@@ -575,6 +579,205 @@ class NostrApi:
         if self.me_key and any((s.get("reblog") or s).get("event") for s in out):
             self._rsvps(out)
         return out
+
+    # ---- direct messages (stage N4): NIP-17, NIP-04 read; dm.py ------------------------
+    DM_TTL = 30          # the relays asked again for messages after so long
+    DM_KEEP = 3000       # messages kept (the profile's store), the newest
+
+    def _dm_load(self):
+        if self._dms is None:
+            got = self._get("dms") or {}
+            self._dms = {r["id"]: r for r in got.get("messages") or () if r.get("id")}
+            self._dm_wraps = set(got.get("opened") or ())
+        return self._dms
+
+    def _dm_save(self):
+        keep = sorted(self._dm_load().values(), key=lambda r: r["created_at"])[-self.DM_KEEP:]
+        self._dms = {r["id"]: r for r in keep}
+        opened = list(self._dm_wraps)[-self.DM_KEEP * 3:]
+        self._dm_wraps = set(opened)
+        self._set("dms", {"messages": keep, "opened": opened})
+
+    def _dm_relays(self, pk):
+        """Where messages to someone go (their kind 10050); else their read relays; else
+        mine (the configured ones: where we both are, likely)."""
+        try:
+            got = self._ask([{"kinds": [dm_mod.DM_RELAYS], "authors": [pk], "limit": 3}],
+                            self._relays_for([pk]))
+        except ApiError:
+            got = []
+        if got:
+            relays = dm_mod.relays_of(max(got, key=lambda e: e["created_at"]))
+            if relays:
+                return relays[:4]
+        _w, r, _t = self._relays_of([pk]).get(pk, ((), (), 0))
+        return list(r)[:3] or self._write_relays()[:3]
+
+    def _fetch_dms(self, fresh=False):
+        """My messages: the wraps to me (and NIP-04's kind 4s, to and from me) asked
+        and opened by the signer — each once; those opened kept."""
+        msgs = self._dm_load()
+        s = self.signer()
+        if not self.me_key or s is None:
+            return msgs
+        if not fresh and time.time() - self._dm_asked < self.DM_TTL:
+            return msgs
+        self._dm_asked = time.time()
+        me = self.me_key
+        relays = list(dict.fromkeys(self._dm_relays(me) + self._base_relays()))
+        try:
+            got = self._ask([{"kinds": [dm_mod.GIFT_WRAP], "#p": [me], "limit": 1000},
+                             {"kinds": [dm_mod.LEGACY], "#p": [me], "limit": 500},
+                             {"kinds": [dm_mod.LEGACY], "authors": [me], "limit": 500}],
+                            relays)
+        except ApiError as e:
+            log.info("nostr: messages: %s", e)
+            return msgs
+        new = 0
+        for ev in sorted(got, key=lambda e: e["created_at"]):
+            if ev["id"] in self._dm_wraps:
+                continue
+            self._dm_wraps.add(ev["id"])
+            try:
+                rum = dm_mod.unwrap(ev, s, self.pool.verify) if ev["kind"] == \
+                    dm_mod.GIFT_WRAP else dm_mod.legacy(ev, me, s)
+            except dm_mod.DmError as e:
+                log.info("nostr: a message not opened: %s", e)
+                continue
+            if me not in dm_mod.people(rum):
+                continue
+            msgs[rum["id"]] = rum
+            new += 1
+        if new or got:
+            self._dm_save()
+        log.info("nostr: messages: %d new of %d asked", new, len(got))
+        return msgs
+
+    @staticmethod
+    def _dm_key(rum):
+        return "dm" + hashlib.sha256(",".join(dm_mod.people(rum)).encode()).hexdigest()[:20]
+
+    def _dm_talk(self, rum):
+        """The talk a message is in: its messages, oldest first — an answer after what
+        it answers, though both came in one second."""
+        key = self._dm_key(rum)
+        talk = {r["id"]: r for r in self._dm_load().values() if self._dm_key(r) == key}
+
+        def depth(r, seen=()):
+            up = next((t[1] for t in r.get("tags") or () if len(t) > 1 and t[0] == "e"
+                       and t[1] in talk and t[1] not in seen), None)
+            return 0 if up is None else 1 + depth(talk[up], (*seen, r["id"]))
+        return sorted(talk.values(), key=lambda r: (r["created_at"], depth(r), r["id"]))
+
+    def _dm_statuses(self, rums):
+        """Messages → statuses (direct): each answers the one it names, else the one
+        before it in its talk — a talk reads as a chain."""
+        if not rums:
+            return []
+        talks = {}
+        for r in rums:
+            talks.setdefault(self._dm_key(r), self._dm_talk(r))
+        names = {p for r in rums for p in dm_mod.people(r)}
+        profiles = self._profiles_of(list(names))
+        out = []
+        for r in rums:
+            talk = talks[self._dm_key(r)]
+            ids = [m["id"] for m in talk]
+            st = events.status(dict(r, sig=""), events.account(
+                r["pubkey"], profiles.get(r["pubkey"]) or {}), self._name)
+            said = next((t[1] for t in r.get("tags") or ()
+                         if len(t) > 1 and t[0] == "e" and t[1] in ids), None)
+            i = ids.index(r["id"]) if r["id"] in ids else 0
+            parent = said or (ids[i - 1] if i > 0 else None)
+            by = {m["id"]: m["pubkey"] for m in talk}
+            st.update(visibility="direct", in_reply_to_id=parent,
+                      in_reply_to_account_id=by.get(parent) if parent else None,
+                      mentions=[{"id": p, "username": self._name(p) or events.short_npub(p),
+                                 "acct": bech32.npub(p), "url": "nostr:" + bech32.npub(p)}
+                                for p in dm_mod.people(r) if p != r["pubkey"]])
+            st["nostr"] = dict(st.get("nostr") or {}, dm=True)
+            out.append(st)
+        return out
+
+    def _dm_read(self):
+        return self._get("dm_read") or {}
+
+    def conversations(self, limit=40):
+        """My talks, newest first: [{id, unread, accounts, last_status}] — as Mastodon's."""
+        if not self.me_key:
+            return []
+        talks = {}
+        for r in self._fetch_dms().values():
+            k = self._dm_key(r)
+            if k not in talks:
+                talks[k] = self._dm_talk(r)[-1]  # its last: in the talk's own order
+        read = self._dm_read()
+        last = sorted(talks.items(), key=lambda kv: kv[1]["created_at"], reverse=True)[:limit]
+        sts = {st["id"]: st for st in self._dm_statuses([r for _k, r in last])}
+        out = []
+        for k, r in last:
+            others = [p for p in dm_mod.people(r) if p != self.me_key] or [self.me_key]
+            profiles = self._profiles_of(others)
+            out.append({"id": k, "last_status": sts[r["id"]],
+                        "accounts": [events.account(p, profiles.get(p) or {})
+                                     for p in others],
+                        "unread": r["pubkey"] != self.me_key and
+                        r["created_at"] > int(read.get(k, 0))})
+        return out
+
+    def read_conversation(self, cid):
+        """A talk read here (kept in the profile: Nostr keeps no such thing)."""
+        talk = [r for r in self._dm_load().values() if self._dm_key(r) == cid]
+        read = self._dm_read()
+        read[cid] = max([r["created_at"] for r in talk] + [int(read.get(cid, 0))])
+        self._set("dm_read", read)
+        return {"id": cid, "unread": False}
+
+    def _send_dm(self, text, in_reply_to_id=None):
+        """A direct message (NIP-17): to whom the text names (nostr:npub…) and, for an
+        answer, everyone in that talk; gift-wrapped to each one's relays for messages
+        and to mine."""
+        s = self.signer()
+        if s is None:
+            self._publish({})  # says how to write, as for a post
+        text = re.sub(r"(?<![\w:/])@?((?:npub1|nprofile1)[02-9ac-hj-np-z]+)", r"nostr:\1",
+                      str(text or ""))
+        to, parent = [], None
+        if in_reply_to_id:
+            parent = self._fetch_dms().get(str(in_reply_to_id))
+            if parent is None:
+                raise ApiError(422, "Nostr: answer a message in its talk — or name whom "
+                                    "it is for (nostr:npub…)")
+            to = dm_mod.people(parent)
+        for m in bech32.FOUND.finditer(text):
+            try:
+                ref = bech32.parse(m.group(1))
+            except ValueError:
+                continue
+            if ref["type"] == "pubkey":
+                to.append(ref["pubkey"])
+        to = [p for p in dict.fromkeys(to) if p != self.me_key]
+        if not to:
+            raise ApiError(422, "Nostr: whom is it for? Name them (nostr:npub…)")
+        try:
+            rum, wraps = dm_mod.gift_wraps(self.me_key, s, text, to,
+                                           parent["id"] if parent else None)
+        except signer_mod.SignerError as e:
+            raise ApiError(502, f"Nostr: {e}") from None
+        failed = []
+        for pk, w in wraps:
+            relays = self._dm_relays(pk) if pk != self.me_key else \
+                list(dict.fromkeys(self._dm_relays(pk) + self._write_relays()))[:6]
+            said = self.pool.publish(w, relays) if relays else {}
+            if not any(ok for ok, _w in said.values()):
+                failed.append(pk)
+        if any(p in failed for p in to):
+            raise ApiError(502, "Nostr: the message reached no relay of " + ", ".join(
+                self._name(p) or events.short_npub(p) for p in failed if p != self.me_key))
+        log.info("nostr: a message sent to %d (wrapped %d)", len(to), len(wraps))
+        self._dm_load()[rum["id"]] = rum
+        self._dm_save()
+        return self._dm_statuses([rum])[0]
 
     # ---- calendar events (NIP-52) -------------------------------------------------------
     def _my_rsvps(self, addrs):
@@ -988,7 +1191,13 @@ class NostrApi:
 
     # ---- posts and threads -------------------------------------------------------------------
     def status(self, sid):
+        msgs = self._dm_load()
+        if str(sid) in msgs:
+            return self._dm_statuses([msgs[str(sid)]])[0]
         ev = self._by_ref(sid)
+        if ev is None and self.signer() is not None and \
+                str(sid) in self._fetch_dms(fresh=True):  # a message come since
+            return self._dm_statuses([self._dm_load()[str(sid)]])[0]
         if ev is None or self._gone(ev):
             raise ApiError(404, "Nostr: no such event on the relays asked")
         got = self._statuses([ev], parents=False)  # (a parent asked for: its own not yet)
@@ -1003,7 +1212,16 @@ class NostrApi:
     def context(self, sid):
         """{ancestors, descendants}: the chain up to the thread's top (NIP-10), and every
         answer below this note the relays know — asked of my relays and the author's
-        read relays (where answers to them go)."""
+        read relays (where answers to them go). A direct message's: its talk."""
+        msgs = self._dm_load()
+        if str(sid) not in msgs and self.signer() is not None and \
+                str(sid) not in self._events and events._HEX.match(str(sid)):
+            msgs = self._fetch_dms()  # a message come since (as status() asks)
+        if str(sid) in msgs:
+            talk = self._dm_talk(msgs[str(sid)])
+            sts = self._dm_statuses(talk)
+            i = next(n for n, st in enumerate(sts) if st["id"] == str(sid))
+            return {"ancestors": sts[:i], "descendants": sts[i + 1:]}
         ev = self._event(sid)
         if ev is None:
             raise ApiError(404, "Nostr: no such event")
@@ -1518,9 +1736,13 @@ class NostrApi:
         a title, an article (NIP-23, kind 30023: the text its Markdown). Everything on
         Nostr is public: "followers only" and "direct" are refused, not published to
         all."""
-        if visibility in ("private", "direct"):
-            raise ApiError(422, "Nostr: every post is public — choose Public (direct "
-                                "messages come with stage N4)")
+        if visibility == "direct":
+            if poll or media_ids or quoted_status_id or str(title or "").strip():
+                raise ApiError(422, "Nostr: a direct message is words only")
+            return self._send_dm(text, in_reply_to_id)
+        if visibility == "private":
+            raise ApiError(422, "Nostr: there is no \"followers only\" — a post is public, "
+                                "or a direct message")
         if scheduled_at:
             raise ApiError(501, "Nostr: no scheduled posts — the relays keep none")
         if poll and media_ids:

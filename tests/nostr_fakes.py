@@ -177,6 +177,12 @@ class FakeBunker:
                 (None, "bad secret")
         elif msg["method"] == "get_public_key":
             res, err = pubkey(self.user), None
+        elif msg["method"] in ("nip44_encrypt", "nip44_decrypt"):
+            peer, text = msg["params"]
+            uk = self._nip44.conversation_key(secret(self.user), peer)
+            res = (self._nip44.encrypt if msg["method"] == "nip44_encrypt"
+                   else self._nip44.decrypt)(text, uk)
+            err = None
         elif msg["method"] == "sign_event":
             ue = self._json.loads(msg["params"][0])
             res = self._json.dumps(events.make(secret(self.user), ue["kind"], ue["content"],

@@ -21,8 +21,8 @@ class Nip44Error(ValueError):
     pass
 
 
-def conversation_key(secret_hex, pubkey_hex):
-    """The key two people share: my secret, their x-only public key."""
+def shared_x(secret_hex, pubkey_hex):
+    """ECDH: the x of my secret times their point, 32 bytes (NIP-04 uses it as it is)."""
     d = int(secret_hex, 16)
     if not 0 < d < schnorr.N:
         raise Nip44Error("bad secret key")
@@ -30,7 +30,12 @@ def conversation_key(secret_hex, pubkey_hex):
     if pt is None:
         raise Nip44Error("bad public key")
     x, _y = schnorr._affine(schnorr._mul((pt[0], pt[1], 1), d))
-    return hmac.new(b"nip44-v2", x.to_bytes(32, "big"), hashlib.sha256).digest()
+    return x.to_bytes(32, "big")
+
+
+def conversation_key(secret_hex, pubkey_hex):
+    """The key two people share: my secret, their x-only public key."""
+    return hmac.new(b"nip44-v2", shared_x(secret_hex, pubkey_hex), hashlib.sha256).digest()
 
 
 def _expand(prk, info, length):
