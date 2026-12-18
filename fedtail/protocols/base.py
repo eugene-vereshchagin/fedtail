@@ -125,6 +125,7 @@ OPT_IN = {
     # gone after a first "no such thing" (its admin has it off)
     "circles": {"gtspp", "nostr"},  # circles of their own (Friendica's are its lists)
     "events": {"gtspp", "nostr"},  # an answer to an event: going, maybe, not going
+    "make_events": {"nostr"},     # a calendar event of mine (Nostr: NIP-52)
     "delivery_report": {"gtspp"},  # where my post went
     "thread_follow": {"gtspp"},   # a thread followed on the server
     # Pleroma's bookmark folders (Pleroma, Akkoma, GtS++) and Akkoma's bubble timeline

@@ -69,7 +69,7 @@ MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled 
     notification_policy notify_posts preferences push_subscribe push_unsubscribe
     quotes remove_follower scheduled set_note set_notification_policy
     status_history thread_follow translate translation_languages trends_tags
-    trends_statuses trends_links markers favourites edit""".split())
+    trends_statuses trends_links markers favourites""".split())
 
 
 # a report's category (Mastodon's) as NIP-56's type
@@ -1825,7 +1825,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
                     media_ids=(), markdown=False, language="", sensitive=False, poll=None,
                     quoted_status_id=None, quote_policy="", interaction_policy=None,
                     scheduled_at=None, idempotency_key=None, timeout=30, body_extra=None,
-                    title="", circle=None):
+                    title="", circle=None, event=None):
         """A note (kind 1): a reply (NIP-10 marked tags), a quote (q tag, NIP-18), people
         named (nostr:npub…, NIP-27) and #tags as tags, a content warning (NIP-36); with
         a title, an article (NIP-23, kind 30023: the text its Markdown). Everything on
@@ -1833,6 +1833,9 @@ class NostrApi(ChannelsMixin, SetsMixin):
         all. circle: a place of mine (channels.py) the post goes into instead — a
         community, a group (with a title: a thread), a public chat. An answer to anything
         but a note keeps its place (channels._answer_tags)."""
+        if event is not None:
+            return self._make_event(str(title or "").strip(), str(text or ""), event,
+                                    media_ids)
         if circle and in_reply_to_id:
             circle = None  # a chain's next part: the answer keeps the place by itself
         if circle:
@@ -1941,6 +1944,74 @@ class NostrApi(ChannelsMixin, SetsMixin):
                     ["published_at", str(now)]] + tags
         signed = self._publish({"kind": kind, "content": text, "tags": tags}, to)
         return self._statuses([signed], counts=False)[0]
+
+    def _make_event(self, title, text, event, media_ids=()):
+        """A calendar event of mine (NIP-52): a day's (kind 31922: dates, the end exclusive
+        — the day after the last one) or a timed one (31923: unix times, its D tags, the
+        time zone). event: core.writing.event_times()'s, with "location"."""
+        if not title:
+            raise ApiError(422, "Nostr: an event needs a title")
+        now = int(time.time())
+        slug = re.sub(r"[^\w]+", "-", title.lower()).strip("-")[:40]
+        tags = [["d", f"{slug}-{now:x}" if slug else f"{now:x}"], ["title", title]]
+        start, end = event.get("start"), event.get("end")
+        if event.get("all_day"):
+            from datetime import date, timedelta
+            kind = events.DATE_EVENT
+            tags.append(["start", str(start)])
+            if end and end != start:
+                tags.append(["end", (date.fromisoformat(str(end)) + timedelta(days=1))
+                             .isoformat()])
+        else:
+            kind = events.TIME_EVENT
+            start = int(start)
+            tags.append(["start", str(start)])
+            if end:
+                tags.append(["end", str(int(end))])
+            last = int(end) - 1 if end and int(end) > start else start
+            tags += [["D", str(d)] for d in range(start // 86400, last // 86400 + 1)][:60]
+            if event.get("tz"):
+                tags.append(["start_tzid", str(event["tz"])])
+        if event.get("location"):
+            tags.append(["location", str(event["location"])])
+        for mid in media_ids or ():
+            m = self._uploads.get(str(mid))
+            if m is not None:
+                tags.append(["image", m["url"]])
+                break
+        for tag in dict.fromkeys(t.lower() for t in re.findall(r"(?<![\w&/])#(\w+)", text)):
+            tags.append(["t", tag])
+        signed = self._publish({"kind": kind, "content": text, "tags": tags})
+        return self._statuses([signed], counts=False)[0]
+
+    def edit_status(self, sid, text, spoiler_text="", media_ids=(), markdown=False,
+                    media_attributes=None, sensitive=None, poll=None):
+        """My article or calendar event changed: published anew under its address (the
+        same d, kind and the tags it had, the text and warning new) — a newer version
+        replaces it everywhere. A note can't be changed (no edits in Nostr): refused."""
+        ev = self._target(sid)
+        if ev["pubkey"] != self.me_key:
+            raise ApiError(403, "Nostr: not your post")
+        if events.address(ev) is None or ev["kind"] not in events.ADDRESSABLE:
+            raise ApiError(422, "Nostr: a note can't be changed — delete it and post anew")
+        tags = [list(t) for t in ev.get("tags") or ()
+                if t and t[0] not in ("content-warning", "t")]
+        if spoiler_text or sensitive:
+            tags.append(["content-warning", str(spoiler_text or "")])
+        for tag in dict.fromkeys(t.lower() for t in re.findall(r"(?<![\w&/])#(\w+)",
+                                                                str(text or ""))):
+            tags.append(["t", tag])
+        if ev["kind"] == events.ARTICLE and not events.tag_value(ev, "published_at"):
+            tags.append(["published_at", str(ev["created_at"])])
+        signed = self._publish({"kind": ev["kind"], "content": str(text or ""),
+                                "tags": tags}, after=ev["created_at"])
+        return self._statuses([signed], counts=False)[0]
+
+    def status_source(self, sid):
+        """{text, spoiler_text} of a post of mine as I wrote it (an article's Markdown)."""
+        ev = self._target(sid)
+        return {"id": ev["id"], "text": ev.get("content") or "",
+                "spoiler_text": events.tag_value(ev, "content-warning") or ""}
 
     def report(self, acc_id, status_ids=(), comment="", forward=False, category="other",
                rule_ids=()):
@@ -2191,7 +2262,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
             self._contacts[self.me_key] = (time.time(), events.follows(signed),
                                            signed["created_at"])
 
-    edit_status = pin = staticmethod(_read_only)
+    pin = staticmethod(_read_only)
 
 
 

@@ -119,6 +119,7 @@ PLACES = {
     "silence": "silence_title", "lists": "lists_header", "search": "search_title",
     "tags": "followed_tags",
     "scheduled": "scheduled_title", "drafts": "drafts_title", "stats": "stats_title",
+    "new_event": "event_new_title",
     "sync": "sync_title", "sync_key": "sync_key_title",
     "trends": "trends_title",
     "suggestions": "suggestions_title", "directory": "directory_title",
@@ -140,7 +141,8 @@ PLACES = {
     "lane": "le_title", "cond": "le_cond_parts", "condpart": "le_cond_parts",
     "why": "why_here", "around": "around_post", "raw": "raw_json",
 }
-MENU = ("search", "lists", "collections", "tags", "silence", "filtered", "scheduled", "drafts",
+MENU = ("search", "lists", "collections", "tags", "silence", "filtered", "new_event",
+        "scheduled", "drafts",
         "slow", "stats", "trends", "suggestions", "directory", "remote", "server", "probe",
         "announcements", "profile_edit", "accounts", "sync",
         "settings", "lanes", "help", "news", "about", "issue", "federation", "log")
@@ -219,6 +221,8 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
             if n == "trends" and not sup("trends"):
                 continue
             if n == "collections" and not sup("collections"):
+                continue
+            if n == "new_event" and not sup("make_events"):
                 continue
             if n in ("suggestions", "directory") and not sup(n):
                 continue
@@ -1339,6 +1343,27 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
         _wait(self.view.report(self._post(sid), str(values.get("comment") or ""),
                                bool(values.get("forward")), cat, **extra))
         return Out(message=_("report_sent"), open={"back": True})
+
+    # ---- a calendar event of mine (capability "make_events": Nostr's NIP-52) ----------
+    def _p_new_event(self, _arg, _tab, _cur):
+        page = Page("new_event", _("event_new_title"), hint=_("event_new_hint"))
+        page.form = (Field("title", _("event_f_title"), ""),
+                     Field("start", _("event_f_start"), "", tip=_("event_f_start_tip")),
+                     Field("end", _("event_f_end"), "", tip=_("event_f_end_tip")),
+                     Field("location", _("event_f_location"), ""),
+                     Field("text", _("event_f_text"), "", "text"))
+        page.submit = Btn(_("event_make_btn"), ("new_event", "make", ""), True)
+        return page
+
+    def _a_new_event_make(self, _d, values, _c, _ans):
+        title = str(values.get("title") or "").strip()
+        if not title:
+            return Out(error=_("event_no_title"))
+        post = _wait(self.view.post(str(values.get("text") or ""), "public", title=title,
+                                    event={"start": values.get("start"),
+                                           "end": values.get("end"),
+                                           "location": values.get("location")}))
+        return Out(message=_("event_made"), open={"thread": post.id})
 
     # ---- scheduled, trends, suggestions, directory -------------------------------------
     def _p_scheduled(self, _arg, _tab, _cur):

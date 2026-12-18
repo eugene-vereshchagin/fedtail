@@ -344,6 +344,8 @@ class Post:
     # "rejected" (the organiser said no); "" — none, or not an event
     is_event: bool = False         # an event by what it is (its protocol says: a Nostr
     # calendar event), answerable whatever its address looks like
+    editable: bool = True          # can my post be changed at all (a Nostr note can't: no
+    # edits in the protocol; its articles and events can)
     folder: str = ""               # the bookmark folder it is in (Pleroma, GtS++), its id
 
     @property

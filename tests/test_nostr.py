@@ -698,7 +698,8 @@ class WritingTest(unittest.TestCase):
         self.assertIn("🗓 " + when + " – ", st["content"])
         self.assertIn("📍 The garden", st["content"])
         self.assertIn("Bring a cup.", st["content"])
-        self.assertIn("🗓 2027-01-03 – 2027-01-05", got[fair["id"]]["content"])
+        # NIP-52: the end date is exclusive — the 5th is the day after the last
+        self.assertIn("🗓 2027-01-03 – 2027-01-04", got[fair["id"]]["content"])
         self.assertEqual(got[fair["id"]]["friendica"]["title"], "Fair")
         post = adapter.post(st)
         self.assertTrue(post.is_event)
@@ -1061,6 +1062,31 @@ class WritingTest(unittest.TestCase):
         api.delete_list("channel:chat:" + made["id"])
         self.assertEqual([x["id"] for x in api.circles()], ["channel:community:" + addr])
 
+    def test_edit_articles_not_notes(self):
+        """An article (or event) of mine changed: published anew under its address; a
+        note can't be (no edits in Nostr) — refused, and its menu offers no Edit."""
+        from fedtail.protocols.mastodon import adapter
+        pool, _ev = world()
+        api = self.logged_in(pool)
+        art = api.post_status("first words", title="My essay")
+        note = api.post_status("a note")
+        self.assertFalse(note["editable"])
+        self.assertTrue(art["editable"])
+        self.assertFalse(adapter.post(note).editable)
+        self.assertEqual(api.status_source(art["id"])["text"], "first words")
+        old = api._by_ref(art["id"])
+        new = api.edit_status(art["id"], "better words #essay", "spoilers")
+        ev = api._by_ref(new["id"])
+        self.assertEqual(events.address(ev), events.address(old))
+        self.assertGreater(ev["created_at"], old["created_at"])
+        self.assertEqual(ev["content"], "better words #essay")
+        self.assertIn(["content-warning", "spoilers"], ev["tags"])
+        self.assertEqual(events.tag_value(ev, "title"), "My essay")
+        self.assertEqual(events.tag_value(ev, "published_at"),
+                         events.tag_value(old, "published_at"))
+        with self.assertRaises(ApiError):
+            api.edit_status(note["id"], "changed")
+
     def test_zaps(self):
         """Stage N6: zap receipts (NIP-57) counted into one "⚡<sats>" reaction; a zap
         sent (nostr.zaps) by reacting ⚡ — an invoice from the author's Lightning
@@ -1348,6 +1374,42 @@ class AccountTest(unittest.TestCase):
                 self.assertFalse(any(h.encode() in text for h in hidden), f)
         self.assertFalse(any(h in "\n".join(logs.output) for h in hidden))  # …nor the log
         self.assertEqual(keys.keys, {"nostr:" + pubkey(CAROL): secret(CAROL)})
+        # a calendar event of mine, from ≡ → New event (every interface draws it)
+        from fedtail.core.view import View
+        from fedtail.core.writing import event_times
+        from fedtail.frontends.common.places import Places
+        places = Places(View(core))
+        self.assertIn("new_event", [n for n, _w in places.menu()])
+        self.assertEqual([f.name for f in places.page("new_event").form],
+                         ["title", "start", "end", "location", "text"])
+        self.assertTrue(places.act("new_event", "make", "", {"title": "",
+                                                             "start": "2026-12-24"}).error)
+        self.assertTrue(places.act("new_event", "make", "", {"title": "X",
+                                                             "start": "soon"}).error)
+        out = places.act("new_event", "make", "", {
+            "title": "Tea party", "start": "2026-12-24 19:00", "end": "21:00",
+            "location": "Old town", "text": "bring cups #tea"})
+        self.assertFalse(out.error, out.error)
+        ev_made = pool.published[-1]
+        self.assertEqual(ev_made["kind"], events.TIME_EVENT)
+        when = event_times("2026-12-24 19:00", "21:00")
+        self.assertEqual(events.tag_value(ev_made, "start"), str(when["start"]))
+        self.assertEqual(events.tag_value(ev_made, "end"), str(when["start"] + 7200))
+        self.assertEqual(events.tag_value(ev_made, "D"), str(when["start"] // 86400))
+        self.assertIn(["location", "Old town"], ev_made["tags"])
+        self.assertIn(["t", "tea"], ev_made["tags"])
+        self.assertEqual(out.open, {"thread": ev_made["id"]})
+        # a day's: NIP-52's end is the day after the last
+        places.act("new_event", "make", "", {"title": "Holidays", "start": "2026-12-31",
+                                             "end": "2027-01-02"})
+        day = pool.published[-1]
+        self.assertEqual(day["kind"], events.DATE_EVENT)
+        self.assertEqual((events.tag_value(day, "start"), events.tag_value(day, "end")),
+                         ("2026-12-31", "2027-01-03"))
+        cal = events.calendar_of(day)
+        self.assertIn("2026-12-31 – 2027-01-02", events.calendar_line(cal))
+        with self.assertRaises(ValueError):
+            event_times("2026-12-24 19:00", "18:00")
 
 
 class _Json:

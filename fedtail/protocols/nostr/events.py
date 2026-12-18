@@ -253,10 +253,11 @@ def calendar_of(ev):
 def calendar_line(cal):
     """The event's time and place, as said over its description: dates as numbers (the
     reader's own clock for a timed one), so in no language of its own."""
-    if cal["all_day"]:
+    if cal["all_day"]:  # NIP-52: a day's end date is exclusive — shown as its last day
         span = cal["start"] or "?"
-        if cal["end"] and cal["end"] != cal["start"]:
-            span += " – " + cal["end"]
+        last = last_day(cal["end"]) if cal["end"] else None
+        if last and cal["start"] and last > cal["start"]:
+            span += " – " + last
     else:
         def at(ts):
             return time.strftime("%Y-%m-%d %H:%M", time.localtime(ts))
@@ -269,6 +270,15 @@ def calendar_line(cal):
     if cal["location"]:
         out += "\n📍 " + cal["location"]
     return out
+
+
+def last_day(end):
+    """A day's event's exclusive end date (NIP-52) → its last day, "YYYY-MM-DD"."""
+    from datetime import date, timedelta
+    try:
+        return (date.fromisoformat(end) - timedelta(days=1)).isoformat()
+    except (TypeError, ValueError):
+        return None
 
 
 RSVP_STATUS = {"accepted": "accepted", "tentative": "tentative", "declined": "declined"}
@@ -638,6 +648,7 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
         emojis=[{"shortcode": k, "url": v, "static_url": v, "visible_in_picker": False}
                 for k, v in emojis.items()],
         nostr={"root": root, "kind": ev["kind"], "address": address(ev)},
+        editable=ev["kind"] in ADDRESSABLE,  # replaced by a newer version; a note can't be
     )
     if ev["kind"] == POLL:
         base["poll"] = poll_dict(ev)

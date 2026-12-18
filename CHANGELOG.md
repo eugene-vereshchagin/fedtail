@@ -106,6 +106,11 @@
   and of your relay set (`channel:relay:…`, `channel:relays:…`).
 - **Nostr, answers under articles and other posts are comments (NIP-22)** — not plain
   notes, as other clients expect.
+- **Nostr, calendar events of your own** — ≡ → "New event" (a day's or a timed one, where,
+  a description); and a day's event's end read as NIP-52 says (exclusive), no longer a day
+  too long.
+- **Nostr, articles and events can be edited** — a new version under the same address. A
+  plain note can't be (Nostr has no edits): its menu no longer offers Edit.
 - **Nostr, zaps (stage N6)** — each post's zaps (NIP-57 receipts) show as a "⚡<sats>"
   reaction counting them. With `nostr.zaps = true` and a wallet (`nostr+walletconnect://…`
   typed after your key at login, kept in a file of the profile's), reacting ⚡ sends

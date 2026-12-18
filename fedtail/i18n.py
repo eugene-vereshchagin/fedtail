@@ -301,6 +301,24 @@ _STRINGS = {
         "sync_password": "Пароль",
         "sync_password_again": "Ещё раз",
         "sync_escrow_put": "Сохранить пароль",
+        "event_new_title": "Новое событие",
+        "event_new_hint": "Событие в календаре Nostr (NIP-52): его видят все, на него "
+                          "можно ответить «иду / может быть / не иду».",
+        "event_f_title": "Название",
+        "event_f_start": "Начало",
+        "event_f_start_tip": "2026-12-24 — на весь день; 2026-12-24 19:00 — со временем "
+                             "(по твоим часам)",
+        "event_f_end": "Конец",
+        "event_f_end_tip": "Последний день (2026-12-26) или время конца (21:00 — в тот же "
+                           "день); можно пусто",
+        "event_f_location": "Где",
+        "event_f_text": "Описание",
+        "event_make_btn": "Создать событие",
+        "event_made": "Событие создано.",
+        "event_no_title": "У события должно быть название.",
+        "event_bad_start": "Начало — дата (2026-12-24) или дата со временем (2026-12-24 "
+                           "19:00).",
+        "event_bad_end": "Конец — дата или время не раньше начала.",
         "sync_nostr_title": "Ключ Nostr",
         "sync_nostr_line": "Положить ключ под отдельным паролем: другое устройство заберёт его "
                            "этим паролем (NIP-49)",
@@ -2456,6 +2474,24 @@ _STRINGS = {
         "sync_password": "Password",
         "sync_password_again": "Once more",
         "sync_escrow_put": "Save the password",
+        "event_new_title": "New event",
+        "event_new_hint": "An event in the Nostr calendar (NIP-52): everyone sees it and "
+                          "can answer going / maybe / not going.",
+        "event_f_title": "Name",
+        "event_f_start": "Starts",
+        "event_f_start_tip": "2026-12-24 — all day; 2026-12-24 19:00 — at a time (your "
+                             "clock)",
+        "event_f_end": "Ends",
+        "event_f_end_tip": "The last day (2026-12-26) or the time it ends (21:00 — that "
+                           "day); may be empty",
+        "event_f_location": "Where",
+        "event_f_text": "Description",
+        "event_make_btn": "Make the event",
+        "event_made": "The event is made.",
+        "event_no_title": "An event needs a name.",
+        "event_bad_start": "The start is a date (2026-12-24) or a date and time "
+                           "(2026-12-24 19:00).",
+        "event_bad_end": "The end is a date or time not before the start.",
         "sync_nostr_title": "Nostr key",
         "sync_nostr_line": "Put the key there under a password of its own: another device "
                            "takes it with that password (NIP-49)",

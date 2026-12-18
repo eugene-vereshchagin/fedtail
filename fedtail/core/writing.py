@@ -292,7 +292,7 @@ class WritingMixin(CoreState):
 
     def post(self, text, visibility, reply_to=None, spoiler="", media=(), draft_key=None,
              language=None, sensitive=False, poll=None, quote=None, scheduled_at=None,
-             account=None, title="", circle=None):
+             account=None, title="", circle=None, event=None):
         """media: [(path, description)], [(path, description, (x, y) focus point)] or
         [(path, description, focus or None, cover picture's path)].
         language: ISO 639 code, None — post.language,
@@ -303,9 +303,20 @@ class WritingMixin(CoreState):
         title: the post's title (Friendica, GtS++: capability "title"); circle: the id of
         a circle the post goes to instead of `visibility` ("circle_visibility": Friendica's
         circles are its lists, GtS++'s its own) — a server without them says
-        NotSupported."""
+        NotSupported. event: a calendar event of mine instead of a post (capability
+        "make_events": Nostr's NIP-52) — {"start", "end"} as event_times() reads them,
+        "location"; the title its name, the text its description."""
         from .social import NotSupported
-        if title and not self.caps.has("title"):
+        if event is not None:
+            if not self.caps.has("make_events"):
+                raise NotSupported("make_events")
+            event = dict(event_times(event.get("start"), event.get("end")),
+                         location=str(event.get("location") or "").strip())
+            if not str(title or "").strip():
+                from ..i18n import _
+                raise ValueError(_("event_no_title"))
+            scheduled_at = None
+        if title and not self.caps.has("title") and event is None:
             raise NotSupported("title")
         if circle:
             if not self.caps.has("circle_visibility"):
@@ -318,7 +329,7 @@ class WritingMixin(CoreState):
             raise ValueError(_("rss_local_only"))
         from .model import chain_parts
         parts = chain_parts(text) if self.cfg["post"].get("chain", True) and \
-            not scheduled_at else [text]
+            not scheduled_at and event is None else [text]
         if len(parts) > 1:
             text, rest = parts[0], parts[1:]
         else:
@@ -336,6 +347,8 @@ class WritingMixin(CoreState):
                 extra["title"] = title
             if circle:
                 extra["circle"] = str(circle)
+            if event is not None:
+                extra["event"] = event
             if sensitive and ids:
                 extra["sensitive"] = True
             if poll and not ids:  # a server takes either pictures or a poll
@@ -705,3 +718,63 @@ class WritingMixin(CoreState):
             self.sync.record_draft("new")
         self.delete_draft(key)
         return "new"
+
+
+def event_times(start, end=None):
+    """What a person typed for an event's start and end → {"start", "end", "all_day",
+    "tz"}: "2026-12-24" — a day's event (the dates as they are, the end inclusive);
+    "2026-12-24 19:00" — a timed one (unix times, the reader's clock; "tz" its IANA name
+    when the system says it). An end may be a time alone ("21:00": that day). ValueError
+    (words for the person) when it isn't either, or ends before it starts."""
+    from datetime import datetime
+
+    from ..i18n import _
+
+    def day(t):
+        try:
+            return datetime.strptime(t, "%Y-%m-%d").date()
+        except ValueError:
+            return None
+
+    def moment(t, base=None):
+        for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%d.%m.%Y %H:%M"):
+            try:
+                return datetime.strptime(t, fmt).astimezone()
+            except ValueError:
+                pass
+        if base is not None:
+            try:
+                hm = datetime.strptime(t, "%H:%M")
+                return base.replace(hour=hm.hour, minute=hm.minute)
+            except ValueError:
+                pass
+        return None
+    s, e = str(start or "").strip(), str(end or "").strip()
+    d = day(s)
+    if d is not None:
+        de = day(e) if e else d
+        if de is None or de < d:
+            raise ValueError(_("event_bad_end"))
+        return {"start": d.isoformat(), "end": de.isoformat(), "all_day": True, "tz": None}
+    m = moment(s)
+    if m is None:
+        raise ValueError(_("event_bad_start"))
+    me = moment(e, m) if e else None
+    if e and (me is None or me < m):
+        raise ValueError(_("event_bad_end"))
+    return {"start": int(m.timestamp()), "end": int(me.timestamp()) if me else None,
+            "all_day": False, "tz": _local_zone()}
+
+
+def _local_zone():
+    """The system's IANA time zone ("Asia/Tbilisi"), or None."""
+    import os
+    tz = os.environ.get("TZ", "").lstrip(":")
+    if "/" in tz and not tz.startswith("/"):
+        return tz
+    try:
+        path = os.path.realpath("/etc/localtime")
+    except OSError:
+        return None
+    return path.split("zoneinfo/", 1)[1] if "zoneinfo/" in path else None
+

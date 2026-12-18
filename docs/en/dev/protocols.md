@@ -514,6 +514,18 @@ kind 1 as before; a chat message's kind 42 (root and reply `e`); a group message
 the parent as root (`A` when addressable, `E`, `K`, `P`) — with `h` and the group's relay alone
 inside a group. A community lane keeps my own posts while they wait, and asks `#A` too.
 
+**Events and edits as built (19.12.2026).** `Core.post(event=…)` (core/writing.py,
+capability `make_events`: `base.OPT_IN` Nostr's) — `event_times(start, end)` reads what was
+typed (a date: a day's; a date and time: unix times on the reader's clock, `tz` the system's
+IANA zone), the title required, no chain; the sync place's kin `places._p_new_event` (≡ →
+"New event", every interface) calls it. The client's `_make_event`: kind 31922 (`start`, `end`
+the day after the last — NIP-52's end is exclusive, `events.last_day` shows it so) or 31923
+(`start`, `end`, `D` for each day, `start_tzid`), `location`, `t`, an `image` of the first
+picture. `edit_status` republishes an addressable post of mine (same kind and tags, the text,
+warning and `t` new, after its time); a note refuses — the status's `editable` (model
+`Post.editable`) is false there and actions offers no Edit. `status_source` gives the
+Markdown back.
+
 ## Decisions
 
 | question | decision |

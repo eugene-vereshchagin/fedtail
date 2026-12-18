@@ -861,7 +861,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Nostr: read and follow without a key | partly — stage N1: reading only; writing (a key, signatures) is stage N2 | next | `nostr.relays`, `nostr.verify`, `nostr.outbox`, `nostr.max_relays`, `nostr.timeout_seconds`, `nostr.mentions_from`, `nostr.search_relays`, `nostr.counts` | Nostr relays over WebSocket; NIP-01, 02, 05, 09, 10, 11, 18, 19, 21, 27, 36, 40, 50, 65, 92 | Damus, Amethyst, Primal, Coracle, Gossip |
 | Nostr: writing — with a key from the system's keyring, or a remote signer | has | next | `nostr.keyring`, `nostr.media_servers`, `nostr.relay_auth` | NIP-01, 02, 09, 10, 18, 25, 27, 36, 42, 44, 46, 88, 92, 96, 98; Blossom (BUD-02, 03) | Damus, Amethyst, Primal, Coracle, Gossip |
 | Nostr: articles — long posts with a title and Markdown | has | next | `servers.post_title` | NIP-23, 22, 19 (naddr), 09 | Habla, Yakihonne, Highlighter, Primal |
-| Nostr: calendar events and answers to them | has | next | `servers.event_answers` | NIP-52 | Flockstr, Coracle, Amethyst |
+| Nostr: calendar events — read, answer, make | has | next | `servers.event_answers` | NIP-52 | Flockstr, Coracle, Amethyst |
 | Nostr: reports — public ones | has | next | — | NIP-56 | Amethyst, Damus, Primal |
 | Nostr: direct messages — sealed and gift-wrapped | has | next | — | NIP-17, 44, 59; NIP-04 (read only) | Amethyst, 0xchat, Coracle, Damus |
 | Nostr: mutes, bookmarks and lists — on the relays | has | next | `nostr.private_lists` | NIP-51, 09, 44 | Amethyst, Coracle, Primal, listr |
@@ -898,10 +898,10 @@ Pictures, videos and sounds are attached as usual, up to four, with descriptions
 A relay that lets only its own people read or write (relays for direct messages, paid, private ones) asks you to sign in (NIP-42): fedtail signs in with your key only when the relay refused for want of it, and asks or sends again; `nostr.relay_auth = false` — never sign in.
 
 **Nostr: articles — long posts with a title and Markdown.** Articles (NIP-23) come into lanes, profiles and threads as posts: the title in bold over the text, the Markdown made a post's usual text — headings, emphasis, links, lists, quotes, code; the article's pictures become its attachments with their descriptions. Of an article's versions the newest is shown, marked edited when it is one. A `nostr:naddr1…` link opens the article in fedtail. Answers under an article — plain ones (by its id) and NIP-22 comments (by its address) — make one thread; comments on your articles come as mentions.
-To write one, use the usual post window: fill in the "Title" field and the post goes out as an article (the text its Markdown, pictures in it). Deleting an article takes every version of it away.
+To write one, use the usual post window: fill in the "Title" field and the post goes out as an article (the text its Markdown, pictures in it). Your article can be changed ("Edit" in its ⋯ menu): a new version goes out under the same address. A plain Nostr note can't be changed — the protocol has no edits — so its menu has no such item. Deleting an article takes every version of it away.
 
 
-**Nostr: calendar events and answers to them.** Calendar events (NIP-52) — for a day (or several) and for a time — come into lanes and profiles as posts: the name in bold, over the description when (the time by your own clock) and where. Of an event's versions the newest is shown. Its ⋯ menu has "Going", "Maybe", "Not going" (`servers.event_answers`): the answer is published (one per event, a new one replaces the last), "Take my answer to the event back" deletes it; the menu shows what you answered. fedtail can't make events yet.
+**Nostr: calendar events — read, answer, make.** Calendar events (NIP-52) — for a day (or several) and for a time — come into lanes and profiles as posts: the name in bold, over the description when (the time by your own clock) and where. Of an event's versions the newest is shown. Its ⋯ menu has "Going", "Maybe", "Not going" (`servers.event_answers`): the answer is published (one per event, a new one replaces the last), "Take my answer to the event back" deletes it; the menu shows what you answered. Your own: ≡ → "New event" — a name, the start (`2026-12-24` for the whole day, `2026-12-24 19:00` at a time by your clock), the end (the last day or a time), where, and a description; it can be changed later, as an article.
 
 
 **Nostr: reports — public ones.** "Report" on a Nostr post opens the same report window, but there is no server with moderators: the report (NIP-56) is published on the relays under your name, and the window says so first. The reasons are spam, illegal, other; there are no server rules and no "forward to the moderators". What to do with it is for the clients and relays that read reports.
@@ -1248,7 +1248,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | Nostr: read and follow without a key | ◐ | logging in with an npub as everywhere; the phone has no Nostr screens of its own |
 | Nostr: writing — with a key from the system's keyring, or a remote signer | ◐ | through a remote signer (bunker://) only: fedtail has no use of Android's Keystore yet |
 | Nostr: articles — long posts with a title and Markdown | ◐ | read as everywhere; written through a remote signer (bunker://) only |
-| Nostr: calendar events and answers to them | ◐ | read as everywhere; answered through a remote signer (bunker://) only |
+| Nostr: calendar events — read, answer, make | ◐ | read as everywhere; answered through a remote signer (bunker://) only |
 | Nostr: reports — public ones | ◐ | through a remote signer (bunker://) only |
 | Nostr: direct messages — sealed and gift-wrapped | ◐ | through a remote signer (bunker://) only: without the key no message opens |
 | Nostr: mutes, bookmarks and lists — on the relays | ◐ | the private part through a remote signer (bunker://) only |

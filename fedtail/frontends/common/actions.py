@@ -593,7 +593,8 @@ def _menu(entry, ctx, short_id=None, unread=False):
     mine = (entry.by if isinstance(entry, Share) else author).id == ctx.me_id
     if mine:
         out.append(SEP)
-        out.append(Item("link", _("edit"), url=make("edit", sid), tool="edit"))
+        if p.editable:
+            out.append(Item("link", _("edit"), url=make("edit", sid), tool="edit"))
         if p.visibility in ("public", "unlisted"):
             out.append(Item("link", _("unpin") if p.mine.pinned else _("pin"),
                             url=make("unpin" if p.mine.pinned else "pin", p.id)))

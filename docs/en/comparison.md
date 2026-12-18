@@ -261,7 +261,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Nostr: read and follow without a key | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: writing — with a key from the system's keyring, or a remote signer | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: articles — long posts with a title and Markdown | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
-| Nostr: calendar events and answers to them | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Nostr: calendar events — read, answer, make | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: reports — public ones | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: direct messages — sealed and gift-wrapped | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: mutes, bookmarks and lists — on the relays | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |

@@ -213,6 +213,17 @@ class CommonTest(TmpDir):
         self.assertNotIn("edit", names)  # someone else's
         mine = [it.tool for it, _p, _g in actions.tools(self.view.by_id("002"), ctx)]
         self.assertIn("delete", mine)
+        self.assertIn("edit", mine)
+        import dataclasses  # a post that can't be changed (a Nostr note): no Edit
+
+        from fedtail.model import real
+        fixed = self.view.by_id("002")
+        p = real(fixed)
+        fixed = dataclasses.replace(p, editable=False) if fixed is p else \
+            dataclasses.replace(fixed, post=dataclasses.replace(p, editable=False))
+        unfixed = [it.tool for it, _p, _g in actions.tools(fixed, ctx)]
+        self.assertNotIn("edit", unfixed)
+        self.assertIn("delete", unfixed)
         whole = actions.menu(self.view.by_id("001"), ctx, unread=True)
         short = actions.menu(self.view.by_id("001"), ctx, unread=True, without_tools=True)
         self.assertLess(len(short), len(whole))
