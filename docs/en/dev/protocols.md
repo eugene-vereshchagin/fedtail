@@ -541,6 +541,16 @@ those threads. Bookmark sets (30003, in `REPLACEABLE_AT` with 30002): `bookmark_
 `favourites` (my "+", `favourites_next` = "t<time>"), `quotes` (`#q`). Capabilities:
 `dislike`, `bookmark_folders` Nostr's (`base.OPT_IN`), the rest out of `MISSING`.
 
+**Zaps, old messages, work, as built (19.12.2026).** `serverside.OFF_UNTIL_ON`: the
+capability `zaps` (`base.OPT_IN`) is off until `nostr.zaps`; `Core.zap_amounts(status)` —
+`nostr.zap_amounts` for another's Nostr post, the react place a button each ("⚡100" →
+`react_status` → `zap(sid, 100)`); `Core.zap_account` → `zap_account` (CLIENT_EXTRA; a zap
+request with no `e`), the profile's "zap" button. `nostr.dm_legacy`: `_send_dm` to one with
+no kind 10050 → `_send_legacy_dm` (kind 4; signers' `nip04_encrypt`). NIP-13:
+`events.pow_bits`, `events.mined`; `_publish` mines `nostr.pow` bits (deletions aside) and,
+refused by every relay with "pow: …N", mines N (≤ `POW_MAX` 28) and sends again. `reblog`:
+a non-note → kind 16 with `k` (and `a`); `events.protected` (NIP-70) → an empty content.
+
 ## Decisions
 
 | question | decision |

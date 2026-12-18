@@ -819,6 +819,19 @@ class WritingTest(unittest.TestCase):
         again = NostrApi("nostr:", pubkey(BOB), pool=pool)
         again._kv = bob._kv
         self.assertIn(first, again._dm_load())
+        # nostr.dm_legacy: to one with no NIP-17 inbox (Carol), the old way (NIP-04)
+        alice.post_status("still NIP-17 nostr:" + bech32.npub(pubkey(CAROL)),
+                          visibility="direct")
+        self.assertNotEqual(pool.published[-1]["kind"], dm.LEGACY)  # off: sealed anyway
+        alice.cfg["dm_legacy"] = True
+        alice.post_status("old way nostr:" + bech32.npub(pubkey(CAROL)), visibility="direct")
+        old = pool.published[-1]
+        self.assertEqual((old["kind"], old["tags"]), (dm.LEGACY, [["p", pubkey(CAROL)]]))
+        self.assertEqual(nip04.decrypt(old["content"], secret(CAROL), pubkey(ALICE)),
+                         "old way nostr:" + bech32.npub(pubkey(CAROL)))
+        alice.post_status("bob has an inbox nostr:" + bech32.npub(pubkey(BOB)),
+                          visibility="direct")
+        self.assertEqual(pool.published[-1]["kind"], dm.GIFT_WRAP)  # Bob: NIP-17
 
     def test_direct_messages_through_a_remote_signer(self):
         """Stage N4: the seal made and the wraps opened by the remote signer (NIP-46's
@@ -1062,6 +1075,45 @@ class WritingTest(unittest.TestCase):
         api.delete_list("channel:chat:" + made["id"])
         self.assertEqual([x["id"] for x in api.circles()], ["channel:community:" + addr])
 
+    def test_pow_reposts_and_protected(self):
+        """NIP-13: work of nostr.pow bits on what I publish, and the work a refusing relay
+        asks (\"pow: …\") done and sent again; NIP-18: an article reposted as kind 16
+        with k and a; NIP-70: a protected event's repost carries no copy of it."""
+        pool, ev = world()
+        api = self.logged_in(pool)
+        self.assertEqual(events.pow_bits("0" * 4 + "f" * 60), 16)
+        self.assertEqual(events.pow_bits("1" + "0" * 63), 3)
+        api.cfg["pow"] = 8
+        api.post_status("worked for")
+        got = pool.published[-1]
+        self.assertGreaterEqual(events.pow_bits(got["id"]), 8)
+        self.assertEqual(events.tags_of(got, "nonce")[0][2], "8")
+        api.cfg["pow"] = 0
+        real_ok = pool.ok
+        pool.ok = lambda e: real_ok(e) and events.pow_bits(e["id"]) >= 10
+        real_publish = pool.publish
+
+        def asking(e, relays, timeout=None):
+            said = real_publish(e, relays, timeout)
+            return {r: (ok, w if ok else "pow: difficulty 10 is required")
+                    for r, (ok, w) in said.items()}
+        pool.publish = asking
+        api.post_status("asked for")
+        self.assertGreaterEqual(events.pow_bits(pool.published[-1]["id"]), 10)
+        pool.ok, pool.publish = real_ok, real_publish
+        art = api.post_status("an essay", title="Essay")
+        api.reblog(art["id"])
+        rep = pool.published[-1]
+        self.assertEqual(rep["kind"], events.GENERIC_REPOST)
+        self.assertEqual(events.tag_value(rep, "k"), str(events.ARTICLE))
+        self.assertTrue(events.tag_value(rep, "a").startswith(f"{events.ARTICLE}:"))
+        secret_note = events.make(secret(BOB), events.NOTE, "members only", [["-"]],
+                                  created_at=T0)
+        pool.put(secret_note)
+        api.reblog(secret_note["id"])
+        rep = pool.published[-1]
+        self.assertEqual((rep["kind"], rep["content"]), (events.REPOST, ""))
+
     def test_edit_articles_not_notes(self):
         """An article (or event) of mine changed: published anew under its address; a
         note can't be (no edits in Nostr) — refused, and its menu offers no Edit."""
@@ -1225,8 +1277,10 @@ class WritingTest(unittest.TestCase):
                     return _Json({"callback": "https://ln.test/cb", "allowsNostr": True,
                                   "nostrPubkey": pubkey(40), "minSendable": 1000,
                                   "maxSendable": 10 ** 9})
-                if u.startswith("https://ln.test/cb?"):
-                    return _Json({"pr": "lnbc210n1pjunk"})
+                if u.startswith("https://ln.test/cb?"):  # an invoice for the sum asked
+                    from urllib.parse import parse_qs, urlsplit
+                    msats = int(parse_qs(urlsplit(u).query)["amount"][0])
+                    return _Json({"pr": f"lnbc{msats // 100}n1pjunk"})
                 raise AssertionError(u)
         api.session = Ln()
         with tempfile.TemporaryDirectory() as d:
@@ -1239,7 +1293,7 @@ class WritingTest(unittest.TestCase):
             self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
             self.assertNotIn(secret(42), "\n".join(logs.output))
             api.react_status(ev["b1"]["id"], "⚡")
-        self.assertEqual(paid, ["lnbc210n1pjunk"])
+        self.assertEqual(paid, ["lnbc210n1pjunk"])  # 21 sats
         from urllib.parse import parse_qs, urlsplit
         q = parse_qs(urlsplit(asked[-1]).query)
         self.assertEqual(q["amount"], ["21000"])
@@ -1249,6 +1303,17 @@ class WritingTest(unittest.TestCase):
         self.assertIn(["e", ev["b1"]["id"]], zr["tags"])
         with self.assertRaises(ApiError):
             api.react_status(ev["b1"]["id"], "⚡", on=False)
+        # a sum chosen (⚡100: the reaction page's button), a zap to a person
+        with tempfile.TemporaryDirectory() as d2:
+            api.use(data_dir=d2)
+            zaps.save_wallet(d2, zaps.parse_wallet(url))
+            api.react_status(ev["b1"]["id"], "⚡100")
+            self.assertEqual(parse_qs(urlsplit(asked[-1]).query)["amount"], ["100000"])
+            asked.clear()
+            api.zap_account(pubkey(BOB), 21)
+        zr = json.loads(parse_qs(urlsplit(asked[-1]).query)["nostr"][0])
+        self.assertEqual([t[0] for t in zr["tags"] if t[0] in ("e", "p")], ["p"])
+        self.assertEqual(len(paid), 3)
 
     def test_polls(self):
         """Stage N3: a poll (NIP-88, kind 1068) made, read and voted in (kind 1018); a
@@ -1459,6 +1524,25 @@ class AccountTest(unittest.TestCase):
         self.assertFalse(any(h in "\n".join(logs.output) for h in hidden))  # …nor the log
         self.assertEqual(keys.keys, {"nostr:" + pubkey(CAROL): secret(CAROL)})
         self.assertTrue(core.can_dislike(st))  # NIP-25's "-": 👎 offered on Nostr posts
+        # zaps offered only with nostr.zaps on, on others' Nostr posts and profiles
+        from fedtail.core.view import View as _View
+        from fedtail.frontends.common import profile
+        from fedtail.frontends.common.places import Places as _Places
+        theirs = core.api.status(ev["a2"]["id"])  # Alice's post, answered above
+        core.store.put_statuses([theirs])
+        self.assertEqual(core.zap_amounts(theirs), [])
+        self.assertFalse(core.supports("zaps"))
+        core.cfg["nostr"]["zaps"] = True
+        self.assertTrue(core.supports("zaps"))
+        self.assertEqual(core.zap_amounts(theirs), [21, 100, 1000])
+        self.assertEqual(core.zap_amounts(st), [])  # my own
+        page = _Places(_View(core)).page("react", ev["a2"]["id"])
+        labels = [b.label for r in page.rows for b in r.buttons]
+        self.assertIn("⚡100", labels)
+        from fedtail.model import Account, Ref
+        alice = Account(Ref("n", "", pubkey(ALICE)), "alice", "alice")
+        acts = profile.actions(alice, None, False, core.cfg, core.supports)
+        self.assertIn("zap", [a.key for a in acts])
         # a calendar event of mine, from ≡ → New event (every interface draws it)
         from fedtail.core.view import View
         from fedtail.core.writing import event_times

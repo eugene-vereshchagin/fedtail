@@ -1233,6 +1233,9 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
             buttons.append(self._btn(label, "react", "toggle", f"{sid} {0 if mine else 1} {name}",
                                      primary=mine,
                                      tip=_("react_undo_tip") if mine else _("react_tip")))
+        for sats in self.view.zap_amounts(p):  # Nostr's zaps (nostr.zaps): a sum each
+            buttons.append(self._btn(f"⚡{sats}", "react", "toggle", f"{sid} 1 ⚡{sats}",
+                                     tip=_("react_zap_tip", n=sats)))
         page.rows.append(Row("post", data=p, key=p.id, buttons=tuple(buttons)))
         page.form = (Field("emoji", _("react_other"), "", tip=_("react_other_tip")),)
         page.submit = self._btn(_("react_put"), "react", "put", sid, primary=True)

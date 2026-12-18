@@ -114,6 +114,13 @@
 - **Nostr, more of NIP-51** — the mute list's words and hashtags as a filter that hides,
   muted threads in it (their mentions quiet), bookmark folders (bookmark sets), pinned notes
   on your profile, followed hashtags (their posts in Home).
+- **Nostr, zaps of a sum you choose** — ⚡21 / ⚡100 / ⚡1000 among a post's reactions
+  (`nostr.zap_amounts`), and "⚡ Zap" on a profile, to a person.
+- **Nostr, messages the old way when asked** — `nostr.dm_legacy`: to one with no NIP-17
+  inbox, NIP-04.
+- **Nostr, proof of work** (`nostr.pow`, NIP-13) — and the work a relay asks for done and
+  the event sent again; a protected post (NIP-70) isn't copied into a repost; articles and
+  other non-notes reposted as kind 16.
 - **Nostr, dislikes, your likes and a post's quotes** — 👎 is a reaction "-" (NIP-25), with
   its count; the Likes lane; who quoted a post.
 - **Nostr, zaps (stage N6)** — each post's zaps (NIP-57 receipts) show as a "⚡<sats>"

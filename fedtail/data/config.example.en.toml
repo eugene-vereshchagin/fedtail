@@ -3104,6 +3104,19 @@ zaps = false
 # How many sats a zap sends.
 zap_sats = 21
 
+# The sums offered among a post's reactions (⚡21, ⚡100…) and for zapping a person.
+zap_amounts = [21, 100, 1000]
+
+# A direct message to someone whose client has no NIP-17 inbox (no kind 10050): true — sent
+# the old way (NIP-04: the text sealed, but who writes to whom and when open to all);
+# false — NIP-17 anyway (sealed whole; an old client of theirs may not show it).
+dm_legacy = false
+
+# Proof of work (NIP-13) on what you publish: so many leading zero bits in each event's id
+# (some relays take only such; 16 is a moment, 24 some seconds). 0 — none, unless a relay
+# refuses for it: then the work it asks is done and the event sent again (up to 28).
+pow = 0
+
 
 # ══════════════════════════════════════════════════════════════════════════════════════
 #  16. Database and logs

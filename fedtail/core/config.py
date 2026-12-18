@@ -460,6 +460,9 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "community_unapproved": False,  # a community's lane: posts not approved too
         "zaps": False,             # send zaps (NIP-57, a wallet: NIP-47) by reacting ⚡
         "zap_sats": 21,            # how many sats a zap sends
+        "zap_amounts": [21, 100, 1000],  # the sums offered among a post's reactions
+        "dm_legacy": False,        # a message to one who has no NIP-17 inbox: NIP-04 then
+        "pow": 0,                  # NIP-13: bits of work on what I publish (0 — only if asked)
     },
     "backup": {
         "dir": "",           # where the dated folders of the lists' backup go; "" — the
@@ -908,7 +911,7 @@ FILE_LAYOUT = (
                                  "own_notifications server_inline_images")),
     ("nostr", _keys("nostr", "relays verify outbox max_relays timeout_seconds mentions_from "
                     "search_relays counts keyring media_servers private_lists "
-                    "relay_auth community_unapproved zaps zap_sats")),
+                    "relay_auth community_unapproved zaps zap_sats zap_amounts dm_legacy pow")),
     ("storage", _keys("storage", "max_mb keep_per_lane keep_activity gc_hours grace_hours")),
     ("debug", _keys("debug", "level mode log_dir log_mb keep_mb stats_minutes trim_memory "
                              "watchdog_seconds stall_ms slow_request_seconds rss_warn_mb "

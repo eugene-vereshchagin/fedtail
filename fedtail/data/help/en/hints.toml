@@ -243,6 +243,16 @@ help = "reading.md#your-place-and-read-marks"
 text = "Older than feed.old_days days: it came from someone's outbox or an old thread, it isn't news."
 config = "feed.old_days"
 
+[react_zap_tip]
+text = "A zap of this many sats to the post's author: bitcoin over Lightning, paid by the wallet given at login. Shown with nostr.zaps on only; the sums are nostr.zap_amounts."
+config = "nostr.zap_amounts"
+help = "reading.md#the-post-card"
+
+[zap_person_tip]
+text = "A zap to this person (not to a post): you type how many sats. Nostr, with nostr.zaps on and a wallet given at login."
+config = "nostr.zaps"
+help = "people.md#profiles"
+
 [reactions_tip]
 text = "Emoji reactions from Akkoma, Pleroma, Misskey. You can't add your own yet: GoToSocial has none."
 help = "reading.md#the-post-card"

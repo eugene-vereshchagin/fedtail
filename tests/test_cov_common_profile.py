@@ -69,8 +69,8 @@ class ProfileTest(unittest.TestCase):
         keys = [a.key for a in profile.actions(ACC, rel, False, cfg, lambda _w: True,
                                                lists=True)]
         self.assertEqual(keys, ["follow", "bell", "boosts", "langs", "mention", "message",
-                                "mute", "block", "remove_follower", "endorse", "lists", "followers",
-                                "note", "copy_handle", "open_browser"])
+                                "zap", "mute", "block", "remove_follower", "endorse", "lists",
+                                "followers", "note", "copy_handle", "open_browser"])
         acts = {a.key: a for a in profile.actions(ACC, rel, False, cfg, lambda _w: True)}
         self.assertIn(i18n._("bell_off"), acts["bell"].label)
         self.assertIn(i18n._("boosts_show"), acts["boosts"].label)

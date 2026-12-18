@@ -301,6 +301,14 @@ _STRINGS = {
         "sync_password": "Пароль",
         "sync_password_again": "Ещё раз",
         "sync_escrow_put": "Сохранить пароль",
+        "react_zap_tip": "Зап на {n} сатоши автору поста (Nostr, кошелёк)",
+        "zap_person": "Зап",
+        "zap_person_tip": "Отправить биткоин этому человеку через Lightning (Nostr: твой "
+                          "кошелёк, nostr.zaps)",
+        "zap_person_title": "Зап — {acct}",
+        "zap_person_ask": "Сколько сатоши?",
+        "zap_person_bad": "Сумма — целое число сатоши.",
+        "zap_sent": "Зап отправлен: {n} сатоши.",
         "event_new_title": "Новое событие",
         "event_new_hint": "Событие в календаре Nostr (NIP-52): его видят все, на него "
                           "можно ответить «иду / может быть / не иду».",
@@ -2474,6 +2482,14 @@ _STRINGS = {
         "sync_password": "Password",
         "sync_password_again": "Once more",
         "sync_escrow_put": "Save the password",
+        "react_zap_tip": "Zap the post's author {n} sats (Nostr, your wallet)",
+        "zap_person": "Zap",
+        "zap_person_tip": "Send this person bitcoin over Lightning (Nostr: your wallet, "
+                          "nostr.zaps)",
+        "zap_person_title": "Zap — {acct}",
+        "zap_person_ask": "How many sats?",
+        "zap_person_bad": "The sum is a whole number of sats.",
+        "zap_sent": "Zap sent: {n} sats.",
         "event_new_title": "New event",
         "event_new_hint": "An event in the Nostr calendar (NIP-52): everyone sees it and "
                           "can answer going / maybe / not going.",

@@ -15,9 +15,10 @@ What's new in the latest versions, and the plans.
 - Nostr: direct messages — sealed and gift-wrapped
 - Nostr: mutes, filters, bookmarks and folders, pins, hashtags, lists — on the relays
 - Nostr: communities, groups, public chats, relays' lanes — read and write
-- Nostr: zaps — shown on each post, sent by reacting ⚡
+- Nostr: zaps — shown on each post, sent to a post or a person
 - Nostr: the key carried to another device by sync, under its own password
 - Nostr: dislikes, my likes, a post's quotes
+- Nostr: proof of work and protected events
 
 **0.25.6:**
 

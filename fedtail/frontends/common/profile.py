@@ -91,6 +91,8 @@ def actions(acc, rel, mine, cfg, supports, lists=False, details=False, collectio
         # a private message: it was nowhere on a profile — only in the talks' column of
         # the split layout (29.11: ten minutes in front of a profile, no way found)
         out.append(Act("message", _("write_private"), _("write_private_tip")))
+        if supports("zaps"):  # Nostr's, with nostr.zaps on: bitcoin to them
+            out.append(Act("zap", "⚡ " + _("zap_person"), _("zap_person_tip")))
         out.append(Act("mute", _("unmute") if rel.muting else _("mute")))
         out.append(Act("block", _("unblock") if rel.blocking else _("block")))
         if rel.followed_by and supports("remove_follower"):
@@ -125,7 +127,8 @@ def actions(acc, rel, mine, cfg, supports, lists=False, details=False, collectio
 
 
 # which ui.profile_tools word a button belongs to (the others — "edit_profile" — never go)
-_TOOL = {"bell": "follow", "boosts": "follow", "langs": "follow", "home_hide": "follow",
+_TOOL = {"zap": "message",
+         "bell": "follow", "boosts": "follow", "langs": "follow", "home_hide": "follow",
          "watch_replies": "follow", "remove_follower": "relations", "endorse": "relations",
          "collect": "lists", "lists": "lists", "following": "counts", "followers": "counts",
          "alias": "note", "nick_color": "note"}
@@ -248,6 +251,18 @@ def do(key, acc, rel, view, host, changed):
     elif key == "watch_replies":  # every post's replies followed (people.watch_replies)
         on = not rel.watched_replies
         host.call(view.watch_replies(acc.id, on), after(watched_replies=on), host.error)
+    elif key == "zap":
+        amounts = (view.cfg.get("nostr") or {}).get("zap_amounts") or [21]
+
+        def send(text):
+            sats = text.strip()
+            if not sats.isdigit() or int(sats) <= 0:
+                host.error(_("zap_person_bad"))
+                return
+            host.call(view.zap_account(acc.id, int(sats)),
+                      lambda _r: host.status(_("zap_sent", n=int(sats))), host.error)
+        host.ask_text(_("zap_person_title", acct=acc.handle), _("zap_person_ask"), send,
+                      str(amounts[0]))
     elif key == "mention":
         host.compose(text=f"@{acc.handle} ")
     elif key == "message":  # "@them ", direct: each interface's editor (or talk)

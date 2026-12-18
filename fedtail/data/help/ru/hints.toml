@@ -243,6 +243,16 @@ help = "reading.md#позиция-и-прочитанное"
 text = "Пост старше feed.old_days дней: пришёл из чужого outbox или старого треда, это не новость."
 config = "feed.old_days"
 
+[react_zap_tip]
+text = "Зап на столько сатоши автору поста: биткоин через Lightning, платит кошелёк, введённый при входе. Виден только с nostr.zaps; суммы — nostr.zap_amounts."
+config = "nostr.zap_amounts"
+help = "reading.md#карточка-поста"
+
+[zap_person_tip]
+text = "Зап этому человеку (не посту): сумму в сатоши впишешь сам. Nostr, с nostr.zaps и кошельком, введённым при входе."
+config = "nostr.zaps"
+help = "people.md#профили"
+
 [reactions_tip]
 text = "Эмодзи-реакции с Akkoma, Pleroma, Misskey. Ставить свои пока нельзя: GoToSocial их не умеет."
 help = "reading.md#карточка-поста"

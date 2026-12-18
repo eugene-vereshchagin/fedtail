@@ -29,8 +29,16 @@ SWITCHES = {
 }
 
 
+# a feature that is off until the user turns it on: (section, key) of its switch
+OFF_UNTIL_ON = {"zaps": ("nostr", "zaps")}  # money sent: nostr.zaps
+
+
 def switched_off(cfg, feature):
-    """Has the user turned this feature of the server off ([servers], SWITCHES)?"""
+    """Has the user turned this feature of the server off ([servers], SWITCHES) — or not
+    on, for one that waits for a yes (OFF_UNTIL_ON)?"""
+    if feature in OFF_UNTIL_ON:
+        section, name = OFF_UNTIL_ON[feature]
+        return not (cfg.get(section) or {}).get(name, False)
     key = SWITCHES.get(feature)
     return bool(key) and not (cfg.get("servers") or {}).get(key, True)
 
@@ -44,6 +52,24 @@ class ServerSideMixin(CoreState):
         if fn is None or not self.supports(feature):
             raise NotSupported(feature)
         return fn
+
+    # ---- zaps (Nostr's NIP-57; sent only with nostr.zaps on) ---------------------------
+    def zap_amounts(self, status):
+        """The sums offered to zap this post with ([] — none: zaps off, not a Nostr
+        post, or my own)."""
+        s = real(status)
+        if not self.supports("zaps") or raw.platform(s) != "nostr" or \
+                (s.get("account") or {}).get("id") == (self.me or {}).get("id"):
+            return []
+        got = (self.cfg.get("nostr") or {}).get("zap_amounts") or []
+        return [int(x) for x in got if isinstance(x, int) and x > 0][:6]
+
+    def zap_account(self, acc_id, sats):
+        """Zap a person (not a post): Future → None. Off — NotSupported."""
+        def job():
+            fn = self._extra("zaps", "zap_account")
+            self._api("zaps", fn, acc_id, int(sats))
+        return self.submit(job)
 
     # ---- events -----------------------------------------------------------------------
     def event_answer(self, status, answer):

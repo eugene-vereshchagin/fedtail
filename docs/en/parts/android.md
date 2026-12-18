@@ -56,7 +56,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | Nostr: direct messages — sealed and gift-wrapped | ◐ | through a remote signer (bunker://) only: without the key no message opens |
 | Nostr: mutes, filters, bookmarks and folders, pins, hashtags, lists — on the relays | ◐ | the private part through a remote signer (bunker://) only |
 | Nostr: communities, groups, public chats, relays' lanes — read and write | ◐ | the same lanes and posts into places; the phone has no Nostr screens of its own |
-| Nostr: zaps — shown on each post, sent by reacting ⚡ | ◐ | zaps shown as everywhere; sent with a remote signer (bunker://) and a wallet given at login |
+| Nostr: zaps — shown on each post, sent to a post or a person | ◐ | zaps shown as everywhere; sent with a remote signer (bunker://) and a wallet given at login |
 
 ### The application
 

@@ -183,6 +183,12 @@ class FakeBunker:
             res = (self._nip44.encrypt if msg["method"] == "nip44_encrypt"
                    else self._nip44.decrypt)(text, uk)
             err = None
+        elif msg["method"] in ("nip04_encrypt", "nip04_decrypt"):
+            from fedtail.protocols.nostr import nip04
+            peer, text = msg["params"]
+            res = (nip04.encrypt if msg["method"] == "nip04_encrypt"
+                   else nip04.decrypt)(text, secret(self.user), peer)
+            err = None
         elif msg["method"] == "sign_event":
             ue = self._json.loads(msg["params"][0])
             res = self._json.dumps(events.make(secret(self.user), ue["kind"], ue["content"],

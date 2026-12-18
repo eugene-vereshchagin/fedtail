@@ -657,3 +657,28 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
         base["quote"] = {"state": "accepted", "quoted_status": quote} if quote else \
             {"state": "accepted", "quoted_status_id": qid}
     return base
+
+
+# ---- NIP-13: proof of work --------------------------------------------------------------
+def pow_bits(event_id_hex):
+    """How many leading zero bits an event id has (NIP-13's difficulty)."""
+    n = int(event_id_hex, 16)
+    return 256 - n.bit_length() if n else 256
+
+
+def mined(ev, pubkey, bits, limit=1 << 26):
+    """The event (unsigned) with a nonce tag that makes its id start with `bits` zero bits
+    (NIP-13; the nonce tag says the target). created_at kept; None past `limit` tries."""
+    base = dict(ev, pubkey=pubkey,
+                tags=[t for t in ev.get("tags") or () if t[:1] != ["nonce"]])
+    for n in range(limit):
+        cand = dict(base, tags=base["tags"] + [["nonce", str(n), str(bits)]])
+        if pow_bits(event_id(cand)) >= bits:
+            return {k: v for k, v in cand.items() if k != "pubkey"}
+    return None
+
+
+def protected(ev):
+    """NIP-70: may only its author publish it (a ``-`` tag)?"""
+    return any(t == ["-"] for t in ev.get("tags") or ())
+

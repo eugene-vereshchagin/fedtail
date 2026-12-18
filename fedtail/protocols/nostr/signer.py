@@ -107,6 +107,9 @@ class LocalSigner:
         except ValueError as e:
             raise SignerError(f"not for this key ({e})") from None
 
+    def nip04_encrypt(self, peer, text):
+        return nip04.encrypt(text, self._secret(), peer)
+
     def nip04_decrypt(self, peer, payload):
         try:
             return nip04.decrypt(payload, self._secret(), peer)
@@ -235,6 +238,9 @@ class BunkerSigner:
 
     def nip44_decrypt(self, peer, payload):
         return self._crypt("nip44_decrypt", peer, payload)
+
+    def nip04_encrypt(self, peer, text):
+        return self._crypt("nip04_encrypt", peer, text)
 
     def nip04_decrypt(self, peer, payload):
         return self._crypt("nip04_decrypt", peer, payload)

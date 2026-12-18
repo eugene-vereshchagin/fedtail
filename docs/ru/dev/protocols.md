@@ -543,6 +543,17 @@ shown=True)` — открыто, что бы ни говорил `nostr.private_
 Nostr; `favourites` (мои «+», `favourites_next` = «t<время>»), `quotes` (`#q`). Возможности:
 `dislike`, `bookmark_folders` — у Nostr (`base.OPT_IN`), остальное убрано из `MISSING`.
 
+**Запы, старые сообщения, работа — как построено (19.12.2026).** `serverside.OFF_UNTIL_ON`:
+возможность `zaps` (`base.OPT_IN`) выключена, пока не включён `nostr.zaps`;
+`Core.zap_amounts(status)` — `nostr.zap_amounts` для чужого поста Nostr, место реакций — по
+кнопке на сумму («⚡100» → `react_status` → `zap(sid, 100)`); `Core.zap_account` →
+`zap_account` (CLIENT_EXTRA; запрос запа без `e`), кнопка «zap» профиля. `nostr.dm_legacy`:
+`_send_dm` тому, у кого нет kind 10050 → `_send_legacy_dm` (kind 4; `nip04_encrypt`
+подписчиков). NIP-13: `events.pow_bits`, `events.mined`; `_publish` намайнивает `nostr.pow`
+бит (кроме удалений), а получив отказ всех релеев «pow: …N» — N (≤ `POW_MAX` 28) и шлёт ещё
+раз. `reblog`: не-заметка → kind 16 с `k` (и `a`); `events.protected` (NIP-70) → пустое
+содержимое.
+
 ## Решения
 
 | вопрос | решение |

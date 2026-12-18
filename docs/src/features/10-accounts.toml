@@ -261,19 +261,19 @@ android_note.en = "through a remote signer (bunker://) only: without the key no 
 since = "next"
 name.ru = "Nostr: личные сообщения — запечатанные и в подарочной обёртке"
 name.en = "Nostr: direct messages — sealed and gift-wrapped"
-config = ""
-api.ru = "NIP-17, 44, 59; NIP-04 (только чтение)"
-api.en = "NIP-17, 44, 59; NIP-04 (read only)"
+config = "`nostr.dm_legacy`"
+api.ru = "NIP-17, 44, 59; NIP-04"
+api.en = "NIP-17, 44, 59; NIP-04"
 others.ru = "Amethyst, 0xchat, Coracle, Damus"
 others.en = "Amethyst, 0xchat, Coracle, Damus"
 clients = []
 details.ru = """
 Личное сообщение в Nostr — тот же пост с видимостью «✉ Лично упомянутым»: оно уходит тем, кого ты назвал (`nostr:npub…`), а ответ в беседе — всем её участникам. Как требует NIP-17, сообщение запечатывается твоим ключом и заворачивается ещё раз одноразовым ключом, отдельно для каждого получателя: релеи не видят ни кто написал, ни когда (время в обёртке выдумано), ни что. Обёртки уходят на релеи каждого получателя для сообщений (kind 10050) и копия — на твои.
-Приходят сообщения в ленту личных сообщений беседами, как у Mastodon: беседа открывается тредом, отметка «прочитано» хранится в профиле. Открытые сообщения хранятся в базе профиля (её отчёт об ошибке не берёт), каждое открывается один раз. Старые сообщения NIP-04 тоже читаются. С удалённым подписчиком (bunker://) шифрует и расшифровывает он — ключ остаётся у него.
+Приходят сообщения в ленту личных сообщений беседами, как у Mastodon: беседа открывается тредом, отметка «прочитано» хранится в профиле. Открытые сообщения хранятся в базе профиля (её отчёт об ошибке не берёт), каждое открывается один раз. Старые сообщения NIP-04 тоже читаются; а с `nostr.dm_legacy = true` сообщение одному человеку, у которого нет почты NIP-17 (kind 10050), уходит по-старому, NIP-04 — его старый клиент его покажет, но кто кому и когда пишет, видно всем. С удалённым подписчиком (bunker://) шифрует и расшифровывает он — ключ остаётся у него.
 """
 details.en = """
 A direct message on Nostr is the same post with the "✉ Mentioned only" visibility: it goes to the people you name (`nostr:npub…`), and an answer in a talk to everyone in it. As NIP-17 has it, the message is sealed with your key and wrapped again by a throwaway key, for each receiver apart: the relays see neither who wrote, nor when (the wrap's time is made up), nor what. The wraps go to each receiver's relays for messages (kind 10050), and a copy to yours.
-Messages come into the direct messages lane as conversations, as Mastodon's: a talk opens as a thread, the read mark is kept in the profile. Opened messages are kept in the profile's database (the bug report never takes it), each opened once. Old NIP-04 messages are read too. With a remote signer (bunker://) it encrypts and decrypts — the key stays there.
+Messages come into the direct messages lane as conversations, as Mastodon's: a talk opens as a thread, the read mark is kept in the profile. Opened messages are kept in the profile's database (the bug report never takes it), each opened once. Old NIP-04 messages are read too; and with `nostr.dm_legacy = true` a message to one person with no NIP-17 inbox (kind 10050) goes the old way, NIP-04 — their old client shows it, but who writes to whom and when is open to all. With a remote signer (bunker://) it encrypts and decrypts — the key stays there.
 """
 
 [[feature]]
@@ -327,19 +327,19 @@ android = "partly"
 android_note.ru = "запы видны как везде; отправить — с удалённым подписчиком (bunker://) и кошельком, введённым при входе"
 android_note.en = "zaps shown as everywhere; sent with a remote signer (bunker://) and a wallet given at login"
 since = "next"
-name.ru = "Nostr: запы — видны у каждого поста, отправляются реакцией ⚡"
-name.en = "Nostr: zaps — shown on each post, sent by reacting ⚡"
-config = "`nostr.zaps`, `nostr.zap_sats`"
+name.ru = "Nostr: запы — видны у каждого поста, отправляются посту и человеку"
+name.en = "Nostr: zaps — shown on each post, sent to a post or a person"
+config = "`nostr.zaps`, `nostr.zap_sats`, `nostr.zap_amounts`"
 api.ru = "NIP-57, 47; LUD-06, LUD-16; BOLT-11"
 api.en = "NIP-57, 47; LUD-06, LUD-16; BOLT-11"
 others.ru = "Damus, Amethyst, Primal, Zeus"
 others.en = "Damus, Amethyst, Primal, Zeus"
 clients = []
 details.ru = """
-Запы — биткоин через Lightning автору поста (NIP-57). У каждого поста они видны одной реакцией «⚡<сумма>», её число — сколько было запов (сумма — по самим счетам, BOLT-11). Отправлять запы fedtail по умолчанию не станет: `nostr.zaps = true` — и реакция ⚡ на пост отправляет `nostr.zap_sats` сатоши (21): fedtail спрашивает у Lightning-адреса автора (lud16 или lud06) счёт со своим подписанным запросом запа внутри, а платит твой кошелёк через Nostr Wallet Connect (NIP-47). Адрес кошелька `nostr+walletconnect://…` вписывается в окно входа после ключа и хранится в своём файле профиля (`nostr_wallet.json`, только владельцу) — не в конфиге, не в логе, не в отчёте об ошибке. Отменить зап нельзя: он уже оплачен.
+Запы — биткоин через Lightning автору поста (NIP-57). У каждого поста они видны одной реакцией «⚡<сумма>», её число — сколько было запов (сумма — по самим счетам, BOLT-11). Отправлять запы fedtail по умолчанию не станет: `nostr.zaps = true` — и реакция ⚡ на пост отправляет `nostr.zap_sats` сатоши (21): fedtail спрашивает у Lightning-адреса автора (lud16 или lud06) счёт со своим подписанным запросом запа внутри, а платит твой кошелёк через Nostr Wallet Connect (NIP-47). Адрес кошелька `nostr+walletconnect://…` вписывается в окно входа после ключа и хранится в своём файле профиля (`nostr_wallet.json`, только владельцу) — не в конфиге, не в логе, не в отчёте об ошибке. Сумму можно выбрать: в окне реакций поста — кнопки «⚡21», «⚡100», «⚡1000» (`nostr.zap_amounts`), а в профиле человека — «⚡ Зап» с суммой, которую впишешь (зап ему, не посту). Отменить зап нельзя: он уже оплачен.
 """
 details.en = """
-Zaps are bitcoin over Lightning to a post's author (NIP-57). Each post shows them as one "⚡<sum>" reaction, its count how many zaps there were (the sum by the invoices themselves, BOLT-11). fedtail sends none by default: with `nostr.zaps = true`, reacting ⚡ to a post sends `nostr.zap_sats` sats (21): fedtail asks the author's Lightning address (lud16 or lud06) for an invoice with its signed zap request inside, and your wallet pays it over Nostr Wallet Connect (NIP-47). The wallet's `nostr+walletconnect://…` address is typed into the login window after your key and kept in a file of the profile's own (`nostr_wallet.json`, the owner's only) — not in the config, the log or the bug report. A zap can't be taken back: it is paid.
+Zaps are bitcoin over Lightning to a post's author (NIP-57). Each post shows them as one "⚡<sum>" reaction, its count how many zaps there were (the sum by the invoices themselves, BOLT-11). fedtail sends none by default: with `nostr.zaps = true`, reacting ⚡ to a post sends `nostr.zap_sats` sats (21): fedtail asks the author's Lightning address (lud16 or lud06) for an invoice with its signed zap request inside, and your wallet pays it over Nostr Wallet Connect (NIP-47). The wallet's `nostr+walletconnect://…` address is typed into the login window after your key and kept in a file of the profile's own (`nostr_wallet.json`, the owner's only) — not in the config, the log or the bug report. The sum can be chosen: the post's reactions window has "⚡21", "⚡100", "⚡1000" (`nostr.zap_amounts`), and a person's profile "⚡ Zap" with the sum you type (a zap to them, not to a post). A zap can't be taken back: it is paid.
 """
 
 [[feature]]
@@ -380,5 +380,25 @@ details.ru = """
 """
 details.en = """
 Nostr posts have 👎, as Friendica's do: a dislike is a reaction "-" (NIP-25), their number and "Who disliked it" in the ⋯ menu (a Nostr account, on Nostr posts only). The "Likes" lane is what you liked (your "+" reactions), the latest first. "Quotes" in a post's menu — who quoted it (its `q` tag).
+"""
+
+[[feature]]
+id = "nostr-pow"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Nostr: доказательство работы и защищённые события"
+name.en = "Nostr: proof of work and protected events"
+config = "`nostr.pow`"
+api.ru = "NIP-13, NIP-70, NIP-18"
+api.en = "NIP-13, NIP-70, NIP-18"
+others.ru = "Amethyst, noStrudel"
+others.en = "Amethyst, noStrudel"
+clients = []
+details.ru = """
+Некоторые релеи берут только события с доказательством работы (NIP-13): столько нулевых бит в начале id. С `nostr.pow = N` fedtail делает эту работу для всего, что публикует; а если релей отказал, сказав, сколько бит хочет («pow: …»), работа делается и событие уходит ещё раз (до 28 бит) — даже с `nostr.pow = 0`. Пост с пометкой «только автор» (NIP-70, тег `-`) при репосте не копируется внутрь репоста — уходит только ссылка на него. Статья, событие календаря или другой не-заметка репостится как общий репост (kind 16) с её видом и адресом.
+"""
+details.en = """
+Some relays take only events with proof of work (NIP-13): so many zero bits at the start of the id. With `nostr.pow = N` fedtail does that work for everything it publishes; and when a relay refuses saying how many bits it wants ("pow: …"), the work is done and the event sent again (up to 28 bits) — with `nostr.pow = 0` too. A post marked "its author only" (NIP-70, a `-` tag) isn't copied into a repost of it — only a reference goes. An article, a calendar event or any other non-note is reposted as a generic repost (kind 16) with its kind and address.
 """
 

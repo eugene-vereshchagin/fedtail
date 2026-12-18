@@ -107,7 +107,7 @@ CLIENT = frozenset("""
 # login field read for what it holds besides the address (Nostr's key or remote signer)
 CLIENT_EXTRA = frozenset("""dislike undislike disliked_by circles event_answer
     delivery_report follow_thread friend_requests answer_friend_request use
-    live login_with key_here key_backup key_restore""".split())
+    live login_with key_here key_backup key_restore zap_account""".split())
 
 # what is known of a server without asking it: (software, feature) -> there or not
 # features only some software has: offered there alone (not "yes until it says no")
@@ -126,6 +126,7 @@ OPT_IN = {
     "circles": {"gtspp", "nostr"},  # circles of their own (Friendica's are its lists)
     "events": {"gtspp", "nostr"},  # an answer to an event: going, maybe, not going
     "make_events": {"nostr"},     # a calendar event of mine (Nostr: NIP-52)
+    "zaps": {"nostr"},            # bitcoin to a post's author or a person (NIP-57)
     "delivery_report": {"gtspp"},  # where my post went
     "thread_follow": {"gtspp"},   # a thread followed on the server
     # Pleroma's bookmark folders (Pleroma, Akkoma, GtS++) and Akkoma's bubble timeline

@@ -606,6 +606,9 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `nostr.community_unapproved` | `false` | A community's lane (the source channel:community:<address>, NIP-72) shows the posts its moderators approved. true — the others too, as they come. |
 | `nostr.zaps` | `false` | Zaps (NIP-57): bitcoin over Lightning to a post's author. Each post's zaps are shown anyway (a "⚡<sats>" reaction). true — reacting ⚡ to a post sends one: it needs a wallet (Nostr Wallet Connect, NIP-47 — its nostr+walletconnect://… address typed after your key when you log in; kept in a file of the profile's, never here) and the author's Lightning address. false — none is sent. |
 | `nostr.zap_sats` | `21` | How many sats a zap sends. |
+| `nostr.zap_amounts` | `[21, 100, 1000]` | The sums offered among a post's reactions (⚡21, ⚡100…) and for zapping a person. |
+| `nostr.dm_legacy` | `false` | A direct message to someone whose client has no NIP-17 inbox (no kind 10050): true — sent the old way (NIP-04: the text sealed, but who writes to whom and when open to all); false — NIP-17 anyway (sealed whole; an old client of theirs may not show it). |
+| `nostr.pow` | `0` | Proof of work (NIP-13) on what you publish: so many leading zero bits in each event's id (some relays take only such; 16 is a moment, 24 some seconds). 0 — none, unless a relay refuses for it: then the work it asks is done and the event sent again (up to 28). |
 
 ## 16. Database and logs
 

@@ -219,6 +219,15 @@ def _no(name):
     return method
 
 
+POW_MAX = 28  # NIP-13: past this the work takes too long here
+
+
+def _pow_asked(words):
+    """The difficulty a relay's refusal asks ("pow: difficulty 20 is required"); 0."""
+    m = re.match(r"^pow:.*?(\d+)", str(words or ""))
+    return int(m.group(1)) if m else 0
+
+
 def _read_only(*_a, **_kw):
     raise ApiError(501, "Nostr: this account reads only — writing comes with a key "
                         "(stage N2)")
@@ -633,6 +642,32 @@ class NostrApi(ChannelsMixin, SetsMixin):
         _w, r, _t = self._relays_of([pk]).get(pk, ((), (), 0))
         return list(r)[:3] or self._write_relays()[:3]
 
+    def _has_inbox(self, pk):
+        """Has someone said where their NIP-17 messages go (kind 10050)?"""
+        try:
+            got = self._ask([{"kinds": [dm_mod.DM_RELAYS], "authors": [pk], "limit": 1}],
+                            self._relays_for([pk]))
+        except ApiError:
+            return True  # not known: NIP-17, the sealed way
+        return bool(got)
+
+    def _send_legacy_dm(self, s, pk, text, parent):
+        """NIP-04 (nostr.dm_legacy), to one with no NIP-17 inbox: kind 4, the text sealed
+        to them, sent to their read relays and mine."""
+        try:
+            content = s.nip04_encrypt(pk, text)
+        except signer_mod.SignerError as e:
+            raise ApiError(502, f"Nostr: {e}") from None
+        tags = [["p", pk]] + ([["e", parent["id"]]] if parent else [])
+        _w, reads, _t = self._relays_of([pk]).get(pk, ((), (), 0))
+        signed = self._publish({"kind": dm_mod.LEGACY, "content": content, "tags": tags},
+                               relays=list(reads)[:3], only=False)
+        rum = dm_mod.legacy(signed, self.me_key, s)
+        self._dm_load()[rum["id"]] = rum
+        self._dm_save()
+        log.info("nostr: a message sent the old way (NIP-04)")
+        return self._dm_statuses([rum])[0]
+
     def _fetch_dms(self, fresh=False):
         """My messages: the wraps to me (and NIP-04's kind 4s, to and from me) asked
         and opened by the signer — each once; those opened kept."""
@@ -779,6 +814,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
         to = [p for p in dict.fromkeys(to) if p != self.me_key]
         if not to:
             raise ApiError(422, "Nostr: whom is it for? Name them (nostr:npub…)")
+        if len(to) == 1 and self.cfg.get("dm_legacy", False) and not self._has_inbox(to[0]):
+            return self._send_legacy_dm(s, to[0], text, parent)
         try:
             rum, wraps = dm_mod.gift_wraps(self.me_key, s, text, to,
                                            parent["id"] if parent else None)
@@ -1778,6 +1815,9 @@ class NostrApi(ChannelsMixin, SetsMixin):
             raise ApiError(403, "Nostr: reading only — log in with your nsec1… (kept in "
                                 "the system's keyring) or a bunker://… to write")
         ev = dict(ev, created_at=max(int(time.time()), int(after) + 1 if after else 0))
+        bits = min(int(self.cfg.get("pow", 0) or 0), POW_MAX)
+        if bits and ev.get("kind") not in (events.DELETION,):
+            ev = self._mine(ev, bits)
         try:
             signed = s.sign(ev)
         except signer_mod.SignerError as e:
@@ -1797,6 +1837,17 @@ class NostrApi(ChannelsMixin, SetsMixin):
             raise ApiError(503, "Nostr: no relay to write to — add one (nostr.relays)")
         said = self.pool.publish(signed, relays)
         took = [u for u, (ok, _w) in said.items() if ok]
+        asked = [_pow_asked(w) for u, (ok, w) in said.items() if not ok]
+        need = max([b for b in asked if b] or [0])
+        if not took and need and need <= POW_MAX:  # NIP-13: the relay wants work done
+            log.info("nostr: the relays ask %d bits of work: done, sent again", need)
+            ev = self._mine({k: v for k, v in ev.items()}, need)
+            try:
+                signed = s.sign(ev)
+            except signer_mod.SignerError as e:
+                raise ApiError(502, f"Nostr: {e}") from None
+            said = self.pool.publish(signed, relays)
+            took = [u for u, (ok, _w) in said.items() if ok]
         log.info("nostr: kind %d sent: %d of %d relays took it", signed["kind"], len(took),
                  len(said))
         if not took:
@@ -1805,6 +1856,12 @@ class NostrApi(ChannelsMixin, SetsMixin):
         with self._lock:
             self._events[signed["id"]] = dict(signed, _relay=took[0])
         return signed
+
+    def _mine(self, ev, bits):
+        got = events.mined(ev, self.me_key, bits)
+        if got is None:
+            raise ApiError(503, f"Nostr: {bits} bits of work not found in time")
+        return got
 
     def _by_ref(self, sid):
         ref = self._ref(sid)
@@ -2202,7 +2259,9 @@ class NostrApi(ChannelsMixin, SetsMixin):
         if zaps_mod.is_zap(name):
             if not on:
                 raise ApiError(422, "Nostr: a zap is paid — it can't be taken back")
-            return self.zap(sid, int(self.cfg.get("zap_sats") or 21))
+            sum_named = str(name)[len(zaps_mod.ZAP):]  # "⚡100": that sum; "⚡2.1k": the usual
+            return self.zap(sid, int(sum_named) if sum_named.isdigit() else
+                            int(self.cfg.get("zap_sats") or 21))
         ev = self._target(sid)
         if on:
             self._publish({"kind": events.REACTION, "content": name,
@@ -2217,6 +2276,21 @@ class NostrApi(ChannelsMixin, SetsMixin):
         """A zap (NIP-57) of so many sats to a post's author: an invoice asked of their
         Lightning address with my zap request in it, paid by my wallet (NIP-47) — only
         with nostr.zaps on and a wallet given at login. → the post."""
+        ev = self._target(sid)
+        self._zap_to(ev["pubkey"], sats, ev)
+        log.info("nostr: a zap of %d sats paid", int(sats))
+        return self._after_change(ev["id"])
+
+    def zap_account(self, acc_id, sats):
+        """A zap to a person, no post named (NIP-57's zap request without an e tag)."""
+        pk = self._pubkey(acc_id)
+        if not pk:
+            raise ApiError(404, "Nostr: not a public key")
+        self._zap_to(pk, sats, None)
+        log.info("nostr: a zap of %d sats paid to a person", int(sats))
+        return {}
+
+    def _zap_to(self, pk, sats, ev):
         if not self.cfg.get("zaps", False):
             raise ApiError(403, "Nostr: zaps are off — nostr.zaps = true turns them on")
         wallet = zaps_mod.load_wallet(self.data_dir)
@@ -2225,18 +2299,18 @@ class NostrApi(ChannelsMixin, SetsMixin):
                                 "nostr+walletconnect://… address after it")
         if self.signer() is None:
             self._publish({})  # says how to write
-        ev = self._target(sid)
-        prof = self._profiles_of([ev["pubkey"]]).get(ev["pubkey"]) or {}
+        prof = self._profiles_of([pk]).get(pk) or {}
         endpoint = zaps_mod.lnurl_of(prof)
         if endpoint is None:
             raise ApiError(422, "Nostr: they have no Lightning address to zap")
         msats = int(sats) * 1000
         relays = list(dict.fromkeys(self._relays_for([self.me_key], read=True) +
-                                    self._relays_for([ev["pubkey"]], read=True)))[:6]
-        tags = [["relays", *relays], ["amount", str(msats)], ["p", ev["pubkey"]],
-                ["e", ev["id"]], ["k", str(ev["kind"])]]
-        if events.address(ev):
-            tags.append(["a", events.address(ev)])
+                                    self._relays_for([pk], read=True)))[:6]
+        tags = [["relays", *relays], ["amount", str(msats)], ["p", pk]]
+        if ev is not None:
+            tags += [["e", ev["id"]], ["k", str(ev["kind"])]]
+            if events.address(ev):
+                tags.append(["a", events.address(ev)])
         try:
             req = self.signer().sign({"kind": events.ZAP_REQUEST, "content": "",
                                       "tags": tags, "created_at": int(time.time())})
@@ -2248,17 +2322,21 @@ class NostrApi(ChannelsMixin, SetsMixin):
             zaps_mod.pay(self.pool, wallet, pr)
         except zaps_mod.ZapError as e:
             raise ApiError(502, f"Nostr: no zap — {e}") from None
-        log.info("nostr: a zap of %d sats paid", int(sats))
-        return self._after_change(ev["id"])
 
     def reblog(self, sid, on=True):
         """A repost (NIP-18): kind 6 with the note inside; off — mine deleted."""
         ev = self._target(sid)
-        if on:
-            inner = {k: v for k, v in ev.items() if not k.startswith("_")}
-            self._publish({"kind": events.REPOST, "content": json.dumps(inner),
-                           "tags": [["e", ev["id"], self._hint(ev)], ["p", ev["pubkey"]]]},
-                          [ev["pubkey"]])
+        if on:  # NIP-18: kind 6 for a note, 16 (with k, a) for anything else; NIP-70: a
+            inner = {k: v for k, v in ev.items() if not k.startswith("_")}  # protected one
+            note = ev["kind"] == events.NOTE  # isn't carried inside
+            tags = [["e", ev["id"], self._hint(ev)], ["p", ev["pubkey"]]]
+            if not note:
+                tags.append(["k", str(ev["kind"])])
+                if events.address(ev):
+                    tags.append(["a", events.address(ev), self._hint(ev)])
+            self._publish({"kind": events.REPOST if note else events.GENERIC_REPOST,
+                           "content": "" if events.protected(ev) else json.dumps(inner),
+                           "tags": tags}, [ev["pubkey"]])
         else:
             self._undo([events.REPOST, events.GENERIC_REPOST], ev["id"])
         return self._after_change(ev["id"])
