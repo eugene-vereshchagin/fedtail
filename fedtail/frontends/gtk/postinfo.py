@@ -39,12 +39,17 @@ def report(win, st):
     acc = st.author
     dlg = _window(win, _("report_title", acct=acc.handle), 480, 340)
     box = _box()
+    from ..common.actions import report_forward, report_note, report_reasons
+    note = report_note(st)  # a Nostr report: public, said before it is written
+    if note:
+        box.append(Gtk.Label(label=note, xalign=0, wrap=True))
+    dlg.note = note  # (tests)
     quote = Gtk.Label(label=snippet(st, 200), xalign=0, wrap=True)
     quote.add_css_class("ft-muted")
     box.append(quote)
-    kinds = ("spam", "legal", "violation", "other")
+    kinds = report_reasons(st)
     kind = Gtk.DropDown.new_from_strings([_("report_" + k) for k in kinds])
-    kind.set_selected(3)
+    kind.set_selected(len(kinds) - 1)
     box.append(kind)
     # "Breaks the server's rules": which ones (the server's list, ticked)
     rules_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -76,8 +81,7 @@ def report(win, st):
     hint.add_css_class("ft-muted")
     box.append(hint)
     box.append(frame)
-    from ..common.actions import report_forward
-    offer = report_forward(win.cfg, acc.handle)
+    offer = report_forward(win.cfg, acc.handle, st)
     fwd = Gtk.CheckButton(label=offer[0] if offer else "")
     fwd.set_active(bool(offer and offer[1]))
     fwd.set_visible(offer is not None)

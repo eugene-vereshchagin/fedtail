@@ -83,6 +83,9 @@
   posts: the name, when (by your clock) and where over the description. "Going / Maybe /
   Not going" in their ⋯ menu publishes your answer (one per event); taking it back
   deletes it.
+- **Nostr, reports (stage N3)** — reporting a Nostr post publishes a NIP-56 report under
+  your name; every report window says it is public first, and offers no server rules or
+  forwarding there.
 - **The live stream's handshake checked right** — the WebSocket key's constant had two
   digits swapped, so every server's answer was logged as "not what was expected".
 - **The settings window says what its switches are** — "Show settings:" before "Main ·

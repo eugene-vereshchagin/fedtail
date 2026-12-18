@@ -2570,14 +2570,21 @@ class MainWindow(QMainWindow):
         dlg.setWindowTitle(_("report_title", acct=acc.handle))
         dlg.resize(480, 320)
         lay = QVBoxLayout(dlg)
+        from ..common.actions import report_forward, report_note, report_reasons
+        note = report_note(st)  # a Nostr report: public, said before it is written
+        if note:
+            said = QLabel(note)
+            said.setWordWrap(True)
+            lay.addWidget(said)
+        dlg.note = note  # (tests)
         quote = QLabel(snippet(st, 200))
         quote.setWordWrap(True)
         quote.setObjectName("muted")
         lay.addWidget(quote)
         kind = QComboBox()
-        for key in ("spam", "legal", "violation", "other"):
+        for key in report_reasons(st):
             kind.addItem(_("report_" + key), key)
-        kind.setCurrentIndex(3)
+        kind.setCurrentIndex(kind.count() - 1)
         lay.addWidget(kind)
         # "Breaks the server's rules": which ones (the server's list, ticked)
         rules_box = QWidget()
@@ -2606,8 +2613,7 @@ class MainWindow(QMainWindow):
         why = QPlainTextEdit()
         why.setPlaceholderText(_("report_why"))
         lay.addWidget(why, 1)
-        from ..common.actions import report_forward
-        offer = report_forward(self.cfg, acc.handle)
+        offer = report_forward(self.cfg, acc.handle, st)
         fwd = QCheckBox(offer[0] if offer else "")
         fwd.setChecked(bool(offer and offer[1]))
         fwd.setVisible(offer is not None)

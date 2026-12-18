@@ -727,6 +727,31 @@ class WritingTest(unittest.TestCase):
         with self.assertRaises(ApiError):
             api.event_answer(_ev["a1"]["id"], "going")  # a note is no event
 
+    def test_reports(self):
+        """Stage N3: a report (NIP-56) is a public kind 1984 naming the person and the
+        post with its type; the report forms say it is public and offer no rules nor
+        forwarding for a Nostr post."""
+        from fedtail import i18n
+        from fedtail.frontends.common import actions
+        from fedtail.protocols.mastodon import adapter
+        from fedtail.protocols.nostr.api import capabilities
+        i18n.setup("en")
+        pool, ev = world()
+        api = self.logged_in(pool)
+        self.assertTrue(capabilities().has("report"))
+        api.report(pubkey(BOB), [ev["b1"]["id"]], "buy now", False, "spam")
+        sent = pool.published[-1]
+        self.assertEqual((sent["kind"], sent["content"]), (events.REPORT, "buy now"))
+        self.assertIn(["p", pubkey(BOB), "spam"], sent["tags"])
+        self.assertIn(["e", ev["b1"]["id"], "spam"], sent["tags"])
+        api.report(pubkey(BOB), [], "", False, "legal")
+        self.assertIn(["p", pubkey(BOB), "illegal"], pool.published[-1]["tags"])
+        post = adapter.post(api.status(ev["b1"]["id"]))
+        self.assertTrue(actions.report_public(post))
+        self.assertIn("public", actions.report_note(post))
+        self.assertNotIn("violation", actions.report_reasons(post))
+        self.assertIsNone(actions.report_forward({}, "bob@example.org", post))
+
     def test_polls(self):
         """Stage N3: a poll (NIP-88, kind 1068) made, read and voted in (kind 1018); a
         person's newest vote counts, a vote after the end doesn't."""

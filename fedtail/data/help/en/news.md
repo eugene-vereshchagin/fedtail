@@ -11,6 +11,7 @@ What's new in the latest versions, and the plans.
 - Nostr: writing — with a key from the system's keyring, or a remote signer
 - Nostr: articles — long posts with a title and Markdown
 - Nostr: calendar events and answers to them
+- Nostr: reports — public ones
 
 **0.25.6:**
 

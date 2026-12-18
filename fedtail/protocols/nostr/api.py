@@ -60,10 +60,14 @@ MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled 
     domain_blocks endorse familiar featured_tags featured_tag_suggestions filters
     filter_status followed_tags follow_tag friend_requests grouped interactions
     link_timeline mute_thread notification_policy notify_posts preferences push_subscribe
-    push_unsubscribe quotes remove_follower report scheduled set_note
+    push_unsubscribe quotes remove_follower scheduled set_note
     set_notification_policy status_history thread_follow translate
     translation_languages trends_tags trends_statuses trends_links markers lists
     bookmarks favourites edit""".split())
+
+
+# a report's category (Mastodon's) as NIP-56's type
+REPORT_TYPES = {"spam": "spam", "legal": "illegal", "violation": "other", "other": "other"}
 
 
 def _newest_versions(evs):
@@ -1596,6 +1600,26 @@ class NostrApi:
                     ["published_at", str(now)]] + tags
         signed = self._publish({"kind": kind, "content": text, "tags": tags}, to)
         return self._statuses([signed], counts=False)[0]
+
+    def report(self, acc_id, status_ids=(), comment="", forward=False, category="other",
+               rule_ids=()):
+        """A report (NIP-56, kind 1984) — public, on my relays and the author's: the
+        person (``p``) and each post (``e``), each with its type; the words its content.
+        Mastodon's categories as NIP-56's types; no server, so no rules, no forwarding."""
+        pk = self._pubkey(acc_id)
+        if not pk:
+            raise ApiError(422, "Nostr: whom to report?")
+        kind = REPORT_TYPES.get(category, "other")
+        tags = [["p", pk, kind]]
+        for sid in status_ids or ():
+            ev = self._by_ref(sid)
+            if ev is not None:
+                tags.append(["e", ev["id"], kind])
+                if events.address(ev):
+                    tags.append(["a", events.address(ev), kind])
+        self._publish({"kind": events.REPORT, "content": str(comment or ""), "tags": tags},
+                      [pk])
+        return {"id": "", "category": category}
 
     # ---- pictures (stage N3): Blossom or NIP-96, protocols/nostr/media.py ----------------
     def _sign_only(self, ev):

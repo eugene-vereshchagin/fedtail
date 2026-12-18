@@ -1313,6 +1313,9 @@ _STRINGS = {
         "report_violation": "Нарушает правила сервера", "report_other": "Другое",
         "report_why": "Что не так (увидят модераторы)",
         "report_forward": "Переслать и модераторам {host} (без твоего имени)",
+        "report_public": "В Nostr жалоба публичная: она публикуется на релеях от твоего "
+                         "имени, а что с ней делать, решают клиенты и релеи, которые жалобы "
+                         "читают.",
         "report_send": "Отправить жалобу", "report_sent": "Жалоба отправлена модераторам.",
         "translate": "Перевести", "show_original": "оригинал",
         "translated_from": "переведено с «{lang}» · {provider}",
@@ -3432,6 +3435,9 @@ _STRINGS = {
         "report_violation": "Breaks the server's rules", "report_other": "Something else",
         "report_why": "What's wrong (the moderators will read it)",
         "report_forward": "Forward to the moderators of {host} too (without your name)",
+        "report_public": "On Nostr a report is public: it is published on the relays under "
+                         "your name, and the clients and relays that read reports decide "
+                         "what to do with it.",
         "report_send": "Send the report", "report_sent": "Reported to the moderators.",
         "translate": "Translate", "show_original": "original",
         "translated_from": "translated from “{lang}” · {provider}",

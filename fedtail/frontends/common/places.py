@@ -1301,18 +1301,19 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
     REASONS = ("spam", "legal", "violation", "other")
 
     def _p_report(self, sid, _tab, _cur):
+        from .actions import report_forward, report_note, report_public, report_reasons
         p = self._post(sid)
         page = Page("report", _("report_title", acct=real(p).author.handle), arg=sid)
+        page.hint = report_note(p) or ""
         page.rows.append(Row("post", data=p, key=p.id))
         form = [Field("category", _("report_why"), "other", "choice",
-                      tuple((r, _("report_" + r)) for r in self.REASONS))]
-        rules = self._rules()
+                      tuple((r, _("report_" + r)) for r in report_reasons(p)))]
+        rules = () if report_public(p) else self._rules()
         if rules:  # "Breaks the server's rules": which (Mastodon asks for at least one)
             form.append(Field("rules", _("report_rules"), [], "checks", rules,
                               tip=_("report_violation")))
         form.append(Field("comment", _("report_why"), "", "text"))
-        from .actions import report_forward
-        fwd = report_forward(self.view.cfg, real(p).author.handle)
+        fwd = report_forward(self.view.cfg, real(p).author.handle, p)
         if fwd is not None:
             form.append(Field("forward", fwd[0], fwd[1], "check"))
         page.form = tuple(form)

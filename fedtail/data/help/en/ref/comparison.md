@@ -262,6 +262,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Nostr: writing — with a key from the system's keyring, or a remote signer | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: articles — long posts with a title and Markdown | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: calendar events and answers to them | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Nostr: reports — public ones | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## The application
 
@@ -298,4 +299,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **93** features of the 234 compared.
+Only in fedtail — **94** features of the 235 compared.

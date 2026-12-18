@@ -227,3 +227,25 @@ details.ru = """
 details.en = """
 Calendar events (NIP-52) — for a day (or several) and for a time — come into lanes and profiles as posts: the name in bold, over the description when (the time by your own clock) and where. Of an event's versions the newest is shown. Its ⋯ menu has "Going", "Maybe", "Not going" (`servers.event_answers`): the answer is published (one per event, a new one replaces the last), "Take my answer to the event back" deletes it; the menu shows what you answered. fedtail can't make events yet.
 """
+
+[[feature]]
+id = "nostr-reports"
+status = "has"
+android = "partly"
+android_note.ru = "только через удалённого подписчика (bunker://)"
+android_note.en = "through a remote signer (bunker://) only"
+since = "next"
+name.ru = "Nostr: жалобы — публичные"
+name.en = "Nostr: reports — public ones"
+config = ""
+api.ru = "NIP-56"
+api.en = "NIP-56"
+others.ru = "Amethyst, Damus, Primal"
+others.en = "Amethyst, Damus, Primal"
+clients = []
+details.ru = """
+«Пожаловаться» на пост Nostr — то же окно жалобы, но сервера с модераторами нет: жалоба (NIP-56) публикуется на релеях от твоего имени, и окно говорит об этом заранее. Причины — спам, незаконное, другое; правил сервера и «переслать модераторам» нет. Что с жалобой делать, решают клиенты и релеи, которые жалобы читают.
+"""
+details.en = """
+"Report" on a Nostr post opens the same report window, but there is no server with moderators: the report (NIP-56) is published on the relays under your name, and the window says so first. The reasons are spam, illegal, other; there are no server rules and no "forward to the moderators". What to do with it is for the clients and relays that read reports.
+"""

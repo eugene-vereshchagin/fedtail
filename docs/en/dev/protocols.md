@@ -417,6 +417,14 @@ address so a newer one replaces it; the older `l … status` read too) are asked
 my last and than its deletion: `_publish(after=…)`), or for "none" deletes mine (`e` and
 `a`). Making events is not done.
 
+**N3 as built — reports (19.12.2026).** `report()` publishes kind 1984 (`events.REPORT`) to my
+relays and the author's: `p <pubkey> <type>`, `e <id> <type>` per post (and `a` for an
+addressable one), the comment as content; Mastodon's categories as NIP-56's types
+(`REPORT_TYPES`: spam, illegal, other). The forms (Qt's, GTK's, the shared place of the
+terminal and the page) ask `actions.report_public(p)` (a post whose url is `nostr:`):
+`report_note` says the report is public, `report_reasons` drops "violation", and
+`report_forward` offers no forwarding.
+
 ## Decisions
 
 | question | decision |

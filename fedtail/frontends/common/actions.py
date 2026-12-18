@@ -103,12 +103,33 @@ class Button:
     who: str = ""
 
 
-def report_forward(cfg, handle):
+REPORT_REASONS = ("spam", "legal", "violation", "other")
+
+
+def report_public(p):
+    """Is a report of this post published for all to see, not told to moderators? A
+    Nostr post's (NIP-56: a signed event on the relays, under my name)."""
+    return (real(p).url or "").startswith("nostr:")
+
+
+def report_reasons(p):
+    """The kinds of report a post can get: no "breaks the server's rules" where there is
+    no server (Nostr)."""
+    return tuple(r for r in REPORT_REASONS if r != "violation" or not report_public(p))
+
+
+def report_note(p):
+    """What a report form says over it, or None: that a Nostr report is public."""
+    return _("report_public") if report_public(p) else None
+
+
+def report_forward(cfg, handle, post=None):
     """A report's "forward to their moderators too": (its words, ticked) for someone of
     another server — ticked as post.report_forward says; None for my own server's (no
-    one else to forward to). Every window's report form asks this (the terminal's and
-    the web page's said "{host}", unticked, for anyone: 21.11)."""
-    if "@" not in (handle or ""):
+    one else to forward to), and for a Nostr post (no moderators to forward to). Every
+    window's report form asks this (the terminal's and the web page's said "{host}",
+    unticked, for anyone: 21.11)."""
+    if "@" not in (handle or "") or (post is not None and report_public(post)):
         return None
     return (_("report_forward", host=handle.split("@")[-1]),
             bool((cfg.get("post") or {}).get("report_forward", True)))

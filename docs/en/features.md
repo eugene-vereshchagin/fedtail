@@ -862,6 +862,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Nostr: writing — with a key from the system's keyring, or a remote signer | has | next | `nostr.keyring`, `nostr.media_servers` | NIP-01, 02, 09, 10, 18, 25, 27, 36, 44, 46, 88, 92, 96, 98; Blossom (BUD-02, 03) | Damus, Amethyst, Primal, Coracle, Gossip |
 | Nostr: articles — long posts with a title and Markdown | has | next | `servers.post_title` | NIP-23, 22, 19 (naddr), 09 | Habla, Yakihonne, Highlighter, Primal |
 | Nostr: calendar events and answers to them | has | next | `servers.event_answers` | NIP-52 | Flockstr, Coracle, Amethyst |
+| Nostr: reports — public ones | has | next | — | NIP-56 | Amethyst, Damus, Primal |
 
 <details><summary>In detail</summary>
 
@@ -895,6 +896,9 @@ To write one, use the usual post window: fill in the "Title" field and the post 
 
 
 **Nostr: calendar events and answers to them.** Calendar events (NIP-52) — for a day (or several) and for a time — come into lanes and profiles as posts: the name in bold, over the description when (the time by your own clock) and where. Of an event's versions the newest is shown. Its ⋯ menu has "Going", "Maybe", "Not going" (`servers.event_answers`): the answer is published (one per event, a new one replaces the last), "Take my answer to the event back" deletes it; the menu shows what you answered. fedtail can't make events yet.
+
+
+**Nostr: reports — public ones.** "Report" on a Nostr post opens the same report window, but there is no server with moderators: the report (NIP-56) is published on the relays under your name, and the window says so first. The reasons are spam, illegal, other; there are no server rules and no "forward to the moderators". What to do with it is for the clients and relays that read reports.
 
 
 </details>
@@ -1223,6 +1227,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | Nostr: writing — with a key from the system's keyring, or a remote signer | ◐ | through a remote signer (bunker://) only: fedtail has no use of Android's Keystore yet |
 | Nostr: articles — long posts with a title and Markdown | ◐ | read as everywhere; written through a remote signer (bunker://) only |
 | Nostr: calendar events and answers to them | ◐ | read as everywhere; answered through a remote signer (bunker://) only |
+| Nostr: reports — public ones | ◐ | through a remote signer (bunker://) only |
 
 ### The application
 

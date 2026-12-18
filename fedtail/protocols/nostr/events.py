@@ -24,6 +24,7 @@ PROFILE, NOTE, CONTACTS, DELETION, REPOST, REACTION, GENERIC_REPOST = 0, 1, 3, 5
 RELAYS = 10002  # NIP-65: where a person writes and reads
 POLL, POLL_ANSWER = 1068, 1018  # NIP-88: a poll, a vote in it
 ARTICLE, COMMENT = 30023, 1111  # NIP-23: a long article; NIP-22: a comment (under one)
+REPORT = 1984  # NIP-56: a report, public
 DATE_EVENT, TIME_EVENT, RSVP = 31922, 31923, 31925  # NIP-52: a day's event, a timed one
 CALENDAR = (DATE_EVENT, TIME_EVENT)
 ADDRESSABLE = (ARTICLE,) + CALENDAR  # replaced by a newer one: same author, kind, d tag
