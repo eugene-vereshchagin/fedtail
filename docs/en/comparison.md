@@ -265,7 +265,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Nostr: reports — public ones | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: direct messages — sealed and gift-wrapped | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: mutes, bookmarks and lists — on the relays | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
-| Nostr: lanes of a relay, a relay set, a community, a group | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Nostr: communities, groups, public chats, relays' lanes — read and write | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: zaps — shown on each post, sent by reacting ⚡ | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: the key carried to another device by sync, under its own password | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 

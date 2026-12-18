@@ -99,9 +99,13 @@
 - **Nostr, signing in to relays (stage N5)** — a relay that refuses for want of it
   (NIP-42: relays for messages, paid, private ones) is signed in to with your key and
   asked again; `nostr.relay_auth = false` never signs in.
-- **Nostr, lanes of relays, communities and groups (stage N5)** — the `channel:` source
-  takes `relay:wss://…`, `relays:<your relay set>`, `community:<address>` (NIP-72, approved
-  posts; `nostr.community_unapproved`) and `group:wss://…'<id>` (NIP-29).
+- **Nostr, communities, groups and public chats (stage N5)** — the ones you belong to come
+  as lists, each with its lane; join by making a list named with the place's address, leave
+  by deleting it. The editor's "who sees it" posts into one (a community, a group — with a
+  title, a thread —, a public chat), and answers there stay there. Also lanes of one relay
+  and of your relay set (`channel:relay:…`, `channel:relays:…`).
+- **Nostr, answers under articles and other posts are comments (NIP-22)** — not plain
+  notes, as other clients expect.
 - **Nostr, zaps (stage N6)** — each post's zaps (NIP-57 receipts) show as a "⚡<sats>"
   reaction counting them. With `nostr.zaps = true` and a wallet (`nostr+walletconnect://…`
   typed after your key at login, kept in a file of the profile's), reacting ⚡ sends

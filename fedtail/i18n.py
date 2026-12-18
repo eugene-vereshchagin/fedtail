@@ -1372,7 +1372,7 @@ _STRINGS = {
         "compose_title": "Заголовок",
         "compose_title_tip": "Заголовок поста (необязательно; Friendica, а в Nostr с ним "
                              "пост — статья)",
-        "circle_choice": "Круг: {name}", "pronouns": "Местоимения",
+        "circle_choice": "Круг: {name}", "place_choice": "В {name}", "pronouns": "Местоимения",
         "place_tip": "Где написан пост: {place}. Щелчок — на карте",
         "event_going": "Пойду", "event_maybe": "Может быть", "event_declined": "Не пойду",
         "event_none": "Убрать мой ответ на событие",
@@ -3523,7 +3523,7 @@ _STRINGS = {
         "compose_title": "Title",
         "compose_title_tip": "The post's title (optional; Friendica, and on Nostr it makes "
                              "the post an article)",
-        "circle_choice": "Circle: {name}", "pronouns": "Pronouns",
+        "circle_choice": "Circle: {name}", "place_choice": "Into {name}", "pronouns": "Pronouns",
         "place_tip": "Where the post was written: {place}. Click — on a map",
         "event_going": "Going", "event_maybe": "Maybe", "event_declined": "Not going",
         "event_none": "Take my answer to the event back",

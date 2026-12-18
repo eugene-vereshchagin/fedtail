@@ -225,7 +225,7 @@ any = [{ author = "me" },
 | `search:…` | Посты, найденные по словам: `search:<слова>`. |
 | `rss:…` | Лента сайта как посты только для чтения: `rss:<адрес>`. |
 | `bookmarks:…` | Одна папка закладок: `bookmarks:<номер>` (Pleroma, Akkoma). |
-| `channel:…` | Канал Friendica: `channel:<имя>` — `foryou`, `discover`, `followers`, `images`…; у Nostr — `channel:relay:wss://…` (лента релея), `channel:relays:<набор>` (твой набор релеев), `channel:community:<адрес>` (сообщество), `channel:group:wss://…'<id>` (группа) |
+| `channel:…` | Канал Friendica: `channel:<имя>` — `foryou`, `discover`, `followers`, `images`…; у Nostr — `channel:relay:wss://…` (лента релея), `channel:relays:<набор>` (твой набор релеев), `channel:community:<адрес>` (сообщество), `channel:group:wss://…'<id>` (группа), `channel:chat:<id>` (публичный чат) |
 
 ### Слова ключа `author`
 

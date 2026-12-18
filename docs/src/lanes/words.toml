@@ -294,8 +294,8 @@ en = "A list's members: `list:<id>`."
 ru = "Одна папка закладок: `bookmarks:<номер>` (Pleroma, Akkoma)."
 en = "One bookmark folder: `bookmarks:<id>` (Pleroma, Akkoma)."
 [word.source."channel:"]
-ru = "Канал Friendica: `channel:<имя>` — `foryou`, `discover`, `followers`, `images`…; у Nostr — `channel:relay:wss://…` (лента релея), `channel:relays:<набор>` (твой набор релеев), `channel:community:<адрес>` (сообщество), `channel:group:wss://…'<id>` (группа)"
-en = "One of Friendica's channels: `channel:<name>` — `foryou`, `discover`, `followers`, `images`…; on Nostr `channel:relay:wss://…` (a relay's feed), `channel:relays:<set>` (your relay set), `channel:community:<address>` (a community), `channel:group:wss://…'<id>` (a group)"
+ru = "Канал Friendica: `channel:<имя>` — `foryou`, `discover`, `followers`, `images`…; у Nostr — `channel:relay:wss://…` (лента релея), `channel:relays:<набор>` (твой набор релеев), `channel:community:<адрес>` (сообщество), `channel:group:wss://…'<id>` (группа), `channel:chat:<id>` (публичный чат)"
+en = "One of Friendica's channels: `channel:<name>` — `foryou`, `discover`, `followers`, `images`…; on Nostr `channel:relay:wss://…` (a relay's feed), `channel:relays:<set>` (your relay set), `channel:community:<address>` (a community), `channel:group:wss://…'<id>` (a group), `channel:chat:<id>` (a public chat)"
 [word.source."tags:"]
 ru = "Посты с тегами: `tags:<теги>` (любой, все или без)."
 en = "Posts with tags: `tags:<tags>` (any, all or none of them)."

@@ -959,6 +959,108 @@ class WritingTest(unittest.TestCase):
         with self.assertRaises(ApiError):
             api.list_timeline("channel:nothing:x")
 
+    def test_places(self):
+        """The places I belong to (NIP-51 10004, 10009, 10005) as lists and circles:
+        joined by a list named with the address, left by deleting it; a post into a
+        community (NIP-22 scope), a group (only on its relay; a title: a thread) or a
+        public chat (NIP-28); answers that keep their place; a comment under an
+        article (NIP-22, not a kind 1)."""
+        from fedtail.protocols.nostr import bech32 as b32
+        from fedtail.protocols.nostr import channels
+        pool, ev = world()
+        api = self.logged_in(pool)
+        addr = f"34550:{pubkey(BOB)}:tea"
+        pool.note(BOB, "", T0 - 300, kind=channels.COMMUNITY,
+                  tags=[["d", "tea"], ["name", "Tea lovers"], ["relay", "wss://tea.test"]])
+        g = "wss://groups.test"
+        made = pool.note(CAROL, json.dumps({"name": "first"}), T0 - 300,
+                         kind=events.CHAT_CREATE)
+        pool.note(CAROL, json.dumps({"name": "Night owls"}), T0 - 200, kind=events.CHAT_META,
+                  tags=[["e", made["id"]]])
+        pool.note(MALLORY, json.dumps({"name": "hijacked"}), T0 - 100,
+                  kind=events.CHAT_META, tags=[["e", made["id"]]])
+        # joined: by a list named with each one's address
+        api.create_list(b32.naddr(channels.COMMUNITY, pubkey(BOB), "tea"))
+        api.create_list("groups.test'tea-club")
+        api.create_list(b32.nevent(made["id"], [RELAY], pubkey(CAROL)))
+        api.create_list("Friends")  # a list as before
+        titles = {x["id"]: x["title"] for x in api.lists()}
+        self.assertEqual(titles["channel:community:" + addr], "🏘 Tea lovers")
+        self.assertEqual(titles[f"channel:group:{g}'tea-club"], "👥 tea-club")
+        self.assertEqual(titles["channel:chat:" + made["id"]], "💬 Night owls")
+        self.assertIn("Friends", titles.values())
+        self.assertEqual(len(api.circles()), 3)
+        from fedtail.protocols.nostr.api import capabilities
+        self.assertTrue(capabilities().has("circle_visibility"))
+        self.assertTrue(capabilities().has("circles"))
+        # into the community: a comment scoped to it, on its relay too
+        st = api.post_status("hello tea", circle="channel:community:" + addr)
+        top = api._by_ref(st["id"])
+        self.assertEqual(top["kind"], events.COMMENT)
+        self.assertIn(["A", addr, "wss://tea.test"], top["tags"])
+        self.assertIn(["K", "34550"], top["tags"])
+        self.assertIn(top["id"], {e["id"] for e in pool.on["wss://tea.test"]})
+        self.assertEqual([s["id"] for s in api.list_timeline("channel:community:" + addr)],
+                         [top["id"]])  # mine: shown while it waits for approval
+        # an answer in it keeps the community as its root
+        ans = api._by_ref(api.post_status("me too", in_reply_to_id=top["id"])["id"])
+        self.assertEqual(ans["kind"], events.COMMENT)
+        self.assertIn(["A", addr, "wss://tea.test"], ans["tags"])
+        self.assertIn(["e", top["id"], top["_relay"], pubkey(ALICE)], ans["tags"])
+        self.assertIn(["k", "1111"], ans["tags"])
+        # into the group: on its relay only
+        chat = api._by_ref(api.post_status("hi all",
+                                           circle=f"channel:group:{g}'tea-club")["id"])
+        self.assertEqual((chat["kind"], events.tag_value(chat, "h")),
+                         (events.GROUP_CHAT, "tea-club"))
+        where = [r for r, evs in pool.on.items() if chat["id"] in {e["id"] for e in evs}]
+        self.assertEqual(where, [g])
+        thread = api._by_ref(api.post_status("long words", title="Oolong",
+                                             circle=f"channel:group:{g}'tea-club")["id"])
+        self.assertEqual((thread["kind"], events.tag_value(thread, "title")),
+                         (events.GROUP_THREAD, "Oolong"))
+        under = api._by_ref(api.post_status("answer", in_reply_to_id=thread["id"])["id"])
+        self.assertEqual((under["kind"], events.tag_value(under, "h")),
+                         (events.COMMENT, "tea-club"))
+        self.assertEqual([r for r, evs in pool.on.items()
+                          if under["id"] in {e["id"] for e in evs}], [g])
+        quoted = api._by_ref(api.post_status("yes", in_reply_to_id=chat["id"])["id"])
+        self.assertEqual(quoted["kind"], events.GROUP_CHAT)
+        self.assertIn(["q", chat["id"], g, pubkey(ALICE)], quoted["tags"])
+        # into the public chat, and an answer there
+        said = api._by_ref(api.post_status("hoot", circle="channel:chat:" + made["id"])["id"])
+        self.assertEqual(said["kind"], events.CHAT_MSG)
+        self.assertEqual(events.thread_refs(said)[0], made["id"])
+        got = api.list_timeline("channel:chat:" + made["id"])
+        self.assertEqual([s["id"] for s in got], [said["id"]])
+        back = api._by_ref(api.post_status("hoot hoot", in_reply_to_id=said["id"])["id"])
+        self.assertEqual(back["kind"], events.CHAT_MSG)
+        self.assertEqual(events.thread_refs(back), (made["id"], said["id"]))
+        # a comment under an article, not a note
+        art = pool.note(BOB, "# Long", T0 - 90, kind=events.ARTICLE,
+                        tags=[["d", "long"], ["title", "Long"]])
+        c = api._by_ref(api.post_status("nice", in_reply_to_id=art["id"])["id"])
+        a_addr = f"30023:{pubkey(BOB)}:long"
+        self.assertEqual(c["kind"], events.COMMENT)
+        self.assertIn(["A", a_addr, RELAY], c["tags"])
+        self.assertIn(["K", "30023"], c["tags"])
+        self.assertIn(["e", art["id"], RELAY, pubkey(BOB)], c["tags"])
+        # a note still answered by a note
+        n = api._by_ref(api.post_status("ok", in_reply_to_id=ev["a1"]["id"])["id"])
+        self.assertEqual(n["kind"], events.NOTE)
+        # the editor's chooser names them as places, not circles
+        from types import SimpleNamespace as NS
+
+        from fedtail.frontends.common import compose
+        view = NS(supports=lambda f: True, circles=[
+            NS(ref=NS(id=c["id"]), title=c["title"]) for c in api.circles()])
+        self.assertIn(("circle:channel:community:" + addr, "Into 🏘 Tea lovers"),
+                      compose.circle_choices(view))
+        # left
+        api.delete_list(f"channel:group:{g}'tea-club")
+        api.delete_list("channel:chat:" + made["id"])
+        self.assertEqual([x["id"] for x in api.circles()], ["channel:community:" + addr])
+
     def test_zaps(self):
         """Stage N6: zap receipts (NIP-57) counted into one "⚡<sats>" reaction; a zap
         sent (nostr.zaps) by reacting ⚡ — an invoice from the author's Lightning

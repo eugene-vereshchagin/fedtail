@@ -2998,7 +2998,8 @@ dislike_count = true
 post_title = true
 
 # Circles in "who sees it" (Friendica): a post only for the people of one of your
-# circles, in the editor (Friendica's circles are its lists). false — none.
+# circles, in the editor (Friendica's circles are its lists). Nostr's are the places you
+# belong to: a post into a community, a group or a public chat. false — none.
 circles = true
 
 # Antennas among the lists: a lane gathering people, servers, tags and words, as

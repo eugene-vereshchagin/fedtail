@@ -116,7 +116,9 @@ def circle_choices(view):
         return []
     have = getattr(view, "circles", None)
     have = view.lists if have is None else have
-    return [(CIRCLE + str(x.ref.id), _("circle_choice", name=x.title)) for x in have]
+    return [(CIRCLE + str(x.ref.id),
+             _("place_choice" if str(x.ref.id).startswith("channel:") else "circle_choice",
+               name=x.title)) for x in have]
 
 
 def visibility_args(value):

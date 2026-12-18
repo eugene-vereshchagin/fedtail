@@ -61,16 +61,15 @@ INTERACTIONS = (events.NOTE, events.REPOST, events.REACTION, events.GENERIC_REPO
 MAX_MEDIA = 4  # pictures in a note: as a Mastodon server's (they are links in the text)
 
 # what a Nostr account has none of (the core's feature words: Core.supports)
-MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled circles
-    circle_visibility collections create_filter delete_filter
-    delivery_report directory dislike dismiss dismiss_announcement dismiss_one
-    domain_blocks endorse familiar featured_tags featured_tag_suggestions filters
-    filter_status followed_tags follow_tag friend_requests grouped interactions
-    link_timeline mute_thread notification_policy notify_posts preferences push_subscribe
-    push_unsubscribe quotes remove_follower scheduled set_note
-    set_notification_policy status_history thread_follow translate
-    translation_languages trends_tags trends_statuses trends_links markers
-    favourites edit""".split())
+MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled collections
+    create_filter delete_filter delivery_report directory dislike dismiss
+    dismiss_announcement dismiss_one domain_blocks endorse familiar featured_tags
+    featured_tag_suggestions filters filter_status followed_tags follow_tag
+    friend_requests grouped interactions link_timeline mute_thread
+    notification_policy notify_posts preferences push_subscribe push_unsubscribe
+    quotes remove_follower scheduled set_note set_notification_policy
+    status_history thread_follow translate translation_languages trends_tags
+    trends_statuses trends_links markers favourites edit""".split())
 
 
 # a report's category (Mastodon's) as NIP-56's type
@@ -1048,18 +1047,21 @@ class NostrApi(ChannelsMixin, SetsMixin):
     def _window(self, flt, relays, limit=40, max_id=None, min_id=None, keep=None,
                 deletions_of=None):
         """A page as the Mastodon API gives it: newest first; before max_id, or after
-        min_id (the `limit` right after it — the core catches up forward)."""
-        f = dict(flt)
+        min_id (the `limit` right after it — the core catches up forward). flt: a filter,
+        or a list of them (one page of what any of them asks)."""
         until = self._time(max_id) if max_id else None
         since = self._time(min_id) if min_id else None
         if max_id and until is None:
             return []
-        if until is not None:
-            f["until"] = until
-        if since is not None:
-            f["since"] = since
-        f["limit"] = min(limit * 5, 500) if since is not None else limit + 10
-        filters = [f]
+        filters = []
+        for one in (flt if isinstance(flt, list) else [flt]):
+            f = dict(one)
+            if until is not None:
+                f["until"] = until
+            if since is not None:
+                f["since"] = since
+            f["limit"] = min(limit * 5, 500) if since is not None else limit + 10
+            filters.append(f)
         if deletions_of:
             d = {"kinds": [events.DELETION], "authors": list(deletions_of)[:500],
                  "limit": 200}  # (someone who deletes a lot: a thousand of them, 17.12)
@@ -1754,10 +1756,12 @@ class NostrApi(ChannelsMixin, SetsMixin):
             if self.me_key else []
         return list(dict.fromkeys(mine + base))
 
-    def _publish(self, ev, to=(), after=0):
+    def _publish(self, ev, to=(), after=0, relays=None, only=False):
         """Sign and send → the signed event. to: people whose read relays get it too
         (whom it answers or names: outbox). after: a time it must be newer than (a
-        replaceable event's last version, made the same second)."""
+        replaceable event's last version, made the same second). relays: a place's own
+        (a community's, a chat's) besides mine; only: those alone (a group's relay: what
+        is said there stays there, NIP-29)."""
         s = self.signer()
         if s is None:
             raise ApiError(403, "Nostr: reading only — log in with your nsec1… (kept in "
@@ -1767,7 +1771,11 @@ class NostrApi(ChannelsMixin, SetsMixin):
             signed = s.sign(ev)
         except signer_mod.SignerError as e:
             raise ApiError(502, f"Nostr: {e}") from None
-        relays = self._write_relays()
+        if only:
+            relays = list(dict.fromkeys(relays or ()))
+            to = ()
+        else:
+            relays = list(relays or ()) + self._write_relays()
         people = [p for p in dict.fromkeys(to) if p and p != self.me_key][:10]
         if people:
             lists = self._relays_of(people)
@@ -1817,12 +1825,18 @@ class NostrApi(ChannelsMixin, SetsMixin):
                     media_ids=(), markdown=False, language="", sensitive=False, poll=None,
                     quoted_status_id=None, quote_policy="", interaction_policy=None,
                     scheduled_at=None, idempotency_key=None, timeout=30, body_extra=None,
-                    title=""):
+                    title="", circle=None):
         """A note (kind 1): a reply (NIP-10 marked tags), a quote (q tag, NIP-18), people
         named (nostr:npub…, NIP-27) and #tags as tags, a content warning (NIP-36); with
         a title, an article (NIP-23, kind 30023: the text its Markdown). Everything on
         Nostr is public: "followers only" and "direct" are refused, not published to
-        all."""
+        all. circle: a place of mine (channels.py) the post goes into instead — a
+        community, a group (with a title: a thread), a public chat. An answer to anything
+        but a note keeps its place (channels._answer_tags)."""
+        if circle and in_reply_to_id:
+            circle = None  # a chain's next part: the answer keeps the place by itself
+        if circle:
+            visibility = "public"
         if visibility == "direct":
             if poll or media_ids or quoted_status_id or str(title or "").strip():
                 raise ApiError(422, "Nostr: a direct message is words only")
@@ -1835,8 +1849,10 @@ class NostrApi(ChannelsMixin, SetsMixin):
         if poll and media_ids:
             raise ApiError(422, "Nostr: a poll or pictures, not both")
         title = str(title or "").strip()
-        if title and (poll or in_reply_to_id):
+        if title and (poll or in_reply_to_id) and not circle:
             raise ApiError(422, "Nostr: an article is neither a poll nor an answer")
+        if circle and poll:
+            raise ApiError(422, "Nostr: into a place goes a post of words and pictures")
         files = []
         for mid in media_ids or ():
             m = self._uploads.get(str(mid))
@@ -1846,8 +1862,14 @@ class NostrApi(ChannelsMixin, SetsMixin):
         text = re.sub(r"(?<![\w:/])@?((?:npub1|nprofile1|note1|nevent1|naddr1)"
                       r"[02-9ac-hj-np-z]+)", r"nostr:\1", str(text or ""))
         tags, to = [], []
+        place = None  # (kind, its tags, its relays or None, only those)
         if in_reply_to_id:
             parent = self._target(in_reply_to_id)
+            got = self._answer_tags(parent)
+            if got is not None:
+                place = (got[0], got[1], got[2], got[2] is not None)
+                to = [parent["pubkey"]]
+        if in_reply_to_id and place is None:
             root = events.thread_refs(parent)[0] or parent["id"]
             if root == parent["id"]:
                 tags.append(["e", root, self._hint(parent), "root", parent["pubkey"]])
@@ -1875,7 +1897,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
             if ref["type"] == "pubkey":
                 to.append(ref["pubkey"])
         to = [p for p in dict.fromkeys(to) if p and events._HEX.match(p)]
-        tags += [["p", p] for p in to if p != self.me_key]
+        named = {t[1] for t in (place[1] if place else ()) if t[0] == "p" and len(t) > 1}
+        tags += [["p", p] for p in to if p != self.me_key and p not in named]
         for tag in dict.fromkeys(t.lower() for t in re.findall(r"(?<![\w&/])#(\w+)", text)):
             tags.append(["t", tag])
         if spoiler_text or sensitive:
@@ -1901,6 +1924,15 @@ class NostrApi(ChannelsMixin, SetsMixin):
             text = (text.rstrip() + "\n\n" if text.strip() else "") + \
                 "\n".join(m["url"] for m in files)
             tags += [media_mod.imeta_tag(m, m.get("alt", "")) for m in files]
+        if circle:
+            kind, head, relays = self._place_post(circle, text, [], title)
+            place = (kind, head, relays, kind in (events.GROUP_CHAT, events.GROUP_THREAD))
+            title = ""
+        if place is not None:
+            signed = self._publish({"kind": place[0], "content": text,
+                                    "tags": place[1] + tags}, to, relays=place[2],
+                                   only=place[3])
+            return self._statuses([signed], counts=False)[0]
         if title:  # NIP-23: addressed by a d tag of its own, never replaced by another
             kind = events.ARTICLE
             now = int(time.time())

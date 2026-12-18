@@ -497,6 +497,23 @@ setting carried whole (`engine.SETTINGS`, switch `sync.nostr_key`), so it rides 
 journal and its snapshots. The sync place's "Nostr key" row and page (`nostrkeep`,
 `nostrtake`), `fedtail sync nostr-keep|nostr-take`.
 
+**Places as built — writing (19.12.2026).** `channels.py` grew the places I belong to: my
+kinds 10004 (`a` communities), 10009 (`group` id relay [name]) and 10005 (`e` public chats)
+read by `_set_entries`; `_places()` names them (a community's `name`, a chat's kind 40/41 by
+its maker, a group's own name or id) as `channel:community:…`, `channel:group:…`,
+`channel:chat:<id>` (`_chat`: kinds 42 `#e` the chat, on its relay hint and its maker's) —
+`lists()` adds them after the follow sets, `circles()` gives them to the editor (capabilities
+`circles`, `circle_visibility` now Nostr's: `base.OPT_IN`; compose's label `place_choice`).
+`create_list(title)` joins when the title is a place's address (`_place_named`),
+`delete_list` leaves, `update_list` refuses, `list_accounts` is empty. `post_status(circle=)`:
+`_place_post` — a community: kind 1111 with `A`/`a`, `K`/`k` 34550, `P`/`p` its owner, sent to
+its `relay`s and mine; a group: kind 9 (11 with a title) with `h`, `_publish(only=True)` to
+its relay alone; a chat: kind 42 with the root `e`. Answers (`_answer_tags`): a note's NIP-10
+kind 1 as before; a chat message's kind 42 (root and reply `e`); a group message's kind 9 with
+`q`; anything else a NIP-22 comment — the parent's capitals copied when it is a comment, else
+the parent as root (`A` when addressable, `E`, `K`, `P`) — with `h` and the group's relay alone
+inside a group. A community lane keeps my own posts while they wait, and asks `#A` too.
+
 ## Decisions
 
 | question | decision |
