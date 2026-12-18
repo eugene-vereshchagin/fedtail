@@ -908,6 +908,57 @@ class WritingTest(unittest.TestCase):
         api.bookmark(ev["a1"]["id"])
         self.assertIn(ev["a1"]["id"], [t[1] for t in mine(sets.BOOKMARKS)["tags"]])
 
+    def test_channels(self):
+        """Stage N5: lanes that live somewhere — a relay's feed, my relay set (NIP-51),
+        a community's approved posts (NIP-72), a group (NIP-29) — through the core's
+        channel:<name> source (a list's timeline)."""
+        from fedtail.core import sources
+        from fedtail.protocols.nostr import bech32 as b32
+        from fedtail.protocols.nostr import channels
+        pool, _ev = world()
+        other = "wss://other.test"
+        far = pool.note(CAROL, "on the other relay", T0 - 10, relays=(other,))
+        api = self.logged_in(pool)
+        got = api.list_timeline("channel:relay:" + other)
+        self.assertEqual([s["id"] for s in got], [far["id"]])
+        src = sources.prefixed_source(api, "channel:relay:" + other)
+        self.assertEqual([s["id"] for s in src.fetch(limit=10)], [far["id"]])
+        # my relay set
+        pool.note(ALICE, "", int(time.time()) + 3, kind=channels.RELAY_SET,
+                  tags=[["d", "far"], ["title", "Far away"], ["relay", other]])
+        self.assertEqual([s["id"] for s in api.list_timeline("channel:relays:far")],
+                         [far["id"]])
+        self.assertEqual(api.relay_sets()[0]["relays"], [other])
+        # a community: Bob owns it, Carol moderates
+        addr = f"34550:{pubkey(BOB)}:tea"
+        pool.note(BOB, "", T0 - 300, kind=channels.COMMUNITY,
+                  tags=[["d", "tea"], ["p", pubkey(CAROL), "", "moderator"]])
+        ok = pool.note(ALICE, "approved post", T0 - 50, kind=events.COMMENT,
+                       tags=[["A", addr], ["a", addr], ["K", "34550"], ["k", "34550"]])
+        meh = pool.note(MALLORY, "spam", T0 - 40, tags=[["a", addr]])
+        pool.note(CAROL, json.dumps(ok), T0 - 30, kind=channels.APPROVAL,
+                  tags=[["a", addr], ["e", ok["id"]], ["p", pubkey(ALICE)]])
+        name = b32.naddr(channels.COMMUNITY, pubkey(BOB), "tea")
+        for arg in (addr, name):
+            got = api.list_timeline("channel:community:" + arg)
+            self.assertEqual([s["id"] for s in got], [ok["id"]])
+        api.cfg["community_unapproved"] = True
+        got = api.list_timeline("channel:community:" + addr)
+        self.assertEqual({s["id"] for s in got}, {ok["id"], meh["id"]})
+        # a group on its relay
+        g = "wss://groups.test"
+        chat = pool.note(BOB, "hi group", T0 - 20, kind=events.GROUP_CHAT,
+                         tags=[["h", "tea-club"]], relays=(g,))
+        thread = pool.note(CAROL, "long talk", T0 - 15, kind=events.GROUP_THREAD,
+                           tags=[["h", "tea-club"], ["title", "Oolong"]], relays=(g,))
+        pool.note(CAROL, "elsewhere", T0 - 14, kind=events.GROUP_CHAT,
+                  tags=[["h", "coffee"]], relays=(g,))
+        got = api.list_timeline(f"channel:group:{g}'tea-club")
+        self.assertEqual([s["id"] for s in got], [thread["id"], chat["id"]])
+        self.assertEqual(got[0]["friendica"]["title"], "Oolong")
+        with self.assertRaises(ApiError):
+            api.list_timeline("channel:nothing:x")
+
     def test_polls(self):
         """Stage N3: a poll (NIP-88, kind 1068) made, read and voted in (kind 1018); a
         person's newest vote counts, a vote after the end doesn't."""

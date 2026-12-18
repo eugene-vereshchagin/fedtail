@@ -602,6 +602,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `nostr.media_servers` | `[]` | Where your pictures (videos, sounds) go: media servers, https://… — Blossom ones, or NIP-96 ones for those that can't. Your own list (kind 10063, as other clients publish it) is tried first, then these. [] and no list of your own — no file can be attached. |
 | `nostr.private_lists` | `true` | Your mutes, bookmarks and lists are kept on the relays (NIP-51), so your other Nostr clients have them. true — what fedtail adds goes into their private part, encrypted to you (as Mastodon keeps them to you alone); false — as public tags, which most clients write and anyone can read. Either is read. |
 | `nostr.relay_auth` | `true` | A relay may ask you to sign in before it lets you read or write there (NIP-42: relays for direct messages, paid and private ones do). true — fedtail signs in with your key when a relay refuses for want of it (it then knows who asks); false — never. |
+| `nostr.community_unapproved` | `false` | A community's lane (the source channel:community:<address>, NIP-72) shows the posts its moderators approved. true — the others too, as they come. |
 
 ## 16. Database and logs
 

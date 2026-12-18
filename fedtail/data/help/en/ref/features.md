@@ -865,6 +865,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Nostr: reports — public ones | has | next | — | NIP-56 | Amethyst, Damus, Primal |
 | Nostr: direct messages — sealed and gift-wrapped | has | next | — | NIP-17, 44, 59; NIP-04 (read only) | Amethyst, 0xchat, Coracle, Damus |
 | Nostr: mutes, bookmarks and lists — on the relays | has | next | `nostr.private_lists` | NIP-51, 09, 44 | Amethyst, Coracle, Primal, listr |
+| Nostr: lanes of a relay, a relay set, a community, a group | has | next | `nostr.community_unapproved` | NIP-51 (kind 30002), 72, 29, 42 | Coracle, Amethyst, 0xchat, Flotilla |
 
 <details><summary>In detail</summary>
 
@@ -909,6 +910,9 @@ Messages come into the direct messages lane as conversations, as Mastodon's: a t
 
 
 **Nostr: mutes, bookmarks and lists — on the relays.** Muting someone, bookmarking a post, making a list — the same buttons and windows as Mastodon's, but everything is kept on the relays (NIP-51), so your other Nostr clients see it: mutes are kind 10000, bookmarks 10003, lists follow sets 30000 (a list has its lane of its people's posts). What fedtail adds goes into the list's private part, encrypted to you (`nostr.private_lists`; false — public tags, as most clients write); both parts are read, and when the private one can't be read the list isn't changed, so nothing is lost. A block on Nostr is each client's own: it stays in fedtail only.
+
+
+**Nostr: lanes of a relay, a relay set, a community, a group.** Lanes that live somewhere rather than with someone — the `channel:` source in a lane's rule (the same as Friendica's channels): `channel:relay:wss://…` — everything one relay carries; `channel:relays:<name>` — your relay set (NIP-51, kind 30002); `channel:community:<34550:key:name or naddr1…>` — a community (NIP-72): the posts its moderators approved (`nostr.community_unapproved = true` — the others too); `channel:group:wss://…'<id>` — a group (NIP-29): its messages and threads on its relay, a closed one after signing in to the relay (NIP-42). fedtail can't write into a community or a group yet.
 
 
 </details>
@@ -1240,6 +1244,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | Nostr: reports — public ones | ◐ | through a remote signer (bunker://) only |
 | Nostr: direct messages — sealed and gift-wrapped | ◐ | through a remote signer (bunker://) only: without the key no message opens |
 | Nostr: mutes, bookmarks and lists — on the relays | ◐ | the private part through a remote signer (bunker://) only |
+| Nostr: lanes of a relay, a relay set, a community, a group | ◐ | the same lanes; the phone has no Nostr screens of its own — the source goes into a lane's rule |
 
 ### The application
 

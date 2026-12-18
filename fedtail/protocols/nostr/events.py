@@ -30,7 +30,8 @@ CALENDAR = (DATE_EVENT, TIME_EVENT)
 ADDRESSABLE = (ARTICLE,) + CALENDAR  # replaced by a newer one: same author, kind, d tag
 FOLLOW_SET = 30000  # NIP-51: a list of people of mine (sets.py)
 REPLACEABLE_AT = ADDRESSABLE + (RSVP, FOLLOW_SET)  # deleted by address too (NIP-09's a)
-NOTES = (NOTE, POLL, ARTICLE, COMMENT) + CALENDAR  # what is shown as a post of its own
+GROUP_CHAT, GROUP_THREAD = 9, 11  # NIP-29: a group's message, a thread in it (channels.py)
+NOTES = (NOTE, POLL, ARTICLE, COMMENT, GROUP_CHAT, GROUP_THREAD) + CALENDAR  # shown as posts
 OWN = (NOTE, POLL, ARTICLE) + CALENDAR  # one's own posts (a comment answers another's)
 POSTS = OWN + (REPOST, GENERIC_REPOST)  # what a lane asks for
 SHOWN = NOTES + (REPOST, GENERIC_REPOST)
@@ -594,6 +595,8 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
             base.update(uri="nostr:" + name, url="nostr:" + name,
                         event={k: cal[k] for k in ("start", "end", "all_day", "tz",
                                                    "location")})
+        if ev["kind"] == GROUP_THREAD and (tag_value(ev, "title") or "").strip():
+            base["friendica"] = {"title": tag_value(ev, "title").strip()}
         content, mentions, tags, found, _notes = _text_html(text, emojis, name_of,
                                                            quote_id=qid)
     media = []

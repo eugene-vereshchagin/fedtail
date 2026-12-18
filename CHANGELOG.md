@@ -99,6 +99,9 @@
 - **Nostr, signing in to relays (stage N5)** — a relay that refuses for want of it
   (NIP-42: relays for messages, paid, private ones) is signed in to with your key and
   asked again; `nostr.relay_auth = false` never signs in.
+- **Nostr, lanes of relays, communities and groups (stage N5)** — the `channel:` source
+  takes `relay:wss://…`, `relays:<your relay set>`, `community:<address>` (NIP-72, approved
+  posts; `nostr.community_unapproved`) and `group:wss://…'<id>` (NIP-29).
 - **The live stream's handshake checked right** — the WebSocket key's constant had two
   digits swapped, so every server's answer was logged as "not what was expected".
 - **The settings window says what its switches are** — "Show settings:" before "Main ·

@@ -297,3 +297,25 @@ details.ru = """
 details.en = """
 Muting someone, bookmarking a post, making a list — the same buttons and windows as Mastodon's, but everything is kept on the relays (NIP-51), so your other Nostr clients see it: mutes are kind 10000, bookmarks 10003, lists follow sets 30000 (a list has its lane of its people's posts). What fedtail adds goes into the list's private part, encrypted to you (`nostr.private_lists`; false — public tags, as most clients write); both parts are read, and when the private one can't be read the list isn't changed, so nothing is lost. A block on Nostr is each client's own: it stays in fedtail only.
 """
+
+[[feature]]
+id = "nostr-channels"
+status = "has"
+android = "partly"
+android_note.ru = "ленты те же; своих экранов Nostr у телефона нет — источник вписывается в правило ленты"
+android_note.en = "the same lanes; the phone has no Nostr screens of its own — the source goes into a lane's rule"
+since = "next"
+name.ru = "Nostr: ленты релея, набора релеев, сообщества и группы"
+name.en = "Nostr: lanes of a relay, a relay set, a community, a group"
+config = "`nostr.community_unapproved`"
+api.ru = "NIP-51 (kind 30002), 72, 29, 42"
+api.en = "NIP-51 (kind 30002), 72, 29, 42"
+others.ru = "Coracle, Amethyst, 0xchat, Flotilla"
+others.en = "Coracle, Amethyst, 0xchat, Flotilla"
+clients = []
+details.ru = """
+Ленты, которые живут где-то, а не у кого-то, — источник `channel:` в правиле ленты (тот же, что у каналов Friendica): `channel:relay:wss://…` — всё, что несёт один релей; `channel:relays:<имя>` — твой набор релеев (NIP-51, kind 30002); `channel:community:<34550:ключ:имя или naddr1…>` — сообщество (NIP-72): посты, одобренные его модераторами (`nostr.community_unapproved = true` — и остальные); `channel:group:wss://…'<id>` — группа (NIP-29): её сообщения и треды на её релее, закрытая — после входа на релей (NIP-42). Писать в сообщество или группу fedtail пока не умеет.
+"""
+details.en = """
+Lanes that live somewhere rather than with someone — the `channel:` source in a lane's rule (the same as Friendica's channels): `channel:relay:wss://…` — everything one relay carries; `channel:relays:<name>` — your relay set (NIP-51, kind 30002); `channel:community:<34550:key:name or naddr1…>` — a community (NIP-72): the posts its moderators approved (`nostr.community_unapproved = true` — the others too); `channel:group:wss://…'<id>` — a group (NIP-29): its messages and threads on its relay, a closed one after signing in to the relay (NIP-42). fedtail can't write into a community or a group yet.
+"""

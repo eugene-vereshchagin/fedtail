@@ -29,6 +29,7 @@ from . import bech32, events, keystore
 from . import dm as dm_mod
 from . import media as media_mod
 from . import signer as signer_mod
+from .channels import ChannelsMixin
 from .relay import Pool
 from .relay import info as relay_info
 from .sets import SetsMixin
@@ -48,7 +49,7 @@ NIP05 = re.compile(r"^(?:nostr:)?([\w.+-]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)$", re
 DEFAULTS: dict = {"relays": [], "verify": True, "outbox": True, "max_relays": 12,
                   "timeout_seconds": 8, "mentions_from": "followed", "search_relays": [],
                   "counts": True, "keyring": "auto", "media_servers": [],
-                  "private_lists": True, "relay_auth": True}
+                  "private_lists": True, "relay_auth": True, "community_unapproved": False}
 NIPS_TTL = 86400      # what a relay says it can (NIP-11) — asked again after a day
 SUGGEST_TTL = 600     # suggestions worked out — kept so long
 COUNT_TTL = 120       # a note's replies, reposts, likes — counted again after so long
@@ -216,7 +217,7 @@ def _read_only(*_a, **_kw):
                         "(stage N2)")
 
 
-class NostrApi(SetsMixin):
+class NostrApi(ChannelsMixin, SetsMixin):
     """The client the core talks to for a Nostr account (see the module's words)."""
 
     proto = PROTO

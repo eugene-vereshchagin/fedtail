@@ -463,6 +463,16 @@ a remote signer's own. Signed in lazily: `query` on `CLOSED … auth-required:`,
 `OK false auth-required:`, a `Watch` after such a `CLOSED` — `Pool.authenticate` (once per
 connection, the OK waited for), then the REQ or EVENT goes once more.
 
+**N5 as built — channels (19.12.2026).** `channels.py`, a mixin before `SetsMixin`: its
+`list_timeline` takes Friendica's `channel:` names (the core's `channel:<name>` source),
+others go on to the follow sets. `relay:<url>` — `events.OWN` on that relay; `relays:<d>` —
+on my kind 30002's relays (`relay_sets()` lists them); `community:<34550:pk:d | naddr>` —
+the definition read (its `relay`s, its `moderator` p tags and owner), kinds 1 and 1111 with
+`#a` the address, kept when a moderator's 4550 names them (an `e` tag or the post inside)
+or a moderator wrote them, all with `nostr.community_unapproved`; `group:<relay>'<id>` —
+kinds 9 and 11 (`events.GROUP_CHAT`, `GROUP_THREAD`, in `NOTES`; 11's title the post's), 1
+and 1111 with `#h` on that relay. Writing into them is not done.
+
 ## Decisions
 
 | question | decision |

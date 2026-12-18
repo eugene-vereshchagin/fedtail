@@ -7,6 +7,7 @@
 - Nostr: reports — public ones
 - Nostr: direct messages — sealed and gift-wrapped
 - Nostr: mutes, bookmarks and lists — on the relays
+- Nostr: lanes of a relay, a relay set, a community, a group
 
 **0.25.6:**
 

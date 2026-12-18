@@ -3084,6 +3084,10 @@ private_lists = true
 # when a relay refuses for want of it (it then knows who asks); false — never.
 relay_auth = true
 
+# A community's lane (the source channel:community:<address>, NIP-72) shows the posts
+# its moderators approved. true — the others too, as they come.
+community_unapproved = false
+
 
 # ══════════════════════════════════════════════════════════════════════════════════════
 #  16. Database and logs

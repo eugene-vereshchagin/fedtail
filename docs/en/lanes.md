@@ -225,7 +225,7 @@ program knows it.
 | `search:…` | Posts found by words: `search:<words>`. |
 | `rss:…` | A site's feed as read-only posts: `rss:<url>`. |
 | `bookmarks:…` | One bookmark folder: `bookmarks:<id>` (Pleroma, Akkoma). |
-| `channel:…` | One of Friendica's channels: `channel:<name>` — `foryou`, `discover`, `followers`, `images`… |
+| `channel:…` | One of Friendica's channels: `channel:<name>` — `foryou`, `discover`, `followers`, `images`…; on Nostr `channel:relay:wss://…` (a relay's feed), `channel:relays:<set>` (your relay set), `channel:community:<address>` (a community), `channel:group:wss://…'<id>` (a group) |
 
 ### The words of `author`
 

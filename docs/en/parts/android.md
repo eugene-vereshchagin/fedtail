@@ -55,6 +55,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | Nostr: reports — public ones | ◐ | through a remote signer (bunker://) only |
 | Nostr: direct messages — sealed and gift-wrapped | ◐ | through a remote signer (bunker://) only: without the key no message opens |
 | Nostr: mutes, bookmarks and lists — on the relays | ◐ | the private part through a remote signer (bunker://) only |
+| Nostr: lanes of a relay, a relay set, a community, a group | ◐ | the same lanes; the phone has no Nostr screens of its own — the source goes into a lane's rule |
 
 ### The application
 
