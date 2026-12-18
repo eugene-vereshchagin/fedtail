@@ -864,6 +864,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Nostr: calendar events and answers to them | has | next | `servers.event_answers` | NIP-52 | Flockstr, Coracle, Amethyst |
 | Nostr: reports — public ones | has | next | — | NIP-56 | Amethyst, Damus, Primal |
 | Nostr: direct messages — sealed and gift-wrapped | has | next | — | NIP-17, 44, 59; NIP-04 (read only) | Amethyst, 0xchat, Coracle, Damus |
+| Nostr: mutes, bookmarks and lists — on the relays | has | next | `nostr.private_lists` | NIP-51, 09, 44 | Amethyst, Coracle, Primal, listr |
 
 <details><summary>In detail</summary>
 
@@ -904,6 +905,9 @@ To write one, use the usual post window: fill in the "Title" field and the post 
 
 **Nostr: direct messages — sealed and gift-wrapped.** A direct message on Nostr is the same post with the "✉ Mentioned only" visibility: it goes to the people you name (`nostr:npub…`), and an answer in a talk to everyone in it. As NIP-17 has it, the message is sealed with your key and wrapped again by a throwaway key, for each receiver apart: the relays see neither who wrote, nor when (the wrap's time is made up), nor what. The wraps go to each receiver's relays for messages (kind 10050), and a copy to yours.
 Messages come into the direct messages lane as conversations, as Mastodon's: a talk opens as a thread, the read mark is kept in the profile. Opened messages are kept in the profile's database (the bug report never takes it), each opened once. Old NIP-04 messages are read too. With a remote signer (bunker://) it encrypts and decrypts — the key stays there.
+
+
+**Nostr: mutes, bookmarks and lists — on the relays.** Muting someone, bookmarking a post, making a list — the same buttons and windows as Mastodon's, but everything is kept on the relays (NIP-51), so your other Nostr clients see it: mutes are kind 10000, bookmarks 10003, lists follow sets 30000 (a list has its lane of its people's posts). What fedtail adds goes into the list's private part, encrypted to you (`nostr.private_lists`; false — public tags, as most clients write); both parts are read, and when the private one can't be read the list isn't changed, so nothing is lost. A block on Nostr is each client's own: it stays in fedtail only.
 
 
 </details>
@@ -1234,6 +1238,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | Nostr: calendar events and answers to them | ◐ | read as everywhere; answered through a remote signer (bunker://) only |
 | Nostr: reports — public ones | ◐ | through a remote signer (bunker://) only |
 | Nostr: direct messages — sealed and gift-wrapped | ◐ | through a remote signer (bunker://) only: without the key no message opens |
+| Nostr: mutes, bookmarks and lists — on the relays | ◐ | the private part through a remote signer (bunker://) only |
 
 ### The application
 

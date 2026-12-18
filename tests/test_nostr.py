@@ -842,6 +842,72 @@ class WritingTest(unittest.TestCase):
             self.assertIn("nip44_decrypt", bunker.calls)
             self.assertTrue(any("ok" in t for t in texts))
 
+    def test_my_lists_on_the_relays(self):
+        """Stage N5 (NIP-51): mutes (10000), bookmarks (10003), follow sets (30000) as
+        lists — new entries private (encrypted to me), public ones read too; with
+        nostr.private_lists = false they go as public tags."""
+        from fedtail.protocols.nostr import nip44, sets
+        pool, ev = world()
+        api = self.logged_in(pool)
+
+        def mine(kind):
+            return [e for e in pool.published if e["kind"] == kind][-1]
+
+        def private(e):
+            ck = nip44.conversation_key(secret(ALICE), pubkey(ALICE))
+            return json.loads(nip44.decrypt(e["content"], ck)) if e["content"] else []
+        # a mute: kept here and in my list, privately
+        api.mute(pubkey(BOB))
+        m = mine(sets.MUTES)
+        self.assertNotIn(["p", pubkey(BOB)], m["tags"])
+        self.assertIn(["p", pubkey(BOB)], private(m))
+        api.mute(pubkey(BOB), on=False)
+        self.assertEqual(private(mine(sets.MUTES)), [])
+        # a mute another client of mine published, publicly: Carol hidden here too
+        pool.note(ALICE, "", int(time.time()) + 5, kind=sets.MUTES,
+                  tags=[["p", pubkey(CAROL)]])
+        api._set_cache().clear()
+        self.assertTrue(api.relationship(pubkey(CAROL))["muting"])
+        ctx = api.context(ev["a2"]["id"])
+        self.assertNotIn(ev["c1"]["id"], [s["id"] for s in ctx["descendants"]])
+        self.assertIn(pubkey(CAROL), [a["id"] for a in api.mutes()])
+        api.mute(pubkey(CAROL), on=False)  # out of the public part too
+        self.assertNotIn(["p", pubkey(CAROL)], mine(sets.MUTES)["tags"])
+        # bookmarks
+        st = api.bookmark(ev["a1"]["id"])
+        self.assertTrue(st["bookmarked"])
+        api.bookmark(ev["a2"]["id"])
+        self.assertIn("e", [t[0] for t in private(mine(sets.BOOKMARKS))])
+        self.assertEqual([s["id"] for s in api.bookmarks()], [ev["a2"]["id"], ev["a1"]["id"]])
+        self.assertEqual([s["id"] for s in api.bookmarks(max_id=ev["a2"]["id"])],
+                         [ev["a1"]["id"]])
+        self.assertTrue(api.status(ev["a1"]["id"])["bookmarked"])
+        api.bookmark(ev["a1"]["id"], on=False)
+        self.assertEqual([s["id"] for s in api.bookmarks()], [ev["a2"]["id"]])
+        # lists
+        lst = api.create_list("Friends")
+        self.assertEqual([x["title"] for x in api.lists()], ["Friends"])
+        api.list_add(lst["id"], pubkey(BOB))
+        self.assertEqual([a["id"] for a in api.list_accounts(lst["id"])], [pubkey(BOB)])
+        s30000 = mine(sets.FOLLOW_SET)
+        self.assertEqual(events.tag_value(s30000, "title"), "Friends")
+        self.assertIn(["p", pubkey(BOB)], private(s30000))
+        got = api.list_timeline(lst["id"])
+        self.assertTrue(got and all((x.get("reblog") or x)["account"]["id"] == pubkey(BOB)
+                                    or x["account"]["id"] == pubkey(BOB) for x in got))
+        api.update_list(lst["id"], "Pals", False)
+        self.assertEqual([x["title"] for x in api.lists()], ["Pals"])
+        self.assertEqual([a["id"] for a in api.list_accounts(lst["id"])], [pubkey(BOB)])
+        api.list_remove(lst["id"], pubkey(BOB))
+        self.assertEqual(api.list_accounts(lst["id"]), [])
+        api.delete_list(lst["id"])
+        api._set_cache().clear()
+        self.assertEqual(api.lists(), [])
+        # public, when asked so
+        api.cfg["private_lists"] = False
+        api.bookmark(ev["a1"]["id"])
+        self.assertIn(ev["a1"]["id"], [t[1] for t in mine(sets.BOOKMARKS)["tags"]])
+
     def test_polls(self):
         """Stage N3: a poll (NIP-88, kind 1068) made, read and voted in (kind 1018); a
         person's newest vote counts, a vote after the end doesn't."""

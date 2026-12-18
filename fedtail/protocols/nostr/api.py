@@ -31,6 +31,7 @@ from . import media as media_mod
 from . import signer as signer_mod
 from .relay import Pool
 from .relay import info as relay_info
+from .sets import SetsMixin
 
 log = logging.getLogger(__name__)
 _UNSET = object()
@@ -46,7 +47,8 @@ NIP05 = re.compile(r"^(?:nostr:)?([\w.+-]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)$", re
 
 DEFAULTS: dict = {"relays": [], "verify": True, "outbox": True, "max_relays": 12,
                   "timeout_seconds": 8, "mentions_from": "followed", "search_relays": [],
-                  "counts": True, "keyring": "auto", "media_servers": []}
+                  "counts": True, "keyring": "auto", "media_servers": [],
+                  "private_lists": True}
 NIPS_TTL = 86400      # what a relay says it can (NIP-11) — asked again after a day
 SUGGEST_TTL = 600     # suggestions worked out — kept so long
 COUNT_TTL = 120       # a note's replies, reposts, likes — counted again after so long
@@ -63,8 +65,8 @@ MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled 
     link_timeline mute_thread notification_policy notify_posts preferences push_subscribe
     push_unsubscribe quotes remove_follower scheduled set_note
     set_notification_policy status_history thread_follow translate
-    translation_languages trends_tags trends_statuses trends_links markers lists
-    bookmarks favourites edit""".split())
+    translation_languages trends_tags trends_statuses trends_links markers
+    favourites edit""".split())
 
 
 # a report's category (Mastodon's) as NIP-56's type
@@ -214,7 +216,7 @@ def _read_only(*_a, **_kw):
                         "(stage N2)")
 
 
-class NostrApi:
+class NostrApi(SetsMixin):
     """The client the core talks to for a Nostr account (see the module's words)."""
 
     proto = PROTO
@@ -464,7 +466,9 @@ class NostrApi:
         return [p for p in dict.fromkeys(mine + add) if p not in drop]
 
     def _muted(self):
-        return set(self._get("mutes", []) or []) | set(self._get("blocks", []) or [])
+        """Whom I don't see: muted or blocked here, and my mute list (NIP-51)."""
+        return set(self._get("mutes", []) or []) | set(self._get("blocks", []) or []) | \
+            self._muted_on_relays()
 
     # ---- events → statuses -----------------------------------------------------------------
     def _event(self, eid, relays=()):
@@ -578,6 +582,11 @@ class NostrApi:
             self._polls(out)
         if self.me_key and any((s.get("reblog") or s).get("event") for s in out):
             self._rsvps(out)
+        marked = self._bookmarked_ids() if out and self.me_key else set()
+        for st in out:
+            t = st.get("reblog") or st
+            if t["id"] in marked:
+                t["bookmarked"] = True
         return out
 
     # ---- direct messages (stage N4): NIP-17, NIP-04 read; dm.py ------------------------
@@ -1318,7 +1327,8 @@ class NostrApi:
     def _relationship(self, pk, follows=None):
         follows = set(self.my_follows()) if follows is None else follows
         return {"id": pk, "following": pk in follows, "followed_by": False,
-                "requested": False, "muting": pk in set(self._get("mutes", []) or []),
+                "requested": False, "muting": pk in set(self._get("mutes", []) or []) or
+                pk in self._muted_on_relays(),
                 "blocking": pk in set(self._get("blocks", []) or []),
                 "showing_reblogs": True, "notifying": False, "domain_blocking": False,
                 "endorsed": False, "note": ""}
@@ -1388,10 +1398,13 @@ class NostrApi:
             if on:
                 got.append(pk)
             self._set(which, got)
+        if which == "mutes":  # (Nostr has no blocks: a block is mine alone)
+            self._mute_published(pk, on)
         return self._relationship(pk)
 
     def mutes(self):
-        keys = list(self._get("mutes", []) or [])
+        keys = list(dict.fromkeys(list(self._get("mutes", []) or []) +
+                                  sorted(self._muted_on_relays())))
         profiles = self._profiles_of(keys) if keys else {}
         return [events.account(p, profiles.get(p) or {}) for p in keys]
 
@@ -1601,9 +1614,6 @@ class NostrApi:
 
     def translation_languages(self):
         return {}
-
-    def lists(self):
-        return []
 
     def followed_tags(self):
         return []
@@ -1916,7 +1926,8 @@ class NostrApi:
         tags = [["e", ev["id"]], ["k", str(ev["kind"])]]
         if events.address(ev):  # an article: every version of it, by its address
             tags.insert(1, ["a", events.address(ev)])
-        sent = self._publish({"kind": events.DELETION, "content": "", "tags": tags})
+        sent = self._publish({"kind": events.DELETION, "content": "", "tags": tags},
+                             after=ev["created_at"])  # an article: after its last version
         if events.address(ev):
             with self._lock:
                 self._deleted_at[events.address(ev)] = sent["created_at"]
@@ -2028,7 +2039,7 @@ class NostrApi:
             self._contacts[self.me_key] = (time.time(), events.follows(signed),
                                            signed["created_at"])
 
-    bookmark = edit_status = pin = staticmethod(_read_only)
+    edit_status = pin = staticmethod(_read_only)
 
 
 

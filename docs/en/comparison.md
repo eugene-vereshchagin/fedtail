@@ -264,6 +264,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Nostr: calendar events and answers to them | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: reports — public ones | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: direct messages — sealed and gift-wrapped | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Nostr: mutes, bookmarks and lists — on the relays | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## The application
 
@@ -300,4 +301,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **95** features of the 236 compared.
+Only in fedtail — **96** features of the 237 compared.

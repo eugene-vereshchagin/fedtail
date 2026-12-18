@@ -600,6 +600,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `nostr.counts` | `true` | Each post's replies, reposts and likes counted: one more question to the relays per page. false — no numbers (faster, less traffic). |
 | `nostr.keyring` | `"auto"` | Where your secret key (nsec) is kept — never in this file. auto — the Secret Service first (GNOME Keyring, KeePassXC: unlocked when you log in, so nothing asks), then the keyring module (macOS, Windows), KWallet last (it asks for its own password); secret-service — only that; keyring — only the keyring module; kwallet — only KWallet; file — a file of the profile's own (nostr_key.json beside auth.json, readable by you only, as the servers' tokens are): nothing asks, the key is as safe as your disk. |
 | `nostr.media_servers` | `[]` | Where your pictures (videos, sounds) go: media servers, https://… — Blossom ones, or NIP-96 ones for those that can't. Your own list (kind 10063, as other clients publish it) is tried first, then these. [] and no list of your own — no file can be attached. |
+| `nostr.private_lists` | `true` | Your mutes, bookmarks and lists are kept on the relays (NIP-51), so your other Nostr clients have them. true — what fedtail adds goes into their private part, encrypted to you (as Mastodon keeps them to you alone); false — as public tags, which most clients write and anyone can read. Either is read. |
 
 ## 16. Database and logs
 

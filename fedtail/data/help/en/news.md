@@ -13,6 +13,7 @@ What's new in the latest versions, and the plans.
 - Nostr: calendar events and answers to them
 - Nostr: reports — public ones
 - Nostr: direct messages — sealed and gift-wrapped
+- Nostr: mutes, bookmarks and lists — on the relays
 
 **0.25.6:**
 

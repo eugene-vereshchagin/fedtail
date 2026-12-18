@@ -3073,6 +3073,12 @@ keyring = "auto"
 # it) is tried first, then these. [] and no list of your own — no file can be attached.
 media_servers = []
 
+# Your mutes, bookmarks and lists are kept on the relays (NIP-51), so your other Nostr
+# clients have them. true — what fedtail adds goes into their private part, encrypted
+# to you (as Mastodon keeps them to you alone); false — as public tags, which most
+# clients write and anyone can read. Either is read.
+private_lists = true
+
 
 # ══════════════════════════════════════════════════════════════════════════════════════
 #  16. Database and logs

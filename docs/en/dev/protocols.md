@@ -444,6 +444,18 @@ before; an answer sorted after what it answers); `post_status(visibility="direct
 receiver's 10050 relays (else their read relays, else mine), refused when one got none.
 "followers only" stays refused.
 
+**N5 as built — NIP-51 lists (19.12.2026).** `sets.py`, a mixin of `NostrApi`: `_my_sets(kind)`
+(my newest list per `d`, cached `SETS_TTL`; for 30000 my deletions with `#k` read too, and a
+follow set deleted by address: `FOLLOW_SET` is in `events.REPLACEABLE_AT`), `_private` (the
+content decrypted by the signer, NIP-44 or NIP-04's `?iv=`; None when it can't — then
+`_toggle` refuses rather than drop it), `_write_set` (republished `after` the last version),
+`_toggle` (an entry out of both parts; in, private when `nostr.private_lists`). Mutes
+(10000): `_muted` adds the list's people, `mute()` publishes too (a block stays local:
+Nostr has none); bookmarks (10003, `e` or `a`): `bookmark`, `bookmarks` (the last first,
+`max_id` the cursor), `bookmarked` set in `_statuses`; follow sets (30000) are Mastodon's lists
+(`lists`, `list_accounts`, `create_list`, `update_list`, `delete_list` — kind 5 with `a`,
+newer than the list —, `list_add`, `list_remove`, `list_timeline` by outbox).
+
 ## Decisions
 
 | question | decision |

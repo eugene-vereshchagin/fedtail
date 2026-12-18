@@ -92,6 +92,10 @@
   and a copy to yours. They come into the direct messages lane as conversations, a talk
   opens as a thread, read marks are kept in the profile; old NIP-04 messages are read
   too. A remote signer does the encryption, so the key stays there.
+- **Nostr, mutes, bookmarks and lists on the relays (stage N5)** — NIP-51: muting,
+  bookmarking and lists (follow sets, with their own lanes) are kept on the relays, so
+  your other Nostr clients see them; what fedtail adds is private, encrypted to you
+  (`nostr.private_lists`), and public entries are read too.
 - **The live stream's handshake checked right** — the WebSocket key's constant had two
   digits swapped, so every server's answer was logged as "not what was expected".
 - **The settings window says what its switches are** — "Show settings:" before "Main ·
