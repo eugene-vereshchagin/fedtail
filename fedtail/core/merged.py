@@ -761,6 +761,64 @@ class MergedCore:
     def block(self, acc_id, on=True):
         return self._acc("block", acc_id, on)
 
+    # a profile's buttons on someone I follow: through the account that follows them
+    # (they went to the main one with the prefixed id, and its server said 404)
+    def follow_options(self, acc_id, reblogs=None, languages=None):
+        return self._acc("follow_options", acc_id, reblogs, languages)
+
+    def notify_posts(self, acc_id, on=True):
+        return self._acc("notify_posts", acc_id, on)
+
+    def set_note(self, acc_id, text, old=""):
+        return self._acc("set_note", acc_id, text, old)
+
+    def hide_from_home(self, acc_id, on=True):
+        return self._acc("hide_from_home", acc_id, on)
+
+    def watch_replies(self, acc_id, on=True):
+        return self._acc("watch_replies", acc_id, on)
+
+    def collections_of(self, acc_id):
+        return self._acc("collections_of", acc_id)
+
+    def in_collections(self, acc_id):
+        return self._acc("in_collections", acc_id)
+
+    def pinned(self, acc_id):
+        return self._acc("pinned", acc_id)
+
+    def relation_known(self, acc_id):
+        core, _tag, own = self.split(acc_id)
+        return core.relation_known(own)
+
+    def followed_since(self, acc_id, rel=None):
+        core, _tag, own = self.split(acc_id)
+        return core.followed_since(own, rel)
+
+    def _every(self, method):
+        """A set of account ids every account keeps (hidden_home, reply_watched), in
+        this window's terms."""
+        out = set(getattr(self.primary, method)())
+        for tag, core in self.others.items():
+            out |= {self._p(tag, x) for x in getattr(core, method)()}
+        return out
+
+    def hidden_home(self):
+        return self._every("hidden_home")
+
+    def reply_watched(self):
+        return self._every("reply_watched")
+
+    def featured(self, acc_id):
+        core, tag, own = self.split(acc_id)
+        return self._then(core.featured(own), lambda r: r if tag is None else dict(
+            r, people=[dict(a, id=self._p(tag, a["id"])) for a in r.get("people") or ()]))
+
+    def people(self, acc_id, which, max_id=None):
+        core, tag, own = self.split(acc_id)
+        _c, _t, mid = self.split(max_id) if max_id else (None, None, max_id)
+        return self._then(core.people(own, which, mid), lambda r: self._people(tag, r))
+
     def account_statuses(self, acc_id, max_id=None, show="all"):
         core, tag, own = self.split(acc_id)
         _c, _t, mid = self.split(max_id) if max_id else (None, None, None)

@@ -7,6 +7,11 @@
 
 ## What's next
 
+- **Fixed: with accounts merged in one window, a profile's buttons on someone another
+  account follows went to the main account** — "without their boosts", the bell,
+  languages, the note, "out of Home", "watch replies", pins, featured, collections and
+  whom they follow were asked of the main account's server with the other account's id:
+  a 404, or nothing. They go through the account that follows them now.
 - Russian: unmuting someone is «Снова показывать», no more «Вернуть звук» (a mute hides
   posts, there was no sound).
 - **A flat thread says which comment each one answers** — "/34 in reply to /12" by the

@@ -397,6 +397,47 @@ class MergedRoutingTest(TmpDir):
         m.set_in_list("work~WL", "work~N", True).result(timeout=T)
         self.assertIn("N", self.work.lists["WL"]["members"])
 
+    def test_follow_settings_go_through_their_account(self):
+        """A profile's buttons on someone the other account follows: "without their
+        boosts", the bell, the languages, the note — sent with the prefixed id to the
+        main account's server, which said 404 (18.12: "works now and then")."""
+        m = self.m
+        m.follow("work~N").result(timeout=T)
+        m.follow_options("work~N", reblogs=False).result(timeout=T)
+        self.assertFalse(self.work.follow_opts["N"]["showing_reblogs"])
+        self.assertNotIn("work~N", self.home.follow_opts)
+        m.follow_options("work~N", languages=["ru"]).result(timeout=T)
+        self.assertEqual(self.work.follow_opts["N"]["languages"], ["ru"])
+        self.assertIsNotNone(m.relation_known("work~N"))
+        m.notify_posts("work~N", True).result(timeout=T)
+        self.assertTrue(self.work.bells["N"])
+        m.set_note("work~N", "колега").result(timeout=T)
+        self.assertIn("колега", self.work.notes["N"])
+        self.assertIsNone(m.followed_since("work~Z"))
+        self.assertTrue(m.followed_since("work~N"))  # followed through fedtail just now
+        m.hide_from_home("work~N").result(timeout=T)
+        self.assertIn("N", self.w.hidden_home())
+        self.assertIn("work~N", m.hidden_home())
+        m.watch_replies("work~N").result(timeout=T)
+        self.assertIn("N", self.w.reply_watched())
+        self.assertIn("work~N", m.reply_watched())
+        self.work.featured["N"] = {"tags": [{"name": "linux"}], "people": [dict(BOB)]}
+        feat = m.featured("work~N").result(timeout=T)
+        self.assertEqual([a["id"] for a in feat["people"]], ["work~B"])
+        self.assertEqual(feat["tags"], [{"name": "linux"}])
+        self.work.statuses["500"]["pinned"] = True
+        pins = m.pinned("work~" + self.work.statuses["500"]["account"]["id"]).result(
+            timeout=T)
+        self.assertEqual([s["id"] for s in pins], ["work~500"])
+        res, _nxt = m.people("work~N", "following").result(timeout=T)
+        self.assertTrue(all(a["id"].startswith("work~") for a in res["accounts"]))
+        self.assertIsInstance(m.collections_of("work~N").result(timeout=T), list)
+        self.assertIsInstance(m.in_collections("work~N").result(timeout=T), list)
+        # the main account's people stay as they were
+        m.follow("B").result(timeout=T)
+        m.follow_options("B", reblogs=False).result(timeout=T)
+        self.assertFalse(self.home.follow_opts["B"]["showing_reblogs"])
+
     def test_wrap_any(self):
         m = self.m
         self.assertEqual(m._wrap_any("work", [{"id": "1", "content": "x"}, 3])[0]["id"],
