@@ -38,3 +38,15 @@ posts are low. fedtail mends that: it reads the thread from the author's server 
   before sending.
 
 In detail → [ActivityPub directly](ref/features.md#activitypub-directly)
+
+## Nostr
+
+Nostr isn't the fediverse: no servers at all, only relays that keep signed posts, and an
+account is a key pair. fedtail reads and writes it with the same lanes and buttons. To read,
+log in with an `npub1…` (or just the word `nostr`); to write, with your `nsec1…`, a 12–24-word
+seed phrase or a `bunker://…` remote signer — the key goes into the system's keyring and
+nowhere else. Messages are sealed (NIP-17); likes, reposts, lists, bookmarks and mutes are
+kept on the relays, so your other Nostr clients see them. Zaps (bitcoin over Lightning) are off
+until `nostr.zaps = true`.
+
+In detail → [several accounts](ref/features.md#several-accounts)
