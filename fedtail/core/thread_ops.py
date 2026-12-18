@@ -415,7 +415,7 @@ class ThreadsMixin(CoreState):
             return
         root = nodes[0].status["id"] if nodes else None
         for n in nodes[1:]:
-            parent = n.status.get("in_reply_to_id")
+            parent = raw.reply_to(n.status)
             if parent and parent != root and nums.get(parent):
                 n.answers, n.answers_id = nums[parent], str(parent)
 
