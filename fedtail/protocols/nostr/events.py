@@ -30,7 +30,7 @@ DATE_EVENT, TIME_EVENT, RSVP = 31922, 31923, 31925  # NIP-52: a day's event, a t
 CALENDAR = (DATE_EVENT, TIME_EVENT)
 ADDRESSABLE = (ARTICLE,) + CALENDAR  # replaced by a newer one: same author, kind, d tag
 FOLLOW_SET = 30000  # NIP-51: a list of people of mine (sets.py)
-REPLACEABLE_AT = ADDRESSABLE + (RSVP, FOLLOW_SET)  # deleted by address too (NIP-09's a)
+REPLACEABLE_AT = ADDRESSABLE + (RSVP, FOLLOW_SET, 30002, 30003)  # deleted by address too
 GROUP_CHAT, GROUP_THREAD = 9, 11  # NIP-29: a group's message, a thread in it (channels.py)
 CHAT_CREATE, CHAT_META, CHAT_MSG = 40, 41, 42  # NIP-28: a public chat made, renamed, said in
 NOTES = (NOTE, POLL, ARTICLE, COMMENT, GROUP_CHAT, GROUP_THREAD, CHAT_MSG) + CALENDAR
@@ -571,6 +571,7 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
         "media_attachments": [], "mentions": [], "tags": [], "emojis": [],
         "card": None, "poll": None, "edited_at": None,
         "application": {"name": "nostr"},
+        "friendica": {"platform": "nostr"},  # where it comes from (dislikes: NIP-25's "-")
     }
     if reblog is not None:
         base.update(content="", reblog=reblog)
@@ -588,7 +589,7 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
                 meta[url] = dict(meta.get(url) or {}, alt=alt)
         title = (tag_value(ev, "title") or "").strip()
         if title:
-            base["friendica"] = {"title": title}  # the dialect's title (adapter.py)
+            base["friendica"]["title"] = title  # the dialect's title (adapter.py)
         name = bech32.naddr(ARTICLE, ev["pubkey"], tag_value(ev, "d") or "",
                             list(relays)[:2])
         base.update(uri="nostr:" + name, url="nostr:" + name)
@@ -601,14 +602,14 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
         if cal is not None:  # NIP-52: when and where, over the description
             text = calendar_line(cal) + ("\n\n" + text if text.strip() else "")
             if cal["title"]:
-                base["friendica"] = {"title": cal["title"]}
+                base["friendica"]["title"] = cal["title"]
             name = bech32.naddr(ev["kind"], ev["pubkey"], tag_value(ev, "d") or "",
                                 list(relays)[:2])
             base.update(uri="nostr:" + name, url="nostr:" + name,
                         event={k: cal[k] for k in ("start", "end", "all_day", "tz",
                                                    "location")})
         if ev["kind"] == GROUP_THREAD and (tag_value(ev, "title") or "").strip():
-            base["friendica"] = {"title": tag_value(ev, "title").strip()}
+            base["friendica"]["title"] = tag_value(ev, "title").strip()
         content, mentions, tags, found, _notes = _text_html(text, emojis, name_of,
                                                            quote_id=qid)
     media = []

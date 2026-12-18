@@ -61,15 +61,13 @@ INTERACTIONS = (events.NOTE, events.REPOST, events.REACTION, events.GENERIC_REPO
 MAX_MEDIA = 4  # pictures in a note: as a Mastodon server's (they are links in the text)
 
 # what a Nostr account has none of (the core's feature words: Core.supports)
-MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled collections
-    create_filter delete_filter delivery_report directory dislike dismiss
-    dismiss_announcement dismiss_one domain_blocks endorse familiar featured_tags
-    featured_tag_suggestions filters filter_status followed_tags follow_tag
-    friend_requests grouped interactions link_timeline mute_thread
-    notification_policy notify_posts preferences push_subscribe push_unsubscribe
-    quotes remove_follower scheduled set_note set_notification_policy
-    status_history thread_follow translate translation_languages trends_tags
-    trends_statuses trends_links markers favourites""".split())
+MISSING = frozenset("""announcement_reactions cancel_scheduled collections delivery_report directory
+    dismiss dismiss_announcement dismiss_one domain_blocks endorse familiar
+    featured_tags featured_tag_suggestions filter_status friend_requests grouped
+    interactions link_timeline notification_policy notify_posts preferences
+    push_subscribe push_unsubscribe remove_follower scheduled set_note
+    set_notification_policy status_history thread_follow translate
+    translation_languages trends_tags trends_statuses trends_links markers""".split())
 
 
 # a report's category (Mastodon's) as NIP-56's type
@@ -593,6 +591,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
             self._polls(out)
         if self.me_key and any((s.get("reblog") or s).get("event") for s in out):
             self._rsvps(out)
+        if out and self.me_key:
+            self._filtered(out)
         marked = self._bookmarked_ids() if out and self.me_key else set()
         for st in out:
             t = st.get("reblog") or st
@@ -992,9 +992,12 @@ class NostrApi(ChannelsMixin, SetsMixin):
                     t["reblogged"], t["favourited"] = c[3], c[4]
                 if c[5]:
                     t["emoji_reactions"] = c[5]
+                if len(c) > 7:  # NIP-25's "-": the dialect's dislikes (Friendica's)
+                    t["friendica"] = dict(t.get("friendica") or {}, dislikes_count=c[6],
+                                          disliked=bool(self.me_key and c[7]))
 
     def _tally(self, got, want, now):
-        replies, reposts, likes, emoji, zaps = {}, {}, {}, {}, {}
+        replies, reposts, likes, emoji, zaps, dislikes = {}, {}, {}, {}, {}, {}
         for ev in got:
             k = ev["kind"]
             if k == events.ZAP_RECEIPT:  # NIP-57: who paid how much (its invoice says)
@@ -1010,7 +1013,11 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 _inner, rid = events.reposted(ev)
                 if rid in want:
                     reposts.setdefault(rid, set()).add(ev["pubkey"])
-            elif k == events.REACTION and (ev.get("content") or "+") != "-":
+            elif k == events.REACTION and (ev.get("content") or "+").strip() == "-":
+                rid = events.reacted(ev)  # NIP-25's "-": a dislike
+                if rid in want:
+                    dislikes.setdefault(rid, set()).add(ev["pubkey"])
+            elif k == events.REACTION:
                 rid = events.reacted(ev)
                 if rid not in want:
                     continue
@@ -1032,7 +1039,9 @@ class NostrApi(ChannelsMixin, SetsMixin):
                                            for e, who in sorted(
                                                emoji.get(i, {}).items(),
                                                key=lambda x: -len(x[1]))][:20] +
-                                          zaps_mod.chip(zaps.get(i, {}), self.me_key)))
+                                          zaps_mod.chip(zaps.get(i, {}), self.me_key),
+                                          len(dislikes.get(i, ())),
+                                          self.me_key in dislikes.get(i, ())))
 
     def _time(self, sid):
         with self._lock:
@@ -1105,12 +1114,17 @@ class NostrApi(ChannelsMixin, SetsMixin):
 
     # ---- timelines -----------------------------------------------------------------------
     def home(self, limit=40, max_id=None, min_id=None):
+        """Whom I follow, me, and the notes of the hashtags I follow (interests, 10015)."""
         authors = self.my_follows()
         if self.me_key:
             authors = [self.me_key] + authors
-        if not authors:
+        tags = self._interests()
+        if not authors and not tags:
             return []
         out = []
+        if tags:  # as a server does with followed hashtags: their posts in Home
+            out += self._window({"kinds": list(events.OWN), "#t": tags[:100]},
+                                self._base_relays(), limit, max_id, min_id)
         chunks = [authors[i:i + 400] for i in range(0, len(authors), 400)]
         for chunk in chunks:
             out += self._window({"kinds": list(events.POSTS), "authors": chunk},
@@ -1175,8 +1189,11 @@ class NostrApi(ChannelsMixin, SetsMixin):
         follows = set(self.my_follows())
         strangers = self.cfg.get("mentions_from", "followed") == "all"
         muted = self._muted()
+        quiet = self._mute_words()[2]  # threads in my mute list: no mentions from them
         got = [e for e in got if e["pubkey"] not in muted and
-               (strangers or e["kind"] not in events.NOTES or e["pubkey"] in follows)]
+               (strangers or e["kind"] not in events.NOTES or e["pubkey"] in follows) and
+               not (quiet and e["kind"] in events.NOTES and
+                    (events.thread_refs(e)[0] or e["id"]) in quiet)]
         notes = {s["id"]: s for s in self._statuses([e for e in got
                                                       if e["kind"] in events.NOTES])}
         targets = {}
@@ -1634,12 +1651,6 @@ class NostrApi(ChannelsMixin, SetsMixin):
 
     def translation_languages(self):
         return {}
-
-    def followed_tags(self):
-        return []
-
-    def pinned(self, acc_id):
-        return []
 
     def featured_tags(self, acc_id):
         return []
@@ -2140,6 +2151,51 @@ class NostrApi(ChannelsMixin, SetsMixin):
         """A like: kind 7 "+" (NIP-25); off — my likes of it deleted."""
         return self.react_status(sid, "+", on)
 
+    def dislike(self, sid, on=True):
+        """A dislike: kind 7 "-" (NIP-25); off — mine deleted. → the post."""
+        return self.react_status(sid, "-", on)
+
+    def disliked_by(self, sid, max_id=None):
+        """Who disliked a post: (accounts, None)."""
+        ev = self._target(sid)
+        got = self._ask([{"kinds": [events.REACTION], "#e": [ev["id"]], "limit": 500}],
+                        self._relays_for([ev["pubkey"]], read=True))
+        who = list(dict.fromkeys(e["pubkey"] for e in got
+                                 if (e.get("content") or "").strip() == "-"
+                                 and events.reacted(e) == ev["id"]))
+        profiles = self._profiles_of(who) if who else {}
+        return [events.account(p, profiles.get(p) or {}) for p in who], None
+
+    favourites_next = None
+
+    def favourites(self, limit=40, max_id=None, min_id=None):
+        """What I liked (my kind 7 "+"), the last liked first; pages by my likes' times
+        (favourites_next: the next page's cursor, "t<time>")."""
+        if not self.me_key or min_id:
+            self.favourites_next = None
+            return []
+        flt = {"kinds": [events.REACTION], "authors": [self.me_key], "limit": limit * 2}
+        if max_id and str(max_id).startswith("t") and str(max_id)[1:].isdigit():
+            flt["until"] = int(str(max_id)[1:]) - 1
+        mine = [e for e in self._ask([flt], self._relays_for([self.me_key]) +
+                                     self._write_relays())
+                if (e.get("content") or "+").strip() in ("+", "")]
+        mine.sort(key=lambda e: e["created_at"], reverse=True)
+        mine = mine[:limit]
+        self.favourites_next = f"t{mine[-1]['created_at']}" if len(mine) == limit else None
+        order = list(dict.fromkeys(events.reacted(e) for e in mine if events.reacted(e)))
+        found = self._events_by_id(order)
+        sts = {s["id"]: dict(s, favourited=True)
+               for s in self._statuses([found[i] for i in order if i in found])}
+        return [sts[i] for i in order if i in sts]
+
+    def quotes(self, sid, max_id=None):
+        """Posts quoting this one (their q tag, NIP-18): (statuses, None)."""
+        ev = self._target(sid)
+        got = self._ask([{"kinds": list(events.NOTES), "#q": [ev["id"]], "limit": 100}],
+                        self._relays_for([ev["pubkey"]], read=True))
+        return self._statuses([e for e in got if events.quoted(e) == ev["id"]]), None
+
     def react_status(self, sid, name, on=True, style="pleroma"):
         """A reaction (NIP-25): "+" a like, an emoji any other; off — mine deleted. "⚡"
         (or the zaps' own reaction) is a zap (N6): nostr.zap_sats sent, when on."""
@@ -2261,8 +2317,6 @@ class NostrApi(ChannelsMixin, SetsMixin):
         with self._lock:
             self._contacts[self.me_key] = (time.time(), events.follows(signed),
                                            signed["created_at"])
-
-    pin = staticmethod(_read_only)
 
 
 

@@ -632,7 +632,7 @@ class WritingTest(unittest.TestCase):
                                   ["P", pubkey(BOB)]])
         api = self.logged_in(pool)
         got = api.account_statuses(pubkey(BOB))
-        arts = [s for s in got if s.get("friendica")]
+        arts = [s for s in got if (s.get("friendica") or {}).get("title")]
         self.assertEqual([s["id"] for s in arts], [art["id"]])  # the newer version only
         st = arts[0]
         self.assertEqual(st["friendica"]["title"], "On tea")
@@ -1087,6 +1087,90 @@ class WritingTest(unittest.TestCase):
         with self.assertRaises(ApiError):
             api.edit_status(note["id"], "changed")
 
+    def test_more_lists_and_reactions(self):
+        """NIP-51's pins (10001), interests (10015), the mute list's words and threads
+        (10000) as a filter and muted threads, bookmark sets (30003) as folders; NIP-25's
+        "-" as a dislike; what I liked; who quoted a post (NIP-18)."""
+        from fedtail.protocols.mastodon import adapter
+        from fedtail.protocols.nostr import sets
+        pool, ev = world()
+        api = self.logged_in(pool)
+        mine = api.post_status("pin me")
+        # pins: public, on my profile
+        self.assertTrue(api.pin(mine["id"])["pinned"])
+        self.assertEqual([s["id"] for s in api.pinned(pubkey(ALICE))], [mine["id"]])
+        pins = [e for e in pool.published if e["kind"] == sets.PINS][-1]
+        self.assertIn(mine["id"], [t[1] for t in pins["tags"]])  # public: others see it
+        with self.assertRaises(ApiError):
+            api.pin(ev["b1"]["id"])  # not mine
+        api.pin(mine["id"], False)
+        self.assertEqual(api.pinned(pubkey(ALICE)), [])
+        # interests: a followed hashtag's notes come into Home
+        tagged = pool.note(MALLORY, "about #oolong", int(time.time()) - 5,
+                           tags=[["t", "oolong"]])
+        self.assertNotIn(tagged["id"], [s["id"] for s in api.home()])
+        api.follow_tag("#Oolong")
+        self.assertEqual([t["name"] for t in api.followed_tags()], ["oolong"])
+        self.assertIn(tagged["id"], [s["id"] for s in api.home()])
+        api.follow_tag("oolong", False)
+        self.assertEqual(api.followed_tags(), [])
+        # the mute list's words and hashtags: one filter that hides
+        self.assertEqual(api.filters(), [])
+        f = api.create_filter("x", ["Spam", "#ads"])
+        self.assertEqual(f["filter_action"], "hide")
+        self.assertEqual({k["keyword"] for k in f["keywords"]}, {"spam", "#ads"})
+        loud = pool.note(BOB, "buy SPAM now", int(time.time()) - 4)
+        ad = pool.note(BOB, "nice #ads", int(time.time()) - 3, tags=[["t", "ads"]])
+        fine = pool.note(BOB, "spammy is a word of its own", int(time.time()) - 2)
+        got = {s["id"]: adapter.post(s) for s in api.account_statuses(pubkey(BOB))}
+        self.assertTrue(got[loud["id"]].hidden)
+        self.assertTrue(got[ad["id"]].hidden)
+        self.assertFalse(got[fine["id"]].hidden)
+        api.update_filter(sets.WORDS_FILTER, remove=["spam"])
+        self.assertEqual([k["keyword"] for k in api.filters()[0]["keywords"]], ["#ads"])
+        api.delete_filter(sets.WORDS_FILTER)
+        self.assertEqual(api.filters(), [])
+        # a muted thread: in the mute list, its mentions quiet
+        hey = pool.note(BOB, "hey nostr:" + bech32.npub(pubkey(ALICE)), int(time.time()) - 1,
+                        tags=[["p", pubkey(ALICE)]])
+        api.follow(pubkey(BOB))
+        self.assertIn(hey["id"], [n["status"]["id"] for n in api.notifications(["mention"])])
+        self.assertTrue(api.mute_conversation(hey["id"])["muted"])
+        self.assertNotIn(hey["id"],
+                         [n["status"]["id"] for n in api.notifications(["mention"])])
+        # bookmark sets as folders
+        folder = api.create_bookmark_folder("Recipes")
+        self.assertEqual(api.bookmark_folders(), [{"id": folder["id"], "name": "Recipes",
+                                                   "emoji": None}])
+        api.bookmark(ev["a1"]["id"], True, folder=folder["id"])
+        api.bookmark(ev["a2"]["id"], True)
+        self.assertEqual([s["id"] for s in api.bookmarks(folder=folder["id"])],
+                         [ev["a1"]["id"]])
+        self.assertEqual(len(api.bookmarks()), 2)
+        api.bookmark(ev["a1"]["id"], False)
+        self.assertEqual(api.bookmarks(folder=folder["id"]), [])
+        api.delete_bookmark_folder(folder["id"])
+        self.assertEqual(api.bookmark_folders(), [])
+        # a dislike, counted; who disliked
+        st = api.dislike(ev["b1"]["id"])
+        p = adapter.post(st)
+        self.assertEqual((p.dislikes, p.disliked), (1, True))
+        self.assertEqual([a["id"] for a in api.disliked_by(ev["b1"]["id"])[0]],
+                         [pubkey(ALICE)])
+        st = api.dislike(ev["b1"]["id"], False)
+        self.assertEqual(adapter.post(st).dislikes, 0)
+        # what I liked, the last first, page by page
+        api.favourite(ev["a1"]["id"])
+        pool.note(ALICE, "+", int(time.time()) + 5, kind=events.REACTION,  # a later one
+                  tags=[["e", ev["a2"]["id"]], ["p", pubkey(ALICE)]])
+        self.assertEqual([s["id"] for s in api.favourites(limit=1)], [ev["a2"]["id"]])
+        nxt = api.favourites_next
+        self.assertEqual([s["id"] for s in api.favourites(limit=1, max_id=nxt)],
+                         [ev["a1"]["id"]])
+        # who quoted a post
+        q = api.post_status("look", quoted_status_id=ev["a1"]["id"])
+        self.assertEqual([s["id"] for s in api.quotes(ev["a1"]["id"])[0]], [q["id"]])
+
     def test_zaps(self):
         """Stage N6: zap receipts (NIP-57) counted into one "⚡<sats>" reaction; a zap
         sent (nostr.zaps) by reacting ⚡ — an invoice from the author's Lightning
@@ -1317,7 +1401,7 @@ class AccountTest(unittest.TestCase):
         self.assertEqual(core.auth["server"], "nostr:" + bech32.npub(me))
         core.connect().result(10)
         self.assertEqual(core.caps.software, "nostr")
-        self.assertFalse(core.supports("filters"))  # no such thing: its buttons go
+        self.assertFalse(core.supports("directory"))  # no such thing: its buttons go
         found = core.search("nostr:" + bech32.npub(pubkey(ALICE))).result(10)
         alice = found["accounts"][0]
         self.assertEqual(alice["username"], "alice")
@@ -1374,6 +1458,7 @@ class AccountTest(unittest.TestCase):
                 self.assertFalse(any(h.encode() in text for h in hidden), f)
         self.assertFalse(any(h in "\n".join(logs.output) for h in hidden))  # …nor the log
         self.assertEqual(keys.keys, {"nostr:" + pubkey(CAROL): secret(CAROL)})
+        self.assertTrue(core.can_dislike(st))  # NIP-25's "-": 👎 offered on Nostr posts
         # a calendar event of mine, from ≡ → New event (every interface draws it)
         from fedtail.core.view import View
         from fedtail.core.writing import event_times

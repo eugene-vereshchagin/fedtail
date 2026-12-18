@@ -528,6 +528,21 @@ IANA системы), заголовок обязателен, без цепоч
 предупреждение и `t`, позже его времени); заметка — отказ: у статуса `editable` ложно (в
 модели `Post.editable`), и actions не предлагает «Изменить». `status_source` отдаёт Markdown.
 
+**Ещё NIP-51 и NIP-25, как построено (19.12.2026).** `sets.py`: `_entries_of`; `_toggle(…,
+shown=True)` — открыто, что бы ни говорил `nostr.private_lists` (закрепы). Закрепы (10001):
+`pinned(acc)`, `pin(sid, on)` (только своё). Интересы (10015): `followed_tags`, `follow_tag`;
+`home` добавляет окно `#t` по ним. Теги `word` и `t` списка скрытого: `filters()` — один фильтр
+(`WORDS_FILTER`, прятать, везде), `create_filter`/`update_filter`/`delete_filter` их меняют,
+`_filtered` помечает статусы (`filtered`, адаптер их прячет); его теги `e`:
+`mute_conversation` (mute_thread ядра тоже его зовёт), уведомления выбрасывают упоминания из
+этих тредов. Наборы закладок (30003, в `REPLACEABLE_AT` вместе с 30002): `bookmark_folders`,
+`create_bookmark_folder`, `delete_bookmark_folder`; `bookmark(folder=)` и `bookmarks(folder=)`
+(`pleroma.bookmark_folder`). `api.py`: `_tally` считает «-» дизлайками
+(`friendica.dislikes_count`, `disliked`), каждый статус говорит `friendica.platform =
+"nostr"`, `dislike`, `disliked_by`; `core.dislikes.can_dislike` — аккаунт Nostr, только посты
+Nostr; `favourites` (мои «+», `favourites_next` = «t<время>»), `quotes` (`#q`). Возможности:
+`dislike`, `bookmark_folders` — у Nostr (`base.OPT_IN`), остальное убрано из `MISSING`.
+
 ## Решения
 
 | вопрос | решение |

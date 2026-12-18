@@ -2985,8 +2985,8 @@ pause_ms = 500
 # What one kind of server has and Mastodon hasn't. Each is offered only where your server has
 # it (it says so, or the first "no such thing here" tells); here each can be switched off.
 
-# The 👎 button by the 👍 (Friendica): on posts that can take a dislike — from
-# Friendica, Hubzilla — and "Dislike" in the ⋯ menu. false — none.
+# The 👎 button by the 👍 (Friendica; Nostr: a reaction "-"): on posts that can take a
+# dislike — from Friendica, Hubzilla, Nostr — and "Dislike" in the ⋯ menu. false — none.
 dislike_button = true
 
 # The number of dislikes (Friendica): by a post's 👎 and in "Who disliked it (N)" of

@@ -526,6 +526,21 @@ warning and `t` new, after its time); a note refuses — the status's `editable`
 `Post.editable`) is false there and actions offers no Edit. `status_source` gives the
 Markdown back.
 
+**NIP-51 and NIP-25 more, as built (19.12.2026).** `sets.py`: `_entries_of`; `_toggle(…,
+shown=True)` — public whatever `nostr.private_lists` (pins). Pins (10001): `pinned(acc)`,
+`pin(sid, on)` (mine only). Interests (10015): `followed_tags`, `follow_tag`; `home` adds a
+window of `#t` them. The mute list's `word` and `t` tags: `filters()` one filter
+(`WORDS_FILTER`, hide, everywhere), `create_filter`/`update_filter`/`delete_filter` change
+them, `_filtered` marks statuses (`filtered`, the adapter hides them); its `e` tags:
+`mute_conversation` (the core's mute_thread also asks it), notifications drop mentions from
+those threads. Bookmark sets (30003, in `REPLACEABLE_AT` with 30002): `bookmark_folders`,
+`create_bookmark_folder`, `delete_bookmark_folder`; `bookmark(folder=)` and
+`bookmarks(folder=)` (`pleroma.bookmark_folder`). `api.py`: `_tally` counts "-" as dislikes
+(`friendica.dislikes_count`, `disliked`), every status says `friendica.platform = "nostr"`,
+`dislike`, `disliked_by`; `core.dislikes.can_dislike` — a Nostr account, Nostr posts only;
+`favourites` (my "+", `favourites_next` = "t<time>"), `quotes` (`#q`). Capabilities:
+`dislike`, `bookmark_folders` Nostr's (`base.OPT_IN`), the rest out of `MISSING`.
+
 ## Decisions
 
 | question | decision |

@@ -150,6 +150,10 @@ class CanDislikeTest(unittest.TestCase):
         self.assertFalse(can_dislike(mine, "mastodon"))
         self.assertFalse(can_dislike(mine, ""))  # not known: not offered
         self.assertFalse(can_dislike(Capabilities(software="mastodon"), "friendica"))
+        self.assertFalse(can_dislike(mine, "nostr"))  # a dislike there would go nowhere
+        nostr = Capabilities(software="nostr")  # a Nostr account: Nostr posts only
+        self.assertTrue(can_dislike(nostr, "nostr"))
+        self.assertFalse(can_dislike(nostr, "friendica"))
         mine.learn("dislike", False)  # the server said no
         self.assertFalse(can_dislike(mine, "friendica"))
 

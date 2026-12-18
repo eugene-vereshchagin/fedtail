@@ -264,10 +264,11 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Nostr: calendar events — read, answer, make | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: reports — public ones | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: direct messages — sealed and gift-wrapped | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
-| Nostr: mutes, bookmarks and lists — on the relays | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Nostr: mutes, filters, bookmarks and folders, pins, hashtags, lists — on the relays | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: communities, groups, public chats, relays' lanes — read and write | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: zaps — shown on each post, sent by reacting ⚡ | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: the key carried to another device by sync, under its own password | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Nostr: dislikes, my likes, a post's quotes | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## The application
 
@@ -304,4 +305,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **99** features of the 240 compared.
+Only in fedtail — **100** features of the 241 compared.

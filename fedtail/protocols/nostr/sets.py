@@ -1,5 +1,7 @@
 """My lists on Nostr (stage N5, NIP-51), as the core knows them from Mastodon: mutes
-(kind 10000), bookmarks (10003) and follow sets (30000) as lists — each a replaceable
+(kind 10000: people, and words, hashtags and threads as one filter and muted threads),
+bookmarks (10003; bookmark sets 30003 as Pleroma's folders), pinned notes (10001),
+followed hashtags (interests, 10015) and follow sets (30000) as lists — each a replaceable
 event of mine, its entries tags, public, or private: the same tags as JSON in its content,
 encrypted to myself (NIP-44; NIP-04's old way read). Mastodon keeps all three to the
 owner alone, so fedtail writes new entries privately (``nostr.private_lists``; false —
@@ -20,6 +22,8 @@ from . import signer as signer_mod
 log = logging.getLogger(__name__)
 
 MUTES, BOOKMARKS, FOLLOW_SET = 10000, 10003, events.FOLLOW_SET
+PINS, INTERESTS, BOOKMARK_SET = 10001, 10015, 30003
+WORDS_FILTER = "nostr-mutes"  # the one filter my mute list's words and tags make
 SETS_TTL = 300  # my lists asked again after so long
 
 
@@ -105,9 +109,15 @@ class SetsMixin:
             got[1][d] = (signed, list(private))
         return signed
 
-    def _toggle(self, kind, d, tag, on, head=None):
+    def _entries_of(self, kind, d=""):
+        """Every entry (tag) of my list: its public and private parts."""
+        public, priv, _ev = self._set_entries(kind, d)
+        return public + (priv or [])
+
+    def _toggle(self, kind, d, tag, on, head=None, shown=False):
         """One entry (a tag) into my list or out of it — out of both parts; in, to the
-        private part (nostr.private_lists) or the public one."""
+        private part (nostr.private_lists) or the public one (shown: always — pins are
+        for others to see)."""
         public, priv, ev = self._set_entries(kind, d)
         if priv is None:
             raise ApiError(503, "Nostr: your list's private part couldn't be read — "
@@ -116,7 +126,7 @@ class SetsMixin:
         public = [t for t in public if t[:2] != key]
         priv = [t for t in priv if t[:2] != key]
         if on:
-            (priv if self.cfg.get("private_lists", True) else public).append(tag)
+            (priv if self.cfg.get("private_lists", True) and not shown else public).append(tag)
         if head is None:
             title = events.tag_value(ev, "title") if ev else None
             head = [["title", title]] if title else []
@@ -147,9 +157,13 @@ class SetsMixin:
             log.warning("nostr: the mute list not published: %s", e)
 
     # ---- bookmarks (10003) -----------------------------------------------------------
-    def _bookmark_refs(self):
-        """My bookmarks, newest first: [("e", id) | ("a", address)]."""
-        public, priv, _ev = self._set_entries(BOOKMARKS)
+    def _bookmark_refs(self, folder=None):
+        """My bookmarks (or one folder's: a bookmark set), newest first:
+        [("e", id) | ("a", address)]."""
+        if folder and str(folder) not in self._my_sets(BOOKMARK_SET):
+            raise ApiError(404, "Nostr: no such folder")
+        public, priv, _ev = self._set_entries(BOOKMARK_SET, str(folder)) if folder else \
+            self._set_entries(BOOKMARKS)
         out = [(t[0], t[1]) for t in public + (priv or [])
                if len(t) > 1 and t[0] in ("e", "a")]
         return list(dict.fromkeys(reversed(out)))
@@ -163,19 +177,37 @@ class SetsMixin:
             return set()
 
     def bookmark(self, sid, on=True, folder=None):
-        """A post into my bookmarks (NIP-51, kind 10003) or out → the post."""
+        """A post into my bookmarks (NIP-51, kind 10003) or out → the post; folder: into
+        that bookmark set (30003) too — out of every folder when it goes."""
         ev = self._target(sid)
         addr = events.address(ev)
         tag = ["a", addr, self._hint(ev)] if addr else ["e", ev["id"], self._hint(ev)]
         self._toggle(BOOKMARKS, "", tag, on, head=[])
         if addr:  # an older way: by its id too
             self._toggle(BOOKMARKS, "", ["e", ev["id"]], False, head=[])
+        folders = self._my_sets(BOOKMARK_SET)
+        if folder and on:
+            if str(folder) not in folders:
+                raise ApiError(404, "Nostr: no such folder")
+            title = events.tag_value(folders[str(folder)][0], "title")
+            self._toggle(BOOKMARK_SET, str(folder), tag, True,
+                         head=[["title", title]] if title else [])
+        elif not on:
+            for d, (fev, _p) in list(folders.items()):
+                if tag[:2] in [t[:2] for t in self._entries_of(BOOKMARK_SET, d)]:
+                    title = events.tag_value(fev, "title")
+                    self._toggle(BOOKMARK_SET, d, tag, False,
+                                 head=[["title", title]] if title else [])
         st = self.status(ev["id"])
-        return dict(st, bookmarked=bool(on))
+        out = dict(st, bookmarked=bool(on))
+        if folder and on:
+            out["pleroma"] = dict(out.get("pleroma") or {}, bookmark_folder=str(folder))
+        return out
 
     def bookmarks(self, limit=40, max_id=None, min_id=None, folder=None):
-        """My bookmarked posts, the last bookmarked first; max_id: the page after it."""
-        refs = self._bookmark_refs()
+        """My bookmarked posts (a folder's: a bookmark set's), the last bookmarked first;
+        max_id: the page after it."""
+        refs = self._bookmark_refs(folder)
         if max_id:
             at = next((i for i, (_k, r) in enumerate(refs) if r == str(max_id)), None)
             refs = refs[at + 1:] if at is not None else []
@@ -194,7 +226,8 @@ class SetsMixin:
                     events._HEX.match(author) else None
                 if got is not None:
                     evs.append(got)
-        sts = {s["id"]: dict(s, bookmarked=True) for s in self._statuses(evs)}
+        inside = {"pleroma": {"bookmark_folder": str(folder)}} if folder else {}
+        sts = {s["id"]: dict(s, bookmarked=True, **inside) for s in self._statuses(evs)}
         order = [e["id"] for e in evs]
         return [sts[i] for i in order if i in sts]
 
@@ -271,3 +304,166 @@ class SetsMixin:
         return self._window({"kinds": list(events.POSTS), "authors": keys[:1000]},
                             self._relays_for(keys), limit, max_id, min_id,
                             deletions_of=keys[:1000])
+
+    # ---- pinned notes (10001): public, shown on my profile -----------------------------
+    def pinned(self, acc_id):
+        """Someone's pinned notes (NIP-51 kind 10001), in their order."""
+        pk = self._pubkey(acc_id)
+        if not pk:
+            return []
+        if pk == self.me_key:
+            ids = [t[1] for t in self._entries_of(PINS) if len(t) > 1 and t[0] == "e"]
+        else:
+            got = self._ask([{"kinds": [PINS], "authors": [pk], "limit": 2}],
+                            self._relays_for([pk]))
+            newest = max(got, key=lambda e: e["created_at"]) if got else None
+            ids = [t[1] for t in (newest or {}).get("tags") or ()
+                   if len(t) > 1 and t[0] == "e" and events._HEX.match(t[1])]
+        found = self._events_by_id(ids[:50])
+        sts = {s["id"]: dict(s, pinned=True) for s in
+               self._statuses([found[i] for i in ids if i in found])}
+        return [sts[i] for i in ids if i in sts]
+
+    def pin(self, sid, on=True):
+        """A note of mine pinned to my profile (kind 10001, public) or unpinned."""
+        ev = self._target(sid)
+        if ev["pubkey"] != self.me_key:
+            raise ApiError(422, "Nostr: only your own notes are pinned")
+        self._toggle(PINS, "", ["e", ev["id"], self._hint(ev)], on, head=[], shown=True)
+        return dict(self.status(ev["id"]), pinned=bool(on))
+
+    # ---- followed hashtags (interests, 10015) ----------------------------------------
+    def _interests(self):
+        if not self.me_key:
+            return []
+        try:
+            return list(dict.fromkeys(t[1].lower() for t in self._entries_of(INTERESTS)
+                                      if len(t) > 1 and t[0] == "t" and t[1]))
+        except ApiError:
+            return []
+
+    def followed_tags(self):
+        return [{"name": t, "url": "nostr:t/" + t, "following": True, "history": []}
+                for t in self._interests()]
+
+    def follow_tag(self, name, on=True):
+        """A hashtag followed (NIP-51 interests, kind 10015): its notes come into Home."""
+        t = str(name or "").lstrip("#").strip().lower()
+        if not t:
+            raise ApiError(422, "Nostr: which hashtag?")
+        self._toggle(INTERESTS, "", ["t", t], on, head=[])
+        return {"name": t, "url": "nostr:t/" + t, "following": bool(on), "history": []}
+
+    # ---- my mute list's words, hashtags, threads: one filter, muted threads ------------
+    def _mute_words(self):
+        """(words, hashtags, thread roots) of my mute list (NIP-51 kind 10000)."""
+        if not self.me_key or self.signer() is None and not self._my_sets(MUTES):
+            return [], [], set()
+        try:
+            tags = self._entries_of(MUTES)
+        except ApiError:
+            return [], [], set()
+        words = list(dict.fromkeys(t[1] for t in tags if len(t) > 1 and t[0] == "word"
+                                   and t[1].strip()))
+        hashtags = list(dict.fromkeys(t[1].lower() for t in tags
+                                      if len(t) > 1 and t[0] == "t" and t[1]))
+        threads = {t[1] for t in tags if len(t) > 1 and t[0] == "e"}
+        return words, hashtags, threads
+
+    def _words_filter(self, words=None, hashtags=None):
+        if words is None:
+            words, hashtags, _t = self._mute_words()
+        if not words and not hashtags:
+            return None
+        return {"id": WORDS_FILTER, "title": "Nostr", "filter_action": "hide",
+                "context": ["home", "public", "thread", "notifications", "account"],
+                "expires_at": None, "statuses": [],
+                "keywords": [{"id": w, "keyword": w, "whole_word": True} for w in words] +
+                            [{"id": "#" + t, "keyword": "#" + t, "whole_word": True}
+                             for t in hashtags or ()]}
+
+    def filters(self):
+        """My mute list's words and hashtags as one filter that hides (Mastodon's v2)."""
+        f = self._words_filter()
+        return [f] if f else []
+
+    def create_filter(self, title, keywords, action="warn", contexts=(), expires_in=None):
+        """Words (and #hashtags) into my mute list: on Nostr a filter hides, for good,
+        everywhere — the one filter there is."""
+        for w in keywords or ():
+            w = str(w).strip()
+            if w:
+                self._toggle(MUTES, "", ["t", w[1:].lower()] if w.startswith("#")
+                             else ["word", w.lower()], True, head=[])
+        return self._words_filter() or {"id": WORDS_FILTER, "keywords": []}
+
+    def update_filter(self, filter_id, title=None, action=None, contexts=None,
+                      expires_in=None, add=(), remove=()):
+        if str(filter_id) != WORDS_FILTER:
+            raise ApiError(404, "Nostr: no such filter")
+        for kid in remove or ():
+            k = str(kid)
+            self._toggle(MUTES, "", ["t", k[1:]] if k.startswith("#") else ["word", k],
+                         False, head=[])
+        return self.create_filter(title, add)
+
+    def delete_filter(self, filter_id):
+        if str(filter_id) != WORDS_FILTER:
+            raise ApiError(404, "Nostr: no such filter")
+        words, hashtags, _t = self._mute_words()
+        return self.update_filter(WORDS_FILTER, remove=words + ["#" + t for t in hashtags])
+
+    def mute_conversation(self, sid, on=True):
+        """A thread muted in my mute list too (its root's e tag): my other clients
+        quiet it as well."""
+        ev = self._target(sid)
+        root = events.thread_refs(ev)[0] or ev["id"]
+        self._toggle(MUTES, "", ["e", root], on, head=[])
+        return dict(self.status(ev["id"]), muted=bool(on))
+
+    def _filtered(self, statuses):
+        """Statuses matching my mute list's words or hashtags marked as filtered (the
+        core hides them as a server's "hide" filter)."""
+        words, hashtags, _t = self._mute_words()
+        f = self._words_filter(words, hashtags)
+        if f is None:
+            return
+        pats = [(w, re.compile(r"(?<!\w)" + re.escape(w) + r"(?!\w)", re.I)) for w in words]
+        for st in statuses:
+            t = st.get("reblog") or st
+            from ...model.text import html_to_text
+            text = html_to_text(t.get("content") or "") + " " + (t.get("spoiler_text") or "")
+            hit = [w for w, p in pats if p.search(text)] + \
+                ["#" + x["name"].lower() for x in t.get("tags") or ()
+                 if x["name"].lower() in hashtags]
+            if hit:
+                t["filtered"] = [{"filter": f, "keyword_matches": hit}]
+
+    # ---- bookmark sets (30003) as Pleroma's bookmark folders -------------------------
+    def bookmark_folders(self):
+        return [{"id": d, "name": events.tag_value(ev, "title") or d, "emoji": None}
+                for d, (ev, _p) in sorted(self._my_sets(BOOKMARK_SET).items(),
+                                          key=lambda kv: kv[1][0]["created_at"])]
+
+    def create_bookmark_folder(self, name, emoji=""):
+        name = str(name or "").strip() or "bookmarks"
+        now = int(time.time())
+        slug = re.sub(r"[^\w]+", "-", name.lower()).strip("-")[:40]
+        d = f"{slug}-{now:x}" if slug else f"{now:x}"
+        self._write_set(BOOKMARK_SET, d, [], [], None, [["title", name]])
+        return {"id": d, "name": name, "emoji": None}
+
+    def delete_bookmark_folder(self, fid):
+        d = str(fid)
+        got = self._my_sets(BOOKMARK_SET).get(d)
+        if got is None:
+            raise ApiError(404, "Nostr: no such folder")
+        addr = f"{BOOKMARK_SET}:{self.me_key}:{d}"
+        sent = self._publish({"kind": events.DELETION, "content": "", "tags": [
+            ["e", got[0]["id"]], ["a", addr], ["k", str(BOOKMARK_SET)]]},
+            after=got[0]["created_at"])
+        with self._lock:
+            self._deleted_at[addr] = sent["created_at"]
+        self._my_sets(BOOKMARK_SET).pop(d, None)
+        return {}
+

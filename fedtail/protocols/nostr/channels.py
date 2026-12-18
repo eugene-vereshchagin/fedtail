@@ -220,10 +220,6 @@ class ChannelsMixin:
             p["title"] = MARK[p["kind"]] + str(p["title"])[:100]
         return out
 
-    def _entries_of(self, kind):
-        public, priv, _ev = self._set_entries(kind)
-        return public + (priv or [])
-
     def _names_of_communities(self, addrs):
         if not addrs:
             return {}

@@ -864,10 +864,11 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Nostr: calendar events — read, answer, make | has | next | `servers.event_answers` | NIP-52 | Flockstr, Coracle, Amethyst |
 | Nostr: reports — public ones | has | next | — | NIP-56 | Amethyst, Damus, Primal |
 | Nostr: direct messages — sealed and gift-wrapped | has | next | — | NIP-17, 44, 59; NIP-04 (read only) | Amethyst, 0xchat, Coracle, Damus |
-| Nostr: mutes, bookmarks and lists — on the relays | has | next | `nostr.private_lists` | NIP-51, 09, 44 | Amethyst, Coracle, Primal, listr |
+| Nostr: mutes, filters, bookmarks and folders, pins, hashtags, lists — on the relays | has | next | `nostr.private_lists` | NIP-51, 09, 44 | Amethyst, Coracle, Primal, listr |
 | Nostr: communities, groups, public chats, relays' lanes — read and write | has | next | `nostr.community_unapproved`, `servers.circles` | NIP-51 (10004, 10005, 10009, 30002), 72, 29, 28, 22, 42 | Coracle, Amethyst, 0xchat, Flotilla |
 | Nostr: zaps — shown on each post, sent by reacting ⚡ | has | next | `nostr.zaps`, `nostr.zap_sats` | NIP-57, 47; LUD-06, LUD-16; BOLT-11 | Damus, Amethyst, Primal, Zeus |
 | Nostr: the key carried to another device by sync, under its own password | has | next | `sync.nostr_key` | NIP-49 (ncryptsec); fedtail-sync | Amethyst, nostr-tools (ncryptsec exported by hand) |
+| Nostr: dislikes, my likes, a post's quotes | has | next | `servers.dislike_button`, `servers.dislike_count` | NIP-25 ("-"), NIP-18 (`q`) | Amethyst, Primal |
 
 <details><summary>In detail</summary>
 
@@ -911,7 +912,7 @@ To write one, use the usual post window: fill in the "Title" field and the post 
 Messages come into the direct messages lane as conversations, as Mastodon's: a talk opens as a thread, the read mark is kept in the profile. Opened messages are kept in the profile's database (the bug report never takes it), each opened once. Old NIP-04 messages are read too. With a remote signer (bunker://) it encrypts and decrypts — the key stays there.
 
 
-**Nostr: mutes, bookmarks and lists — on the relays.** Muting someone, bookmarking a post, making a list — the same buttons and windows as Mastodon's, but everything is kept on the relays (NIP-51), so your other Nostr clients see it: mutes are kind 10000, bookmarks 10003, lists follow sets 30000 (a list has its lane of its people's posts). What fedtail adds goes into the list's private part, encrypted to you (`nostr.private_lists`; false — public tags, as most clients write); both parts are read, and when the private one can't be read the list isn't changed, so nothing is lost. A block on Nostr is each client's own: it stays in fedtail only.
+**Nostr: mutes, filters, bookmarks and folders, pins, hashtags, lists — on the relays.** Muting someone, bookmarking a post, making a list — the same buttons and windows as Mastodon's, but everything is kept on the relays (NIP-51), so your other Nostr clients see it: mutes are kind 10000, bookmarks 10003, lists follow sets 30000 (a list has its lane of its people's posts). Also there: a filter — the words and #hashtags of the mute list (kind 10000) as one filter, "Nostr", hiding posts everywhere; a muted thread goes there too, and its mentions stop coming; bookmark folders — bookmark sets 30003; "Pin" — your pinned notes (10001, public: shown on your profile); following a hashtag — the interests list 10015, its posts coming into Home. What fedtail adds goes into the list's private part, encrypted to you (`nostr.private_lists`; false — public tags, as most clients write); both parts are read, and when the private one can't be read the list isn't changed, so nothing is lost. A block on Nostr is each client's own: it stays in fedtail only.
 
 
 **Nostr: communities, groups, public chats, relays' lanes — read and write.** The places you belong to — communities (NIP-72), groups (NIP-29) and public chats (NIP-28) from your NIP-51 lists — come as lists ("🏘", "👥", "💬" before the name): each has its lane. Join one by making a list named with its address: a community's `naddr1…` or `34550:…`, a group's `host'id`, a chat's `nevent1…`; leave by deleting that list. In the editor they stand in "who sees it" ("Into 🏘 …"): the post goes into the community (a NIP-22 comment with its address, to its relays), the group (to its relay only; with a title, a thread) or the chat. Answers stay in their place: under anything but a plain note, a NIP-22 comment; in a group with its tag and on its relay; in a chat, in that chat. A community's lane shows what its moderators approved, and yours (`nostr.community_unapproved = true` — everything). Also the lanes `channel:relay:wss://…` (everything of one relay) and `channel:relays:<set>` (your relay set, kind 30002) in a lane's rule.
@@ -921,6 +922,9 @@ Messages come into the direct messages lane as conversations, as Mastodon's: a t
 
 
 **Nostr: the key carried to another device by sync, under its own password.** ≡ → Sync → "Nostr key" (or `fedtail sync nostr-keep`): the account's key this device holds goes into the sync journal sealed by a password of its own (NIP-49: scrypt + XChaCha20-Poly1305) — neither the store nor the sync key opens it. Another device logged in to the same account by its npub — "Take the key" (`fedtail sync nostr-take`) with that password: the key goes into its keyring, and it can write. Only the same account's key; a remote signer's (bunker://) stays with the signer.
+
+
+**Nostr: dislikes, my likes, a post's quotes.** Nostr posts have 👎, as Friendica's do: a dislike is a reaction "-" (NIP-25), their number and "Who disliked it" in the ⋯ menu (a Nostr account, on Nostr posts only). The "Likes" lane is what you liked (your "+" reactions), the latest first. "Quotes" in a post's menu — who quoted it (its `q` tag).
 
 
 </details>
@@ -1251,7 +1255,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | Nostr: calendar events — read, answer, make | ◐ | read as everywhere; answered through a remote signer (bunker://) only |
 | Nostr: reports — public ones | ◐ | through a remote signer (bunker://) only |
 | Nostr: direct messages — sealed and gift-wrapped | ◐ | through a remote signer (bunker://) only: without the key no message opens |
-| Nostr: mutes, bookmarks and lists — on the relays | ◐ | the private part through a remote signer (bunker://) only |
+| Nostr: mutes, filters, bookmarks and folders, pins, hashtags, lists — on the relays | ◐ | the private part through a remote signer (bunker://) only |
 | Nostr: communities, groups, public chats, relays' lanes — read and write | ◐ | the same lanes and posts into places; the phone has no Nostr screens of its own |
 | Nostr: zaps — shown on each post, sent by reacting ⚡ | ◐ | zaps shown as everywhere; sent with a remote signer (bunker://) and a wallet given at login |
 

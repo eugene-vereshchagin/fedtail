@@ -432,7 +432,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     # what one kind of server has and Mastodon hasn't: each switched on or off
     # (core/serverside.SWITCHES; shown only where my server has it)
     "servers": {
-        "dislike_button": True,    # 👎 by the 👍 (Friendica, GtS++)
+        "dislike_button": True,    # 👎 by the 👍 (Friendica, GtS++, Nostr)
         "dislike_count": True,     # the number of dislikes a post has (Friendica, GtS++)
         "post_title": True,        # the editor's title field (Friendica, GtS++, Nostr)
         "circles": True,           # my circles in "who sees it" (Friendica, GtS++; Nostr: places)

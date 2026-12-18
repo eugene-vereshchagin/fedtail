@@ -1,8 +1,9 @@
 """Dislikes: Friendica's (and Hubzilla's) thumbs down, one decision for every interface.
 
 Whether a post may be disliked is decided here, not in each interface: my own account must
-be on Friendica or GtS++ (only their client APIs have the routes; GtS++ serves Friendica's)
-and the post must come from software that has dislikes at all — a dislike of a Mastodon
+be on Friendica or GtS++ (only their client APIs have the routes; GtS++ serves Friendica's),
+or a Nostr account (a reaction "-", NIP-25, on a Nostr post), and the post must come from
+software that has dislikes at all — a dislike of a Mastodon
 post goes nowhere (ActivityPub has no such activity there)."""
 
 import logging
@@ -20,6 +21,8 @@ log = logging.getLogger("fedtail.core.app")
 DISLIKING = frozenset({"friendica", "hubzilla", "gtspp"})
 # the software of my own server whose client API can dislike
 DISLIKERS = frozenset({"friendica", "gtspp"})
+# a Nostr account dislikes Nostr posts only (a reaction "-", NIP-25), as they do the rest
+NOSTR = "nostr"
 
 
 def can_dislike(caps, origin, cfg=None):
@@ -28,8 +31,10 @@ def can_dislike(caps, origin, cfg=None):
     (off: 👎 nowhere)."""
     if cfg is not None and not (cfg.get("servers") or {}).get("dislike_button", True):
         return False
-    return bool(caps.has("dislike") and (caps.software or "").lower() in DISLIKERS
-                and (origin or "").lower() in DISLIKING)
+    mine, theirs = (caps.software or "").lower(), (origin or "").lower()
+    if mine == NOSTR:
+        return bool(caps.has("dislike") and theirs == NOSTR)
+    return bool(caps.has("dislike") and mine in DISLIKERS and theirs in DISLIKING)
 
 
 class DislikeMixin(CoreState):

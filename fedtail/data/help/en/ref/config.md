@@ -576,7 +576,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 
 | Key | Default | What it does |
 |---|---|---|
-| `servers.dislike_button` | `true` | What one kind of server has and Mastodon hasn't. Each is offered only where your server has it (it says so, or the first "no such thing here" tells); here each can be switched off. The 👎 button by the 👍 (Friendica): on posts that can take a dislike — from Friendica, Hubzilla — and "Dislike" in the ⋯ menu. false — none. |
+| `servers.dislike_button` | `true` | What one kind of server has and Mastodon hasn't. Each is offered only where your server has it (it says so, or the first "no such thing here" tells); here each can be switched off. The 👎 button by the 👍 (Friendica; Nostr: a reaction "-"): on posts that can take a dislike — from Friendica, Hubzilla, Nostr — and "Dislike" in the ⋯ menu. false — none. |
 | `servers.dislike_count` | `true` | The number of dislikes (Friendica): by a post's 👎 and in "Who disliked it (N)" of the ⋯ menu. false — the number is not shown. |
 | `servers.post_title` | `true` | The editor's "Title" field (Friendica; on Nostr a post with a title is an article): a post's own heading, shown above the text. false — no field. |
 | `servers.circles` | `true` | Circles in "who sees it" (Friendica): a post only for the people of one of your circles, in the editor (Friendica's circles are its lists). Nostr's are the places you belong to: a post into a community, a group or a public chat. false — none. |

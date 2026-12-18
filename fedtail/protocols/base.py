@@ -118,7 +118,7 @@ OPT_IN = {
                   "catodon", "foundkey", "cherrypick", "fedibird", "gtspp", "nostr"},
     # what Friendica adds to the Mastodon API (protocols/friendica): dislikes, a post's
     # title (friendica[title]), a circle as the visibility
-    "dislike": {"friendica"},
+    "dislike": {"friendica", "nostr"},  # Nostr's: a reaction "-" (NIP-25)
     "title": {"friendica", "nostr"},  # Nostr's: an article (NIP-23)
     "circle_visibility": {"friendica", "gtspp", "nostr"},  # Nostr's: a community, group, chat
     # GtS++'s own (protocols/gtspp), not said in its list of extensions: offered there,
@@ -129,7 +129,7 @@ OPT_IN = {
     "delivery_report": {"gtspp"},  # where my post went
     "thread_follow": {"gtspp"},   # a thread followed on the server
     # Pleroma's bookmark folders (Pleroma, Akkoma, GtS++) and Akkoma's bubble timeline
-    "bookmark_folders": {"pleroma", "akkoma", "gtspp"},
+    "bookmark_folders": {"pleroma", "akkoma", "gtspp", "nostr"},  # Nostr's: bookmark sets
     "server_bubble": {"akkoma", "gtspp"},
 }
 

@@ -54,7 +54,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | Nostr: calendar events — read, answer, make | ◐ | read as everywhere; answered through a remote signer (bunker://) only |
 | Nostr: reports — public ones | ◐ | through a remote signer (bunker://) only |
 | Nostr: direct messages — sealed and gift-wrapped | ◐ | through a remote signer (bunker://) only: without the key no message opens |
-| Nostr: mutes, bookmarks and lists — on the relays | ◐ | the private part through a remote signer (bunker://) only |
+| Nostr: mutes, filters, bookmarks and folders, pins, hashtags, lists — on the relays | ◐ | the private part through a remote signer (bunker://) only |
 | Nostr: communities, groups, public chats, relays' lanes — read and write | ◐ | the same lanes and posts into places; the phone has no Nostr screens of its own |
 | Nostr: zaps — shown on each post, sent by reacting ⚡ | ◐ | zaps shown as everywhere; sent with a remote signer (bunker://) and a wallet given at login |
 

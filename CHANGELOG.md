@@ -111,6 +111,11 @@
   too long.
 - **Nostr, articles and events can be edited** — a new version under the same address. A
   plain note can't be (Nostr has no edits): its menu no longer offers Edit.
+- **Nostr, more of NIP-51** — the mute list's words and hashtags as a filter that hides,
+  muted threads in it (their mentions quiet), bookmark folders (bookmark sets), pinned notes
+  on your profile, followed hashtags (their posts in Home).
+- **Nostr, dislikes, your likes and a post's quotes** — 👎 is a reaction "-" (NIP-25), with
+  its count; the Likes lane; who quoted a post.
 - **Nostr, zaps (stage N6)** — each post's zaps (NIP-57 receipts) show as a "⚡<sats>"
   reaction counting them. With `nostr.zaps = true` and a wallet (`nostr+walletconnect://…`
   typed after your key at login, kept in a file of the profile's), reacting ⚡ sends

@@ -283,8 +283,8 @@ android = "partly"
 android_note.ru = "закрытая часть — только через удалённого подписчика (bunker://)"
 android_note.en = "the private part through a remote signer (bunker://) only"
 since = "next"
-name.ru = "Nostr: скрытые люди, закладки и списки — на релеях"
-name.en = "Nostr: mutes, bookmarks and lists — on the relays"
+name.ru = "Nostr: скрытое, фильтры, закладки и папки, закрепы, хештеги, списки — на релеях"
+name.en = "Nostr: mutes, filters, bookmarks and folders, pins, hashtags, lists — on the relays"
 config = "`nostr.private_lists`"
 api.ru = "NIP-51, 09, 44"
 api.en = "NIP-51, 09, 44"
@@ -292,10 +292,10 @@ others.ru = "Amethyst, Coracle, Primal, listr"
 others.en = "Amethyst, Coracle, Primal, listr"
 clients = []
 details.ru = """
-Скрыть человека, добавить пост в закладки, завести список — те же кнопки и окна, что у Mastodon, а хранится всё на релеях (NIP-51), так что твои другие клиенты Nostr это видят: скрытые — kind 10000, закладки — 10003, списки — наборы людей 30000 (у списка своя лента из постов его людей). Новое fedtail кладёт в закрытую часть списка, зашифрованную тебе (`nostr.private_lists`; false — открытыми тегами, как пишет большинство клиентов); читаются обе части, а если закрытую не прочесть, список не меняется, чтобы ничего не потерять. Блокировка в Nostr своя у каждого клиента: она остаётся только в fedtail.
+Скрыть человека, добавить пост в закладки, завести список — те же кнопки и окна, что у Mastodon, а хранится всё на релеях (NIP-51), так что твои другие клиенты Nostr это видят: скрытые — kind 10000, закладки — 10003, списки — наборы людей 30000 (у списка своя лента из постов его людей). Ещё там же: фильтр — слова и #хештеги из списка скрытого (kind 10000) одним фильтром «Nostr», который прячет посты везде; заглушённый тред попадает туда же, и упоминания из него не приходят; папки закладок — наборы закладок 30003; «Закрепить» — твои закреплённые заметки (10001, открыто: их видят на твоём профиле); подписка на хештег — список интересов 10015, и посты с ним приходят в «Ленту». Новое fedtail кладёт в закрытую часть списка, зашифрованную тебе (`nostr.private_lists`; false — открытыми тегами, как пишет большинство клиентов); читаются обе части, а если закрытую не прочесть, список не меняется, чтобы ничего не потерять. Блокировка в Nostr своя у каждого клиента: она остаётся только в fedtail.
 """
 details.en = """
-Muting someone, bookmarking a post, making a list — the same buttons and windows as Mastodon's, but everything is kept on the relays (NIP-51), so your other Nostr clients see it: mutes are kind 10000, bookmarks 10003, lists follow sets 30000 (a list has its lane of its people's posts). What fedtail adds goes into the list's private part, encrypted to you (`nostr.private_lists`; false — public tags, as most clients write); both parts are read, and when the private one can't be read the list isn't changed, so nothing is lost. A block on Nostr is each client's own: it stays in fedtail only.
+Muting someone, bookmarking a post, making a list — the same buttons and windows as Mastodon's, but everything is kept on the relays (NIP-51), so your other Nostr clients see it: mutes are kind 10000, bookmarks 10003, lists follow sets 30000 (a list has its lane of its people's posts). Also there: a filter — the words and #hashtags of the mute list (kind 10000) as one filter, "Nostr", hiding posts everywhere; a muted thread goes there too, and its mentions stop coming; bookmark folders — bookmark sets 30003; "Pin" — your pinned notes (10001, public: shown on your profile); following a hashtag — the interests list 10015, its posts coming into Home. What fedtail adds goes into the list's private part, encrypted to you (`nostr.private_lists`; false — public tags, as most clients write); both parts are read, and when the private one can't be read the list isn't changed, so nothing is lost. A block on Nostr is each client's own: it stays in fedtail only.
 """
 
 [[feature]]
@@ -361,3 +361,24 @@ details.ru = """
 details.en = """
 ≡ → Sync → "Nostr key" (or `fedtail sync nostr-keep`): the account's key this device holds goes into the sync journal sealed by a password of its own (NIP-49: scrypt + XChaCha20-Poly1305) — neither the store nor the sync key opens it. Another device logged in to the same account by its npub — "Take the key" (`fedtail sync nostr-take`) with that password: the key goes into its keyring, and it can write. Only the same account's key; a remote signer's (bunker://) stays with the signer.
 """
+
+[[feature]]
+id = "nostr-dislikes-likes-quotes"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Nostr: дизлайки, мои лайки, цитаты поста"
+name.en = "Nostr: dislikes, my likes, a post's quotes"
+config = "`servers.dislike_button`, `servers.dislike_count`"
+api.ru = "NIP-25 («-»), NIP-18 (`q`)"
+api.en = "NIP-25 (\"-\"), NIP-18 (`q`)"
+others.ru = "Amethyst, Primal"
+others.en = "Amethyst, Primal"
+clients = []
+details.ru = """
+У постов Nostr есть 👎, как у Friendica: дизлайк — реакция «-» (NIP-25), их число и «Кто дизлайкнул» — в меню ⋯ (у аккаунта Nostr и только у постов Nostr). Лента «Лайки» — то, что ты лайкнул (твои реакции «+»), последнее сверху. «Цитаты» в меню поста — кто его процитировал (тег `q`).
+"""
+details.en = """
+Nostr posts have 👎, as Friendica's do: a dislike is a reaction "-" (NIP-25), their number and "Who disliked it" in the ⋯ menu (a Nostr account, on Nostr posts only). The "Likes" lane is what you liked (your "+" reactions), the latest first. "Quotes" in a post's menu — who quoted it (its `q` tag).
+"""
+
