@@ -92,14 +92,16 @@ THREAD_STATES = ("sub", "left", "muted")
 MEDIA_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".heic", ".mp4", ".webm",
               ".mov", ".mp3", ".ogg", ".oga", ".opus", ".wav", ".flac", ".m4a")
 WHAT = ("read", "threads", "lanes", "drafts", "activity", "tiles",
-        "lane_rules", "people")  # = config.SYNC_WHAT
+        "lane_rules", "people", "nostr_key")  # = config.SYNC_WHAT
 # kv values carried whole (the newest wins) → the switch that lets them travel; app.py
 # records them where they change
 SETTINGS = {"list_order": "lanes", "tag_groups": "lanes", "pinned_tiles": "tiles",
             "lane_rules": "lane_rules",
             # my own names for people, those kept out of Home (sync.people)
             "people_aliases": "people", "people.hidden_home": "people",
-            "people_colors": "people"}
+            "people_colors": "people",
+            # a Nostr key under its password (NIP-49), put by hand (sync.nostr_key)
+            "nostr_backup": "nostr_key"}
 PEOPLE_KEYS = tuple(k for k, w in SETTINGS.items() if w == "people")
 LANE_KEYS = tuple(k for k, w in SETTINGS.items() if w in ("lanes", "lane_rules"))
 READ_CHUNK = 1000   # ids in one recorded op
@@ -807,7 +809,7 @@ class Sync:
                         lanes.append(op["k"])
                     elif op["k"] in PEOPLE_KEYS:
                         people = True
-                    else:
+                    elif op["k"] == "pinned_tiles":
                         tiles = True
             elif isinstance(op.get("as"), str):
                 if "activity" in self.what and op["as"] > (self.store.kv_get("activity_seen")
@@ -882,6 +884,9 @@ class Sync:
         if key == "lane_rules":
             return isinstance(value, dict) and isinstance(value.get("custom", []), list) \
                 and isinstance(value.get("enabled", []), list)
+        if key == "nostr_backup":  # {"npub": …, "ncryptsec": …}, or None (taken off)
+            return value is None or (isinstance(value, dict) and str(
+                value.get("ncryptsec", "")).startswith("ncryptsec1"))
         if key in ("people_aliases", "people_colors"):
             return isinstance(value, dict) and all(isinstance(k, str) and isinstance(v, str)
                                                    for k, v in value.items())

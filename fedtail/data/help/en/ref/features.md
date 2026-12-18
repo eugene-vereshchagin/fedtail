@@ -867,6 +867,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Nostr: mutes, bookmarks and lists — on the relays | has | next | `nostr.private_lists` | NIP-51, 09, 44 | Amethyst, Coracle, Primal, listr |
 | Nostr: lanes of a relay, a relay set, a community, a group | has | next | `nostr.community_unapproved` | NIP-51 (kind 30002), 72, 29, 42 | Coracle, Amethyst, 0xchat, Flotilla |
 | Nostr: zaps — shown on each post, sent by reacting ⚡ | has | next | `nostr.zaps`, `nostr.zap_sats` | NIP-57, 47; LUD-06, LUD-16; BOLT-11 | Damus, Amethyst, Primal, Zeus |
+| Nostr: the key carried to another device by sync, under its own password | has | next | `sync.nostr_key` | NIP-49 (ncryptsec); fedtail-sync | Amethyst, nostr-tools (ncryptsec exported by hand) |
 
 <details><summary>In detail</summary>
 
@@ -917,6 +918,9 @@ Messages come into the direct messages lane as conversations, as Mastodon's: a t
 
 
 **Nostr: zaps — shown on each post, sent by reacting ⚡.** Zaps are bitcoin over Lightning to a post's author (NIP-57). Each post shows them as one "⚡<sum>" reaction, its count how many zaps there were (the sum by the invoices themselves, BOLT-11). fedtail sends none by default: with `nostr.zaps = true`, reacting ⚡ to a post sends `nostr.zap_sats` sats (21): fedtail asks the author's Lightning address (lud16 or lud06) for an invoice with its signed zap request inside, and your wallet pays it over Nostr Wallet Connect (NIP-47). The wallet's `nostr+walletconnect://…` address is typed into the login window after your key and kept in a file of the profile's own (`nostr_wallet.json`, the owner's only) — not in the config, the log or the bug report. A zap can't be taken back: it is paid.
+
+
+**Nostr: the key carried to another device by sync, under its own password.** ≡ → Sync → "Nostr key" (or `fedtail sync nostr-keep`): the account's key this device holds goes into the sync journal sealed by a password of its own (NIP-49: scrypt + XChaCha20-Poly1305) — neither the store nor the sync key opens it. Another device logged in to the same account by its npub — "Take the key" (`fedtail sync nostr-take`) with that password: the key goes into its keyring, and it can write. Only the same account's key; a remote signer's (bunker://) stays with the signer.
 
 
 </details>

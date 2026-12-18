@@ -419,6 +419,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "tiles": True,
         "lane_rules": True,
         "people": True,
+        "nostr_key": True,   # a Nostr key's backup under its password, once put by hand
         "interval_seconds": 60,
         "net_quiet_minutes": 15,  # no network: said once it lasts this long; 0 — at once
         "device_name": "",   # how this device is named to the others; "" — the machine's
@@ -684,7 +685,7 @@ ACTIVITY_TYPES = {"favourite", "reblog", "follow",  # ours: the config's own wor
 # someone's post (core/thread_ops.py _follow_for)
 SUBS_AUTO = {"posts", "comments", "boosts", "likes", "bookmarks", "quotes", "votes"}
 SYNC_WHAT = ("read", "threads", "lanes", "drafts", "activity", "tiles",
-             "lane_rules", "people")  # sync.<each>
+             "lane_rules", "people", "nostr_key")  # sync.<each>
 MINIMUM = {
     ("nostr", "max_relays"): 1,
     ("nostr", "zap_sats"): 1,
@@ -894,7 +895,7 @@ FILE_LAYOUT = (
     ("accounts", _keys("ui", "merge switch_closes account_colors act_as")),
     ("sync", _keys("sync", "url folder webdav webdav_user interval_seconds net_quiet_minutes "
                            "device_name read threads lanes drafts activity tiles lane_rules "
-                           "people")
+                           "people nostr_key")
      + _keys("read", "sync_markers mentions_by_marker")),
     ("server", _keys("poll", "interval_seconds stream stream_gap_seconds slow_minutes "
                              "announcements_minutes")

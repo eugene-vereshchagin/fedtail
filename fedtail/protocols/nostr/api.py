@@ -1706,6 +1706,47 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 log.info("nostr: a remote signer for %s…", pk[:12])
                 return
 
+    def key_here(self):
+        """Is my secret key on this device (in its keyring), not with a remote signer?"""
+        s = self.signer()
+        return isinstance(s, signer_mod.LocalSigner) and s.available()
+
+    def key_backup(self, password):
+        """N7: my secret key under a password (NIP-49) → {"npub", "ncryptsec": "ncryptsec1…"},
+        to travel with sync. ValueError("no_local_key"): the key isn't here (a remote
+        signer holds it, or reading only)."""
+        from . import nip49
+        s = self.signer()
+        if not isinstance(s, signer_mod.LocalSigner):
+            raise ValueError("no_local_key")
+        try:
+            sk = s._secret()
+        except signer_mod.SignerError:
+            raise ValueError("no_local_key") from None
+        return {"npub": bech32.npub(self.me_key), "ncryptsec": nip49.encrypt(sk, password)}
+
+    def key_restore(self, ncryptsec, password):
+        """N7: the key back from its backup into this device's keyring — only this
+        account's. ValueError(code): wrong_password, not_this_account, no_keyring,
+        bad_backup."""
+        from . import nip49
+        try:
+            sk = nip49.decrypt(ncryptsec, password)
+        except nip49.BadPassword:
+            raise ValueError("wrong_password") from None
+        except ValueError:
+            raise ValueError("bad_backup") from None
+        pk = signer_mod.pubkey_of(sk)
+        if self.me_key and pk != self.me_key:
+            raise ValueError("not_this_account")
+        try:
+            self._signer = signer_mod.LocalSigner.keep(sk, self.data_dir)
+        except keystore.NoKeyring:
+            raise ValueError("no_keyring") from None
+        self.me_key = pk
+        log.info("nostr: the key taken back from its backup")
+        return pk
+
     def _write_relays(self):
         """Where my events go: my write relays (NIP-65) and the configured ones."""
         base = [r for r in (events.norm_relay(x) for x in self.cfg.get("relays") or ()) if r]

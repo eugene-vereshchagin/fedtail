@@ -80,12 +80,12 @@ class SyncPlaces:
         v = self.view
         st, at = self._sync_state()
         step = tab if tab in ("where", "join", "first") else at
-        if tab == "escrow" and at == "done":
-            step = "escrow"
+        if tab in ("escrow", "nostr") and at == "done":
+            step = tab
         page = Page("sync", _("sync_title"), tab=step)
         self._sync_steps(page, st, "key" if step in ("join", "first") else
                          ("where" if step == "where" else
-                          ("done" if step == "escrow" else at)))
+                          ("done" if step in ("escrow", "nostr") else at)))
         s = v.cfg["sync"]
 
         if step != "done" and st is not None and at != "done":
@@ -168,6 +168,22 @@ class SyncPlaces:
             page.more = Btn(_("sync_back_done"), ("sync", "goto", "done"))
             return page
 
+        if step == "nostr":  # the Nostr key under a password of its own (N7, NIP-49)
+            nk = v.nostr_backup_state() or {}
+            if nk.get("here"):
+                page.hint = _("sync_nostr_keep_hint", n=crypto_min())
+                page.form = (Field("password", _("sync_password"), "", "secret"),
+                             Field("password2", _("sync_password_again"), "", "secret"))
+                page.submit = Btn(_("sync_nostr_keep_btn"), ("sync", "nostrkeep", ""), True)
+            elif nk.get("there"):
+                page.hint = _("sync_nostr_take_hint")
+                page.form = (Field("password", _("sync_nostr_password"), "", "secret"),)
+                page.submit = Btn(_("sync_nostr_take_btn"), ("sync", "nostrtake", ""), True)
+            else:
+                page.hint = _("sync_nostr_none_hint")
+            page.more = Btn(_("sync_back_done"), ("sync", "goto", "done"))
+            return page
+
         # done: how it goes, and what one does with it from here
         last = (st or {}).get("last") or {}
         nothing = _("sync_nothing")
@@ -188,6 +204,15 @@ class SyncPlaces:
                 buttons=(self._btn(_("sync_what_btn"), "sync", "what"),
                          self._btn(_("sync_change_where"), "sync", "goto", "where"))),
         ]
+        nk = v.nostr_backup_state() if s.get("nostr_key", True) else None
+        if nk is not None:  # a Nostr account: its key's backup, sealed by its password
+            line = (_("sync_nostr_there_here") if nk["here"] else _("sync_nostr_there"))\
+                if nk["there"] else (_("sync_nostr_line") if nk["here"] else
+                                     _("sync_nostr_none_hint"))
+            btn = _("sync_nostr_keep_btn") if nk["here"] else _("sync_nostr_take_btn")
+            page.rows.append(Row("item", _("sync_nostr_title"), line, key="nostr",
+                                 buttons=(self._btn(btn, "sync", "goto", "nostr"),)
+                                 if nk["here"] or nk["there"] else ()))
         page.rows += self._lane_rows()
         return page
 
@@ -350,6 +375,30 @@ class SyncPlaces:
             return Out(error=_("sync_password_differ"))
         self.view.sync_put_escrow(one)
         return Out(message=_("sync_escrow_done"), open={"page": "sync"})
+
+    def _a_sync_nostrkeep(self, _d, values, _c, _ans):
+        from ...core.sync import crypto
+        from .places import Out
+        one, two = str(values.get("password") or ""), str(values.get("password2") or "")
+        if len(one) < crypto.MIN_PASSWORD:
+            return Out(error=_("sync_password_short", n=crypto.MIN_PASSWORD))
+        if one != two:
+            return Out(error=_("sync_password_differ"))
+        try:
+            self.view.nostr_backup_put(one)
+        except ValueError as e:
+            return Out(error=_("sync_nostr_" + str(e.args[0] if e.args else "no_local_key")))
+        except RuntimeError:
+            return Out(error=_("sync_off"))
+        return Out(message=_("sync_nostr_kept"), open={"page": "sync"})
+
+    def _a_sync_nostrtake(self, _d, values, _c, _ans):
+        from .places import Out
+        try:
+            self.view.nostr_backup_take(str(values.get("password") or ""))
+        except ValueError as e:
+            return Out(error=_("sync_nostr_" + str(e.args[0] if e.args else "bad_backup")))
+        return Out(message=_("sync_nostr_taken"), open={"page": "sync"})
 
     def _a_sync_take(self, _d, values, _c, _ans):
         from ...core.sync import crypto

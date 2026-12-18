@@ -301,6 +301,31 @@ _STRINGS = {
         "sync_password": "Пароль",
         "sync_password_again": "Ещё раз",
         "sync_escrow_put": "Сохранить пароль",
+        "sync_nostr_title": "Ключ Nostr",
+        "sync_nostr_line": "Положить ключ под отдельным паролем: другое устройство заберёт его "
+                           "этим паролем (NIP-49)",
+        "sync_nostr_there_here": "Ключ лежит в журнале под своим паролем; можно положить заново",
+        "sync_nostr_there": "В журнале лежит ключ под паролем: заберёшь его — здесь можно "
+                            "будет писать",
+        "sync_nostr_none_hint": "Ключа Nostr на этом устройстве нет (его держит подписчик "
+                                "или только чтение), и в журнале его тоже нет.",
+        "sync_nostr_keep_hint": "Ключ уйдёт в журнал синхронизации зашифрованным этим "
+                                "паролем (не короче {n} знаков) — ни хранилище, ни ключ "
+                                "синхронизации его не откроют. Пароль не восстановить.",
+        "sync_nostr_keep_btn": "Положить ключ",
+        "sync_nostr_take_hint": "Пароль, которым ключ закрыли на другом устройстве.",
+        "sync_nostr_password": "Пароль ключа",
+        "sync_nostr_take_btn": "Забрать ключ",
+        "sync_nostr_kept": "Ключ Nostr лежит в журнале под паролем.",
+        "sync_nostr_taken": "Ключ Nostr забран: с этого устройства можно писать.",
+        "sync_nostr_no_local_key": "Ключа на этом устройстве нет: его держит подписчик "
+                                   "или аккаунт только для чтения.",
+        "sync_nostr_no_backup": "В журнале нет ключа Nostr (может, ещё не дошёл: "
+                                "синхронизируй сейчас).",
+        "sync_nostr_wrong_password": "Пароль не подходит.",
+        "sync_nostr_bad_backup": "Ключ в журнале повреждён.",
+        "sync_nostr_not_this_account": "Это ключ другого аккаунта Nostr.",
+        "sync_nostr_no_keyring": "Ключу негде храниться: в системе нет хранилища ключей.",
         "sync_escrow_done": "Готово — на новом устройстве выбери «Добавить к настроенным» и введи "
                             "этот пароль",
         "sync_password_short": "Пароль короче {n} знаков — возьми подлиннее",
@@ -2431,6 +2456,32 @@ _STRINGS = {
         "sync_password": "Password",
         "sync_password_again": "Once more",
         "sync_escrow_put": "Save the password",
+        "sync_nostr_title": "Nostr key",
+        "sync_nostr_line": "Put the key there under a password of its own: another device "
+                           "takes it with that password (NIP-49)",
+        "sync_nostr_there_here": "The key is in the journal under its password; it can be put "
+                                 "anew",
+        "sync_nostr_there": "A key under a password is in the journal: take it, and this "
+                            "device can write",
+        "sync_nostr_none_hint": "No Nostr key on this device (a signer holds it, or reading "
+                                "only), and none in the journal either.",
+        "sync_nostr_keep_hint": "The key goes into the sync journal sealed by this password "
+                                "(at least {n} characters) — neither the store nor the sync "
+                                "key opens it. The password can't be recovered.",
+        "sync_nostr_keep_btn": "Put the key",
+        "sync_nostr_take_hint": "The password the key was sealed with on another device.",
+        "sync_nostr_password": "The key's password",
+        "sync_nostr_take_btn": "Take the key",
+        "sync_nostr_kept": "The Nostr key is in the journal under its password.",
+        "sync_nostr_taken": "The Nostr key is taken: this device can write.",
+        "sync_nostr_no_local_key": "The key isn't on this device: a signer holds it, or the "
+                                   "account is reading only.",
+        "sync_nostr_no_backup": "No Nostr key in the journal (maybe it hasn't come yet: sync "
+                                "now).",
+        "sync_nostr_wrong_password": "That password doesn't open it.",
+        "sync_nostr_bad_backup": "The key in the journal is damaged.",
+        "sync_nostr_not_this_account": "That's another Nostr account's key.",
+        "sync_nostr_no_keyring": "Nowhere to keep the key: the system has no keyring.",
         "sync_escrow_done": "Done — on a new device pick “Add to those set up” and type this "
                             "password",
         "sync_password_short": "The password is shorter than {n} characters — take a longer one",

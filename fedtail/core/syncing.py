@@ -49,6 +49,37 @@ class SyncMixin(CoreState):
             raise RuntimeError("sync is off")
         self.sync.put_escrow(password)
 
+    # ---- a Nostr key's backup (N7, NIP-49): travels as a setting, sealed by its password
+    def nostr_backup_state(self):
+        """None — not a Nostr account here (nothing to show); else {"there": a backup in
+        the journal, "here": this device holds the key itself (it can put one)}."""
+        api = self.api
+        if api is None or getattr(type(api), "key_backup", None) is None:
+            return None
+        return {"there": bool((self.store.kv_get("nostr_backup") or {}).get("ncryptsec")),
+                "here": bool(api.key_here())}
+
+    def nostr_backup_put(self, password):
+        """This device's Nostr key into the journal under the password. ValueError(code):
+        no_local_key; RuntimeError: sync is off."""
+        if self.sync is None:
+            raise RuntimeError("sync is off")
+        api = self._api_or_wait()
+        if getattr(type(api), "key_backup", None) is None:
+            raise ValueError("no_local_key")
+        self.store.kv_set("nostr_backup", api.key_backup(password))
+        self.sync.record_setting("nostr_backup")
+
+    def nostr_backup_take(self, password):
+        """The Nostr key back from the journal into this device's keyring → its pubkey.
+        ValueError(code): no_backup, wrong_password, bad_backup, not_this_account,
+        no_keyring."""
+        api = self._api_or_wait()
+        kept = (self.store.kv_get("nostr_backup") or {}).get("ncryptsec")
+        if not kept or getattr(type(api), "key_restore", None) is None:
+            raise ValueError("no_backup")
+        return api.key_restore(kept, password)
+
     def sync_take_escrow(self, password):
         from .sync import engine
         return engine.take_escrow(self, password)

@@ -106,6 +106,10 @@
   reaction counting them. With `nostr.zaps = true` and a wallet (`nostr+walletconnect://…`
   typed after your key at login, kept in a file of the profile's), reacting ⚡ sends
   `nostr.zap_sats` sats through the author's Lightning address and your wallet (NIP-47).
+- **Nostr, the key to another device (stage N7)** — ≡ → Sync → "Nostr key" (or
+  `fedtail sync nostr-keep` / `nostr-take`): the key goes through the sync journal sealed
+  by a password of its own (NIP-49 ncryptsec); another device logged in by npub takes it
+  back with that password and can write. `sync.nostr_key`.
 - **The live stream's handshake checked right** — the WebSocket key's constant had two
   digits swapped, so every server's answer was logged as "not what was expected".
 - **The settings window says what its switches are** — "Show settings:" before "Main ·

@@ -549,7 +549,7 @@ class SyncOffTest(TmpDir):
         self.assertEqual({k: cfg["sync"][k] for k in config.SYNC_WHAT},
                          {"read": True, "threads": False, "lanes": False, "drafts": True,
                           "activity": False, "tiles": False, "lane_rules": False,
-                          "people": False})
+                          "people": False, "nostr_key": False})
         self.assertTrue(any("sync.what is now" in w for w in warns))
 
     def test_config_is_checked(self):

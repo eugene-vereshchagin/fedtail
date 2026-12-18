@@ -121,6 +121,13 @@ under an id made of the password *and your fediverse account* (a new device logs
 anyway) — so a guess tests only you, and two people with one password never meet; the
 server keeps no one's key in another's place.
 
+**A Nostr account's key** (there too, a "Nostr key" row — `sync.nostr_key`). Logged in
+with your nsec on this device, you can put the key into the journal under a password of
+its own (NIP-49, "ncryptsec": scrypt + XChaCha20-Poly1305) — neither the store nor the
+sync key opens it. On another device, logged in to the same account by its npub (reading
+only), "Take the key" with that password puts it into that device's keyring, and the
+device can write. A key a remote signer holds (bunker://) stays with it.
+
 A device without the key that finds someone's journal in the store doesn't make a key of
 its own: it says the key is needed (and that it can be taken by a password, if it is in
 the journal).
@@ -147,6 +154,8 @@ fedtail sync key                # show the key: XXXX-XXXX-…
 fedtail sync join XXXX-XXXX-…   # take the key on another device
 fedtail sync keep               # put the key into the journal under a password (asked twice)
 fedtail sync unlock             # take the key out of the journal by its password
+fedtail sync nostr-keep         # Nostr: your key into the journal under its own password
+fedtail sync nostr-take         # Nostr: the key back from the journal by that password
 fedtail sync status             # where, the key's id, what waits to go, how last time went
 ```
 

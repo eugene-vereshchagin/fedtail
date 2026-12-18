@@ -486,6 +486,17 @@ published), `pay` (NIP-47: 23194 by the address's own key, NIP-04 — NIP-44 whe
 `nostr+walletconnect://` word at login (`parse_login` takes it, `login_with` keeps it in
 `nostr_wallet.json`, 0600, in `diag.REPORT_SKIP`; `proto.login_shown` cuts its `secret=`).
 
+**N7 as built — the key's backup (19.12.2026).** `nip49.py`: `encrypt`/`decrypt` of
+"ncryptsec1…" (scrypt by `hashlib`, log_n 16; XChaCha20-Poly1305 of `hchacha20`, `poly1305`
+and nip44's ChaCha20 — `nip44.permute` the rounds both use; checked against RFC 8439's
+Poly1305, the XChaCha draft's HChaCha20 and NIP-49's own vector). The client's `key_here`,
+`key_backup(password)` → {npub, ncryptsec} (a `LocalSigner`'s key only), `key_restore` (the
+same account only; codes `wrong_password`, `not_this_account`, `no_keyring`, `bad_backup`).
+The core's `nostr_backup_state`/`_put`/`_take` (core/syncing.py): kv `nostr_backup`, one more
+setting carried whole (`engine.SETTINGS`, switch `sync.nostr_key`), so it rides the sealed
+journal and its snapshots. The sync place's "Nostr key" row and page (`nostrkeep`,
+`nostrtake`), `fedtail sync nostr-keep|nostr-take`.
+
 ## Decisions
 
 | question | decision |

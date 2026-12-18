@@ -341,3 +341,23 @@ details.ru = """
 details.en = """
 Zaps are bitcoin over Lightning to a post's author (NIP-57). Each post shows them as one "⚡<sum>" reaction, its count how many zaps there were (the sum by the invoices themselves, BOLT-11). fedtail sends none by default: with `nostr.zaps = true`, reacting ⚡ to a post sends `nostr.zap_sats` sats (21): fedtail asks the author's Lightning address (lud16 or lud06) for an invoice with its signed zap request inside, and your wallet pays it over Nostr Wallet Connect (NIP-47). The wallet's `nostr+walletconnect://…` address is typed into the login window after your key and kept in a file of the profile's own (`nostr_wallet.json`, the owner's only) — not in the config, the log or the bug report. A zap can't be taken back: it is paid.
 """
+
+[[feature]]
+id = "nostr-key-backup"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Nostr: ключ — на другое устройство через синхронизацию, под своим паролем"
+name.en = "Nostr: the key carried to another device by sync, under its own password"
+config = "`sync.nostr_key`"
+api.ru = "NIP-49 (ncryptsec); fedtail-sync"
+api.en = "NIP-49 (ncryptsec); fedtail-sync"
+others.ru = "Amethyst, nostr-tools (экспорт ncryptsec вручную)"
+others.en = "Amethyst, nostr-tools (ncryptsec exported by hand)"
+clients = []
+details.ru = """
+≡ → Синхронизация → «Ключ Nostr» (или `fedtail sync nostr-keep`): ключ аккаунта, который держит это устройство, уходит в журнал синхронизации зашифрованным отдельным паролем (NIP-49: scrypt + XChaCha20-Poly1305) — ни хранилище, ни ключ синхронизации его не откроют. Другое устройство, вошедшее в тот же аккаунт по npub, — «Забрать ключ» (`fedtail sync nostr-take`) с этим паролем: ключ ложится в его хранилище ключей, и с него можно писать. Только ключ этого же аккаунта; ключ удалённого подписчика (bunker://) остаётся у подписчика.
+"""
+details.en = """
+≡ → Sync → "Nostr key" (or `fedtail sync nostr-keep`): the account's key this device holds goes into the sync journal sealed by a password of its own (NIP-49: scrypt + XChaCha20-Poly1305) — neither the store nor the sync key opens it. Another device logged in to the same account by its npub — "Take the key" (`fedtail sync nostr-take`) with that password: the key goes into its keyring, and it can write. Only the same account's key; a remote signer's (bunker://) stays with the signer.
+"""

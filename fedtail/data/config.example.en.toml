@@ -2868,6 +2868,11 @@ lane_rules = true
 # taken out of Home (people.home_hide).
 people = true
 
+# A Nostr account's key under a password of its own (NIP-49, "ncryptsec"), once you put it
+# there (the sync page, or `fedtail sync nostr-keep`): another device takes it back with
+# that password. Neither the store nor the sync key can open it.
+nostr_key = true
+
 # The reading place shared with other clients (Mastodon markers): read Home or
 # mentions to the end on the phone — here it's read too, and the other way round. Works with Mastodon,
 # GoToSocial, Akkoma. false — read marks live here only.

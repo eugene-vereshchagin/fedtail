@@ -191,3 +191,57 @@ class KeyWithTheServerTest(Devices):
                                     {"key": crypto.LINK + "NOPE?server=https%3A%2F%2Fx.test"})
         self.assertTrue(out.error)
         self.assertEqual(phone.cfg["sync"]["url"], "")
+
+
+@need_crypto
+class NostrKeyBackupTest(Devices):
+    """Stage N7: a Nostr key put into the journal under a password of its own (NIP-49) on
+    one device, taken back on another that only read until then."""
+
+    def place(self, core):
+        return Places(View(core))
+
+    def test_key_travels_sealed(self):
+        from fedtail.protocols.nostr import keystore, nip49
+
+        from .nostr_fakes import MemKeys, pubkey, secret
+        from .test_nostr import ALICE, client, nsec, world
+        keys = MemKeys()
+        keystore.use(keys)
+        self.addCleanup(keystore._chosen.clear)
+        nip49.LOG_N = 4  # scrypt's cost: the format's, not the test's business
+        self.addCleanup(setattr, nip49, "LOG_N", 16)
+        pool, _ev = world()
+        (self.tmp / "desk-nostr").mkdir()
+        (self.tmp / "ph-nostr").mkdir()
+        self.desk.api = client(pool).use(data_dir=self.tmp / "desk-nostr")
+        self.desk.api.login_with(nsec(ALICE))
+        self.phone.api = client(pool, me=pubkey(ALICE)).use(data_dir=self.tmp / "ph-nostr")
+        self.desk.sync_now()
+        p_desk, p_phone = self.place(self.desk), self.place(self.phone)
+        row = next(r for r in p_desk.page("sync").rows if r.key == "nostr")
+        self.assertTrue(row.buttons)
+        page = p_desk.page("sync", "", "nostr")
+        self.assertEqual([f.name for f in page.form], ["password", "password2"])
+        self.assertTrue(p_desk.act("sync", "nostrkeep", "",
+                                   {"password": "abc", "password2": "abc"}).error)
+        out = p_desk.act("sync", "nostrkeep", "", {"password": "correct horse battery",
+                                                   "password2": "correct horse battery"})
+        self.assertFalse(out.error, out.error)
+        kept = self.desk.store.kv_get("nostr_backup")
+        self.assertTrue(kept["ncryptsec"].startswith("ncryptsec1"))
+        self.assertNotIn(secret(ALICE), str(kept))  # sealed
+        keys.keys.clear()  # the phone is another machine: its keyring holds nothing
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        self.phone.sync_now()
+        self.assertFalse(self.phone.api.key_here())
+        self.assertEqual(self.phone.nostr_backup_state(), {"there": True, "here": False})
+        page = p_phone.page("sync", "", "nostr")
+        self.assertEqual([f.name for f in page.form], ["password"])
+        self.assertIn("doesn't open", p_phone.act("sync", "nostrtake", "",
+                                                  {"password": "wrong one!"}).error)
+        out = p_phone.act("sync", "nostrtake", "", {"password": "correct horse battery"})
+        self.assertFalse(out.error, out.error)
+        self.assertTrue(self.phone.api.key_here())
+        self.assertEqual(self.phone.api.me_key, pubkey(ALICE))

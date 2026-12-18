@@ -82,6 +82,13 @@ def _rotl(v, c):
 
 def _block(key_words, counter, nonce_words):
     st = [0x61707865, 0x3320646E, 0x79622D32, 0x6B206574, *key_words, counter, *nonce_words]
+    x = permute(st)
+    return struct.pack("<16I", *((x[i] + st[i]) & 0xFFFFFFFF for i in range(16)))
+
+
+def permute(st):
+    """ChaCha's 20 rounds over a state of 16 words (the block before its final sum; also
+    HChaCha20's core, nip49.py)."""
     x = list(st)
 
     def qr(a, b, c, d):
@@ -102,7 +109,7 @@ def _block(key_words, counter, nonce_words):
         qr(1, 6, 11, 12)
         qr(2, 7, 8, 13)
         qr(3, 4, 9, 14)
-    return struct.pack("<16I", *((x[i] + st[i]) & 0xFFFFFFFF for i in range(16)))
+    return x
 
 
 def chacha20_py(key, nonce, data, counter=0):

@@ -487,6 +487,18 @@ REQ или EVENT уходит ещё раз.
 `nostr+walletconnect://` при входе (`parse_login` его принимает, `login_with` кладёт в
 `nostr_wallet.json`, 0600, в `diag.REPORT_SKIP`; `proto.login_shown` вырезает его `secret=`).
 
+**N7 как построено — резервная копия ключа (19.12.2026).** `nip49.py`: `encrypt`/`decrypt`
+для «ncryptsec1…» (scrypt из `hashlib`, log_n 16; XChaCha20-Poly1305 из `hchacha20`,
+`poly1305` и ChaCha20 модуля nip44 — `nip44.permute`, раунды, общие для обоих; сверено с
+Poly1305 из RFC 8439, HChaCha20 из черновика XChaCha и собственным вектором NIP-49).
+У клиента — `key_here`, `key_backup(password)` → {npub, ncryptsec} (только ключ
+`LocalSigner`), `key_restore` (только того же аккаунта; коды `wrong_password`,
+`not_this_account`, `no_keyring`, `bad_backup`). У ядра — `nostr_backup_state`/`_put`/`_take`
+(core/syncing.py): kv `nostr_backup`, ещё одна настройка, переносимая целиком
+(`engine.SETTINGS`, переключатель `sync.nostr_key`), так что она едет в зашифрованном
+журнале и его снимках. Строка и страница «Ключ Nostr» на месте синхронизации (`nostrkeep`,
+`nostrtake`), `fedtail sync nostr-keep|nostr-take`.
+
 ## Решения
 
 | вопрос | решение |

@@ -7,6 +7,7 @@
     fedtail post --reply a3f "text"      a reply to #a3f
     fedtail read comments                mark a lane read
     fedtail sync status|key|join|login|now   sync with your other devices (docs/en/sync.md)
+    fedtail sync nostr-keep|nostr-take   a Nostr key under a password, to another device
 
 Plain Python, no Qt: works over ssh, in scripts, in pipes (colour only on a
 terminal, `cli.color`). It is the same Core as the window — the same profile, the
@@ -259,6 +260,34 @@ def cmd_sync(core, out, args, stdin=None):
         except RuntimeError as e:
             raise SystemExit(str(e)) from None
         return
+    if what in ("nostr-keep", "nostr-take"):  # the Nostr key under its password (NIP-49)
+        import getpass
+
+        from ..core.sync import crypto
+        if not core.logged_in:
+            raise SystemExit(_("cli_login_first"))
+        core.connect().result()
+        password = args.arg or getpass.getpass(_("sync_password") + ": ")
+        try:
+            if what == "nostr-keep":
+                if len(password) < crypto.MIN_PASSWORD:
+                    raise SystemExit(_("sync_password_short", n=crypto.MIN_PASSWORD))
+                if not args.arg and getpass.getpass(_("sync_password_again") + ": ") != password:
+                    raise SystemExit(_("sync_password_differ"))
+                core.nostr_backup_put(password)
+                core.sync_now()
+                out.line(_("sync_nostr_kept"))
+            else:
+                if core.sync_status() is not None:
+                    core.sync_now()  # the backup may still be on its way here
+                core.nostr_backup_take(password)
+                out.line(_("sync_nostr_taken"))
+        except ValueError as e:
+            raise SystemExit(_("sync_nostr_" + str(e.args[0] if e.args else "bad_backup"))) \
+                from None
+        except RuntimeError:
+            raise SystemExit(_("sync_off")) from None
+        return
     if what == "login" and core.cfg["sync"].get("webdav") and not core.cfg["sync"]["folder"]:
         import getpass
         user = args.arg or core.cfg["sync"].get("webdav_user") or input(
@@ -316,10 +345,10 @@ def parser():
     w.add_argument("--lang", help="language code (ru, en, ka…)")
     y = sub.add_parser("sync", help="sync with your other devices")
     y.add_argument("what", choices=["status", "key", "join", "first", "invite", "login", "now",
-                                    "keep", "unlock"])
+                                    "keep", "unlock", "nostr-keep", "nostr-take"])
     y.add_argument("arg", nargs="?", help="join: the key; invite: the server's code; login "
-                                          "(WebDAV): the user; keep / unlock: the password "
-                                          "(else asked)")
+                                          "(WebDAV): the user; keep / unlock, nostr-keep / "
+                                          "nostr-take: the password (else asked)")
     return p
 
 

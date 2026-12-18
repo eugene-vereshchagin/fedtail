@@ -16,6 +16,7 @@ What's new in the latest versions, and the plans.
 - Nostr: mutes, bookmarks and lists — on the relays
 - Nostr: lanes of a relay, a relay set, a community, a group
 - Nostr: zaps — shown on each post, sent by reacting ⚡
+- Nostr: the key carried to another device by sync, under its own password
 
 **0.25.6:**
 
