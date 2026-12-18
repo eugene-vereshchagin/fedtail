@@ -79,6 +79,10 @@
   code), pictures as attachments, the newest version only; `nostr:naddr1…` links open
   them; plain answers and NIP-22 comments under one make one thread. A post with a title
   goes out as an article; deleting it takes every version away.
+- **Nostr, calendar events (stage N3)** — NIP-52 events for a day or a time come as
+  posts: the name, when (by your clock) and where over the description. "Going / Maybe /
+  Not going" in their ⋯ menu publishes your answer (one per event); taking it back
+  deletes it.
 - **The live stream's handshake checked right** — the WebSocket key's constant had two
   digits swapped, so every server's answer was logged as "not what was expected".
 - **The settings window says what its switches are** — "Show settings:" before "Main ·

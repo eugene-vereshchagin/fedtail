@@ -8,7 +8,8 @@ reposts and quotes (a ``q`` tag); 19, 21, 27 — ``nostr:`` names in the text ma
 (people and posts inside fedtail); 30 — the author's own emoji; 36 — the content warning;
 40 — an event past its expiry is no more; 92 — a picture's description and size
 (``imeta``); 09 — deletions are applied by the client (api.py); 23 — an article, its
-Markdown made HTML (markdown.py), its title the post's; 22 — a comment under one."""
+Markdown made HTML (markdown.py), its title the post's; 22 — a comment under one;
+52 — a calendar event, its time and place said over its description, and the answers."""
 
 import hashlib
 import html
@@ -23,9 +24,12 @@ PROFILE, NOTE, CONTACTS, DELETION, REPOST, REACTION, GENERIC_REPOST = 0, 1, 3, 5
 RELAYS = 10002  # NIP-65: where a person writes and reads
 POLL, POLL_ANSWER = 1068, 1018  # NIP-88: a poll, a vote in it
 ARTICLE, COMMENT = 30023, 1111  # NIP-23: a long article; NIP-22: a comment (under one)
-ADDRESSABLE = (ARTICLE,)  # replaced by a newer one of the same author, kind and d tag
-NOTES = (NOTE, POLL, ARTICLE, COMMENT)  # what is shown as a post of its own
-OWN = (NOTE, POLL, ARTICLE)  # posts of one's own (a comment answers something else)
+DATE_EVENT, TIME_EVENT, RSVP = 31922, 31923, 31925  # NIP-52: a day's event, a timed one
+CALENDAR = (DATE_EVENT, TIME_EVENT)
+ADDRESSABLE = (ARTICLE,) + CALENDAR  # replaced by a newer one: same author, kind, d tag
+REPLACEABLE_AT = ADDRESSABLE + (RSVP,)  # deleted by address too (NIP-09's a tag)
+NOTES = (NOTE, POLL, ARTICLE, COMMENT) + CALENDAR  # what is shown as a post of its own
+OWN = (NOTE, POLL, ARTICLE) + CALENDAR  # one's own posts (a comment answers another's)
 POSTS = OWN + (REPOST, GENERIC_REPOST)  # what a lane asks for
 SHOWN = NOTES + (REPOST, GENERIC_REPOST)
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".heic", ".jxl")
@@ -139,7 +143,7 @@ def thread_refs(ev):
 
 def address(ev):
     """An addressable event's address, "<kind>:<pubkey>:<d>"; None for others."""
-    if ev.get("kind") not in ADDRESSABLE:
+    if ev.get("kind") not in REPLACEABLE_AT:
         return None
     return f"{ev['kind']}:{ev['pubkey']}:{tag_value(ev, 'd') or ''}"
 
@@ -220,6 +224,64 @@ def deleted_addresses(ev):
     every version of the article up to the deletion's time."""
     return {t[1] for t in tags_of(ev, "a") if len(t) > 1 and
             str(t[1]).split(":")[1:2] == [ev.get("pubkey")]}
+
+
+def calendar_of(ev):
+    """NIP-52: a calendar event's {title, start, end (unix seconds, or a date's
+    "YYYY-MM-DD"), all_day, tz, location, address}; None for any other event."""
+    if ev.get("kind") not in CALENDAR:
+        return None
+    day = ev["kind"] == DATE_EVENT
+    start, end = tag_value(ev, "start") or "", tag_value(ev, "end") or ""
+
+    def when(v):
+        if day:
+            return v if re.match(r"^\d{4}-\d{2}-\d{2}$", v) else None
+        return int(v) if v.isdigit() else None
+    places = [str(t[1]) for t in tags_of(ev, "location") if len(t) > 1 and t[1]]
+    return {"title": (tag_value(ev, "title") or tag_value(ev, "name") or "").strip(),
+            "start": when(start), "end": when(end), "all_day": day,
+            "tz": tag_value(ev, "start_tzid") or "", "location": " · ".join(places),
+            "address": address(ev)}
+
+
+def calendar_line(cal):
+    """The event's time and place, as said over its description: dates as numbers (the
+    reader's own clock for a timed one), so in no language of its own."""
+    if cal["all_day"]:
+        span = cal["start"] or "?"
+        if cal["end"] and cal["end"] != cal["start"]:
+            span += " – " + cal["end"]
+    else:
+        def at(ts):
+            return time.strftime("%Y-%m-%d %H:%M", time.localtime(ts))
+        span = at(cal["start"]) if cal["start"] else "?"
+        if cal["end"] and cal["start"] and cal["end"] > cal["start"]:
+            same = time.localtime(cal["end"])[:3] == time.localtime(cal["start"])[:3]
+            span += " – " + (time.strftime("%H:%M", time.localtime(cal["end"])) if same
+                             else at(cal["end"]))
+    out = "🗓 " + span
+    if cal["location"]:
+        out += "\n📍 " + cal["location"]
+    return out
+
+
+RSVP_STATUS = {"accepted": "accepted", "tentative": "tentative", "declined": "declined"}
+
+
+def rsvp_of(ev):
+    """NIP-52: (the address an answer is for, its status — accepted | tentative |
+    declined, also the older ``l … status`` label); (None, None) for a bad one."""
+    addr = tag_value(ev, "a")
+    status = tag_value(ev, "status")
+    if not status:
+        for t in tags_of(ev, "l"):
+            if len(t) > 2 and t[2] == "status":
+                status = t[1]
+    status = RSVP_STATUS.get(str(status or "").lower())
+    if not addr or not status:
+        return None, None
+    return addr, status
 
 
 def follows(ev):
@@ -519,8 +581,19 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
         if published and str(published).isdigit() and int(published) < ts - 60:
             base["edited_at"] = iso(ts)  # is an edit (the lanes keep the event's time)
     else:
-        content, mentions, tags, found, _notes = _text_html(ev.get("content") or "",
-                                                           emojis, name_of, quote_id=qid)
+        text = ev.get("content") or ""
+        cal = calendar_of(ev)
+        if cal is not None:  # NIP-52: when and where, over the description
+            text = calendar_line(cal) + ("\n\n" + text if text.strip() else "")
+            if cal["title"]:
+                base["friendica"] = {"title": cal["title"]}
+            name = bech32.naddr(ev["kind"], ev["pubkey"], tag_value(ev, "d") or "",
+                                list(relays)[:2])
+            base.update(uri="nostr:" + name, url="nostr:" + name,
+                        event={k: cal[k] for k in ("start", "end", "all_day", "tz",
+                                                   "location")})
+        content, mentions, tags, found, _notes = _text_html(text, emojis, name_of,
+                                                           quote_id=qid)
     media = []
     for i, (url, kind) in enumerate(found):
         info = meta.get(url) or {}

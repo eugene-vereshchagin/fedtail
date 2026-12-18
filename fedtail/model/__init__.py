@@ -342,6 +342,8 @@ class Post:
     event: str = ""                # my answer to it as an event (GtS++): "going",
     # "pending" (going, its organiser hasn't said yes yet), "maybe", "declined",
     # "rejected" (the organiser said no); "" — none, or not an event
+    is_event: bool = False         # an event by what it is (its protocol says: a Nostr
+    # calendar event), answerable whatever its address looks like
     folder: str = ""               # the bookmark folder it is in (Pleroma, GtS++), its id
 
     @property

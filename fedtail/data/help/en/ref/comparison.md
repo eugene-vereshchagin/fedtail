@@ -261,6 +261,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Nostr: read and follow without a key | ◐ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: writing — with a key from the system's keyring, or a remote signer | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: articles — long posts with a title and Markdown | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Nostr: calendar events and answers to them | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## The application
 
@@ -297,4 +298,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **92** features of the 233 compared.
+Only in fedtail — **93** features of the 234 compared.

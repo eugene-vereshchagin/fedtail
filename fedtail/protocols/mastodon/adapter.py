@@ -452,6 +452,7 @@ def post(raw, profile="", _depth=0, software=None):
         origin=_origin(raw, software),
         place=place(raw),
         event=EVENT_ANSWER.get(_str(raw.get("event_participation")), ""),
+        is_event=isinstance(raw.get("event"), dict),  # its when and where (Nostr's)
         folder=_str(pleroma.get("bookmark_folder")),
     )
 

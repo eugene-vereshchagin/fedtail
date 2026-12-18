@@ -124,7 +124,7 @@ OPT_IN = {
     # GtS++'s own (protocols/gtspp), not said in its list of extensions: offered there,
     # gone after a first "no such thing" (its admin has it off)
     "circles": {"gtspp"},         # circles of their own (Friendica's are its lists)
-    "events": {"gtspp"},          # an answer to an event: going, maybe, not going
+    "events": {"gtspp", "nostr"},  # an answer to an event: going, maybe, not going
     "delivery_report": {"gtspp"},  # where my post went
     "thread_follow": {"gtspp"},   # a thread followed on the server
     # Pleroma's bookmark folders (Pleroma, Akkoma, GtS++) and Akkoma's bubble timeline

@@ -51,6 +51,7 @@ The features of the list above that the Android app lacks or has in part (◐ �
 | Nostr: read and follow without a key | ◐ | logging in with an npub as everywhere; the phone has no Nostr screens of its own |
 | Nostr: writing — with a key from the system's keyring, or a remote signer | ◐ | through a remote signer (bunker://) only: fedtail has no use of Android's Keystore yet |
 | Nostr: articles — long posts with a title and Markdown | ◐ | read as everywhere; written through a remote signer (bunker://) only |
+| Nostr: calendar events and answers to them | ◐ | read as everywhere; answered through a remote signer (bunker://) only |
 
 ### The application
 

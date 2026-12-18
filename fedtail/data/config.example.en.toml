@@ -3007,7 +3007,7 @@ antennas = true
 thread_follow = true
 
 # Answers to events: "Going / Maybe / Not going" in the ⋯ menu of an event (a post
-# from Mobilizon, Friendica, Hubzilla…). false — no items.
+# from Mobilizon, Friendica, Hubzilla…, a Nostr calendar event). false — no items.
 event_answers = true
 
 # Where your post went: "Where it went" in the ⋯ menu of your own post — how many

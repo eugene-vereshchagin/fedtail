@@ -14,6 +14,7 @@ mentions from people not followed are left out unless ``nostr.mentions_from = "a
 Every other method of the Mastodon client the core may call answers "no such thing here"
 (404), so the core hides the feature (Capabilities); writing answers 501 until stage N2."""
 
+import hashlib
 import json
 import logging
 import re
@@ -56,7 +57,7 @@ MAX_MEDIA = 4  # pictures in a note: as a Mastodon server's (they are links in t
 MISSING = frozenset("""announcement_reactions bookmark_folders cancel_scheduled circles
     circle_visibility collections conversations create_filter delete_filter
     delivery_report directory dislike dismiss dismiss_announcement dismiss_one
-    domain_blocks endorse events familiar featured_tags featured_tag_suggestions filters
+    domain_blocks endorse familiar featured_tags featured_tag_suggestions filters
     filter_status followed_tags follow_tag friend_requests grouped interactions
     link_timeline mute_thread notification_policy notify_posts preferences push_subscribe
     push_unsubscribe quotes remove_follower report scheduled set_note
@@ -567,7 +568,74 @@ class NostrApi:
                                    if e["kind"] in events.NOTES])
         if any((s.get("reblog") or s).get("poll") for s in out):
             self._polls(out)
+        if self.me_key and any((s.get("reblog") or s).get("event") for s in out):
+            self._rsvps(out)
         return out
+
+    # ---- calendar events (NIP-52) -------------------------------------------------------
+    def _my_rsvps(self, addrs):
+        """{address: my newest answer to it (kind 31925)} — at my relays."""
+        got = self._ask([{"kinds": [events.RSVP], "authors": [self.me_key],
+                          "#a": list(addrs), "limit": 500}],
+                        self._relays_for([self.me_key]))
+        newest = {}
+        for e in got:
+            addr, _status = events.rsvp_of(e)
+            if addr in addrs and (addr not in newest or
+                                  e["created_at"] > newest[addr]["created_at"]):
+                newest[addr] = e
+        return newest
+
+    def _rsvps(self, statuses):
+        """My answer to each calendar event among these, as GtS++ says it
+        (event_participation: accepted, tentative, declined)."""
+        by_addr = {}
+        for st in statuses:
+            t = st.get("reblog") or st
+            addr = (t.get("nostr") or {}).get("address")
+            if t.get("event") and addr:
+                by_addr.setdefault(addr, []).append(t)
+        try:
+            mine = self._my_rsvps(set(by_addr))
+        except ApiError as e:
+            log.info("nostr: my answers to events: %s", e)
+            return
+        for addr, sts in by_addr.items():
+            got = events.rsvp_of(mine[addr])[1] if addr in mine else None
+            for t in sts:
+                t["event_participation"] = got
+
+    def event_answer(self, sid, answer):
+        """My answer to a calendar event: "going", "maybe", "declined" — an answer
+        (kind 31925, one per event: a newer replaces it) — or "none": mine deleted.
+        → the event as it is now."""
+        ev = self._target(sid)
+        cal = events.calendar_of(ev)
+        if cal is None:
+            raise ApiError(422, "Nostr: not a calendar event")
+        addr = cal["address"]
+        old = self._my_rsvps({addr}).get(addr)
+        if answer == "none":
+            if old is not None:
+                sent = self._publish({"kind": events.DELETION, "content": "", "tags": [
+                    ["e", old["id"]], ["a", events.address(old)],
+                    ["k", str(events.RSVP)]]})
+                with self._lock:
+                    self._deleted.setdefault(old["id"], set()).add(self.me_key)
+                    self._deleted_at[events.address(old)] = sent["created_at"]
+        else:
+            status = {"going": "accepted", "maybe": "tentative",
+                      "declined": "declined"}.get(answer)
+            if status is None:
+                raise ApiError(422, f"Nostr: no such answer: {answer}")
+            d = hashlib.sha256(addr.encode()).hexdigest()[:16]
+            with self._lock:  # newer than my last answer, and than its deletion
+                after = max(old["created_at"] if old else 0,
+                            self._deleted_at.get(f"{events.RSVP}:{self.me_key}:{d}", 0))
+            self._publish({"kind": events.RSVP, "content": "", "tags": [
+                ["a", addr, self._hint(ev)], ["e", ev["id"], self._hint(ev)], ["d", d],
+                ["status", status], ["p", ev["pubkey"]]]}, [ev["pubkey"]], after=after)
+        return self.status(ev["id"])
 
     # ---- polls (NIP-88, stage N3) ----------------------------------------------------------
     def _polls(self, statuses, fresh=False):
@@ -1377,14 +1445,15 @@ class NostrApi:
             if self.me_key else []
         return list(dict.fromkeys(mine + base))
 
-    def _publish(self, ev, to=()):
+    def _publish(self, ev, to=(), after=0):
         """Sign and send → the signed event. to: people whose read relays get it too
-        (whom it answers or names: outbox)."""
+        (whom it answers or names: outbox). after: a time it must be newer than (a
+        replaceable event's last version, made the same second)."""
         s = self.signer()
         if s is None:
             raise ApiError(403, "Nostr: reading only — log in with your nsec1… (kept in "
                                 "the system's keyring) or a bunker://… to write")
-        ev = dict(ev, created_at=int(time.time()))
+        ev = dict(ev, created_at=max(int(time.time()), int(after) + 1 if after else 0))
         try:
             signed = s.sign(ev)
         except signer_mod.SignerError as e:

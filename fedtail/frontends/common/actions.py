@@ -69,8 +69,9 @@ EVENT_PATHS = ("/events/", "/event/", "/display/event", "/cal/")
 
 def looks_like_event(p):
     """Is this post an event I could answer? Answered already (its .event), or its page an
-    event's; never my own nor a post of my server (GtS++ answers remote events only)."""
-    if p.event:
+    event's; never my own nor a post of my server (GtS++ answers remote events only).
+    One its protocol says is an event (a Nostr calendar event) is, wherever it is."""
+    if p.event or p.is_event:
         return True
     if "@" not in (p.author.handle or ""):
         return False

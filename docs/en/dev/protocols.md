@@ -404,6 +404,19 @@ time, `title`, `published_at`; pictures as Markdown images plus imeta) — capab
 deletion names the address too (`a`), and one read is applied to every version not newer
 (`_deleted_at`).
 
+**N3 as built — calendar events (19.12.2026).** `events.CALENDAR` (31922 a day's, 31923 a
+timed one) are addressable, in `OWN` and `NOTES`. `calendar_of` reads `title` (or the older
+`name`), `start`/`end` (a date, or unix seconds), `start_tzid`, the `location`s;
+`calendar_line` says when and where over the description (local time, numbers only: no
+language). The status gets the title as the post's, the naddr as its url and an `event` dict
+(start, end, all_day, tz, location) — the adapter's `Post.is_event`, which
+`actions.looks_like_event` takes, so the menu's answers come with no new screen ("nostr" in
+`OPT_IN["events"]`). My answers (kind 31925, `a`, `e`, `status`, a `d` from the event's
+address so a newer one replaces it; the older `l … status` read too) are asked by
+`_rsvps` and said as GtS++'s `event_participation`. `event_answer` publishes one (newer than
+my last and than its deletion: `_publish(after=…)`), or for "none" deletes mine (`e` and
+`a`). Making events is not done.
+
 ## Decisions
 
 | question | decision |

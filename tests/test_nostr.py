@@ -675,6 +675,58 @@ class WritingTest(unittest.TestCase):
                           tags=[["d", events.tag_value(sent, "d")]])
         self.assertTrue(api._gone(older))
 
+    def test_calendar_events(self):
+        """Stage N3: calendar events (NIP-52, kinds 31922/31923) read as posts with their
+        title, time and place; answered going / maybe / not going (kind 31925, one per
+        event), the answer taken back (deleted); the menu offers the answers."""
+        from fedtail.frontends.common import actions
+        from fedtail.protocols.mastodon import adapter
+        from fedtail.protocols.nostr.api import capabilities
+        pool, _ev = world()
+        start = T0 + 86400
+        meet = pool.note(BOB, "Bring a cup.", T0 - 30, kind=events.TIME_EVENT,
+                         tags=[["d", "tea-1"], ["title", "Tea party"], ["start", str(start)],
+                               ["end", str(start + 7200)], ["location", "The garden"]])
+        fair = pool.note(BOB, "", T0 - 20, kind=events.DATE_EVENT,
+                         tags=[["d", "fair"], ["name", "Fair"], ["start", "2027-01-03"],
+                               ["end", "2027-01-05"]])
+        api = self.logged_in(pool)
+        got = {s["id"]: s for s in api.account_statuses(pubkey(BOB))}
+        st = got[meet["id"]]
+        self.assertEqual(st["friendica"]["title"], "Tea party")
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(start))
+        self.assertIn("🗓 " + when + " – ", st["content"])
+        self.assertIn("📍 The garden", st["content"])
+        self.assertIn("Bring a cup.", st["content"])
+        self.assertIn("🗓 2027-01-03 – 2027-01-05", got[fair["id"]]["content"])
+        self.assertEqual(got[fair["id"]]["friendica"]["title"], "Fair")
+        post = adapter.post(st)
+        self.assertTrue(post.is_event)
+        self.assertEqual(post.event, "")
+        self.assertTrue(actions.looks_like_event(post))
+        self.assertTrue(capabilities().has("events"))
+        # answering
+        st = api.event_answer(meet["id"], "maybe")
+        sent = pool.published[-1]
+        self.assertEqual(sent["kind"], events.RSVP)
+        self.assertIn(["status", "tentative"], sent["tags"])
+        addr = f"{events.TIME_EVENT}:{pubkey(BOB)}:tea-1"
+        self.assertEqual(events.tag_value(sent, "a"), addr)
+        self.assertEqual(adapter.post(st).event, "maybe")
+        st = api.event_answer(meet["id"], "going")  # a newer answer, the same d
+        self.assertEqual(events.tag_value(pool.published[-1], "d"),
+                         events.tag_value(sent, "d"))
+        self.assertEqual(adapter.post(st).event, "going")
+        st = api.event_answer(meet["id"], "none")
+        gone = pool.published[-1]
+        self.assertEqual(gone["kind"], events.DELETION)
+        self.assertIn(f"{events.RSVP}:{pubkey(ALICE)}:", events.tag_value(gone, "a"))
+        self.assertEqual(adapter.post(st).event, "")
+        st = api.event_answer(meet["id"], "declined")  # again, after the deletion
+        self.assertEqual(adapter.post(st).event, "declined")
+        with self.assertRaises(ApiError):
+            api.event_answer(_ev["a1"]["id"], "going")  # a note is no event
+
     def test_polls(self):
         """Stage N3: a poll (NIP-88, kind 1068) made, read and voted in (kind 1018); a
         person's newest vote counts, a vote after the end doesn't."""

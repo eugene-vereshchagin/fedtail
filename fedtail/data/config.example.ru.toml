@@ -2993,7 +2993,7 @@ antennas = true
 thread_follow = true
 
 # Ответы на события: «Пойду / Может быть / Не пойду» в меню ⋯ события (поста из
-# Mobilizon, Friendica, Hubzilla…). false — без пунктов.
+# Mobilizon, Friendica, Hubzilla…, события календаря Nostr). false — без пунктов.
 event_answers = true
 
 # Куда дошёл твой пост: «Куда дошёл» в меню ⋯ твоего поста — сколько серверов его
