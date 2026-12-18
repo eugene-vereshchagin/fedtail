@@ -7,6 +7,12 @@
 
 ## What's next
 
+- **Fixed: the lane jumped as custom emoji came in** — an emoji not downloaded yet stood
+  as its `:code:` in words, a line or two of them in a post full of emoji, and the text
+  grew shorter when the pictures came: everything below moved up. Now it holds its place
+  as a transparent picture of its size (the web page keeps a square for it), and one that
+  won't come is its `:code:` again. A long `:code:` was also cut by the wrap places put
+  into long words and never became a picture at all.
 - **Fixed: with accounts merged in one window, a profile's buttons on someone another
   account follows went to the main account** — "without their boosts", the bell,
   languages, the note, "out of Home", "watch replies", pins, featured, collections and

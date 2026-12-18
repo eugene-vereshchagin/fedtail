@@ -24,11 +24,24 @@ def _short_url(text, most=LINK_TEXT):
     return t if not most or len(t) <= most else t[:most - 1] + "…"
 
 
+_CODE_IN_WORD = re.compile(r"(:[A-Za-z0-9_]{2,}:)")
+
+
 def _breakable(text):
     """Hashes, keys and the like have no spaces; let them wrap instead of
-    running off the card."""
-    return _LONG_WORD.sub(lambda m: ZWSP.join(m.group(0)[i:i + 20]
-                                            for i in range(0, len(m.group(0)), 20)), text)
+    running off the card. A custom emoji's :code: stays whole (it becomes a picture —
+    broken by a wrap place it never did, 18.12); a wrap place may stand between two."""
+    def cut(m):
+        out = []
+        for part in _CODE_IN_WORD.split(m.group(0)):
+            if not part:
+                continue
+            if _CODE_IN_WORD.fullmatch(part):
+                out.append(part)
+            else:
+                out.append(ZWSP.join(part[i:i + 20] for i in range(0, len(part), 20)))
+        return ZWSP.join(out)
+    return _LONG_WORD.sub(cut, text)
 
 
 def _fit_text(h, link_chars=LINK_TEXT):
@@ -403,10 +416,14 @@ _TAG_SPLIT = re.compile(r"(<[^>]+>)")
 _SHORTCODE = re.compile(r":([A-Za-z0-9_]{2,}):")
 
 
-def emojify(h, emojis, px, local):
+def emojify(h, emojis, px, local, blank=None):
     """:shortcode: in the text (never inside a tag) becomes the server's picture, when
     that picture is already on disk; local(url) -> path or None. Our own <img>, after
-    sanitizing, pointing only at our own cache. Returns (html, urls still missing)."""
+    sanitizing, pointing only at our own cache. blank: a transparent picture's path (or
+    blank(url) → one, None for an emoji given up on) — an emoji still on its way stands
+    as that, of its size, so the text doesn't change
+    its height when the picture comes (the lane jumped, 18.12). Returns (html, urls
+    still missing)."""
     table = {code: url for code, url in map(_emoji_pair, emojis or ()) if code and url}
     if not table or ":" not in h:
         return h, []
@@ -415,9 +432,10 @@ def emojify(h, emojis, px, local):
     def sub(m):
         url = table.get(m.group(1))
         path = local(url) if url else None
+        if not path and url:
+            missing.append(url)
+            path = blank(url) if callable(blank) else blank
         if not path:
-            if url:
-                missing.append(url)
             return m.group(0)
         src = esc(Path(path).resolve().as_uri())
         return (f'<img src="{src}" width="{px}" height="{px}" align="middle" '

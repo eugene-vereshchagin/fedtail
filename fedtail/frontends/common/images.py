@@ -571,6 +571,20 @@ class Cache:
         p = self.cache_dir / hashlib.sha1(url.encode()).hexdigest()
         return str(p) if p.exists() and p.stat().st_size else None
 
+    def blank(self):
+        """A transparent picture in the cache, for an emoji not downloaded yet: it holds
+        the emoji's place in the text, so the text keeps its height when the emoji comes
+        (":long_shortcode:" as words took a line or two more — the lane jumped as the
+        pictures came, 18.12). None when it can't be written."""
+        p = self.cache_dir / "blank-emoji.png"
+        if not p.exists():
+            try:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(blank_png())
+            except OSError:
+                return None
+        return str(p)
+
     def save(self, url, folder):
         """The original file into folder (from the cache when it's there).
         Returns a future with the saved path."""
@@ -831,6 +845,18 @@ class Cache:
         if ms > 50:
             log.debug("image %s: %.0f ms in the window for %d cards (%dx%d)", _short(key[0]),
                       ms, len(callbacks), *self.size(img))
+
+
+def blank_png():
+    """A 1×1 transparent PNG, made here (no file shipped for it)."""
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + \
+            struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0)) \
+        + chunk(b"IDAT", zlib.compress(b"\x00\x00\x00\x00\x00")) + chunk(b"IEND", b"")
 
 
 def picture_path(cache_dir, url):

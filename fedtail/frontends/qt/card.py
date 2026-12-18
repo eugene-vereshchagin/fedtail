@@ -201,15 +201,7 @@ class EventRow(QWidget):
         lab.ensurePolished()
         px = max(14, lab.fontMetrics().height())
 
-        def render():
-            out, missing = emojify(html, emojis, px, self.ctx.images.local)
-            try:
-                lab.setText(out)
-            except RuntimeError:  # the row was drawn anew meanwhile
-                return []
-            return missing
-        for url in set(render()):
-            self.ctx.images.get(url, lambda _pm: render(), 128, owner=lab)
+        _emoji_into(lab, html, emojis, px, self.ctx.images)
 
 
     real_id = None
@@ -503,15 +495,7 @@ class PostRow(QWidget):
         lab.ensurePolished()
         px = max(14, lab.fontMetrics().height())
 
-        def render():
-            out, missing = emojify(html, emojis, px, self.ctx.images.local)
-            try:
-                lab.setText(out)
-            except RuntimeError:  # the card was rebuilt meanwhile
-                return []
-            return missing
-        for url in set(render()):
-            self.ctx.images.get(url, lambda _pm: render(), 128, owner=lab)
+        _emoji_into(lab, html, emojis, px, self.ctx.images)
         return lab
 
     def _unfold(self, text, button, html, emojis):
@@ -1745,6 +1729,33 @@ class PostRow(QWidget):
         self.ctx.images.get(src, show, failed=failed, original=fallback or upgrade, big=big,
                             owner=lab, elsewhere=elsewhere if src != elsewhere else "",
                             **({"max_side": side} if side else {}))
+
+
+def _emoji_into(lab, html, emojis, px, images):
+    """The label's text with the custom emoji as pictures: those on disk at once, the
+    others standing as a transparent picture of their size till they come (the text
+    keeps its height: the lane jumped as they came, 18.12) — or as their :code: again
+    when they won't come."""
+    gave_up = set()
+    make = getattr(images, "blank", None)
+
+    def blank(url):
+        return None if url in gave_up or make is None else make()
+
+    def render():
+        out, missing = emojify(html, emojis, px, images.local, blank)
+        try:
+            lab.setText(out)
+        except RuntimeError:  # the card was rebuilt meanwhile
+            return []
+        return missing
+
+    def failed(url):
+        gave_up.add(url)
+        render()
+    for url in set(render()):
+        images.get(url, lambda _pm: render(), 128, failed=lambda u=url: failed(u),
+                   owner=lab)
 
 
 def _set(lab, pm):

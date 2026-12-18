@@ -199,7 +199,8 @@ button.bar-ico { display: inline-flex; align-items: center; justify-content: cen
                          color: var(--muted); }
 .post .body pre, .post .body code { font-family: ui-monospace, monospace; font-size: 13px; }
 .post .body pre { background: var(--ctx); padding: 8px; border-radius: 6px; overflow-x: auto; }
-img.emoji { height: 1.3em; width: auto; vertical-align: -0.25em; margin: 0 1px; }
+/* a square held while it loads (min-width): the line keeps its length, the lane its places */
+img.emoji { height: 1.3em; width: auto; min-width: 1.3em; vertical-align: -0.25em; margin: 0 1px; }
 .post details.cw > summary { color: var(--warn); cursor: pointer; margin-top: 8px;
                              font-weight: 600; }
 .post .media { display: grid; gap: 4px; margin-top: 8px; grid-template-columns: 1fr 1fr; }

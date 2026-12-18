@@ -1576,6 +1576,7 @@ class FriendicaWebTest(TmpDir):
         from fedtail.core.app import Core
 
         from . import fakes
+        i18n.setup("en")  # the words below: a test before may have left Russian
         fakes.FakeApi.world = self.w = fakes.World()
         cfg, _ = config.validate({"feed": {"first_run_mark_read": False},
                                   "ui": {"language": "en"},

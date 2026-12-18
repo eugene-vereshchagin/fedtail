@@ -173,6 +173,23 @@ class EmojiTest(unittest.TestCase):
         self.assertIn(":other:", h)
         self.assertEqual(missing, ["https://s/nope.png"])
         self.assertEqual(emojify("plain", [], 18, have.get), ("plain", []))
+        # on its way: a transparent stand-in of its size (blank), its code given up on
+        h, missing = emojify("hi :nope: :blobcat_x:", emojis, 18, {}.get,
+                             lambda url: "/tmp/blank.png")
+        self.assertIn('title=":nope:"', h)
+        self.assertIn('width="18"', h)
+        self.assertEqual(missing, ["https://s/nope.png"])
+        h, _m = emojify("hi :nope:", emojis, 18, {}.get, lambda url: None)
+        self.assertIn(":nope:", h)
+        self.assertNotIn("<img", h)
+
+    def test_a_long_word_keeps_emoji_codes_whole(self):
+        """A wrap place inside :blobcat_heart_eyes_party: made it never a picture."""
+        from fedtail.frontends.richtext import ZWSP, _breakable
+        got = _breakable(":blobcat_heart_eyes_party::blobcat_heart_eyes_party: x")
+        self.assertEqual(got, ":blobcat_heart_eyes_party:" + ZWSP +
+                         ":blobcat_heart_eyes_party: x")
+        self.assertIn(ZWSP, _breakable("a" * 40))
 
 
 class NoEmojiTest(unittest.TestCase):

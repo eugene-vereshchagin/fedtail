@@ -3355,6 +3355,42 @@ class QtSmokeTest(unittest.TestCase):
         self.assertNotIn("<img", " ".join(w.text() for w in row.findChildren(QLabel)))
         self.win.ctx.cfg["feed"]["custom_emoji"] = True
 
+    def test_emoji_on_their_way_keep_the_cards_height(self):
+        """Custom emoji not downloaded yet hold their place (a transparent picture of
+        their size): the card is as tall before they come as after — ":long_code:" as
+        words took two lines more, and the lane jumped as the pictures came (18.12).
+        One that won't come is its :code: again."""
+        from PySide6.QtWidgets import QLabel
+
+        from fedtail.frontends.qt.card import CardSpec, PostRow
+        codes = " ".join(f":blobcat_heart_eyes_party_{i}:" for i in range(6))
+        st = status("093", BOB, minute=1, text="привет " + codes)
+        st["emojis"] = [{"shortcode": f"blobcat_heart_eyes_party_{i}",
+                         "url": f"https://s.example/e{i}.png"} for i in range(6)]
+        asked = []
+        self.win.images.get = lambda url, cb, *a, **k: asked.append((url, cb, k))
+        self.win.images.local = lambda url: None
+        row = PostRow(CardSpec(key="093", entry=E(st)), self.win.ctx)
+        row.resize(360, 400)
+        text = lambda: " ".join(w.text() for w in row.findChildren(QLabel))
+        before = row.heightForWidth(360)
+        self.assertNotIn(">привет :blobcat", text())  # placeholders, not the words
+        from fedtail.frontends.common.images import blank_png
+        self.assertTrue(blank_png().startswith(b"\x89PNG"))
+        self.win.images.local = lambda url: self.win.images.blank()  # they came
+        for url, cb, _k in asked:
+            if "/e" in (url or ""):
+                cb(None)
+        self.assertEqual(row.heightForWidth(360), before)
+        # one that fails: its code as words again
+        self.win.images.local = lambda url: None
+        asked.clear()
+        row = PostRow(CardSpec(key="093", entry=E(st)), self.win.ctx)
+        for url, _cb, k in asked:
+            if url.endswith("e0.png"):
+                k["failed"]()
+        self.assertIn(":blobcat_heart_eyes_party_0:", text().replace('title=":blob', ""))
+
     def test_unread_only(self):
         """Unread: what was unread on opening stays while you read it; leaving thins it."""
         self.win.start()
