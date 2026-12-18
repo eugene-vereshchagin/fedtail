@@ -1395,7 +1395,59 @@ class NostrApi(ChannelsMixin, SetsMixin):
             raise ApiError(404, "Nostr: not a public key")
         acc = self._account(pk)
         acc["following_count"] = len(self._contacts_of(pk))
+        acc["fields"] = acc["fields"] + self._profile_extras(pk)
         return acc
+
+    def _profile_extras(self, pk):
+        """A profile opened: its status (NIP-38), accounts elsewhere (NIP-39: kind 10011,
+        or the old kind 0's i tags) and badges (NIP-58: those its awards really give) —
+        one question to its relays, the badges' definitions and awards a second."""
+        relays = self._relays_for([pk])
+        try:
+            got = self._ask([{"kinds": [events.USER_STATUS], "authors": [pk], "limit": 6},
+                             {"kinds": [events.IDENTITIES, events.PROFILE_BADGES],
+                              "authors": [pk], "limit": 4}], relays)
+        except ApiError as e:
+            log.info("nostr: a profile's extras: %s", e)
+            return []
+        with self._lock:
+            kind0 = (self._profiles.get(pk) or (0, None))[1]
+        ids = [e for e in got if e["kind"] == events.IDENTITIES]
+        ids = sorted(ids, key=lambda e: e["created_at"])[-1:] or ([kind0] if kind0 else [])
+        shelf = max((e for e in got if e["kind"] == events.PROFILE_BADGES and
+                     events.tag_value(e, "d") == "profile_badges"),
+                    key=lambda e: e["created_at"], default=None)
+        names = self._badges(pk, events.badge_refs(shelf)[:12]) if shelf else []
+        return events.extra_fields(events.user_status(got), events.identities(ids), names)
+
+    def _badges(self, pk, refs):
+        """The names of the badges given to pk: a definition's award (kind 8) by its
+        issuer, naming pk and that definition — no award, no badge."""
+        if not refs:
+            return []
+        defs = {}
+        for addr, _e in refs:
+            _k, issuer, d = addr.split(":", 2)
+            defs.setdefault(issuer, set()).add(d)
+        filters = [{"kinds": [events.BADGE_DEFINITION], "authors": [i], "#d": sorted(ds)}
+                   for i, ds in defs.items()][:6]
+        filters.append({"ids": [e for _a, e in refs if events._HEX.match(e)]})
+        try:
+            got = self._ask(filters, self._relays_for([pk] + list(defs)))
+        except ApiError:
+            return []
+        by_addr = {events.address(e): e for e in got if e["kind"] == events.BADGE_DEFINITION}
+        awards = {e["id"]: e for e in got if e["kind"] == events.BADGE_AWARD}
+        out = []
+        for addr, aid in refs:
+            award, badge = awards.get(aid), by_addr.get(addr)
+            if award is None or badge is None or award["pubkey"] != addr.split(":")[1]:
+                continue
+            if events.tag_value(award, "a") != addr or \
+                    pk not in {t[1] for t in events.tags_of(award, "p") if len(t) > 1}:
+                continue
+            out.append((events.tag_value(badge, "name") or addr.split(":", 2)[2])[:60])
+        return out
 
     def lookup(self, acct):
         return self.account(acct)

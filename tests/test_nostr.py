@@ -687,6 +687,39 @@ class WritingTest(unittest.TestCase):
         shown = api.status(odd["id"])  # ...but opened (a link to it): its alt said
         self.assertIn("a song: Tea", shown["content"])
 
+    def test_profile_extras_and_bridged(self):
+        """A profile opened shows its status (NIP-38, the expired gone), accounts
+        elsewhere (NIP-39) and only the badges an award really gives (NIP-58); a bridged
+        note (NIP-48) opens its original's address."""
+        pool, _ev = world()
+        pool.note(BOB, "reading", T0 - 30, kind=events.USER_STATUS, tags=[["d", "general"]])
+        pool.note(BOB, "old song", T0 - 30, kind=events.USER_STATUS,
+                  tags=[["d", "music"], ["expiration", str(T0 - 10)]])
+        pool.note(BOB, "", T0 - 30, kind=events.IDENTITIES,
+                  tags=[["i", "github:bob", "proof"], ["i", "mastodon:m.test/@bob", "p"]])
+        badge = pool.note(CAROL, "", T0 - 40, kind=events.BADGE_DEFINITION,
+                          tags=[["d", "early"], ["name", "Early bird"]])
+        fake = pool.note(MALLORY, "", T0 - 40, kind=events.BADGE_DEFINITION,
+                         tags=[["d", "vip"], ["name", "VIP"]])
+        award = pool.note(CAROL, "", T0 - 35, kind=events.BADGE_AWARD,
+                          tags=[["a", f"30009:{pubkey(CAROL)}:early"], ["p", pubkey(BOB)]])
+        pool.note(BOB, "", T0 - 20, kind=events.PROFILE_BADGES,
+                  tags=[["d", "profile_badges"],
+                        ["a", events.address(badge)], ["e", award["id"]],
+                        ["a", events.address(fake)], ["e", award["id"]]])  # no award: out
+        bridged = pool.note(BOB, "from afar", T0 - 15,
+                            tags=[["proxy", "https://m.test/@bob/1", "activitypub"]])
+        api = self.logged_in(pool)
+        fields = {f["name"]: f["value"] for f in api.account(pubkey(BOB))["fields"]}
+        self.assertEqual(fields["💬"], "reading")
+        self.assertNotIn("🎵", fields)
+        self.assertIn('href="https://github.com/bob"', fields["Github"])
+        self.assertIn('href="https://m.test/@bob"', fields["Mastodon"])
+        self.assertEqual(fields["🏅"], "Early bird")
+        st = api.status(bridged["id"])
+        self.assertEqual(st["url"], "https://m.test/@bob/1")
+        self.assertTrue(st["uri"].startswith("nostr:"))
+
     def test_articles(self):
         """Stage N3: an article (NIP-23, kind 30023) read with its title and Markdown,
         its newest version only, opened by its naddr, answered (by id and by address);

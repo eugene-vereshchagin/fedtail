@@ -13,6 +13,7 @@
 - Nostr: dislikes, my likes, a post's quotes
 - Nostr: proof of work and protected events
 - Nostr: pictures, video, voice, highlights, wiki, ads, live streams
+- Nostr: status, accounts elsewhere, badges, a bridged post's original
 
 **0.25.6:**
 

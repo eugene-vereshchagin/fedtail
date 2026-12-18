@@ -271,6 +271,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Nostr: dislikes, my likes, a post's quotes | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: proof of work and protected events | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Nostr: pictures, video, voice, highlights, wiki, ads, live streams | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| Nostr: status, accounts elsewhere, badges, a bridged post's original | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## The application
 
@@ -307,4 +308,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **102** features of the 243 compared.
+Only in fedtail — **103** features of the 244 compared.

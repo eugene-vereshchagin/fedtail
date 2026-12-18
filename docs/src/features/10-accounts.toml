@@ -422,3 +422,23 @@ details.en = """
 Nostr posts aren't only notes, and fedtail reads them all in the lanes as posts: pictures (NIP-68) and videos (NIP-71, short ones too) as attachments with their captions and sizes; voice messages (NIP-A0) as audio, their answers in a thread under them; a highlight (NIP-84) as "❝…❞", its comment and where it is from (a page, a note, an article); a wiki article (NIP-54) with its title (AsciiDoc shown as text); an ad (NIP-99) with its price, place, summary and pictures over its text; a live stream (NIP-53) — is it on (🔴), what about, and a link to the stream; a web bookmark (NIP-B0) — the link and what's said of it. A note's subject (NIP-14) is its title. An event of a kind fedtail doesn't know, opened by a link, shows its `alt` description (NIP-31). Your own wiki pages, ads, videos and bookmarks can be edited, as articles.
 """
 
+[[feature]]
+id = "nostr-profile-extras"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "Nostr: статус, аккаунты в других сетях, значки, исходник моста"
+name.en = "Nostr: status, accounts elsewhere, badges, a bridged post's original"
+config = ""
+api.ru = "NIP-38, 39, 58, 48"
+api.en = "NIP-38, 39, 58, 48"
+others.ru = "Amethyst, Damus, noStrudel"
+others.en = "Amethyst, Damus, noStrudel"
+clients = []
+details.ru = """
+В профиле человека Nostr, кроме сайта и Lightning-адреса, — его статус (NIP-38: «💬» что он делает, «🎵» что слушает; истёкший не показывается), его аккаунты в других сетях (NIP-39: GitHub, Mastodon, Telegram… — ссылками; доказательства fedtail не проверяет) и значки (NIP-58: «🏅» — только те, чью выдачу подписал тот, кто их учредил). Пост, пришедший в Nostr через мост (NIP-48, тег `proxy`: из ActivityPub, Bluesky, RSS, веба), открывается в браузере по адресу оригинала.
+"""
+details.en = """
+A Nostr person's profile shows, beside the website and Lightning address, their status (NIP-38: "💬" what they're doing, "🎵" what they're listening to; an expired one isn't shown), their accounts elsewhere (NIP-39: GitHub, Mastodon, Telegram… as links; fedtail doesn't check the proofs) and badges (NIP-58: "🏅" — only those whose award their maker signed). A post come into Nostr over a bridge (NIP-48, a `proxy` tag: from ActivityPub, Bluesky, RSS, the web) opens in the browser at its original's address.
+"""
+

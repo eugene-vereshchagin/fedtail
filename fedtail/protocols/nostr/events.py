@@ -40,7 +40,7 @@ MEDIA_KINDS = (PICTURE, VIDEO, SHORT_VIDEO) + VIDEO_AT
 ADDRESSABLE = (ARTICLE,) + CALENDAR + VIDEO_AT + (WIKI, CLASSIFIED, LIVE, WEB_BOOKMARK)
 EDITABLE = tuple(k for k in ADDRESSABLE if k != LIVE)  # a stream is its stream's to change
 FOLLOW_SET = 30000  # NIP-51: a list of people of mine (sets.py)
-REPLACEABLE_AT = ADDRESSABLE + (RSVP, FOLLOW_SET, 30002, 30003)  # deleted by address too
+REPLACEABLE_AT = ADDRESSABLE + (RSVP, FOLLOW_SET, 30002, 30003, 30008, 30009, 30315)
 GROUP_CHAT, GROUP_THREAD = 9, 11  # NIP-29: a group's message, a thread in it (channels.py)
 CHAT_CREATE, CHAT_META, CHAT_MSG = 40, 41, 42  # NIP-28: a public chat made, renamed, said in
 READ_KINDS = MEDIA_KINDS + (VOICE, HIGHLIGHT, WIKI, CLASSIFIED, LIVE, WEB_BOOKMARK)
@@ -377,6 +377,70 @@ def profile(ev):
     return out
 
 
+USER_STATUS = 30315  # NIP-38: what someone is doing now (d: general, music)
+IDENTITIES = 10011  # NIP-39: one's accounts elsewhere (i tags; formerly in kind 0)
+BADGE_AWARD, BADGE_DEFINITION, PROFILE_BADGES = 8, 30009, 30008  # NIP-58
+IDENTITY_URL = {"github": "https://github.com/{}", "twitter": "https://twitter.com/{}",
+                "telegram": "https://t.me/{}"}
+
+
+def identities(evs):
+    """NIP-39: [(platform, name, url or "")] of the ``i`` tags of these events."""
+    out = []
+    for ev in evs:
+        for t in tags_of(ev, "i"):
+            plat, _s, name = str(t[1] if len(t) > 1 else "").partition(":")
+            if not plat or not name or (plat, name) in {(o[0], o[1]) for o in out}:
+                continue
+            if plat == "mastodon" and "/@" in name:  # mastodon:host/@user
+                url = "https://" + name
+            else:
+                url = IDENTITY_URL.get(plat, "").format(name) if plat in IDENTITY_URL else ""
+            out.append((plat[:40], name[:200], url))
+    return out[:12]
+
+
+def user_status(evs, now=None):
+    """NIP-38: {"general": text, "music": text} of someone's status events, the newest of
+    each d, the expired and empty left out."""
+    best: dict = {}
+    for ev in evs:
+        if ev.get("kind") != USER_STATUS or expired(ev, now):
+            continue
+        d = tag_value(ev, "d") or "general"
+        if d not in best or ev["created_at"] > best[d]["created_at"]:
+            best[d] = ev
+    return {d: (e.get("content") or "").strip()[:300] for d, e in best.items()
+            if (e.get("content") or "").strip()}
+
+
+def badge_refs(ev):
+    """NIP-58: [(definition address, award id)] of a profile badges event, in its order."""
+    out, tags = [], [t for t in ev.get("tags") or () if t[:1] in (["a"], ["e"])]
+    for a, e in zip(tags, tags[1:], strict=False):
+        if a[0] == "a" and e[0] == "e" and len(a) > 1 and len(e) > 1 and \
+                str(a[1]).startswith(f"{BADGE_DEFINITION}:"):
+            out.append((a[1], e[1]))
+    return out
+
+
+def extra_fields(status=None, ids=(), badges=()):
+    """The profile fields from NIP-38, 39, 58: the status, accounts elsewhere, badges."""
+    fields = []
+    for d, mark in (("general", "💬"), ("music", "🎵")):
+        if (status or {}).get(d):
+            fields.append({"name": mark, "value": html.escape(status[d]),
+                           "verified_at": None})
+    for plat, name, url in ids:
+        val = f'<a href="{html.escape(url)}">{html.escape(name)}</a>' if url else \
+            html.escape(name)
+        fields.append({"name": plat.capitalize(), "value": val, "verified_at": None})
+    if badges:
+        fields.append({"name": "🏅", "value": html.escape(", ".join(badges)),
+                       "verified_at": None})
+    return fields
+
+
 def short_npub(pubkey):
     n = bech32.npub(pubkey)
     return n[:12] + "…" + n[-4:]
@@ -590,6 +654,11 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
     if reblog is not None:
         base.update(content="", reblog=reblog)
         return base
+    for t in tags_of(ev, "proxy"):  # NIP-48: bridged — its original's address opens
+        if len(t) > 2 and t[2] in ("activitypub", "web", "rss", "atproto") and _web(t[1]):
+            base["url"] = t[1]
+            base["nostr_proxy"] = t[2]
+            break
     emojis = {t[1]: t[2] for t in tags_of(ev, "emoji") if len(t) > 2 and _web(t[2])}
     qid = quoted(ev)
     meta = imeta(ev)

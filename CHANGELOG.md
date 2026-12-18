@@ -117,6 +117,8 @@
 - **Nostr, more kinds read** — pictures, videos, voice messages (answers in a thread),
   highlights, wiki pages, ads, live streams, web bookmarks; a note's subject as its title;
   an unknown kind by its `alt`.
+- **Nostr, more on a profile** — the person's status, accounts elsewhere, badges (the
+  really awarded only); a bridged post opens its original.
 - **Nostr, zaps of a sum you choose** — ⚡21 / ⚡100 / ⚡1000 among a post's reactions
   (`nostr.zap_amounts`), and "⚡ Zap" on a profile, to a person.
 - **Nostr, messages the old way when asked** — `nostr.dm_legacy`: to one with no NIP-17

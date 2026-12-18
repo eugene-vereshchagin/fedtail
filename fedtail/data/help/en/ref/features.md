@@ -871,6 +871,7 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | Nostr: dislikes, my likes, a post's quotes | has | next | `servers.dislike_button`, `servers.dislike_count` | NIP-25 ("-"), NIP-18 (`q`) | Amethyst, Primal |
 | Nostr: proof of work and protected events | has | next | `nostr.pow` | NIP-13, NIP-70, NIP-18 | Amethyst, noStrudel |
 | Nostr: pictures, video, voice, highlights, wiki, ads, live streams | has | next | — | NIP-68, 71, A0, 84, 54, 99, 53, B0, 14, 31 | Olas, Primal, Amethyst, Highlighter, Shopstr, zap.stream |
+| Nostr: status, accounts elsewhere, badges, a bridged post's original | has | next | — | NIP-38, 39, 58, 48 | Amethyst, Damus, noStrudel |
 
 <details><summary>In detail</summary>
 
@@ -933,6 +934,9 @@ Messages come into the direct messages lane as conversations, as Mastodon's: a t
 
 
 **Nostr: pictures, video, voice, highlights, wiki, ads, live streams.** Nostr posts aren't only notes, and fedtail reads them all in the lanes as posts: pictures (NIP-68) and videos (NIP-71, short ones too) as attachments with their captions and sizes; voice messages (NIP-A0) as audio, their answers in a thread under them; a highlight (NIP-84) as "❝…❞", its comment and where it is from (a page, a note, an article); a wiki article (NIP-54) with its title (AsciiDoc shown as text); an ad (NIP-99) with its price, place, summary and pictures over its text; a live stream (NIP-53) — is it on (🔴), what about, and a link to the stream; a web bookmark (NIP-B0) — the link and what's said of it. A note's subject (NIP-14) is its title. An event of a kind fedtail doesn't know, opened by a link, shows its `alt` description (NIP-31). Your own wiki pages, ads, videos and bookmarks can be edited, as articles.
+
+
+**Nostr: status, accounts elsewhere, badges, a bridged post's original.** A Nostr person's profile shows, beside the website and Lightning address, their status (NIP-38: "💬" what they're doing, "🎵" what they're listening to; an expired one isn't shown), their accounts elsewhere (NIP-39: GitHub, Mastodon, Telegram… as links; fedtail doesn't check the proofs) and badges (NIP-58: "🏅" — only those whose award their maker signed). A post come into Nostr over a bridge (NIP-48, a `proxy` tag: from ActivityPub, Bluesky, RSS, the web) opens in the browser at its original's address.
 
 
 </details>

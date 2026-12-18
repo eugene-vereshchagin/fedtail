@@ -564,6 +564,14 @@ names a source), VOICE_REPLY reads NIP-22's E/e, `context` asks it. NIP-14: `sub
 `title`) → `friendica.title`. NIP-31: `alt_shown(ev)` — a kind not read here, with `alt`, not
 a list or a reaction — shown by `status()` only (`_statuses(alt=True)`).
 
+**Profiles' extras, bridges, as built (19.12.2026).** `api.account` (a profile opened, not
+the lanes' authors) adds `_profile_extras`: one question for 30315 (NIP-38), 10011 (NIP-39;
+else the cached kind 0's `i` tags) and 30008 `profile_badges`; `_badges` asks the 30009
+definitions and the kind 8 awards, a badge kept only if its award is the definition's
+issuer's, names its address in `a` and pk in `p`. `events.identities`, `user_status`,
+`badge_refs`, `extra_fields`. NIP-48: a `proxy` tag of activitypub/web/rss/atproto with an
+https id → the status's `url` (the browser opens the original), `uri` stays nostr.
+
 ## Decisions
 
 | question | decision |
