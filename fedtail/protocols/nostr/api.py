@@ -240,9 +240,12 @@ POW_MAX = 28  # NIP-13: past this the work takes too long here
 
 
 def _pow_asked(words):
-    """The difficulty a relay's refusal asks ("pow: difficulty 20 is required"); 0."""
-    m = re.match(r"^pow:.*?(\d+)", str(words or ""))
-    return int(m.group(1)) if m else 0
+    """The difficulty a relay's refusal asks; 0. The largest number said: "pow: difficulty
+    20 is required", NIP-01's "pow: difficulty 26 is less than 30" (30, not 26)."""
+    text = str(words or "")
+    if not text.startswith("pow:"):
+        return 0
+    return max((int(n) for n in re.findall(r"\d+", text) if len(n) < 4), default=0)
 
 
 def _read_only(*_a, **_kw):

@@ -1243,6 +1243,10 @@ class WritingTest(unittest.TestCase):
         api = self.logged_in(pool)
         self.assertEqual(events.pow_bits("0" * 4 + "f" * 60), 16)
         self.assertEqual(events.pow_bits("1" + "0" * 63), 3)
+        from fedtail.protocols.nostr.api import _pow_asked
+        self.assertEqual(_pow_asked("pow: difficulty 26 is less than 30"), 30)  # NIP-01's
+        self.assertEqual(_pow_asked("pow: difficulty 10 is required"), 10)
+        self.assertEqual(_pow_asked("blocked: 30 posts a minute"), 0)
         api.cfg["pow"] = 8
         api.post_status("worked for")
         got = pool.published[-1]
