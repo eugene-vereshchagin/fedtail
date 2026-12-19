@@ -2,7 +2,7 @@
 
 [English](/docs/en/features.md)
 
-Состояние на версию **0.25.6 и то, что сделано после неё**. Это полный перечень возможностей fedtail: что делает
+Состояние на версию **0.26.0**. Это полный перечень возможностей fedtail: что делает
 каждая, чем включается и выключается, с какой версии есть, на каком API или протоколе стоит и
 как то же самое сделано у других клиентов. Здесь же — планы и то, от чего отказались, с
 причинами.
@@ -859,20 +859,20 @@
 | Цвет аккаунта в общем окне | есть | 0.14.0 | `accounts.account_colors` | своё | Fedilab |
 | Действие от другого аккаунта | есть | 0.14.0 | `accounts.act_as` | общее окно, ⋯ → «От другого аккаунта»: пост ищется на его сервере | Sengi, Tokodon |
 | Сервер Friendica | частично — ядро и JSON страницы — есть; окна, терминал и телефон нарисуют позже | 0.25.6 | `servers.dislike_button`, `servers.dislike_count`, `servers.post_title`, `servers.circles` | Mastodon API Friendica + `/api/friendica/*` | Raccoon for Friendica |
-| Nostr: читать и подписываться без ключа | частично — этап N1: только чтение; писать (ключ, подпись) — этап N2 | дальше | `nostr.relays`, `nostr.verify`, `nostr.web_checks`, `nostr.outbox`, `nostr.max_relays`, `nostr.timeout_seconds`, `nostr.mentions_from`, `nostr.search_relays`, `nostr.counts` | релеи Nostr по WebSocket; NIP-01, 02, 05, 09, 10, 11, 18, 19, 21, 27, 36, 40, 50, 65, 92 | Damus, Amethyst, Primal, Coracle, Gossip |
-| Nostr: писать — ключом из системного хранилища или удалённым подписчиком | есть | дальше | `nostr.keyring`, `nostr.media_servers`, `nostr.relay_auth`, `nostr.publish_relays` | NIP-01, 02, 06, 09, 10, 18, 25, 27, 36, 42, 44, 46, 88, 92, 96, 98; Blossom (BUD-02, 03) | Damus, Amethyst, Primal, Coracle, Gossip |
-| Nostr: статьи — длинные посты с заголовком и разметкой Markdown | есть | дальше | `servers.post_title` | NIP-23, 22, 19 (naddr), 09 | Habla, Yakihonne, Highlighter, Primal |
-| Nostr: события календаря — читать, отвечать, создавать | есть | дальше | `servers.event_answers` | NIP-52 | Flockstr, Coracle, Amethyst |
-| Nostr: жалобы — публичные | есть | дальше | — | NIP-56 | Amethyst, Damus, Primal |
-| Nostr: личные сообщения — запечатанные и в подарочной обёртке | есть | дальше | `nostr.dm_legacy` | NIP-17, 44, 59; NIP-04 | Amethyst, 0xchat, Coracle, Damus |
-| Nostr: скрытое, фильтры, закладки и папки, закрепы, хештеги, списки — на релеях | есть | дальше | `nostr.private_lists` | NIP-51, 09, 44 | Amethyst, Coracle, Primal, listr |
-| Nostr: сообщества, группы, публичные чаты, ленты релеев — читать и писать | есть | дальше | `nostr.community_unapproved`, `servers.circles` | NIP-51 (10004, 10005, 10009, 30002), 72, 29, 28, 22, 42 | Coracle, Amethyst, 0xchat, Flotilla |
-| Nostr: запы — видны у каждого поста, отправляются посту и человеку | есть | дальше | `nostr.zaps`, `nostr.zap_sats`, `nostr.zap_amounts`, `nostr.web_checks` | NIP-57, 47; LUD-06, LUD-16; BOLT-11 | Damus, Amethyst, Primal, Zeus |
-| Nostr: ключ — на другое устройство через синхронизацию, под своим паролем | есть | дальше | `sync.nostr_key` | NIP-49 (ncryptsec); fedtail-sync | Amethyst, nostr-tools (экспорт ncryptsec вручную) |
-| Nostr: дизлайки, мои лайки, цитаты поста | есть | дальше | `servers.dislike_button`, `servers.dislike_count` | NIP-25 («-»), NIP-18 (`q`) | Amethyst, Primal |
-| Nostr: доказательство работы и защищённые события | есть | дальше | `nostr.pow` | NIP-13, NIP-70, NIP-18 | Amethyst, noStrudel |
-| Nostr: картинки, видео, голосовые, цитаты, вики, объявления, трансляции | есть | дальше | — | NIP-68, 71, A0, 84, 54, 99, 53, B0, 7D, 94, C0, 08, 14, 31 | Olas, Primal, Amethyst, Highlighter, Shopstr, zap.stream |
-| Nostr: статус, аккаунты в других сетях, значки, исходник моста | есть | дальше | — | NIP-38, 39, 58, 48 | Amethyst, Damus, noStrudel |
+| Nostr: читать и подписываться без ключа | частично — этап N1: только чтение; писать (ключ, подпись) — этап N2 | 0.26.0 | `nostr.relays`, `nostr.verify`, `nostr.web_checks`, `nostr.outbox`, `nostr.max_relays`, `nostr.timeout_seconds`, `nostr.mentions_from`, `nostr.search_relays`, `nostr.counts` | релеи Nostr по WebSocket; NIP-01, 02, 05, 09, 10, 11, 18, 19, 21, 27, 36, 40, 50, 65, 92 | Damus, Amethyst, Primal, Coracle, Gossip |
+| Nostr: писать — ключом из системного хранилища или удалённым подписчиком | есть | 0.26.0 | `nostr.keyring`, `nostr.media_servers`, `nostr.relay_auth`, `nostr.publish_relays` | NIP-01, 02, 06, 09, 10, 18, 25, 27, 36, 42, 44, 46, 88, 92, 96, 98; Blossom (BUD-02, 03) | Damus, Amethyst, Primal, Coracle, Gossip |
+| Nostr: статьи — длинные посты с заголовком и разметкой Markdown | есть | 0.26.0 | `servers.post_title` | NIP-23, 22, 19 (naddr), 09 | Habla, Yakihonne, Highlighter, Primal |
+| Nostr: события календаря — читать, отвечать, создавать | есть | 0.26.0 | `servers.event_answers` | NIP-52 | Flockstr, Coracle, Amethyst |
+| Nostr: жалобы — публичные | есть | 0.26.0 | — | NIP-56 | Amethyst, Damus, Primal |
+| Nostr: личные сообщения — запечатанные и в подарочной обёртке | есть | 0.26.0 | `nostr.dm_legacy` | NIP-17, 44, 59; NIP-04 | Amethyst, 0xchat, Coracle, Damus |
+| Nostr: скрытое, фильтры, закладки и папки, закрепы, хештеги, списки — на релеях | есть | 0.26.0 | `nostr.private_lists` | NIP-51, 09, 44 | Amethyst, Coracle, Primal, listr |
+| Nostr: сообщества, группы, публичные чаты, ленты релеев — читать и писать | есть | 0.26.0 | `nostr.community_unapproved`, `servers.circles` | NIP-51 (10004, 10005, 10009, 30002), 72, 29, 28, 22, 42 | Coracle, Amethyst, 0xchat, Flotilla |
+| Nostr: запы — видны у каждого поста, отправляются посту и человеку | есть | 0.26.0 | `nostr.zaps`, `nostr.zap_sats`, `nostr.zap_amounts`, `nostr.web_checks` | NIP-57, 47; LUD-06, LUD-16; BOLT-11 | Damus, Amethyst, Primal, Zeus |
+| Nostr: ключ — на другое устройство через синхронизацию, под своим паролем | есть | 0.26.0 | `sync.nostr_key` | NIP-49 (ncryptsec); fedtail-sync | Amethyst, nostr-tools (экспорт ncryptsec вручную) |
+| Nostr: дизлайки, мои лайки, цитаты поста | есть | 0.26.0 | `servers.dislike_button`, `servers.dislike_count` | NIP-25 («-»), NIP-18 (`q`) | Amethyst, Primal |
+| Nostr: доказательство работы и защищённые события | есть | 0.26.0 | `nostr.pow` | NIP-13, NIP-70, NIP-18 | Amethyst, noStrudel |
+| Nostr: картинки, видео, голосовые, цитаты, вики, объявления, трансляции | есть | 0.26.0 | — | NIP-68, 71, A0, 84, 54, 99, 53, B0, 7D, 94, C0, 08, 14, 31 | Olas, Primal, Amethyst, Highlighter, Shopstr, zap.stream |
+| Nostr: статус, аккаунты в других сетях, значки, исходник моста | есть | 0.26.0 | — | NIP-38, 39, 58, 48 | Amethyst, Damus, noStrudel |
 
 <details><summary>Подробнее</summary>
 

@@ -1,4 +1,4 @@
-**What's next:**
+**0.26.0:**
 
 - Nostr: read and follow without a key
 - Nostr: writing — with a key from the system's keyring, or a remote signer
@@ -14,12 +14,3 @@
 - Nostr: proof of work and protected events
 - Nostr: pictures, video, voice, highlights, wiki, ads, live streams
 - Nostr: status, accounts elsewhere, badges, a bridged post's original
-
-**0.25.6:**
-
-- Dislikes (Friendica, Hubzilla)
-- A mark of which software a post comes from
-- Pictures in the text, where the author put them
-- A post's title (Friendica)
-- Posting to a circle (Friendica)
-- A Friendica server

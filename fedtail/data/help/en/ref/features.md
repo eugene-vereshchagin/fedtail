@@ -2,7 +2,7 @@
 
 [По-русски](/docs/ru/features.md)
 
-As of version **0.25.6 and what is done after it**. This is the full list of fedtail's features: what each one does,
+As of version **0.26.0**. This is the full list of fedtail's features: what each one does,
 what turns it on and off, since which version it's there, which API or protocol it stands on
 and how other clients do the same. The plans are here too, and what was turned down, with the
 reasons.
@@ -858,20 +858,20 @@ Named after @arts — the founder of Point.im and the author of its rules. The p
 | An account's colour in the shared window | has | 0.14.0 | `accounts.account_colors` | own | Fedilab |
 | Acting as another account | has | 0.14.0 | `accounts.act_as` | the shared window, ⋯ → “From another account”: the post is looked up on its server | Sengi, Tokodon |
 | A Friendica server | partly — the core and the page's JSON have it; the windows, the terminal and the phone draw it later | 0.25.6 | `servers.dislike_button`, `servers.dislike_count`, `servers.post_title`, `servers.circles` | Friendica's Mastodon API + `/api/friendica/*` | Raccoon for Friendica |
-| Nostr: read and follow without a key | partly — stage N1: reading only; writing (a key, signatures) is stage N2 | next | `nostr.relays`, `nostr.verify`, `nostr.web_checks`, `nostr.outbox`, `nostr.max_relays`, `nostr.timeout_seconds`, `nostr.mentions_from`, `nostr.search_relays`, `nostr.counts` | Nostr relays over WebSocket; NIP-01, 02, 05, 09, 10, 11, 18, 19, 21, 27, 36, 40, 50, 65, 92 | Damus, Amethyst, Primal, Coracle, Gossip |
-| Nostr: writing — with a key from the system's keyring, or a remote signer | has | next | `nostr.keyring`, `nostr.media_servers`, `nostr.relay_auth`, `nostr.publish_relays` | NIP-01, 02, 06, 09, 10, 18, 25, 27, 36, 42, 44, 46, 88, 92, 96, 98; Blossom (BUD-02, 03) | Damus, Amethyst, Primal, Coracle, Gossip |
-| Nostr: articles — long posts with a title and Markdown | has | next | `servers.post_title` | NIP-23, 22, 19 (naddr), 09 | Habla, Yakihonne, Highlighter, Primal |
-| Nostr: calendar events — read, answer, make | has | next | `servers.event_answers` | NIP-52 | Flockstr, Coracle, Amethyst |
-| Nostr: reports — public ones | has | next | — | NIP-56 | Amethyst, Damus, Primal |
-| Nostr: direct messages — sealed and gift-wrapped | has | next | `nostr.dm_legacy` | NIP-17, 44, 59; NIP-04 | Amethyst, 0xchat, Coracle, Damus |
-| Nostr: mutes, filters, bookmarks and folders, pins, hashtags, lists — on the relays | has | next | `nostr.private_lists` | NIP-51, 09, 44 | Amethyst, Coracle, Primal, listr |
-| Nostr: communities, groups, public chats, relays' lanes — read and write | has | next | `nostr.community_unapproved`, `servers.circles` | NIP-51 (10004, 10005, 10009, 30002), 72, 29, 28, 22, 42 | Coracle, Amethyst, 0xchat, Flotilla |
-| Nostr: zaps — shown on each post, sent to a post or a person | has | next | `nostr.zaps`, `nostr.zap_sats`, `nostr.zap_amounts`, `nostr.web_checks` | NIP-57, 47; LUD-06, LUD-16; BOLT-11 | Damus, Amethyst, Primal, Zeus |
-| Nostr: the key carried to another device by sync, under its own password | has | next | `sync.nostr_key` | NIP-49 (ncryptsec); fedtail-sync | Amethyst, nostr-tools (ncryptsec exported by hand) |
-| Nostr: dislikes, my likes, a post's quotes | has | next | `servers.dislike_button`, `servers.dislike_count` | NIP-25 ("-"), NIP-18 (`q`) | Amethyst, Primal |
-| Nostr: proof of work and protected events | has | next | `nostr.pow` | NIP-13, NIP-70, NIP-18 | Amethyst, noStrudel |
-| Nostr: pictures, video, voice, highlights, wiki, ads, live streams | has | next | — | NIP-68, 71, A0, 84, 54, 99, 53, B0, 7D, 94, C0, 08, 14, 31 | Olas, Primal, Amethyst, Highlighter, Shopstr, zap.stream |
-| Nostr: status, accounts elsewhere, badges, a bridged post's original | has | next | — | NIP-38, 39, 58, 48 | Amethyst, Damus, noStrudel |
+| Nostr: read and follow without a key | partly — stage N1: reading only; writing (a key, signatures) is stage N2 | 0.26.0 | `nostr.relays`, `nostr.verify`, `nostr.web_checks`, `nostr.outbox`, `nostr.max_relays`, `nostr.timeout_seconds`, `nostr.mentions_from`, `nostr.search_relays`, `nostr.counts` | Nostr relays over WebSocket; NIP-01, 02, 05, 09, 10, 11, 18, 19, 21, 27, 36, 40, 50, 65, 92 | Damus, Amethyst, Primal, Coracle, Gossip |
+| Nostr: writing — with a key from the system's keyring, or a remote signer | has | 0.26.0 | `nostr.keyring`, `nostr.media_servers`, `nostr.relay_auth`, `nostr.publish_relays` | NIP-01, 02, 06, 09, 10, 18, 25, 27, 36, 42, 44, 46, 88, 92, 96, 98; Blossom (BUD-02, 03) | Damus, Amethyst, Primal, Coracle, Gossip |
+| Nostr: articles — long posts with a title and Markdown | has | 0.26.0 | `servers.post_title` | NIP-23, 22, 19 (naddr), 09 | Habla, Yakihonne, Highlighter, Primal |
+| Nostr: calendar events — read, answer, make | has | 0.26.0 | `servers.event_answers` | NIP-52 | Flockstr, Coracle, Amethyst |
+| Nostr: reports — public ones | has | 0.26.0 | — | NIP-56 | Amethyst, Damus, Primal |
+| Nostr: direct messages — sealed and gift-wrapped | has | 0.26.0 | `nostr.dm_legacy` | NIP-17, 44, 59; NIP-04 | Amethyst, 0xchat, Coracle, Damus |
+| Nostr: mutes, filters, bookmarks and folders, pins, hashtags, lists — on the relays | has | 0.26.0 | `nostr.private_lists` | NIP-51, 09, 44 | Amethyst, Coracle, Primal, listr |
+| Nostr: communities, groups, public chats, relays' lanes — read and write | has | 0.26.0 | `nostr.community_unapproved`, `servers.circles` | NIP-51 (10004, 10005, 10009, 30002), 72, 29, 28, 22, 42 | Coracle, Amethyst, 0xchat, Flotilla |
+| Nostr: zaps — shown on each post, sent to a post or a person | has | 0.26.0 | `nostr.zaps`, `nostr.zap_sats`, `nostr.zap_amounts`, `nostr.web_checks` | NIP-57, 47; LUD-06, LUD-16; BOLT-11 | Damus, Amethyst, Primal, Zeus |
+| Nostr: the key carried to another device by sync, under its own password | has | 0.26.0 | `sync.nostr_key` | NIP-49 (ncryptsec); fedtail-sync | Amethyst, nostr-tools (ncryptsec exported by hand) |
+| Nostr: dislikes, my likes, a post's quotes | has | 0.26.0 | `servers.dislike_button`, `servers.dislike_count` | NIP-25 ("-"), NIP-18 (`q`) | Amethyst, Primal |
+| Nostr: proof of work and protected events | has | 0.26.0 | `nostr.pow` | NIP-13, NIP-70, NIP-18 | Amethyst, noStrudel |
+| Nostr: pictures, video, voice, highlights, wiki, ads, live streams | has | 0.26.0 | — | NIP-68, 71, A0, 84, 54, 99, 53, B0, 7D, 94, C0, 08, 14, 31 | Olas, Primal, Amethyst, Highlighter, Shopstr, zap.stream |
+| Nostr: status, accounts elsewhere, badges, a bridged post's original | has | 0.26.0 | — | NIP-38, 39, 58, 48 | Amethyst, Damus, noStrudel |
 
 <details><summary>In detail</summary>
 

@@ -5,7 +5,7 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
-## What's next
+## 0.26.0 — 2026-12-20
 
 - **Fixed: a folded section's count cut at the bottom (Qt)** — the sidebar took the
   section title's height while its count was hidden; folded, the count's round bottom
