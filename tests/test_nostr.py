@@ -3,6 +3,7 @@ as the core takes them, the client over in-memory relays, and a whole account â€
 with an npub and a relay, someone followed without a key, their posts in Home."""
 
 import json
+import os
 import socket
 import tempfile
 import threading
@@ -486,7 +487,8 @@ class WritingTest(unittest.TestCase):
             api.use(data_dir=d)
             api.login_with(nsec(ALICE))
             f = Path(d, "nostr_key.json")
-            self.assertEqual(f.stat().st_mode & 0o777, 0o600)
+            if os.name != "nt":  # Windows has no such mode bits
+                self.assertEqual(f.stat().st_mode & 0o777, 0o600)
             self.assertEqual(json.loads(f.read_text()), {"nostr:" + pubkey(ALICE): secret(ALICE)})
             again = NostrApi("nostr:" + bech32.npub(pubkey(ALICE)), pool=pool).use(
                 cfg={"nostr": {"relays": [RELAY], "keyring": "file"}}, data_dir=d)
@@ -1508,7 +1510,8 @@ class WritingTest(unittest.TestCase):
             with self.assertLogs(level=logging.DEBUG) as logs:
                 api.login_with(nsec(ALICE) + " " + url)
             kept = Path(d, zaps.WALLET_FILE)
-            self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
+            if os.name != "nt":  # Windows has no such mode bits
+                self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
             self.assertNotIn(secret(42), "\n".join(logs.output))
             api.react_status(ev["b1"]["id"], "âš¡")
         self.assertEqual(paid, ["lnbc210n1pjunk"])  # 21 sats
@@ -1812,7 +1815,8 @@ class WritingTest(unittest.TestCase):
             self.assertEqual(api.me_key, pubkey(ALICE))
             self.assertEqual(bunker.calls, ["connect", "get_public_key"])
             kept = Path(d, "nostr_signer.json")
-            self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
+            if os.name != "nt":  # Windows has no such mode bits
+                self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
             self.assertNotIn(secret(ALICE), kept.read_text())  # her key stays there
             self.assertEqual(self.keys.keys, {})
             again = NostrApi("nostr:", pubkey(ALICE), pool=pool).use(
