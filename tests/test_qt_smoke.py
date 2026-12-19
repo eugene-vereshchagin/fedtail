@@ -4588,6 +4588,12 @@ class QtSmokeTest(unittest.TestCase):
         self.assertFalse(rows["home"].isHidden())
         self.assertEqual((head.arrow.text(), head.badge.text()), ("▸", "1"))
         self.assertFalse(head.badge.isHidden())
+        # the count fits in its row: the row's height was taken while it was hidden
+        hrow = next(self.win.lanes.item(i) for i in range(self.win.lanes.count())
+                    if self.win.lanes.itemWidget(self.win.lanes.item(i)) is head)
+        m = head.layout_.contentsMargins()
+        self.assertGreaterEqual(hrow.sizeHint().height(),
+                                head.badge.sizeHint().height() + m.top() + m.bottom())
         # kept across a rebuild (lists change) and a restart
         self.win._rebuild_sidebar()
         row = next(self.win.lanes.item(i) for i in range(self.win.lanes.count())

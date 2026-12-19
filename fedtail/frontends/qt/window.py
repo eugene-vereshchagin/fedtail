@@ -210,6 +210,11 @@ class GroupHeader(QWidget):
         self.badge.setProperty("kind", "normal")
         self.badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.badge.setMinimumWidth(24)
+        # its room kept while hidden: the sidebar takes the row's height once, at
+        # build, when the count is hidden — shown on a fold, it was cut at the bottom
+        keep = self.badge.sizePolicy()
+        keep.setRetainSizeWhenHidden(True)
+        self.badge.setSizePolicy(keep)
         h.addWidget(self.badge)
         self.layout_ = h
         self.set_folded(False, 0)

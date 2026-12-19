@@ -7,6 +7,9 @@
 
 ## What's next
 
+- **Fixed: a folded section's count cut at the bottom (Qt)** — the sidebar took the
+  section title's height while its count was hidden; folded, the count's round bottom
+  fell outside. Its room is kept now.
 - **Fixed: the lane jumped as custom emoji came in** — an emoji not downloaded yet stood
   as its `:code:` in words, a line or two of them in a post full of emoji, and the text
   grew shorter when the pictures came: everything below moved up. Now it holds its place
