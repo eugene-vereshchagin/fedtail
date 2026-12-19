@@ -223,7 +223,9 @@ class SetsMixin:
         st = self.status(ev["id"])
         out = dict(st, bookmarked=bool(on))
         if folder and on:
-            out["pleroma"] = dict(out.get("pleroma") or {}, bookmark_folder=str(folder))
+            pl = out.get("pleroma")
+            out["pleroma"] = dict(pl if isinstance(pl, dict) else {},
+                                  bookmark_folder=str(folder))
         return out
 
     def bookmarks(self, limit=40, max_id=None, min_id=None, folder=None):
