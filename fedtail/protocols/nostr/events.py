@@ -456,7 +456,7 @@ def account(pubkey, prof=None, created=None, counts=None):
     npub = bech32.npub(pubkey)
     name = prof.get("name") or ""
     shown = prof.get("display_name") or name
-    nip05 = prof.get("nip05") or ""
+    nip05 = str(prof.get("nip05") or "") if prof.get("_nip05_ok") else ""  # confirmed only
     acct = nip05[2:] if nip05.startswith("_@") else nip05
     note = _text_html(prof.get("about") or "", {}, lambda _p: None)[0]
     fields = []

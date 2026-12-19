@@ -321,7 +321,7 @@ class ChannelsMixin:
             self._toggle(COMMUNITIES, "", ["a", arg], False, head=[])
         elif kind == "group":
             relay, gid = arg.rsplit("'", 1)
-            public, priv, ev = self._set_entries(GROUPS)
+            public, priv, ev = self._set_entries(GROUPS, strict=True)
             keep = [t for t in public if not (t[:2] == ["group", gid])]
             keep_priv = [t for t in priv or [] if not (t[:2] == ["group", gid])]
             if priv is None:

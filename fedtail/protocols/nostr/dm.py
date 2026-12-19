@@ -17,7 +17,7 @@ import secrets
 import time
 
 from . import events, nip44, schnorr
-from .signer import SignerError, _sign_with
+from .signer import SignerAway, SignerError, _sign_with
 
 SEAL, CHAT, GIFT_WRAP, DM_RELAYS, LEGACY = 13, 14, 1059, 10050, 4
 BLUR_S = 2 * 86400  # how far back a seal's and a wrap's times are made up
@@ -25,6 +25,12 @@ BLUR_S = 2 * 86400  # how far back a seal's and a wrap's times are made up
 
 class DmError(ValueError):
     """A wrap that isn't one for me, or whose seal and rumor don't agree."""
+    away = False  # the signer couldn't be asked: try again later (DmLater)
+
+
+class DmLater(DmError):
+    """Not opened now — the signer is away (SignerAway); the message isn't given up."""
+    away = True
 
 
 def _past(now):
@@ -85,6 +91,8 @@ def unwrap(wrapped, signer, check_sig=True):
                 not events.valid(sealed, check_sig):
             raise DmError("not a seal")
         rum = json.loads(signer.nip44_decrypt(sealed["pubkey"], sealed["content"]))
+    except SignerAway as e:
+        raise DmLater(f"can't open now: {e}") from None
     except (ValueError, TypeError, SignerError) as e:
         raise DmError(f"can't open: {e}") from None
     if not isinstance(rum, dict) or rum.get("pubkey") != sealed["pubkey"]:
@@ -109,6 +117,8 @@ def legacy(ev, me, signer):
         raise DmError("whom is it with?")
     try:
         text = signer.nip04_decrypt(other, ev["content"])
+    except SignerAway as e:
+        raise DmLater(f"can't open now: {e}") from None
     except (ValueError, TypeError, SignerError) as e:
         raise DmError(f"can't open: {e}") from None
     return {"id": ev["id"], "pubkey": ev["pubkey"], "created_at": ev["created_at"],

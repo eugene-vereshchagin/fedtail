@@ -446,6 +446,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     "nostr": {  # a Nostr account (protocols/nostr): no server, fedtail asks relays itself
         "relays": [],              # relays always asked (wss://…); a login adds those it names
         "verify": True,            # every event's signature checked (BIP-340)
+        "web_checks": True,        # names (NIP-05), zaps (NIP-57): only as their sites confirm
         "outbox": True,            # followed people's own write relays asked too (NIP-65)
         "max_relays": 12,          # at most so many relays a question goes to
         "timeout_seconds": 8,      # how long the relays' answers are waited for
@@ -463,6 +464,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
         "zap_amounts": [21, 100, 1000],  # the sums offered among a post's reactions
         "dm_legacy": False,        # a message to one who has no NIP-17 inbox: NIP-04 then
         "pow": 0,                  # NIP-13: bits of work on what I publish (0 — only if asked)
+        "publish_relays": True,    # none of my 10002/10050 anywhere: the relays above sent
     },
     "backup": {
         "dir": "",           # where the dated folders of the lists' backup go; "" — the
@@ -909,9 +911,10 @@ FILE_LAYOUT = (
     ("servers", _keys("servers", "dislike_button dislike_count post_title circles antennas "
                                  "thread_follow event_answers delivery_report "
                                  "own_notifications server_inline_images")),
-    ("nostr", _keys("nostr", "relays verify outbox max_relays timeout_seconds mentions_from "
-                    "search_relays counts keyring media_servers private_lists "
-                    "relay_auth community_unapproved zaps zap_sats zap_amounts dm_legacy pow")),
+    ("nostr", _keys("nostr", "relays verify web_checks outbox max_relays timeout_seconds "
+                    "mentions_from search_relays counts keyring media_servers private_lists "
+                    "relay_auth community_unapproved zaps zap_sats zap_amounts dm_legacy pow "
+                    "publish_relays")),
     ("storage", _keys("storage", "max_mb keep_per_lane keep_activity gc_hours grace_hours")),
     ("debug", _keys("debug", "level mode log_dir log_mb keep_mb stats_minutes trim_memory "
                              "watchdog_seconds stall_ms slow_request_seconds rss_warn_mb "

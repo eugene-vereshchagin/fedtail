@@ -5,6 +5,9 @@ import json
 import threading
 
 from fedtail.protocols.nostr import events
+from fedtail.protocols.nostr.api import NostrApi
+
+NostrApi.web_background = False  # no real site asked behind a test's back (NIP-05, zaps)
 
 T0 = 1_780_000_000  # a fixed "now" around which the tests' events are made
 
@@ -53,6 +56,7 @@ class FakePool:
         self.published = []  # every event sent to it
         self.on_publish = []  # hooks: (event) → None
         self.lock = threading.Lock()
+        self.silent = set()  # relays connected but saying nothing (no EOSE in time)
 
     def put(self, ev, *relays):
         relays = relays or ("wss://relay.test",)
@@ -67,13 +71,17 @@ class FakePool:
     def ok(self, ev):
         return events.valid(ev, self.verify)
 
-    def query(self, filters, relays, timeout=None, limit=5000):
+    def query(self, filters, relays, timeout=None, limit=5000, answered=None, patient=False):
         with self.lock:
             self.asked.append((list(relays), [dict(f) for f in filters]))
             seen, out = set(), []
+            if answered is not None:
+                answered.extend(r for r in relays if r not in self.silent)
             for f in filters:
                 got = []
                 for r in relays:
+                    if r in self.silent:
+                        continue
                     for ev in self.on.get(r, ()):
                         if ev["id"] not in seen and matches(ev, f):
                             got.append((ev, r))

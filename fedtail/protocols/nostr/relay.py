@@ -214,10 +214,14 @@ class Pool:
     def _wants_auth(msg, at):
         return len(msg) > at and str(msg[at]).startswith("auth-required")
 
-    def query(self, filters, relays, timeout=None, limit=MAX_EVENTS):
+    def query(self, filters, relays, timeout=None, limit=MAX_EVENTS, answered=None,
+              patient=False):
         """[event] — what the relays answer to these filters, each event once, checked.
         Relays that can't be reached are skipped; none answering is no error (an empty
-        answer), every one failing to connect is (StreamError)."""
+        answer), every one failing to connect is (StreamError). answered: a list the
+        relays that said all they hold (EOSE) are put in; patient: every relay waited for
+        (up to the timeout), not only a short while after the first one's answer — what
+        a replaceable event of mine is built anew on must not miss the newest version."""
         relays = [u for u in dict.fromkeys(relays) if u]
         if not relays or not filters:
             return []
@@ -261,7 +265,9 @@ class Pool:
                     return
                 if kind in ("EOSE", "CLOSED"):
                     with lock:
-                        if kind == "EOSE" and not first:
+                        if kind == "EOSE" and answered is not None and not over.is_set():
+                            answered.append(url)
+                        if kind == "EOSE" and not first and not patient:
                             first.append(time.monotonic())
                         pending.discard(url)
                         if not pending:

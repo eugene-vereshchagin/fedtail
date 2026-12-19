@@ -582,6 +582,34 @@ nsec's way); `proto.login_shown` shows "…" for a phrase. Kinds: GROUP_THREAD (
 imeta), CODE 1337 (a fenced block under its `description`, `name` its title), NIP-08's
 `#[n]` → nostr:npub/note in kind 1.
 
+**The audit before 0.26, as built (19.12.2026).** Replaceable events of mine are never built
+anew on a partial answer: `Pool.query(answered=, patient=)` says which relays sent EOSE and
+waits for all of them; `_ask_mine` refuses (503) when none did; `_keep_mine` keeps the newest
+kind 0, 3, 1xxxx and 3000x of mine seen (in `_ask` and after `_publish`) in the store (`mine`),
+and `_base_for` / `_my_sets(strict=True)` (every `_toggle`, a renamed follow set, a group
+left) take it over an older or missing answer; `update_credentials` and `_publish_follow`
+pass `after=`. Sites (`nostr.web_checks`): `_web_said(what, key, ask)` — an answer kept a day
+(a refusal an hour) in the store, asked by one background thread (`_web_drain`;
+`NostrApi.web_background`, off in the tests' fakes): NIP-05 (`_nip05_mark` → `_nip05_ok` in
+the profile dict, `events.account` shows the name only then) and the zapper's key
+(`_zapper`: the LNURL's `nostrPubkey`). `zaps.receipt` checks the description's 9734 (signed,
+same `p` and `e`, `amount` = the invoice), `_tally` and the notifications (9735 as a
+"favourite" with "⚡<sats>" from the sender) take only receipts signed by `_zapper`. DMs: a
+`SignerAway` (no answer, relays down, keyring locked) → `DmLater`, the wrap not marked opened.
+Unliking deletes only "+"/"" reactions, an emoji only itself; a reaction to an addressable
+event carries `a`; custom emoji reactions carry their picture; votes go to the poll's
+`relay` tags; the zap request has `lnurl`. `update_credentials`: picture/banner through
+`upload_media`, the fields Website / ⚡ / NIP-05 (`PROFILE_FIELDS`, `me()`'s `source`).
+`_keep_mine` keeps only events valid with their signature (whatever `nostr.verify`) and not
+dated past now + `KEEP_AHEAD_S`; `_tomb_mine` keeps a deletion of a set (by address) as its
+newest version, which `_my_sets(strict=True)` honours over a relay's older copy.
+`_publish_relay_lists` (`nostr.publish_relays`): before my first event, 10050 from
+`nostr.relays` when `_base_for` finds none, 10002 only when there's no kind 0 and no kind 3
+either (an older account's may be on relays not asked); done once per key (`relay_lists_seen`).
+The site checks' answers are written once the queue is empty; the queue holds at most
+`WEB_QUEUE_MAX`; search results' names pass `_nip05_mark`, a name found by search is kept
+confirmed.
+
 ## Decisions
 
 | question | decision |

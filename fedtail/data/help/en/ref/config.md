@@ -593,6 +593,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 |---|---|---|
 | `nostr.relays` | `[]` | A Nostr account (log in with your npub, an nprofile, nostr:name@domain, or just the word nostr for no account at all, and the relays' wss:// addresses after it). There is no server: fedtail asks the relays itself and builds the lanes. With the npub only it reads (follows are kept here, not published); with your key (nsec, or a bunker://) it writes. Relays always asked, wss://… — a login adds the ones it names, your account's own relays (NIP-65) are asked as well. |
 | `nostr.verify` | `true` | Every event's signature checked (BIP-340): a relay can't pass off someone else's post. false — only the event's id is checked (faster on a slow computer). |
+| `nostr.web_checks` | `true` | What only a site can confirm, asked by fedtail itself in the background, each answer kept a day (the site sees your address): a person's name@domain (NIP-05) is shown only once the domain's nostr.json names their key — anyone can write any name into a profile; a zap (NIP-57) is counted only when its receipt is signed by the key the person's Lightning address names — anyone can publish a receipt. false — no site asked: npubs instead of names, no zaps counted. |
 | `nostr.outbox` | `true` | Ask the people you follow where they write themselves (their NIP-65 relays, "outbox"), not only the relays above. false — only those. |
 | `nostr.max_relays` | `12` | A question goes to at most so many relays. |
 | `nostr.timeout_seconds` | `8` | How long the relays' answers are waited for, seconds. |
@@ -609,6 +610,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `nostr.zap_amounts` | `[21, 100, 1000]` | The sums offered among a post's reactions (⚡21, ⚡100…) and for zapping a person. |
 | `nostr.dm_legacy` | `false` | A direct message to someone whose client has no NIP-17 inbox (no kind 10050): true — sent the old way (NIP-04: the text sealed, but who writes to whom and when open to all); false — NIP-17 anyway (sealed whole; an old client of theirs may not show it). |
 | `nostr.pow` | `0` | Proof of work (NIP-13) on what you publish: so many leading zero bits in each event's id (some relays take only such; 16 is a moment, 24 some seconds). 0 — none, unless a relay refuses for it: then the work it asks is done and the event sent again (up to 28). |
+| `nostr.publish_relays` | `true` | Before your first post, what you haven't published is published from the relays above: where your messages go (NIP-17, kind 10050), when you have none, and where you write and read (NIP-65, kind 10002), when the account is new (no profile, no follow list): else replies to you and messages miss you. A list that exists is never written over, and an older account's 10002 may sit on relays not asked here, so it is never made for one. false — never published here. |
 
 ## 16. Database and logs
 

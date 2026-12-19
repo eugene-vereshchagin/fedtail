@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 from fedtail.protocols.mastodon.api import ApiError
-from fedtail.protocols.nostr import bech32, events, schnorr
+from fedtail.protocols.nostr import bech32, events, schnorr, sets
 from fedtail.protocols.nostr import signer as signer_mod
 from fedtail.protocols.nostr.api import ANON, NostrApi, parse_login, wants
 from tests.nostr_fakes import (
@@ -123,9 +123,11 @@ class EventsTest(unittest.TestCase):
         prof = events.make(secret(ALICE), 0, json.dumps({
             "name": "alice", "display_name": "Alice", "about": "hi <b>x</b>",
             "picture": "javascript:alert(1)", "nip05": "_@alice.example"}), created_at=T0)
-        acc = events.account(pubkey(ALICE), events.profile(prof))
+        acc = events.account(pubkey(ALICE), dict(events.profile(prof), _nip05_ok=True))
         self.assertEqual((acc["display_name"], acc["acct"], acc["avatar"]),
                          ("Alice", "alice.example", ""))  # no script for a picture
+        self.assertTrue(events.account(pubkey(ALICE), events.profile(prof))["acct"]
+                        .startswith("npub1"))  # a name not confirmed isn't shown
         self.assertIn("&lt;b&gt;", acc["note"])  # the about is text, not HTML
 
 
@@ -959,6 +961,14 @@ class WritingTest(unittest.TestCase):
             self.assertEqual([t[0] for t in w["tags"]], ["p"])
         to_bob = next(w for w in wraps if w["tags"] == [["p", pubkey(BOB)]])
         self.assertIn(to_bob, pool.on["wss://dm.test"])
+        real = bob.signer().nip44_decrypt
+
+        def away(*_a):  # a remote signer that doesn't answer now: nothing given up
+            raise signer_mod.SignerAway("the signer didn't answer")
+        bob.signer().nip44_decrypt = away
+        self.assertEqual(bob.conversations(), [])
+        bob.signer().nip44_decrypt = real
+        bob._dm_asked = 0
         convs = bob.conversations()
         self.assertEqual(len(convs), 1)
         c = convs[0]
@@ -1425,13 +1435,35 @@ class WritingTest(unittest.TestCase):
         pool.note(40, "", T0 - 10, kind=events.ZAP_RECEIPT,
                   tags=[["e", ev["a2"]["id"]], ["p", pubkey(ALICE)],
                         ["bolt11", "lnbc21u1pjunk"], ["description", json.dumps(req)]])
-        pool.note(40, "", T0 - 9, kind=events.ZAP_RECEIPT,
-                  tags=[["e", ev["a2"]["id"]], ["bolt11", "lnbc100n1pjunk"]])
+        pool.note(40, "", T0 - 9, kind=events.ZAP_RECEIPT,  # no zap request in it
+                  tags=[["e", ev["a2"]["id"]], ["p", pubkey(ALICE)], ["bolt11", "lnbc100n1pj"]])
+        pool.note(40, "", T0 - 8, kind=events.ZAP_RECEIPT,  # not the sum asked
+                  tags=[["e", ev["a2"]["id"]], ["p", pubkey(ALICE)],
+                        ["bolt11", "lnbc99u1pjunk"], ["description", json.dumps(req)]])
+        pool.note(MALLORY, "", T0 - 7, kind=events.ZAP_RECEIPT,  # not her wallet's
+                  tags=[["e", ev["a2"]["id"]], ["p", pubkey(ALICE)],
+                        ["bolt11", "lnbc21u1pjunk"], ["description", json.dumps(req)]])
+        pool.note(ALICE, json.dumps({"name": "alice", "lud16": "alice@ln.test"}), T0 - 400,
+                  kind=events.PROFILE)
+
+        class Wallet:  # her Lightning address: its receipts are signed by key 40
+            def get(self, u, timeout=None):
+                assert u == "https://ln.test/.well-known/lnurlp/alice", u
+                return _Json({"allowsNostr": True, "nostrPubkey": pubkey(40)})
         api = self.logged_in(pool)
+        api.session, api.web_background = Wallet(), False
+        st = api.status(ev["a2"]["id"])  # her wallet's key not known yet: none counted
+        self.assertFalse([r for r in st.get("emoji_reactions") or ()
+                          if r["name"].startswith("⚡")])
+        api._web_drain()
+        api._counted.clear()
         st = api.status(ev["a2"]["id"])
         chip = [r for r in st.get("emoji_reactions") or () if r["name"].startswith("⚡")]
-        self.assertEqual(chip, [{"name": "⚡2.1k", "count": 2, "me": False,
-                                 "zap_sats": 2110}])
+        self.assertEqual(chip, [{"name": "⚡2.1k", "count": 1, "me": False,
+                                 "zap_sats": 2100}])
+        zapped = [n for n in api.notifications(["favourite"]) if n.get("emoji", "")[:1] == "⚡"]
+        self.assertEqual([(n["account"]["id"], n["emoji"], n["status"]["id"]) for n in zapped],
+                         [(pubkey(CAROL), "⚡2.1k", ev["a2"]["id"])])  # the checked one
         self.assertEqual(zaps.invoice_sats("lnbc2500u1pvjluezpp5"), 250000)
         # sending: off by default
         with self.assertRaises(ApiError):
@@ -1487,6 +1519,8 @@ class WritingTest(unittest.TestCase):
         self.assertTrue(events.valid(zr, True))
         self.assertEqual((zr["kind"], zr["pubkey"]), (events.ZAP_REQUEST, pubkey(ALICE)))
         self.assertIn(["e", ev["b1"]["id"]], zr["tags"])
+        lnurl = events.tag_value(zr, "lnurl")  # NIP-57: the address it was asked at
+        self.assertEqual(bech32.decode(lnurl), ("lnurl", b"https://ln.test/.well-known/lnurlp/bob"))
         with self.assertRaises(ApiError):
             api.react_status(ev["b1"]["id"], "⚡", on=False)
         # a sum chosen (⚡100: the reaction page's button), a zap to a person
@@ -1539,6 +1573,12 @@ class WritingTest(unittest.TestCase):
             api.vote(sent["id"], [7])
         with self.assertRaises(ApiError):
             api.post_status("one?", visibility="public", poll={"options": ["only"]})
+        # a poll counting on relays of its own (NIP-88's relay tags): the vote goes there
+        theirs = pool.note(BOB, "where?", T0 - 30, kind=events.POLL,
+                           tags=[["option", "a1", "here"], ["option", "b2", "there"],
+                                 ["relay", "wss://polls.test"], ["endsAt", str(ends)]])
+        api.vote(theirs["id"], [1])
+        self.assertIn(pool.published[-1], pool.on["wss://polls.test"])
 
     def test_the_follow_list_keeps_everyone_else(self):
         pool, _ev = world()
@@ -1554,12 +1594,212 @@ class WritingTest(unittest.TestCase):
         self.assertIn("relay.test", sent["content"])
         api.follow(pubkey(BOB), on=False)
         self.assertEqual(events.follows(pool.published[-1]), [pubkey(CAROL)])
-        # the relays have no list of mine now, though one was seen: nothing sent
+        # the relays have no list of mine now, or an older one: the one seen here is
+        # built on, nobody dropped
+        newest = pool.published[-1]
         pool.on["wss://relay.test"] = [e for e in pool.on["wss://relay.test"]
                                        if e["kind"] != events.CONTACTS]
+        api.follow(pubkey(MALLORY))
+        self.assertEqual(events.follows(pool.published[-1]), [pubkey(CAROL), pubkey(MALLORY)])
+        pool.on["wss://relay.test"] = [e for e in pool.on["wss://relay.test"]
+                                       if e["kind"] != events.CONTACTS] + [newest]
+        api.follow(pubkey(BOB))
+        self.assertEqual(events.follows(pool.published[-1]),
+                         [pubkey(CAROL), pubkey(MALLORY), pubkey(BOB)])
+        # no relay answers in full (silent, cut off): nothing sent
+        pool.silent.add("wss://relay.test")
         n = len(pool.published)
         with self.assertRaises(ApiError):
-            api.follow(pubkey(MALLORY))
+            api.follow(pubkey(15))
+        self.assertEqual(len(pool.published), n)
+
+    def test_a_name_at_a_domain_shown_once_the_domain_confirms_it(self):
+        pool, _ev = world()
+        pool.note(BOB, json.dumps({"name": "bob", "nip05": "bob@bob.test"}), T0 - 400,
+                  kind=events.PROFILE)
+        pool.note(MALLORY, json.dumps({"name": "x", "nip05": "bob@bob.test"}), T0 - 400,
+                  kind=events.PROFILE)
+        asked = []
+
+        class Site:
+            def get(self, url, params=None, **_kw):
+                asked.append((url, params))
+                names = {"bob": pubkey(BOB)} if url.startswith("https://bob.test/") else {}
+
+                class R:
+                    ok = True
+
+                    def json(self):
+                        return {"names": names}
+                return R()
+        api = client(pool)
+        api.session = Site()
+        api.web_background = False
+        for who in (BOB, MALLORY):  # before the domain is asked: the npub, for both
+            self.assertTrue(api.account(pubkey(who))["acct"].startswith("npub1"))
+        api._web_drain()
+        self.assertEqual(asked[0], ("https://bob.test/.well-known/nostr.json", {"name": "bob"}))
+        self.assertEqual(api.account(pubkey(BOB))["acct"], "bob@bob.test")
+        self.assertTrue(api.account(pubkey(MALLORY))["acct"].startswith("npub1"))  # a claim
+        n = len(asked)
+        api.account(pubkey(BOB))
+        api._web_drain()
+        self.assertEqual(len(asked), n)  # kept a day: not asked again
+        off = client(pool).use(cfg={"nostr": {"web_checks": False}})
+        off.session, off.web_background = Site(), False
+        self.assertTrue(off.account(pubkey(BOB))["acct"].startswith("npub1"))
+        off._web_drain()
+        self.assertEqual(len(asked), n)  # switched off: no site asked
+
+    def test_my_relays_published_when_i_have_none(self):
+        from fedtail.protocols.nostr import dm
+        pool, _ev = world()
+        pool.note(BOB, "", T0 - 400, kind=events.RELAYS, tags=[["r", RELAY]])
+        new = self.logged_in(pool, 31)  # a new account: no profile, no follows, no lists
+        new.post_status("hello", visibility="public")
+        kinds = [e["kind"] for e in pool.published]
+        self.assertEqual(kinds, [events.RELAYS, dm.DM_RELAYS, events.NOTE])
+        self.assertEqual(pool.published[0]["tags"], [["r", RELAY]])
+        self.assertEqual(pool.published[1]["tags"], [["relay", RELAY]])
+        new.post_status("again", visibility="public")
+        self.assertEqual(pool.published[-1]["kind"], events.NOTE)
+        self.assertEqual(len(pool.published), 4)  # once
+        bob = self.logged_in(pool, BOB)  # has a 10002: only the inbox comes
+        bob.post_status("hi", visibility="public")
+        self.assertEqual([e["kind"] for e in pool.published[4:]], [dm.DM_RELAYS, events.NOTE])
+        # Alice has a past (a profile) but no 10002 on these relays: hers may be on
+        # others — never replaced; the inbox is harmless
+        alice = self.logged_in(pool)
+        alice.post_status("hey", visibility="public")
+        self.assertEqual([e["kind"] for e in pool.published[6:]], [dm.DM_RELAYS, events.NOTE])
+        carol = self.logged_in(pool, CAROL)  # switched off: nothing but the post
+        carol.cfg["publish_relays"] = False
+        carol.post_status("hey", visibility="public")
+        self.assertEqual([e["kind"] for e in pool.published[8:]], [events.NOTE])
+
+    def test_taking_a_like_back_leaves_other_reactions(self):
+        pool, ev = world()
+        api = self.logged_in(pool)
+        sid = ev["b1"]["id"]
+        api.favourite(sid)
+        like = pool.published[-1]
+        api.react_status(sid, "🔥")
+        fire = pool.published[-1]
+        api.dislike(sid)
+        api.favourite(sid, on=False)
+        gone = pool.published[-1]
+        self.assertEqual(gone["kind"], events.DELETION)
+        self.assertEqual([t[1] for t in gone["tags"] if t[0] == "e"], [like["id"]])
+        api.react_status(sid, "🔥", on=False)
+        self.assertEqual([t[1] for t in pool.published[-1]["tags"] if t[0] == "e"],
+                         [fire["id"]])
+
+    def test_a_deleted_list_stays_deleted_and_only_signed_ones_are_kept(self):
+        pool, _ev = world()
+        api = self.logged_in(pool)
+        lst = api.create_list("friends")
+        api.list_add(lst["id"], pubkey(BOB))
+        old = [e for e in pool.published if e["kind"] == sets.FOLLOW_SET][-1]
+        api.delete_list(lst["id"])
+        # a relay without the deletion still has the list; a new start, the same store
+        pool.on["wss://relay.test"] = [e for e in pool.on["wss://relay.test"]
+                                       if e["kind"] != events.DELETION]
+        again = self.logged_in(pool)
+        again._kv = api._kv
+        self.assertNotIn(events.tag_value(old, "d"), again._my_sets(sets.FOLLOW_SET,
+                                                                    strict=True))
+        # with nostr.verify off a relay's unsigned "list of mine" isn't kept to sign anew
+        loose = self.logged_in(pool)
+        loose.pool.verify = False
+        forged = dict(events.make(secret(ALICE), sets.MUTES, "", [["p", pubkey(CAROL)]],
+                                  created_at=int(time.time()) + 10 ** 6), sig="00" * 64)
+        pool.put(forged)
+        loose._my_sets(sets.MUTES, fresh=True)
+        self.assertIsNone(loose._kept_mine(sets.MUTES))
+        pool.verify = True
+
+    def test_the_profile_edited_whole(self):
+        pool, _ev = world()
+        api = self.logged_in(pool)
+        put = []
+        api.upload_media = lambda path, *a, **k: put.append(path) or {
+            "url": f"https://media.test/{Path(path).name}"}
+        api.update_credentials(avatar="/x/me.png", header="/x/sky.jpg", fields=[
+            ("Website", "https://alice.test"), ("⚡", "alice@ln.test"), ("", "")])
+        prof = json.loads(pool.published[-1]["content"])
+        self.assertEqual(put, ["/x/me.png", "/x/sky.jpg"])
+        self.assertEqual((prof["picture"], prof["banner"], prof["website"], prof["lud16"]),
+                         ("https://media.test/me.png", "https://media.test/sky.jpg",
+                          "https://alice.test", "alice@ln.test"))
+        src = api.me()["source"]  # the editor gets what was typed, not the HTML shown
+        self.assertEqual(src["fields"], [{"name": "Website", "value": "https://alice.test"},
+                                         {"name": "⚡", "value": "alice@ln.test"}])
+        api.update_credentials(fields=[("Website", "https://alice.test")])
+        self.assertNotIn("lud16", json.loads(pool.published[-1]["content"]))  # taken out
+        n = len(pool.published)
+        with self.assertRaises(ApiError):  # Nostr has no such field: said, nothing sent
+            api.update_credentials(fields=[("Pronouns", "she")])
+        self.assertEqual(len(pool.published), n)
+
+    def test_reactions_to_articles_and_custom_emoji(self):
+        pool, _ev = world()
+        art = pool.note(BOB, "# long", T0 - 50, kind=events.ARTICLE, tags=[["d", "essay"]])
+        pool.note(CAROL, ":party:", T0 - 40, kind=events.REACTION,
+                  tags=[["e", art["id"]], ["p", pubkey(BOB)],
+                        ["emoji", "party", "https://emoji.test/party.png"]])
+        api = self.logged_in(pool)
+        st = api.status(art["id"])
+        party = [r for r in st.get("emoji_reactions") or () if r["name"] == "party"]
+        self.assertEqual(party[0].get("url"), "https://emoji.test/party.png")
+        api.favourite(art["id"])
+        like = pool.published[-1]
+        self.assertIn(f"{events.ARTICLE}:{pubkey(BOB)}:essay",
+                      [t[1] for t in like["tags"] if t[0] == "a"])
+
+    def test_a_site_with_an_odd_answer(self):
+        from fedtail.protocols.nostr.api import nip05
+
+        class Odd:
+            def get(self, *_a, **_k):
+                class R:
+                    ok = True
+
+                    def json(self):
+                        return {"names": ["not", "a", "dict"], "relays": 5}
+                return R()
+        self.assertEqual(nip05("bob@bob.test", Odd()), (None, []))
+
+    def test_lists_and_profile_never_rebuilt_from_a_partial_answer(self):
+        pool, _ev = world()
+        pool.note(ALICE, json.dumps({"name": "alice", "picture": "https://pic.test/a.png",
+                                     "lud16": "a@ln.test"}), T0 - 400, kind=events.PROFILE)
+        pool.note(ALICE, "", T0 - 800, kind=sets.MUTES,
+                  tags=[["p", pubkey(BOB)], ["word", "spoiler"]])
+        api = self.logged_in(pool)
+        api.account(pubkey(ALICE))  # (the app shows my own at the start)
+        self.assertEqual(api._people_in(sets.MUTES), [pubkey(BOB)])
+        # the relays forget both: the versions seen here are built on
+        pool.on["wss://relay.test"] = [e for e in pool.on["wss://relay.test"]
+                                       if e["kind"] not in (events.PROFILE, sets.MUTES)]
+        api.mute(pubkey(CAROL))
+        mutes = pool.published[-1]
+        self.assertEqual(mutes["kind"], sets.MUTES)
+        self.assertIn(["word", "spoiler"], mutes["tags"] + (api._private(mutes) or []))
+        self.assertEqual(set(api._people_in(sets.MUTES)), {pubkey(BOB), pubkey(CAROL)})
+        pool.on["wss://relay.test"] = [e for e in pool.on["wss://relay.test"]
+                                       if e["kind"] != events.PROFILE]
+        api.update_credentials(note="hello")
+        prof = json.loads(pool.published[-1]["content"])
+        self.assertEqual((prof["picture"], prof["lud16"], prof["about"]),
+                         ("https://pic.test/a.png", "a@ln.test", "hello"))
+        # silent relays: nothing at all is sent
+        pool.silent.add("wss://relay.test")
+        api._set_cache().clear()
+        n = len(pool.published)
+        for change in (lambda: api.update_credentials(note="x"),
+                       lambda: api._toggle(sets.MUTES, "", ["p", pubkey(MALLORY)], True)):
+            with self.assertRaises(ApiError):
+                change()
         self.assertEqual(len(pool.published), n)
 
     def test_a_remote_signer(self):

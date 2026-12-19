@@ -47,11 +47,17 @@ CONTACTS_TTL = 300
 ABSENT_S = 600  # an event the relays didn't have: "no such thing" for so long, not asked
 NIP05 = re.compile(r"^(?:nostr:)?([\w.+-]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)$", re.I)
 
-DEFAULTS: dict = {"relays": [], "verify": True, "outbox": True, "max_relays": 12,
+DEFAULTS: dict = {"relays": [], "verify": True, "web_checks": True, "publish_relays": True,
+                  "outbox": True, "max_relays": 12,
                   "timeout_seconds": 8, "mentions_from": "followed", "search_relays": [],
                   "counts": True, "keyring": "auto", "media_servers": [],
                   "private_lists": True, "relay_auth": True, "community_unapproved": False,
                   "zaps": False, "zap_sats": 21}
+KEEP_AHEAD_S = 600   # an event of mine dated later than now and this isn't kept
+WEB_OK_TTL = 86400   # a site's confirmation (NIP-05, a zapper's key) — asked after a day
+WEB_BAD_TTL = 3600   # no confirmation (or the site down) — after an hour
+WEB_QUEUE_MAX = 500  # sites waiting to be asked at most (more: asked at a later look)
+WEB_KEEP = 5000      # answers kept in the profile's store, of each sort
 NIPS_TTL = 86400      # what a relay says it can (NIP-11) — asked again after a day
 SUGGEST_TTL = 600     # suggestions worked out — kept so long
 COUNT_TTL = 120       # a note's replies, reposts, likes — counted again after so long
@@ -84,10 +90,19 @@ def _newest_versions(evs):
     return [e for e in evs if not events.address(e) or best[events.address(e)] is e]
 
 
+# a kind 0's own fields, as the profile editor shows them: (the field's name, the key),
+# and the names a person may type for each
+PROFILE_FIELDS = (("Website", "website"), ("⚡", "lud16"), ("NIP-05", "nip05"))
+_FIELD_NAMES = {"website": "website", "web": "website", "site": "website", "url": "website",
+                "сайт": "website", "⚡": "lud16", "lightning": "lud16", "lud16": "lud16",
+                "ln": "lud16", "nip-05": "nip05", "nip05": "nip05"}
+
+
 def capabilities(inst=None, v2=None):
     """What a Nostr account can do here (stage N3): read, and write with a signer."""
     caps = Capabilities(software="nostr", software_sure=True, version="N3",
-                        max_characters=100000, max_media=MAX_MEDIA, max_poll_options=10)
+                        max_characters=100000, max_media=MAX_MEDIA, max_poll_options=10,
+                        max_profile_fields=len(PROFILE_FIELDS))
     caps.missing |= set(MISSING)
     return caps
 
@@ -215,11 +230,15 @@ def nip05(name, session=None, timeout=10):
     except Exception as e:  # noqa: BLE001 — no such site, not JSON
         log.info("nip05 %s: %s", domain, type(e).__name__)
         return None, []
-    pk = ((got.get("names") or {}) if isinstance(got, dict) else {}).get(local)
+    got = got if isinstance(got, dict) else {}
+    names = got.get("names")
+    pk = names.get(local) if isinstance(names, dict) else None
     if not isinstance(pk, str) or not events._HEX.match(pk.lower()):
         return None, []
     pk = pk.lower()
-    relays = ((got.get("relays") or {}).get(pk) or []) if isinstance(got, dict) else []
+    lists = got.get("relays")
+    relays = lists.get(pk) if isinstance(lists, dict) else None
+    relays = relays if isinstance(relays, list) else []
     return pk, [r for r in (events.norm_relay(x) for x in relays if isinstance(x, str)) if r]
 
 
@@ -259,6 +278,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
     proto = PROTO
     has_stream = False  # no server's stream: live() keeps the relays' subscriptions
 
+    web_background = True  # sites asked in a thread of their own (tests: _web_drain)
+
     def __init__(self, server=SCHEME, token=None, session=None, pool=None):
         self.base = (server or SCHEME).strip()
         if not self.base.startswith(SCHEME):
@@ -282,6 +303,12 @@ class NostrApi(ChannelsMixin, SetsMixin):
         self.pool.authenticator = self._auth_sign  # NIP-42, when a relay asks
         self.store = None
         self._kv = {}
+        self._kept = None  # my lists' newest versions seen: _keep_mine
+        self._relay_lists_done = False  # my 10002/10050 looked at: _publish_relay_lists
+        self._web = {}  # what sites said: {"nip05"|"zapper": {key: [when, answer]}}
+        self._web_queue = []
+        self._web_busy = False
+        self._web_dirty = set()
         self._lock = threading.RLock()
         self._profiles = {}   # pubkey -> (when asked, kind 0 event or None)
         self._relay_lists = {}  # pubkey -> (when asked, write, read)
@@ -355,13 +382,15 @@ class NostrApi(ChannelsMixin, SetsMixin):
             out += list(w) + list(r)
         return list(dict.fromkeys(out))
 
-    def _ask(self, filters, relays=None, timeout=None):
+    def _ask(self, filters, relays=None, timeout=None, answered=None, patient=False):
         relays = relays if relays is not None else self._base_relays()
         if not relays:
             raise ApiError(503, "Nostr: no relay to ask — add one (nostr.relays)")
         self.requests += 1
         try:
-            got = self.pool.query(filters, relays, timeout=timeout)
+            got = self.pool.query(filters, relays, timeout=timeout, answered=answered,
+                                  patient=patient) if answered is not None or patient \
+                else self.pool.query(filters, relays, timeout=timeout)
         except StreamError as e:
             raise ApiError(503, f"Nostr: {e}") from None
         now = time.time()
@@ -383,7 +412,90 @@ class NostrApi(ChannelsMixin, SetsMixin):
                     self._events.clear()
                 self._events[ev["id"]] = ev
                 out.append(ev)
+        for ev in got:
+            if ev["pubkey"] == self.me_key and ev["kind"] == events.DELETION:
+                self._tomb_mine(ev)
+        for ev in out:
+            if ev["pubkey"] == self.me_key and _kept_kind(ev["kind"]):
+                self._keep_mine(ev)
         return out
+
+    # ---- my replaceable events: never built anew from a partial answer -----------------
+    def _kept_all(self):
+        if self._kept is None:
+            got = self._get("mine")
+            self._kept = dict(got) if isinstance(got, dict) else {}
+        return self._kept
+
+    def _keep_mine(self, ev, sent=False):
+        """The newest version of a list (or the profile, the follow list) of mine seen,
+        kept in the profile's store: a relay that answers late, or with an older one, then
+        can't make a change here drop what was there. Only what is surely mine: signed by
+        my key (checked here whatever nostr.verify says) and not from the future — what is
+        kept is what I sign anew."""
+        if not sent and (ev["created_at"] > time.time() + KEEP_AHEAD_S
+                         or not events.valid(ev, True)):
+            return
+        key = f"{ev['kind']}:{events.tag_value(ev, 'd') or '' if ev['kind'] >= 30000 else ''}"
+        self._kept_put(key, {k: v for k, v in ev.items() if not k.startswith("_")}, sent)
+
+    def _kept_put(self, key, ev, sent=False):
+        with self._lock:
+            kept = self._kept_all()
+            old = kept.get(key)
+            if old and old.get("pubkey") == ev["pubkey"] and (
+                    old.get("created_at", 0) > ev["created_at"]
+                    or old.get("created_at", 0) == ev["created_at"] and not sent):
+                return
+            kept[key] = ev
+            self._set("mine", dict(kept))
+
+    def _tomb_mine(self, ev, sent=False):
+        """A deletion of a set of mine (NIP-09, by its address): kept as its newest
+        "version", so the copy kept before doesn't bring the set back."""
+        if not sent and (ev["created_at"] > time.time() + KEEP_AHEAD_S
+                         or not events.valid(ev, True)):
+            return
+        for a in events.deleted_addresses(ev):
+            kind, _pk, d = (a.split(":", 2) + ["", ""])[:3]
+            if kind.isdigit() and _kept_kind(int(kind)):
+                self._kept_put(f"{int(kind)}:{d}", {"pubkey": ev["pubkey"], "tomb": True,
+                                                    "created_at": ev["created_at"]}, sent)
+
+    def _kept_mine(self, kind, d=""):
+        with self._lock:
+            ev = self._kept_all().get(f"{kind}:{d if kind >= 30000 else ''}")
+        return None if ev is None or ev.get("tomb") or ev.get("pubkey") != self.me_key \
+            or self._gone(ev) else dict(ev)
+
+    def _ask_mine(self, kind, extra=(), what="list"):
+        """My events of this kind, asked to be built anew on: every relay of mine waited
+        for, and one of them must have answered in full — else nothing is changed (503)."""
+        relays = list(dict.fromkeys(self._relays_for([self.me_key]) + self._write_relays()))
+        answered = []
+        try:
+            got = self._ask([{"kinds": [kind], "authors": [self.me_key], "limit": 200},
+                             *extra], relays, answered=answered, patient=True)
+        except ApiError as e:
+            raise ApiError(503, f"Nostr: your {what} couldn't be read ({e}) — "
+                                "nothing changed") from None
+        if not answered:
+            raise ApiError(503, f"Nostr: no relay answered in time for your {what} — "
+                                "nothing changed, so nothing of it is lost; try again")
+        return got
+
+    def _base_for(self, kind, what):
+        """The newest of my replaceable event (kind 0, 3, 1xxxx), a new version built on:
+        the relays' answer or the one kept here, whichever is newer."""
+        got = self._ask_mine(kind, what=what)
+        newest = max((e for e in got if e["kind"] == kind), key=lambda e: e["created_at"],
+                     default=None)
+        kept = self._kept_mine(kind)
+        if kept and (newest is None or kept["created_at"] > newest["created_at"]):
+            log.info("nostr: kind %d: the relays had an older version than the one seen here",
+                     kind)
+            newest = kept
+        return newest
 
     def _gone(self, ev):
         """Deleted (NIP-09) — by its own author: anyone else's deletion is nothing; an
@@ -459,8 +571,87 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 for p in want:
                     self._profiles[p] = (now, newest.get(p))
         with self._lock:
-            return {p: events.profile(self._profiles[p][1]) if self._profiles.get(p, (0, None))[1]
-                    else {} for p in pubkeys}
+            out = {p: events.profile(self._profiles[p][1]) if self._profiles.get(p, (0, None))[1]
+                   else {} for p in pubkeys}
+        return {p: self._nip05_mark(p, prof) for p, prof in out.items()}
+
+    # ---- what only a site can confirm (nostr.web_checks), asked in the background -----
+    def _web_known(self, what):
+        if what not in self._web:
+            got = self._get(what)
+            self._web[what] = dict(got) if isinstance(got, dict) else {}
+        return self._web[what]
+
+    def _web_said(self, what, key, ask):
+        """What a site said about key (kept a day; a refusal or no answer an hour), or
+        None: not known yet — ask() is called in the background, the next look has it."""
+        if not self.cfg.get("web_checks", True):
+            return None
+        with self._lock:
+            got = self._web_known(what).get(key)
+            fresh = got and time.time() - got[0] < (WEB_OK_TTL if got[1] else WEB_BAD_TTL)
+            start = False
+            if not fresh and len(self._web_queue) < WEB_QUEUE_MAX and \
+                    (what, key) not in [q[:2] for q in self._web_queue]:
+                self._web_queue.append((what, key, ask))
+                start = self.web_background and not self._web_busy
+                if start:
+                    self._web_busy = True
+        if start:
+            threading.Thread(target=self._web_drain, daemon=True,
+                             name="fedtail-nostr-web").start()
+        return got[1] if got else None
+
+    def _web_drain(self):
+        """The sites in the queue asked, one by one."""
+        try:
+            while True:
+                with self._lock:
+                    if not self._web_queue:
+                        self._web_busy = False
+                        for what in self._web_dirty:  # written once the queue is empty
+                            self._set(what, dict(self._web_known(what)))
+                        self._web_dirty.clear()
+                        return
+                    what, key, ask = self._web_queue.pop(0)
+                try:
+                    answer = ask()
+                except Exception as e:  # noqa: BLE001 — a site's odd answer: not confirmed
+                    log.info("nostr: a site's check failed: %s", type(e).__name__)
+                    answer = False
+                with self._lock:
+                    known = self._web_known(what)
+                    known[key] = [time.time(), answer]
+                    if len(known) > WEB_KEEP:
+                        for k in sorted(known, key=lambda k: known[k][0])[:len(known) // 5]:
+                            known.pop(k, None)
+                    self._web_dirty.add(what)
+        except BaseException:
+            with self._lock:
+                self._web_busy = False
+            raise
+
+    def _nip05_mark(self, pubkey, prof):
+        """The profile with "_nip05_ok" when its name@domain (NIP-05) is the domain's word
+        for this key: events.account shows the name then, else the npub — anyone can write
+        any name into a profile."""
+        name = str(prof.get("nip05") or "").strip().lower()
+        if not name:
+            return prof
+        ok = self._web_said("nip05", f"{pubkey} {name}",
+                            lambda: nip05(name, self.session, timeout=5)[0] == pubkey)
+        return dict(prof, _nip05_ok=True) if ok else prof
+
+    def _zapper(self, pubkey):
+        """The key the wallet service of this person signs zap receipts with (their
+        Lightning address's nostrPubkey), or None while not known: a receipt counts only
+        when it is theirs — anyone can publish a 9735 (NIP-57, appendix F)."""
+        endpoint = zaps_mod.lnurl_of(self._profiles_of([pubkey]).get(pubkey) or {})
+        if endpoint is None:
+            return None
+        import requests
+        return self._web_said("zapper", endpoint, lambda: zaps_mod.lnurl_pubkey(
+            self.session or requests, endpoint)) or None
 
     def _name(self, pubkey):
         with self._lock:
@@ -713,13 +904,16 @@ class NostrApi(ChannelsMixin, SetsMixin):
         for ev in sorted(got, key=lambda e: e["created_at"]):
             if ev["id"] in self._dm_wraps:
                 continue
-            self._dm_wraps.add(ev["id"])
             try:
                 rum = dm_mod.unwrap(ev, s, self.pool.verify) if ev["kind"] == \
                     dm_mod.GIFT_WRAP else dm_mod.legacy(ev, me, s)
             except dm_mod.DmError as e:
                 log.info("nostr: a message not opened: %s", e)
+                if e.away:  # the signer is away: these are opened next time, not lost
+                    break
+                self._dm_wraps.add(ev["id"])
                 continue
+            self._dm_wraps.add(ev["id"])
             if me not in dm_mod.people(rum):
                 continue
             msgs[rum["id"]] = rum
@@ -1007,9 +1201,11 @@ class NostrApi(ChannelsMixin, SetsMixin):
             raise ApiError(422, "Nostr: no such option")
         if not p["multiple"]:
             ids = ids[:1]
+        here = [r for r in (events.norm_relay(t[1]) for t in events.tags_of(ev, "relay")
+                            if len(t) > 1) if r]  # NIP-88: where the poll counts votes
         self._publish({"kind": events.POLL_ANSWER, "content": "",
                        "tags": [["e", ev["id"]]] + [["response", i] for i in ids]},
-                      [ev["pubkey"]])
+                      [ev["pubkey"]], relays=here[:4])
         return self.poll(ev["id"])
 
     def _count(self, statuses, also=()):
@@ -1056,11 +1252,13 @@ class NostrApi(ChannelsMixin, SetsMixin):
 
     def _tally(self, got, want, now):
         replies, reposts, likes, emoji, zaps, dislikes = {}, {}, {}, {}, {}, {}
+        pics = {}  # a custom emoji's picture (NIP-30: the reaction's emoji tag)
         for ev in got:
             k = ev["kind"]
-            if k == events.ZAP_RECEIPT:  # NIP-57: who paid how much (its invoice says)
-                got_zap = zaps_mod.receipt(ev)
-                if got_zap and got_zap["e"] in want:
+            if k == events.ZAP_RECEIPT:  # NIP-57: who paid how much (its invoice says),
+                got_zap = zaps_mod.receipt(ev, self.pool.verify)  # signed by their wallet
+                if got_zap and got_zap["e"] in want and \
+                        self._zapper(got_zap["p"]) == ev["pubkey"]:
                     zaps.setdefault(got_zap["e"], {})[ev["id"]] = got_zap
                 continue
             if k == events.NOTE:
@@ -1084,6 +1282,11 @@ class NostrApi(ChannelsMixin, SetsMixin):
                     likes.setdefault(rid, set()).add(ev["pubkey"])
                 else:  # an emoji (a custom one: :name: and its emoji tag, NIP-30)
                     emoji.setdefault(rid, {}).setdefault(c, set()).add(ev["pubkey"])
+                    if len(c) > 2 and c[0] == c[-1] == ":" and c not in pics:
+                        url = next((t[2] for t in events.tags_of(ev, "emoji")
+                                    if len(t) > 2 and t[1] == c[1:-1]), "")
+                        if events._web(url):
+                            pics[c] = events._web(url)
         with self._lock:
             if len(self._counted) > 20000:
                 self._counted.clear()
@@ -1092,8 +1295,10 @@ class NostrApi(ChannelsMixin, SetsMixin):
                                           len(likes.get(i, ())),
                                           self.me_key in reposts.get(i, ()),
                                           self.me_key in likes.get(i, ()),
-                                          [{"name": e.strip(":"), "count": len(who),
-                                            "me": self.me_key in who}
+                                          [dict({"name": e.strip(":"), "count": len(who),
+                                                 "me": self.me_key in who},
+                                                **({"url": pics[e], "static_url": pics[e]}
+                                                   if e in pics else {}))
                                            for e, who in sorted(
                                                emoji.get(i, {}).items(),
                                                key=lambda x: -len(x[1]))][:20] +
@@ -1157,9 +1362,16 @@ class NostrApi(ChannelsMixin, SetsMixin):
             acc.update(id=ANON, acct="nostr", username="nostr", url="", uri="")
             return acc
         try:
-            return self._account(self.me_key)
+            acc = self._account(self.me_key)
         except ApiError:
             return events.account(self.me_key)
+        with self._lock:  # the profile editor's: what was typed, not the HTML shown
+            ev = self._profiles.get(self.me_key, (0, None))[1]
+        prof = events.profile(ev) if ev else {}
+        acc["source"] = {"note": str(prof.get("about") or ""), "fields": [
+            {"name": name, "value": str(prof.get(key) or "")}
+            for name, key in PROFILE_FIELDS if prof.get(key)]}
+        return acc
 
     verify_credentials = me
 
@@ -1222,14 +1434,16 @@ class NostrApi(ChannelsMixin, SetsMixin):
         return self.notifications(["mention"], limit, max_id, min_id)
 
     def notifications(self, types, limit=40, max_id=None, min_id=None):
-        """Mentions (notes naming me), reposts and reactions of my notes, as notifications
-        (their ids the events'). Strangers' mentions only with nostr.mentions_from = all."""
+        """Mentions (notes naming me), reposts, reactions and zaps of my notes, as
+        notifications (their ids the events'; a zap is a reaction "⚡<sats>" by its sender,
+        its receipt checked as a post's are). Strangers' mentions only with
+        nostr.mentions_from = all."""
         if not self.me_key:
             return []
         types = set(types or ())
         kinds = (list(events.NOTES) if "mention" in types else []) + \
             ([events.REPOST, events.GENERIC_REPOST] if "reblog" in types else []) + \
-            ([events.REACTION] if "favourite" in types else [])
+            ([events.REACTION, events.ZAP_RECEIPT] if "favourite" in types else [])
         if not kinds:
             return []
         f: dict = {"kinds": kinds, "#p": [self.me_key]}
@@ -1244,6 +1458,14 @@ class NostrApi(ChannelsMixin, SetsMixin):
         f["limit"] = min(limit * 3, 300)
         got = [e for e in self._ask([f], self._relays_for([self.me_key], read=True))
                if e["pubkey"] != self.me_key]
+        zapped = {}  # a receipt's id → what it says (NIP-57): the sender, the sats, the post
+        for e in got:
+            if e["kind"] == events.ZAP_RECEIPT:
+                z = zaps_mod.receipt(e, self.pool.verify)
+                if z and z["p"] == self.me_key and self._zapper(self.me_key) == e["pubkey"]:
+                    zapped[e["id"]] = z
+        got = [dict(e, pubkey=zapped[e["id"]]["sender"]) if e["id"] in zapped else e
+               for e in got if e["kind"] != events.ZAP_RECEIPT or e["id"] in zapped]
         follows = set(self.my_follows())
         strangers = self.cfg.get("mentions_from", "followed") == "all"
         muted = self._muted()
@@ -1258,6 +1480,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
         for e in got:
             if e["kind"] == events.REACTION:
                 targets[e["id"]] = events.reacted(e)
+            elif e["kind"] == events.ZAP_RECEIPT:
+                targets[e["id"]] = zapped[e["id"]]["e"]
             elif e["kind"] not in events.NOTES:
                 targets[e["id"]] = events.reposted(e)[1]
         mine = {s["id"]: s for s in self._statuses(
@@ -1279,6 +1503,9 @@ class NostrApi(ChannelsMixin, SetsMixin):
                     n["type"] = "favourite"
                     if e.get("content") not in ("", "+"):
                         n["emoji"] = e["content"][:32]
+                elif e["kind"] == events.ZAP_RECEIPT:
+                    n.update(type="favourite", emoji=zaps_mod.ZAP + zaps_mod.short(
+                        zapped[e["id"]]["sats"]))
                 else:
                     n["type"] = "reblog"
                 n["status"] = st
@@ -1671,7 +1898,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
                         old = self._profiles.get(ev["pubkey"], (0, None))[1]
                         if old is None or old["created_at"] <= ev["created_at"]:
                             self._profiles[ev["pubkey"]] = (time.time(), ev)
-                    out["accounts"].append(events.account(ev["pubkey"], events.profile(ev)))
+                    out["accounts"].append(events.account(
+                        ev["pubkey"], self._nip05_mark(ev["pubkey"], events.profile(ev))))
             out["accounts"] = out["accounts"][:max(limit, 5)]
         if kind in (None, "statuses"):
             try:
@@ -1718,7 +1946,11 @@ class NostrApi(ChannelsMixin, SetsMixin):
             return out
         if "@" in q and not q.startswith("@") and kind in (None, "accounts"):
             pk, more = nip05(q, self.session)
-            if pk:
+            if pk:  # the domain has just said so: the name is confirmed
+                with self._lock:
+                    self._web_known("nip05")[f"{pk} {q.strip().lower().removeprefix('nostr:')}"] \
+                        = [time.time(), True]
+                    self._set("nip05", dict(self._web_known("nip05")))
                 acc = self._account(pk)
                 if more:
                     with self._lock:
@@ -1731,7 +1963,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
             with self._lock:
                 known = [(p, events.profile(ev)) for p, (_t, ev) in self._profiles.items()
                          if ev is not None]
-            out["accounts"] = [events.account(p, pr) for p, pr in known
+            out["accounts"] = [events.account(p, self._nip05_mark(p, pr)) for p, pr in known
                                if low in (pr.get("name") or "").lower()
                                or low in (pr.get("display_name") or "").lower()][:limit]
         if resolve:
@@ -1894,6 +2126,10 @@ class NostrApi(ChannelsMixin, SetsMixin):
         if s is None:
             raise ApiError(403, "Nostr: reading only — log in with your nsec1… (kept in "
                                 "the system's keyring) or a bunker://… to write")
+        if not self._relay_lists_done and ev.get("kind") not in (
+                events.RELAYS, dm_mod.DM_RELAYS):
+            self._relay_lists_done = True
+            self._publish_relay_lists()
         ev = dict(ev, created_at=max(int(time.time()), int(after) + 1 if after else 0))
         bits = min(int(self.cfg.get("pow", 0) or 0), POW_MAX)
         if bits and ev.get("kind") not in (events.DELETION,):
@@ -1935,7 +2171,41 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 f"{u}: {w}" for u, (_ok, w) in list(said.items())[:4]))
         with self._lock:
             self._events[signed["id"]] = dict(signed, _relay=took[0])
+        if _kept_kind(signed["kind"]):
+            self._keep_mine(signed, sent=True)
+        elif signed["kind"] == events.DELETION:
+            self._tomb_mine(signed, sent=True)
         return signed
+
+    def _publish_relay_lists(self):
+        """Before my first event: where I write and read (NIP-65, kind 10002) and where my
+        messages go (NIP-17, kind 10050) published — the configured relays — when I have
+        none anywhere (nostr.publish_relays): else no one finds my posts' replies or can
+        write to me. Never over one that exists (asked as for any list of mine)."""
+        relays = [r for r in (events.norm_relay(x) for x in self.cfg.get("relays") or ()) if r]
+        if not relays or not self.cfg.get("publish_relays", True) or not self.me_key:
+            return
+        if self._get("relay_lists_seen") == self.me_key:
+            return
+        for kind, tag in ((events.RELAYS, "r"), (dm_mod.DM_RELAYS, "relay")):
+            try:
+                if self._base_for(kind, "relay list") is not None:
+                    continue
+                if kind == events.RELAYS and (  # only a new account's: one with a past may
+                        self._base_for(events.PROFILE, "profile") is not None  # have its list
+                        or self._base_for(events.CONTACTS, "follow list") is not None):
+                    continue  # on relays not asked here — a new one would replace it
+                self._publish({"kind": kind, "content": "",
+                               "tags": [[tag, r] for r in relays[:8]]})
+                log.info("nostr: kind %d published: I had none", kind)
+                with self._lock:
+                    if kind == events.RELAYS:
+                        self._relay_lists.pop(self.me_key, None)
+            except ApiError as e:  # asked again with the next event of mine
+                self._relay_lists_done = False
+                log.info("nostr: kind %d not published: %s", kind, e)
+        if self._relay_lists_done:  # looked at in full: not asked again for this key
+            self._set("relay_lists_seen", self.me_key)
 
     def _mine(self, ev, bits):
         got = events.mined(ev, self.me_key, bits)
@@ -2270,11 +2540,13 @@ class NostrApi(ChannelsMixin, SetsMixin):
             return []
         got = self._ask([{"kinds": list(kinds), "authors": [self.me_key], "#e": [eid]}],
                         self._write_relays() or None)
-        return [e for e in got if (content is None or e.get("content") == content)
+        return [e for e in got if (content is None or (e.get("content") or "") in content)
                 and (events.reacted(e) == eid if e["kind"] == events.REACTION
                      else events.reposted(e)[1] == eid)]
 
     def _undo(self, kinds, eid, content=None):
+        """Mine of these kinds pointing at the note deleted (NIP-09); content: only those
+        saying one of these (a like's "+" or "", one emoji) — not every reaction of mine."""
         mine = self._mine_to(kinds, eid, content)
         if mine:
             self._publish({"kind": events.DELETION, "content": "",
@@ -2344,12 +2616,15 @@ class NostrApi(ChannelsMixin, SetsMixin):
                             int(self.cfg.get("zap_sats") or 21))
         ev = self._target(sid)
         if on:
-            self._publish({"kind": events.REACTION, "content": name,
-                           "tags": [["e", ev["id"], self._hint(ev), ev["pubkey"]],
-                                    ["p", ev["pubkey"]], ["k", str(ev["kind"])]]},
+            tags = [["e", ev["id"], self._hint(ev), ev["pubkey"]], ["p", ev["pubkey"]],
+                    ["k", str(ev["kind"])]]
+            if events.address(ev):  # NIP-25: an article's address too (every version)
+                tags.append(["a", events.address(ev), self._hint(ev), ev["pubkey"]])
+            self._publish({"kind": events.REACTION, "content": name, "tags": tags},
                           [ev["pubkey"]])
-        else:
-            self._undo([events.REACTION], ev["id"], content=None if name == "+" else name)
+        else:  # NIP-25: a like is "+" or nothing; only the reaction taken back goes
+            self._undo([events.REACTION], ev["id"], content={"+", ""} if name == "+"
+                       else {name})
         return self._after_change(ev["id"])
 
     def zap(self, sid, sats):
@@ -2386,7 +2661,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
         msats = int(sats) * 1000
         relays = list(dict.fromkeys(self._relays_for([self.me_key], read=True) +
                                     self._relays_for([pk], read=True)))[:6]
-        tags = [["relays", *relays], ["amount", str(msats)], ["p", pk]]
+        tags = [["relays", *relays], ["amount", str(msats)],  # NIP-57: and the address
+                ["lnurl", bech32.encode("lnurl", endpoint.encode())], ["p", pk]]
         if ev is not None:
             tags += [["e", ev["id"]], ["k", str(ev["kind"])]]
             if events.address(ev):
@@ -2424,13 +2700,22 @@ class NostrApi(ChannelsMixin, SetsMixin):
     def update_credentials(self, display_name=None, note=None, fields=None, locked=None,
                            bot=None, discoverable=None, avatar=None, header=None,
                            hide_collections=None, indexable=None, attribution_domains=None):
-        """My profile (kind 0): the newest one's fields kept, these changed."""
-        if avatar or header:
-            raise ApiError(501, "Nostr: pictures come with stage N3 (Blossom)")
-        got = self._ask([{"kinds": [events.PROFILE], "authors": [self.me_key]}],
-                        self._write_relays() or None) if self.me_key else []
-        newest = max((e for e in got if e["kind"] == events.PROFILE),
-                     key=lambda e: e["created_at"], default=None)
+        """My profile (kind 0): the newest one's fields kept, these changed. fields: the
+        kind 0's own — Website, ⚡ (a Lightning address), NIP-05; a picture or a banner
+        (a path) is put on my media server first (Blossom, NIP-96)."""
+        typed = {}
+        for name, value in fields or ():
+            name, value = str(name or "").strip(), str(value or "").strip()
+            if not name and not value:
+                continue
+            key = _FIELD_NAMES.get(name.lower())
+            if key is None:
+                raise ApiError(422, "Nostr: a profile has only these fields — " +
+                               ", ".join(n for n, _k in PROFILE_FIELDS))
+            typed[key] = value
+        pictures = {k: self.upload_media(p)["url"] for k, p in
+                    (("picture", avatar), ("banner", header)) if p}
+        newest = self._base_for(events.PROFILE, "profile") if self.me_key else None
         try:
             prof = json.loads(newest["content"]) if newest else {}
         except ValueError:
@@ -2443,8 +2728,17 @@ class NostrApi(ChannelsMixin, SetsMixin):
             prof["about"] = note
         if bot is not None:
             prof["bot"] = bool(bot)
+        if fields is not None:
+            for _name, key in PROFILE_FIELDS:
+                if typed.get(key):
+                    prof[key] = typed[key]
+                else:
+                    prof.pop(key, None)
+        prof.update(pictures)
         signed = self._publish({"kind": events.PROFILE, "content": json.dumps(
-            prof, ensure_ascii=False), "tags": []})
+            prof, ensure_ascii=False), "tags": [list(t) for t in (newest or {}).get("tags")
+                                                or ()]},
+            after=(newest or {}).get("created_at", 0))
         with self._lock:
             self._profiles[self.me_key] = (time.time(), signed)
         return self._account(self.me_key)
@@ -2454,13 +2748,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
         afresh, every other tag and its content kept. Not sent when the relays can't be
         asked, or have no list though one was seen: a list rebuilt from nothing would
         drop every follow."""
-        relays = list(dict.fromkeys(self._write_relays() + self._relays_for([self.me_key])))
-        try:
-            got = self._ask([{"kinds": [events.CONTACTS], "authors": [self.me_key]}], relays)
-        except ApiError as e:
-            raise ApiError(503, f"Nostr: your follow list couldn't be read ({e})") from None
-        newest = max((e for e in got if e["kind"] == events.CONTACTS),
-                     key=lambda e: e["created_at"], default=None)
+        newest = self._base_for(events.CONTACTS, "follow list")
         with self._lock:
             seen = self._contacts.get(self.me_key, (0, [], 0))[2]
         if newest is None and seen:
@@ -2471,11 +2759,19 @@ class NostrApi(ChannelsMixin, SetsMixin):
         if on:
             tags.append(["p", pk])
         signed = self._publish({"kind": events.CONTACTS,
-                                "content": (newest or {}).get("content") or "", "tags": tags})
+                                "content": (newest or {}).get("content") or "", "tags": tags},
+                               after=(newest or {}).get("created_at", 0))
         with self._lock:
             self._contacts[self.me_key] = (time.time(), events.follows(signed),
                                            signed["created_at"])
 
+
+
+def _kept_kind(kind):
+    """The replaceable kinds of mine kept (_keep_mine): the profile, the follow list, the
+    lists (NIP-51, 1xxxx) and the sets (3000x) — not articles and the like."""
+    return kind in (events.PROFILE, events.CONTACTS) or 10000 <= kind < 20000 \
+        or 30000 <= kind < 30100
 
 
 LIVE_RENEW_S = 600  # the live subscription made anew (whom I follow may have changed)

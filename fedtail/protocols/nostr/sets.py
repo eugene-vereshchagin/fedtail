@@ -59,34 +59,56 @@ class SetsMixin:
         return [list(map(str, t)) for t in tags if isinstance(t, list) and t] \
             if isinstance(tags, list) else None
 
-    def _my_sets(self, kind, fresh=False):
+    def _my_sets(self, kind, fresh=False, strict=False):
         """{d: (the newest event, its private tags)} of my lists of this kind ("" the d
-        of a plain replaceable one: mutes, bookmarks)."""
+        of a plain replaceable one: mutes, bookmarks). strict — to be changed: asked
+        afresh, every relay waited for, one at least answering in full (else 503), and a
+        newer version seen here before (_keep_mine) wins over the relays' older one: a
+        list rebuilt from a partial answer would drop what was in it, everywhere."""
         if not self.me_key:
             return {}
         cache = self._set_cache()
         got = cache.get(kind)
-        if got is not None and not fresh and time.time() - got[0] < SETS_TTL:
+        if got is not None and not fresh and not strict and time.time() - got[0] < SETS_TTL:
             return got[1]
-        relays = list(dict.fromkeys(self._relays_for([self.me_key]) + self._write_relays()))
-        flt = [{"kinds": [kind], "authors": [self.me_key], "limit": 200}]
-        if kind >= 30000:  # a list deleted elsewhere: its deletion (by address) read too
-            flt.append({"kinds": [events.DELETION], "authors": [self.me_key],
-                        "#k": [str(kind)], "limit": 200})
-        evs = self._ask(flt, relays)
+        extra = [{"kinds": [events.DELETION], "authors": [self.me_key], "#k": [str(kind)],
+                  "limit": 200}] if kind >= 30000 else []  # a list deleted elsewhere
+        if strict:
+            evs = self._ask_mine(kind, extra)
+        else:
+            relays = list(dict.fromkeys(self._relays_for([self.me_key])
+                                        + self._write_relays()))
+            evs = self._ask([{"kinds": [kind], "authors": [self.me_key], "limit": 200},
+                             *extra], relays)
         newest = {}
         for e in evs:
             d = events.tag_value(e, "d") or "" if kind >= 30000 else ""
             if e["kind"] == kind and (d not in newest or
                                       e["created_at"] > newest[d]["created_at"]):
                 newest[d] = e
+        if strict:
+            with self._lock:
+                tombs = {k.split(":", 1)[1]: v["created_at"] for k, v in self._kept_all().items()
+                         if k.startswith(f"{kind}:") and v.get("tomb")
+                         and v.get("pubkey") == self.me_key}
+                keys = [k for k in self._kept_all() if k.startswith(f"{kind}:")]
+            for key in keys:
+                d = key.split(":", 1)[1]
+                kept = self._kept_mine(kind, d)
+                if kept and (d not in newest
+                             or kept["created_at"] > newest[d]["created_at"]):
+                    newest[d] = kept
+            for d, at in tombs.items():  # deleted here: a relay's older copy isn't it
+                if d in newest and newest[d]["created_at"] <= at:
+                    del newest[d]
         out = {d: (e, self._private(e)) for d, e in newest.items() if not self._gone(e)}
         cache[kind] = (time.time(), out)
         return out
 
-    def _set_entries(self, kind, d=""):
-        """(public tags without the d/title ones, private tags or None, the event)."""
-        ev, priv = self._my_sets(kind).get(d, (None, []))
+    def _set_entries(self, kind, d="", strict=False):
+        """(public tags without the d/title ones, private tags or None, the event);
+        strict: to be changed (_my_sets)."""
+        ev, priv = self._my_sets(kind, strict=strict).get(d, (None, []))
         public = [t for t in (ev or {}).get("tags") or () if t and t[0] not in ("d", "title")]
         return public, priv, ev
 
@@ -118,7 +140,7 @@ class SetsMixin:
         """One entry (a tag) into my list or out of it — out of both parts; in, to the
         private part (nostr.private_lists) or the public one (shown: always — pins are
         for others to see)."""
-        public, priv, ev = self._set_entries(kind, d)
+        public, priv, ev = self._set_entries(kind, d, strict=True)
         if priv is None:
             raise ApiError(503, "Nostr: your list's private part couldn't be read — "
                                 "nothing changed, so nothing of it is lost")
@@ -263,7 +285,7 @@ class SetsMixin:
 
     def update_list(self, list_id, title, exclusive=False, replies_policy=None):
         d = self._list_or_404(list_id)
-        public, priv, ev = self._set_entries(FOLLOW_SET, d)
+        public, priv, ev = self._set_entries(FOLLOW_SET, d, strict=True)
         if priv is None:
             raise ApiError(503, "Nostr: the list's private part couldn't be read")
         title = str(title or "").strip() or d

@@ -121,6 +121,21 @@
   nowhere.
 - **Nostr, more on a profile** — the person's status, accounts elsewhere, badges (the
   really awarded only); a bridged post opens its original.
+- **Nostr, nothing of yours wiped by a slow relay** — the profile, the follow list, the
+  mutes, bookmarks, pins and lists were built anew on whatever the relays said in time: a
+  relay that answered late, or with an older version, could leave one entry where there
+  were hundreds. Now every relay of yours is waited for, the newest version seen is kept
+  here and wins over an older answer, and when no relay answers nothing is published.
+- **Nostr, a name@domain only when the domain says so** (NIP-05) — anyone could appear as
+  `jack@…`; the npub is shown till the domain confirms the key. **Zaps counted only when
+  genuine** (NIP-57's checks: the request inside, the sum, the recipient's wallet key) —
+  and a zap to your post comes among the notifications. `nostr.web_checks`.
+- **Nostr, the profile edited whole** — the picture and the banner, the Website, ⚡ and
+  NIP-05 fields besides the name and "about". With no inbox for messages, one is published
+  before your first post, and a new account's relay list too (`nostr.publish_relays`).
+- **Nostr, fixes** — a message that came while a remote signer didn't answer is opened
+  later, not lost; taking a like back took your emoji reactions and dislike of that post
+  with it — now only the like goes; a vote goes to the relays its poll counts on.
 - **Nostr, zaps of a sum you choose** — ⚡21 / ⚡100 / ⚡1000 among a post's reactions
   (`nostr.zap_amounts`), and "⚡ Zap" on a profile, to a person.
 - **Nostr, messages the old way when asked** — `nostr.dm_legacy`: to one with no NIP-17

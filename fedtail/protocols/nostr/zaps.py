@@ -29,23 +29,43 @@ def invoice_sats(bolt11):
     return int(int(m.group(1)) * _SATS_PER[m.group(2)])
 
 
-def receipt(ev):
-    """A zap receipt (kind 9735) → {e (the post), sats, sender} or None. The sender is the
-    zap request's author (the request rides in the description tag)."""
+def receipt(ev, check_sig=True):
+    """A zap receipt (kind 9735) → {e (the post), p (whom it paid), sats, sender} or None.
+    What NIP-57 (appendix F) lets a reader check without the wallet: the zap request rides
+    in the description tag, signed by the sender, for the same person and post, and the
+    invoice is for the sum it asked. Whether the receipt's author is the recipient's
+    wallet service (its LNURL's nostrPubkey) is the caller's to check (NostrApi._tally)."""
     if ev.get("kind") != events.ZAP_RECEIPT:
         return None
     target = events.tag_value(ev, "e")
+    whom = events.tag_value(ev, "p")
     sats = invoice_sats(events.tag_value(ev, "bolt11"))
-    if not target or not events._HEX.match(target) or not sats:
+    if not target or not events._HEX.match(target) or not sats or not whom:
         return None
-    sender = events.tag_value(ev, "P")
     try:
         req = json.loads(events.tag_value(ev, "description") or "")
-        if isinstance(req, dict) and req.get("kind") == events.ZAP_REQUEST:
-            sender = req.get("pubkey") or sender
     except ValueError:
-        pass
-    return {"e": target, "sats": sats, "sender": sender}
+        return None
+    if not isinstance(req, dict) or req.get("kind") != events.ZAP_REQUEST \
+            or not events.valid(req, check_sig):
+        return None
+    if events.tag_value(req, "p") != whom or events.tag_value(req, "e") not in (None, target):
+        return None
+    amount = events.tag_value(req, "amount")
+    if amount is not None and (not str(amount).isdigit() or int(amount) // 1000 != sats):
+        return None
+    return {"e": target, "p": whom, "sats": sats, "sender": req["pubkey"]}
+
+
+def lnurl_pubkey(session, endpoint, timeout=5):
+    """The key a Lightning address's service signs zap receipts with (its nostrPubkey,
+    NIP-57) → hex, or "" when it takes no zaps or can't be asked."""
+    try:
+        info = session.get(endpoint, timeout=timeout).json()
+    except Exception:  # noqa: BLE001 — no answer, not JSON
+        return ""
+    pk = str((info or {}).get("nostrPubkey") or "").lower() if isinstance(info, dict) else ""
+    return pk if (info or {}).get("allowsNostr") and events._HEX.match(pk) else ""
 
 
 def short(sats):

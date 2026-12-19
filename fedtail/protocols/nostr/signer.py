@@ -32,6 +32,11 @@ class SignerError(Exception):
     """The signer refused or said nothing (its words, for the person)."""
 
 
+class SignerAway(SignerError):
+    """The signer can't be reached now (no answer, its relays down, the keyring locked):
+    what it was asked may come out otherwise later — not a refusal."""
+
+
 def _account(pubkey):
     return "nostr:" + pubkey
 
@@ -92,7 +97,7 @@ class LocalSigner:
     def _secret(self):
         sk = keystore.get(_account(self.pubkey), self.where)
         if not sk:
-            raise SignerError("the key isn't in the keyring")
+            raise SignerAway("the key isn't in the keyring")
         return sk
 
     def sign(self, ev):
@@ -188,10 +193,10 @@ class BunkerSigner:
             time.sleep(0.3)  # the subscription made before the request goes
             sent = self.pool.publish(req, self.relays)
             if not any(ok for ok, _w in sent.values()):
-                raise SignerError("the signer's relays took no request: " + "; ".join(
+                raise SignerAway("the signer's relays took no request: " + "; ".join(
                     f"{u}: {w}" for u, (_ok, w) in sent.items()))
             if not came.wait(timeout):
-                raise SignerError("the signer didn't answer" + (
+                raise SignerAway("the signer didn't answer" + (
                     f" (allow fedtail at {next(iter(told))})" if told else ""))
         finally:
             watch.stop()
