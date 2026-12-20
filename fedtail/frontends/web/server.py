@@ -1727,6 +1727,9 @@ class Web:
                 "filters": [[f, *m.filter_words(f)] for f in m.filters]
                 if len(m.filters) > 1 and lanetools.tool_on(core.cfg, "filters") else [],
                 "filter": m.current_filter(),
+                # a new post is written from a lane of posts: the phone's ✎ stays off a lane
+                # of events only (Activity, Requests — "not from Activity", a tester 20.12)
+                "write": not m.events_only(),
                 # a lane of events only: "Clear" (every notification, on the server too)
                 "clear": {"label": _("activity_clear"), "tip": _("activity_clear_tip")}
                 if m.events_only() and getattr(core, "supports", lambda _f: True)("dismiss")

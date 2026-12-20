@@ -223,6 +223,7 @@ data class LaneSwitches(
     val mediaActive: Boolean, val mediaLabel: String, val mediaAll: String,
     val media: List<Triple<String, String, Boolean>>,   // (kind, words, on)
     val clear: Pair<String, String>? = null,            // a lane of events only: (words, tip)
+    val write: Boolean = true,                          // ✎ here: a lane of posts (the core's)
 )
 
 /** A question the core asked, to answer in a dialog. */
@@ -1008,7 +1009,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             media.optBoolean("active"), str(media, "label"), str(media, "all"),
             (0 until kinds.length()).map { kinds.getJSONArray(it) }
                 .map { Triple(it.optString(0), it.optString(1), it.optBoolean(2)) },
-            o.optJSONObject("clear")?.let { str(it, "label") to str(it, "tip") })
+            o.optJSONObject("clear")?.let { str(it, "label") to str(it, "tip") },
+            o.optBoolean("write", true))
     }
 
     /** "Clear" over a lane of events only: every notification, on the server too (asked first). */

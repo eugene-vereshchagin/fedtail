@@ -154,8 +154,6 @@ fun HubScreen(model: AppModel, snack: SnackbarHostState, pane: Boolean = false) 
                                             stringResource(R.string.merge_accounts))
                                     }, onClick = { menu = false; model.toggleMerge() })
                                 }
-                                DropdownMenuItem(text = { Text(stringResource(R.string.new_post)) },
-                                    onClick = { menu = false; model.compose(null) })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.try_theme)) },
                                     onClick = { menu = false; model.tryTheme() })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.theme_add)) },

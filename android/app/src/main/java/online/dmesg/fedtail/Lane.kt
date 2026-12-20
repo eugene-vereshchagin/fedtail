@@ -179,7 +179,8 @@ fun LaneScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (model.toNewBottom && "to_new" in model.laneTools && toNewWanted) ToNewButton(model, state, scope, unread,
                     floating = true)
-                if (!model.commandLine && "write" in model.sidebarParts) {
+                if (!model.commandLine && "write" in model.sidebarParts &&
+                    model.laneSwitches?.write != false) {
                     FloatingActionButton(onClick = { model.compose(null) },
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary) {

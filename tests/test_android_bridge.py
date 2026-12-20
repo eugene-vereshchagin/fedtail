@@ -605,6 +605,9 @@ class BridgeTest(_Base):
         self.assertTrue(all(u.startswith("fedtail:account/") for x in rows.values()
                             for _n, u in x["people"]))
         self.assertTrue(got["clear"])  # a lane of events only: "Clear"
+        # …and no ✎ there: a new post isn't written from Activity (20.12); Home has it
+        self.assertFalse(got["write"])
+        self.assertTrue(self.call("lane", "home")["write"])
         # where reading starts is a row the phone has (LaneModel.start_row), never the divider
         self.assertIn(got["start"], rows)
         # a like seen on screen: seen, the count goes down by it

@@ -20,6 +20,9 @@
   count was right, the boost's card not, until that lane was made anew; marks from
   another device the same.
 - **The version on the phone** — ⋮ → "About fedtail" (it was deep in "Places" only).
+- **The phone's ✎ only where a post is written from** — not over a lane of events only
+  (Activity, Requests), and no "New post" in ⋮ besides the ✎ itself; replies stay
+  everywhere.
 
 ## 0.26.0 — 2026-12-20
 
