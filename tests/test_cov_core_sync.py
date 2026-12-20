@@ -55,7 +55,7 @@ class HttpBackendTest(unittest.TestCase):
                                     session=Session(answer))
 
     def test_answers_become_kinds(self):
-        for status, kind in ((401, "auth"), (403, "invite"), (413, "full"), (507, "full"),
+        for status, kind in ((401, "auth"), (403, "invite"), (413, "big"), (507, "full"),
                              (404, "gone"), (500, "other")):
             with self.assertRaises(backends.BackendError) as e:
                 self.backend(Resp(status)).push(b"x", "dev")

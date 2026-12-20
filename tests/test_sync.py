@@ -734,6 +734,90 @@ class ClientServerTest(TmpDir):
         self.assertEqual(phone.store.read_set(["101"]), {"101"})
         del world
 
+    @need_crypto
+    def test_a_full_journal_packs_itself_and_a_big_snapshot_goes_in_parts(self):
+        """20.12: a snapshot of 40 000 read marks sealed into 640 KB, the server said 413
+        (taken for "full"), no device packed its journal again, the quota filled up —
+        and then a round stopped at the first refused blob: nothing sent, nothing got,
+        for days. Now blobs go in parts the server takes, and a full journal is packed:
+        the devices silent for a month lose their blobs, this one's go into a snapshot."""
+        import random
+
+        from fedtail.core.sync import engine
+        FakeApi.world = world = fakes.World()
+
+        def core(name):
+            cfg, _ = config.validate({"feed": {"first_run_mark_read": False},
+                                      "ui": {"language": "en"},
+                                      "sync": {"url": self.url}})
+            p = paths.resolve(name, config=str(self.tmp / f"{name}.toml"),
+                              data=str(self.tmp / name))
+            auth.save(p.auth_file, {"server": "https://example.test", "token": "tok"})
+            c = Core(cfg, p, api_class=FakeApi)
+            c._origin_json = lambda url: None
+            self.addCleanup(c.shutdown)
+            c.connect().result()
+            return c
+        desk, phone = core("desk"), core("phone")
+        desk.sync_first_key()
+        desk.sync_setup(invite=self.code)
+        self.assertEqual(desk.sync_now(), (0, 0))
+        desk.sync_put_escrow("correct horse battery")
+        phone.sync_take_escrow("correct horse battery")
+        key = crypto.load_key(engine.key_path(desk.paths))
+        # an old phone, set up anew since: its journal fills the quota
+        old = backends.HttpBackend(self.url, key)
+        gone = "0dd0dd0dd0dd0dd0"
+        month_ago = engine.now_ms() - 40 * 86400 * 1000
+        rnd = random.Random(7)
+        with self.assertRaises(backends.BackendError) as full:
+            for _ in range(100):
+                ids = [str(rnd.getrandbits(60)) for _ in range(4000)]
+                old.push(crypto.seal(key, {"v": 1, "d": gone, "at": month_ago,
+                                           "ops": [{"r": ids}]}), gone)
+        self.assertEqual(full.exception.kind, "full")
+        # the desk read a lot: its marks seal far past the server's 64 KB a blob
+        many = [str(rnd.getrandbits(60)) for _ in range(20000)]
+        desk.mark_read(many)
+        sent, _got = desk.sync_now()
+        self.assertGreater(sent, 0)
+        self.assertNotIn("error", {k for k, v in desk.sync_status()["last"].items() if v})
+        # the old phone's blobs are gone, the desk's marks went in parts
+        theirs = [d for seq, d, _b in old.scan(0)[0]]
+        self.assertNotIn(gone, theirs)
+        phone.sync_now()
+        self.assertEqual(phone.store.read_set(many[:3] + many[-3:]),
+                         set(many[:3] + many[-3:]))
+        del world
+
+    @need_crypto
+    def test_one_reading_goes_out_in_few_blobs(self):
+        """Scrolling marks a post every second or two, and each mark sent a blob of its
+        own after DEBOUNCE: 15 a minute. Now SEND_GAP at most, while marks keep coming."""
+        from unittest import mock
+
+        from fedtail.core.sync import engine
+        rounds = []
+        s = engine.Sync.__new__(engine.Sync)
+        s._wake, s._stop = threading.Event(), threading.Event()
+        s.cfg = {"interval_seconds": 3600}
+        s._round = lambda pull=True: rounds.append(time.monotonic())
+        with mock.patch.object(engine, "DEBOUNCE", 0.05), \
+                mock.patch.object(engine, "SEND_GAP", 0.4):
+            t = threading.Thread(target=s._loop, daemon=True)
+            t.start()
+            end = time.monotonic() + 1.2
+            while time.monotonic() < end:  # a mark every 20 ms
+                s._wake.set()
+                time.sleep(0.02)
+            time.sleep(0.2)
+            s._stop.set()
+            s._wake.set()
+            t.join(2)
+        # the first round, about one per SEND_GAP, the last at the stop — not ~20
+        self.assertLessEqual(len(rounds), 7)
+        self.assertGreaterEqual(len(rounds), 3)
+
     def _place_asks_for_the_code(self, c):
         """28.10: "go to Sync → Where" — and no Where to be seen. The place itself goes
         back to step 1 with the code's field when the server wants one, and the code

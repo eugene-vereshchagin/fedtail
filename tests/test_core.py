@@ -3196,3 +3196,33 @@ class ReadOnceTest(TmpDir):
         core.mark_read(["200"])  # read as Bob's boost
         self.assertEqual(core.unread_ids(entries), set())  # the post, and any boost of it
         self.assertTrue(core.store.read_set(["100"]))
+
+    def test_a_post_read_takes_the_mark_off_its_boost_in_the_next_lane(self):
+        # read as itself in Home, the post stood boosted in another lane with its unread
+        # mark: the cards go by their own ids, and read_changed named the post alone
+        # (20.12) — the count was right, the card not
+        from . import test_cli
+        from .fakes import BOB, NEWS, status
+        core, w = test_cli.CliTest.make(self)
+        core.connect().result()
+        p = status("110", NEWS, minute=1, text="original", vis="public")
+        b = dict(status("210", BOB, minute=2, vis="public"), reblog=p)
+        p2 = status("111", NEWS, minute=3, vis="public")
+        b2 = dict(status("211", BOB, minute=4, vis="public"), reblog=p2)
+        core.store.put_statuses([p, b, p2, b2])
+        # a lane as made: the boosts stand there, their posts elsewhere
+        core._lane_cache["bots"] = (None, [(None, b), (None, b2)])
+        heard = []
+        core.events.on("read_changed", lambda _n, ids: heard.append(list(ids)))
+        core.mark_read(["110"])
+        self.assertEqual(heard[-1], ["110", "210"])  # the boost's card loses its mark too
+        self.assertEqual(core.unread_ids([(None, b)]), set())
+        # …and a mark from another device: the same (the lane as made again: the mark
+        # above had the lanes worked out anew in the background)
+        from fedtail.core.sync.engine import Sync
+        core.reads.submit(lambda: None).result()
+        core._lane_cache["bots"] = (None, [(None, b), (None, b2)])
+        Sync.apply(type("S", (), {"store": core.store, "core": core, "what": {"read"},
+                                  "device": "me", "_met": lambda *a, **k: None})(),
+                   {"d": "other", "ops": [{"r": ["111"]}]})
+        self.assertEqual(heard[-1], ["111", "211"])

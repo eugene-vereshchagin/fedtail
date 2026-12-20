@@ -7,6 +7,20 @@
 
 ## What's next
 
+- **Fixed: sync stopped for good once the server's quota was full** — a snapshot of
+  some 40 000 read marks sealed into one 640 KB blob, past the server's 512 KB: the server
+  said 413, fedtail took it for "no room", no device packed its journal again, and the
+  journal did fill the quota; from then on a round stopped at the first refused blob —
+  nothing sent, nothing got, read posts unread on the other devices. Blobs are at most
+  256 KB now (a 413 halves one); a full journal is packed at once (the devices silent
+  for 30 days lose their blobs, this one's go into a snapshot) while the others' changes
+  still come in; marks made while scrolling go out at most every 30 seconds, not one
+  blob every few seconds.
+- **Fixed: a post read in one lane kept its unread mark as a boost in another** — the
+  count was right, the boost's card not, until that lane was made anew; marks from
+  another device the same.
+- **The version on the phone** — ⋮ → "About fedtail" (it was deep in "Places" only).
+
 ## 0.26.0 — 2026-12-20
 
 - **Fixed: a folded section's count cut at the bottom (Qt)** — the sidebar took the

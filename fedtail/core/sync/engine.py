@@ -109,6 +109,12 @@ BATCH_OPS = 400     # ops in one sealed blob
 DEBOUNCE = 3        # seconds after a mark before sending: scrolling marks in bursts
 COMPACT_BYTES = 1024 * 1024  # this device's journal past this → packed into a snapshot
 COMPACT_GAIN = 4    # … and only when it is this many times the snapshot
+MAX_BLOB = 256 * 1024  # a sealed blob at most this (fedtail-sync takes 512 KB by default):
+# 400 ops of a snapshot's read marks sealed into 640 KB, the server said 413, and no device
+# packed its journal again until the quota was full (20.12); a 413 still splits a blob
+SEND_GAP = 30       # seconds: marks coming on and on (scrolling) go out at most this often
+SILENT_DAYS = 30    # a full journal: a device not heard from this long loses its blobs
+SCAN_PAGES = 40     # …looked for through at most this many pages a round (the rest next)
 
 
 def wanted(cfg):
@@ -473,7 +479,14 @@ class Sync:
                 break
             if woke:
                 self._wake.clear()
-                self._stop.wait(DEBOUNCE)
+                # quiet for DEBOUNCE, or SEND_GAP since the first mark: one reading by
+                # scrolling marks a post every second or two, and each mark sent a blob
+                # of its own — 15 a minute, the journal grew by megabytes a day (20.12)
+                begun = time.monotonic()
+                while not self._stop.wait(DEBOUNCE):
+                    if not self._wake.is_set() or time.monotonic() - begun >= SEND_GAP:
+                        break
+                    self._wake.clear()
         self._round(pull=False)  # what was marked last goes out before the exit
 
     def _round(self, pull=True):
@@ -504,9 +517,21 @@ class Sync:
                 self._snapshot(key, backend.where)
                 self._media_at = (backend, key)  # for the drafts' pictures, this round
                 self._flush_drafts(backend, key)
-                sent = self._push(backend, key)
+                full = None
+                try:
+                    sent = self._push(backend, key)
+                except backends.BackendError as e:
+                    if e.kind != "full":
+                        raise
+                    full, sent = e, 0  # the others' marks come in all the same
                 got = self._pull(backend, key) if pull else 0
-                if pull:
+                if full is not None:
+                    # a full journal is never left so: it packs itself, or nothing moves
+                    # again (20.12: two days of nothing sent, nothing got)
+                    if not pull or not self._make_room(backend, key):
+                        raise full
+                    sent = self._push(backend, key)
+                elif pull:
                     self._compact(backend, key)
             except backends.BackendError as e:
                 text = {"auth": _("sync_auth_refused"), "full": _("sync_full"),
@@ -669,13 +694,11 @@ class Sync:
             # every batch names its device ("n"): the others' list of devices (_met)
             # …and what it syncs ("w"): the others show it — lanes travel only between
             # devices that both have sync.lane_rules (08.11); an older one sends none
-            payload = {"v": 1, "d": self.device, "n": self.name, "at": now_ms(),
-                       "w": sorted(self.what), "ops": [op for _, op in rows]}
+            head = {"v": 1, "d": self.device, "n": self.name, "at": now_ms(),
+                    "w": sorted(self.what)}
             if new:
-                payload["new"] = True
-            blob = crypto.seal(key, payload)
-            backend.push(blob, self.device)
-            self._grew(len(blob))
+                head["new"] = True
+            self._put(backend, key, head, [op for _, op in rows])
             if new:
                 self.store.kv_set("sync.say_joined", None)
                 new = False
@@ -684,6 +707,33 @@ class Sync:
             self.store.sync_sent(rows[-1][0])
             sent += len(rows)
         return sent
+
+    def _sealed(self, key, head, ops):
+        """ops sealed, head (the payload but its ops) in each: [(blob, ops)], every blob
+        at most MAX_BLOB — a batch that seals bigger is halved until it fits."""
+        blob = crypto.seal(key, {**head, "ops": ops})
+        if len(blob) <= MAX_BLOB or len(ops) < 2:
+            return [(blob, ops)]
+        half = len(ops) // 2
+        return self._sealed(key, head, ops[:half]) + self._sealed(key, head, ops[half:])
+
+    def _put(self, backend, key, head, ops, sealed=None):
+        """ops into the journal, as few blobs as fit (MAX_BLOB; a server that takes less
+        says 413: that blob halved). → the first one's place (its seq), or 0."""
+        first = None
+        for blob, part in sealed or self._sealed(key, head, ops):
+            try:
+                at = backend.push(blob, self.device)
+                self._grew(len(blob))
+            except backends.BackendError as e:
+                if e.kind != "big" or len(part) < 2:
+                    raise
+                half = len(part) // 2
+                at = self._put(backend, key, head, part[:half])
+                self._put(backend, key, head, part[half:])
+            first = at if first is None else first
+            head = {k: v for k, v in head.items() if k != "new"}  # "joined" said once
+        return first or 0
 
     def _grew(self, n):
         """How much this device has put into the journal since it was last packed."""
@@ -724,17 +774,11 @@ class Sync:
         can = getattr(backend, "can_compact", None)
         if mine < COMPACT_BYTES or not can or not can():
             return 0
-        ops = self.state_ops()
-        blobs = [crypto.seal(key, {"v": 1, "d": self.device, "at": now_ms(),
-                                   "ops": ops[i:i + BATCH_OPS]})
-                 for i in range(0, len(ops), BATCH_OPS)]
-        size = sum(map(len, blobs))
-        if not blobs or mine < size * COMPACT_GAIN:
+        head, sealed = self._snapshot_blobs(key)
+        size = sum(len(b) for b, _ in sealed)
+        if not sealed or mine < size * COMPACT_GAIN:
             return 0
-        first = None
-        for blob in blobs:
-            at = backend.push(blob, self.device)
-            first = at if first is None else first
+        first = self._put(backend, key, head, None, sealed)
         self.store.kv_set("sync.mine_bytes", size)
         if not first:  # the store didn't say where it went: the old ones stay
             return 0
@@ -742,6 +786,86 @@ class Sync:
         log.info("sync: this device's journal packed: %d old blobs gone, %d KB → %d KB",
                  gone, mine // 1024, size // 1024)
         return gone
+
+    def _snapshot_blobs(self, key):
+        """Everything this device knows (state_ops), sealed: (head, [(blob, ops)])."""
+        head = {"v": 1, "d": self.device, "at": now_ms()}
+        ops = self.state_ops()
+        return head, [x for i in range(0, len(ops), BATCH_OPS)
+                      for x in self._sealed(key, head, ops[i:i + BATCH_OPS])]
+
+    def _make_room(self, backend, key):
+        """The journal is full: the store said 507. Just read through (every blob of
+        the others is in this store now), this device packs it — the devices silent for
+        SILENT_DAYS lose their blobs (what they said is here, and in the snapshot), and
+        this one's own older blobs go, its snapshot in their place. → True when the
+        snapshot went in; False — a store that can't drop blobs (no `compact`)."""
+        can = getattr(backend, "can_compact", None)
+        cursor = self.store.kv_get("sync.cursor")
+        if not can or not can() or not isinstance(cursor, int):
+            return False
+        self._drop_silent(backend, key, cursor)
+        head, sealed = self._snapshot_blobs(key)
+        try:
+            first = self._put(backend, key, head, None, sealed)
+        except backends.BackendError as e:
+            if e.kind != "full":
+                raise
+            # no room even for the snapshot: this device's own blobs first — everything
+            # in them is in this store, and goes back in at once
+            gone = backend.compact(self.device, cursor + 1)
+            log.info("sync: the journal full: this device's %d blobs gone before its "
+                     "snapshot", gone)
+            self._put(backend, key, head, None, sealed)
+        else:
+            if first:
+                backend.compact(self.device, first)
+        size = sum(len(b) for b, _ in sealed)
+        self.store.kv_set("sync.mine_bytes", size)
+        log.info("sync: the journal was full: packed, this device's part %d KB now",
+                 size // 1024)
+        return True
+
+    def _drop_silent(self, backend, key, cursor):
+        """A full journal looked through (SCAN_PAGES a round, kv "sync.room_scan" keeps
+        how far): a device whose newest blob is older than SILENT_DAYS and read here
+        already loses its blobs — a phone set up anew is a new device, and the old one's
+        journal stayed on the quota for ever. → the bytes freed."""
+        scan = getattr(backend, "scan", None)
+        if scan is None:
+            return 0
+        kept = self.store.kv_get("sync.room_scan") or {}
+        after, seen = int(kept.get("after") or 0), dict(kept.get("seen") or {})
+        more = True
+        for _page in range(SCAN_PAGES):
+            blobs, after, more = scan(after)
+            for seq, dev, blob in blobs:
+                rec = seen.setdefault(dev, [0, 0, 0])
+                rec[0] += len(blob)
+                rec[1] = max(rec[1], seq)
+                try:
+                    payload = crypto.unseal(key, blob)
+                    at = int(payload.get("at") or 0) if isinstance(payload, dict) else 0
+                except (crypto.BadBlob, ValueError, TypeError):
+                    at = 0  # not ours to judge: its device is never taken for silent
+                rec[2] = max(rec[2], at)
+            self.store.kv_set("sync.room_scan", {"after": after, "seen": seen})
+            if not more:
+                break
+        if more:
+            return 0  # the rest next round
+        self.store.kv_set("sync.room_scan", None)
+        cutoff = now_ms() - SILENT_DAYS * 86400 * 1000
+        freed = 0
+        for dev, (size, last, at) in seen.items():
+            if dev == self.device or not dev or not at or at >= cutoff or last > cursor:
+                continue
+            gone = backend.compact(dev, last + 1)
+            freed += size
+            log.info("sync: device %s silent since %s: its %d blobs (%d KB) gone",
+                     dev, time.strftime("%Y-%m-%d", time.gmtime(at / 1000)), gone,
+                     size // 1024)
+        return freed
 
     def _pull(self, backend, key):
         if self.store.kv_get("sync.where") != backend.where:  # another store: from its start
@@ -833,7 +957,8 @@ class Sync:
             # snapshots too, even the ones read here already by fedtail itself
             self.store.mark_read(reads, shared=True)
             if fresh:
-                self.core.emit("read_changed", fresh)
+                shares = getattr(self.core, "with_shares", None)  # their boosts' cards too
+                self.core.emit("read_changed", shares(fresh) if shares else fresh)
         for root, state in threads:
             try:
                 self.core.apply_thread_state(root, state)

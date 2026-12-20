@@ -38,14 +38,15 @@ log = logging.getLogger(__name__)
 
 TIMEOUT = (10, 30)
 PAGE = 200  # blobs per pull
+SCAN_PAGE = 500  # …per page of a whole journal looked through (the most the server gives)
 FOLDER_MEDIA_KB = 4096  # a picture a folder takes (the server says its own)
 _MEDIA_NAME = re.compile(r"^[0-9a-f]{32,64}$")
 
 
 class BackendError(Exception):
-    """kind: "auth" (the token is refused), "full" (over the quota), "gone" (no such
-    server or folder), "net" (no answer: no network, no name, a
-    timeout), "other"."""
+    """kind: "auth" (the token is refused), "full" (over the quota), "big" (one blob
+    over what the server takes), "gone" (no such server or folder), "net" (no answer:
+    no network, no name, a timeout), "other"."""
 
     def __init__(self, kind, text):
         super().__init__(text)
@@ -108,8 +109,10 @@ class HttpBackend:
         if r.status_code == 403:
             raise BackendError("invite", "sync server: 403 (an invite code is needed, or "
                                          "it was taken back)")
-        if r.status_code in (413, 507):
-            raise BackendError("full", f"sync server: {r.status_code} (quota)")
+        if r.status_code == 413:  # one blob over max_blob_kb: smaller ones go (engine)
+            raise BackendError("big", "sync server: 413 (a blob too big)")
+        if r.status_code == 507:
+            raise BackendError("full", "sync server: 507 (quota)")
         if r.status_code == 404:
             raise BackendError("gone", "sync server: 404 (not a fedtail-sync 0.22 here?)")
         if r.status_code >= 400:
@@ -179,6 +182,21 @@ class HttpBackend:
             raise BackendError("other", "sync server: an answer not understood") from e
         last = max([seq for seq, _ in got] + [int(data.get("last") or 0), after])
         return [b for _, b in got], last, bool(data.get("more"))
+
+    def scan(self, after):
+        """The whole journal, every device's blobs this one's too: → ([(seq, device,
+        blob)], last, more). What a full journal is made of (engine._drop_silent)."""
+        r = self._call("GET", "/blobs", params={"after": int(after or 0), "limit": SCAN_PAGE,
+                                                "exclude": ""})
+        self._check(r)
+        try:
+            data = r.json()
+            got = [(int(b["seq"]), str(b.get("device") or ""), base64.b64decode(b["data"]))
+                   for b in data["blobs"]]
+        except (ValueError, KeyError, TypeError) as e:
+            raise BackendError("other", "sync server: an answer not understood") from e
+        last = max([seq for seq, _d, _b in got] + [int(data.get("last") or 0), int(after or 0)])
+        return got, last, bool(data.get("more"))
 
     def can_compact(self):
         return bool(self._hello().get("compact"))

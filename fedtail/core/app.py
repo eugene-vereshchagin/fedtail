@@ -1984,7 +1984,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         hit = self._lane_cache.get(name)
         got = self._unread_cache.get(name)
         if hit and got and hit[0] == self._lane_key(name, lane) and \
-                got[0] == (hit[0], id(hit[1]), self.store.read_version):
+                got[0] == (hit[0], id(hit[1]), self.store.read_version,
+                           self.cfg["feed"].get("count_filtered", True)):  # unread_count's
             return got[1]
         if not self._warm_soon():  # warmed since, and still stale: here, as it was
             return self.unread_count(name)
@@ -2060,7 +2061,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                      if isinstance(st, dict) and isinstance(raw.boosted(st), dict)}
             status_ids += sorted(i for i in posts - set(status_ids) if i)
             self.store.mark_read(status_ids, shared=True)
-            self.emit("read_changed", status_ids)  # the cards: at once
+            self.emit("read_changed", self.with_shares(status_ids))  # the cards: at once
             self._reading_moment(len(status_ids))
 
             def counted():  # every lane's count anew here, then "counts_ready": the
@@ -2073,6 +2074,20 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             if self.sync:
                 self.sync.record_read(status_ids)
             self._read_conversations(status_ids)
+
+    def with_shares(self, ids):
+        """ids, and the boosts of those posts the lanes show: the cards go by their own
+        ids, and a post read as itself left its boost in the next lane marked unread
+        until that lane was made anew — the count right, the card not (20.12)."""
+        ids = list(ids)
+        want = set(ids)
+        extra = set()
+        for _key, kept in list(self._lane_cache.values()):
+            for _item, st in kept:
+                inner = raw.boosted(st)
+                if isinstance(inner, dict) and inner.get("id") in want:
+                    extra.add(st["id"])
+        return ids + sorted(extra - want)
 
     READ_QUIET_S = 3600  # read marks after this much quiet: "reading began" (the night's)
     READ_DONE_S = 600    # …and none for this long since: "reading ended"
