@@ -4,6 +4,7 @@ offers, and what a server that isn't GtS++ says to all of it."""
 
 import dataclasses
 import tempfile
+import time
 import unittest
 
 from fedtail import i18n, protocols
@@ -271,12 +272,17 @@ class ThreadFollowTest(Base):
         core, w = self.make()
         st = status("40", BOB, vis="public")
         w.statuses["40"] = st
+        # the server is told on the bg pool — two workers: a no-op submitted after it may
+        # finish first on the other one (CI, 20.12), so the answer is waited for itself
+        def told(want):
+            end = time.time() + 5
+            while time.time() < end and (w.thread_follows or [None])[-1] != want:
+                time.sleep(0.01)
+            return (w.thread_follows or [None])[-1]
         core.subscribe(st).result()
-        core.bg.submit(lambda: None).result()
-        self.assertEqual(w.thread_follows[-1], ("40", True))
+        self.assertEqual(told(("40", True)), ("40", True))
         core.unsubscribe(st).result()
-        core.bg.submit(lambda: None).result()
-        self.assertEqual(w.thread_follows[-1], ("40", False))
+        self.assertEqual(told(("40", False)), ("40", False))
 
     def test_switched_off(self):
         core, w = self.make(servers={"thread_follow": False})
