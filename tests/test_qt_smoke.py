@@ -4594,6 +4594,13 @@ class QtSmokeTest(unittest.TestCase):
         m = head.layout_.contentsMargins()
         self.assertGreaterEqual(hrow.sizeHint().height(),
                                 head.badge.sizeHint().height() + m.top() + m.bottom())
+        # a row taken too short anyway (a desktop's style or DPI, #4 and #5: the plate
+        # cut at the bottom) grows itself to what the plate needs once it is there
+        from PySide6.QtCore import QSize
+        hrow.setSizeHint(QSize(hrow.sizeHint().width(), 12))
+        self.pump(until=lambda: head.badge.geometry().bottom() < head.height())
+        self.assertGreaterEqual(head.height(), head.needed_height())
+        self.assertTrue(head.rect().contains(head.badge.geometry()))
         # kept across a rebuild (lists change) and a restart
         self.win._rebuild_sidebar()
         row = next(self.win.lanes.item(i) for i in range(self.win.lanes.count())

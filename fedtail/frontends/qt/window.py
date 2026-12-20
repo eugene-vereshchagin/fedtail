@@ -217,12 +217,41 @@ class GroupHeader(QWidget):
         self.badge.setSizePolicy(keep)
         h.addWidget(self.badge)
         self.layout_ = h
+        self.item = None  # its row in the sidebar, set by the window: fit_row() grows it
         self.set_folded(False, 0)
 
     def set_folded(self, folded, count):
         self.arrow.setText("▸" if folded else "▾")
         self.badge.setText(str(count) if count < 1000 else "999+")
         self.badge.setVisible(folded and count > 0 and self.counts_on)
+        self.fit_row()
+
+    def needed_height(self):
+        """The height the count's plate needs, styled: min-height comes from the
+        stylesheet only once the label is polished."""
+        self.badge.ensurePolished()
+        m = self.layout_.contentsMargins()
+        plate = max(self.badge.sizeHint().height(), self.badge.minimumHeight())
+        return max(self.sizeHint().height(), plate + m.top() + m.bottom())
+
+    def fit_row(self):
+        """The row grown to what this header really got: the height the sidebar took
+        at build could be short of the plate (its style not applied yet, the item's
+        own margins, a desktop's DPI) — and the count was cut at the bottom (#4, #5)."""
+        if self.item is None or not self.isVisible():
+            return
+        short = self.needed_height() - self.height()
+        if short > 0:
+            hint = self.item.sizeHint()
+            self.item.setSizeHint(QSize(hint.width(), hint.height() + short))
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.fit_row()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.fit_row()
 
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:
@@ -1392,9 +1421,10 @@ class MainWindow(QMainWindow):
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda: self.new_list())
             h.addWidget(btn)
-        head.setSizeHint(box.sizeHint())
+        head.setSizeHint(QSize(box.sizeHint().width(), box.needed_height()))
         self.lanes.addItem(head)
         self.lanes.setItemWidget(head, box)
+        box.item = head
 
     def _rebuild_sidebar(self):
         """The lanes on the left, in sections (Reading, Lists, For me, More) or as
