@@ -105,6 +105,7 @@
     <string name="reset">reset</string>
     <string name="done">done</string>
     <string name="report_send">Send a report</string>
+    <string name="about">About fedtail</string>
     <string name="report_making">Making the report…</string>
     <string name="crashed_title">fedtail closed with an error</string>
     <string name="crashed_text">Last time the app closed on an error. Its trace is in the logs now: a report hands it over (logs, config, the phone — never the token or the database).</string>

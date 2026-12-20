@@ -32,6 +32,12 @@ class AndroidStringsTest(unittest.TestCase):
         # the app's name is one in every language: in values/ only
         self.assertEqual(set(strings(FILES["en"])) - {"app_name"}, set(strings(FILES["ru"])))
 
+    def test_the_version_one_tap_from_the_menu(self):
+        # 20.12: "nowhere to see the version" — About was deep in "Places" only
+        hub = (RES.parent / "java" / "online" / "dmesg" / "fedtail" / "Hub.kt").read_text("utf-8")
+        self.assertIn('model.openPage("about")', hub)
+        self.assertIn("about", strings(FILES["en"]))
+
 
 if __name__ == "__main__":
     unittest.main()

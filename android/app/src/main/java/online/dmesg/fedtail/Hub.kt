@@ -174,6 +174,10 @@ fun HubScreen(model: AppModel, snack: SnackbarHostState, pane: Boolean = false) 
                                     onClick = { menu = false; model.openConfig() })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.report_send)) },
                                     onClick = { menu = false; model.shareReport(deviceFacts(context)) })
+                                // which version this is: the windows' About (common/places.py),
+                                // only deep in "Places" before (a tester, 20.12)
+                                DropdownMenuItem(text = { Text(stringResource(R.string.about)) },
+                                    onClick = { menu = false; model.openPage("about") })
                                 if (BuildConfig.DEBUG) {  // dev builds only
                                     DropdownMenuItem(text = { Text(stringResource(R.string.selfcheck)) },
                                         onClick = { menu = false; model.openSelfCheck() })
