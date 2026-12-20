@@ -2839,6 +2839,39 @@ class CoreTest(TmpDir):
         self.assertEqual(w.send_keys[-1], w.send_keys[-2])
         self.assertTrue(w.send_keys[-1].startswith("fedtail-"))
 
+    def test_a_gateway_giving_up_on_a_send_is_a_lost_answer(self):
+        """A proxy's 502 / 504 after waiting for the server (20.12: 502 after 45 s, the
+        server alive but slow): the post may be out — looked for, never a plain "failed"
+        that invites sending it twice. The server's own "no" (500, 422) stays one."""
+        from fedtail.core.writing import MaybeSent
+        core, w = self.make()
+        core.connect().result()
+        real = FakeApi.post_status
+        plan = []
+
+        def gateway(api, text, *a, **k):
+            status_, lands = plan.pop(0) if plan else (0, True)
+            if lands:
+                st = real(api, text, *a, **k)
+            if status_:
+                raise ApiError(status_, "Bad Gateway")
+            return st
+        with mock.patch.object(FakeApi, "post_status", gateway):
+            plan.append((502, True))  # made, the answer lost: found, not sent again
+            st = core.post("роутер новый", "private").result()
+            self.assertEqual(st["content"].count("роутер новый"), 1)
+            self.assertEqual(len(w.posted), 1)
+            plan.append((504, False))  # not made: "maybe", with the code said
+            with self.assertRaises(MaybeSent) as e:
+                core.post("другой", "private").result()
+            self.assertIn("HTTP 504", str(e.exception))
+            for code in (500, 422):  # the server said no: an error as before
+                plan.append((code, False))
+                with self.assertRaises(ApiError) as e:
+                    core.post(f"нет {code}", "private").result()
+                self.assertNotIsInstance(e.exception, MaybeSent)
+        self.assertEqual(len(w.posted), 1)
+
     def test_a_chain_part_lost_on_the_way_is_no_failed_send(self):
         """Part 2 of a chain: no network. The first part is out — the send isn't "failed"
         (sent again, the parts went out twice): the chain ends there and says so."""

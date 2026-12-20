@@ -7,6 +7,15 @@
 
 ## What's next
 
+- **Fixed: a send answered with 502 or 504 could go out twice** — a proxy in front of a
+  slow server gives up waiting and says 502 (or 504), while the server may well make the
+  post meanwhile; fedtail said "failed", and sending again made a double. Now it is the
+  same as no answer in time: fedtail looks among my posts first, and if the post isn't
+  there it says "maybe sent" with the code.
+- **Fixed: the count next to a folded sidebar section was cut at the bottom** (Qt, #4,
+  #5) — the row's height was taken before the count's plate had its style on some
+  desktops; the section's title now grows its row to what the plate needs.
+
 ## 0.26.1 — 2026-12-20
 
 - **Fixed: sync stopped for good once the server's quota was full** — a snapshot of

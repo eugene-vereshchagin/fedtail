@@ -24,7 +24,22 @@ class MaybeSent(Exception):
 
     def __init__(self, cause):
         from ..i18n import _
-        super().__init__(_("post_maybe_sent", err=cause.__class__.__name__))
+        status = getattr(cause, "status", None)
+        super().__init__(_("post_maybe_sent",
+                           err=f"HTTP {status}" if status else cause.__class__.__name__))
+
+
+# what a proxy in front of the server says when it gave up waiting for it: the server may
+# well have made the post meanwhile (502 after 45 s, 20.12) — as a timeout, not a "no"
+GATEWAY_GAVE_UP = (502, 504, 524)
+
+
+def answer_lost(e):
+    """Did a send's answer get lost on the way (so the post may be out), rather than the
+    server saying no?"""
+    if isinstance(e, (requests.Timeout, requests.ConnectionError)):
+        return True
+    return isinstance(e, ServerError) and getattr(e, "status", None) in GATEWAY_GAVE_UP
 
 
 def _post_print(media, sensitive, poll, extra):
@@ -375,7 +390,9 @@ class WritingMixin(CoreState):
                     st = self.api.post_status(text, visibility, reply_to, spoiler, ids,
                                               self.markdown, idempotency_key=key,
                                               timeout=(10, wait), **extra)
-                except (requests.Timeout, requests.ConnectionError) as e:
+                except (requests.Timeout, requests.ConnectionError, ServerError) as e:
+                    if not answer_lost(e):
+                        raise
                     raise MaybeSent(e) from e  # sent again, the key gives the same one
                 self._note_send_key(f"scheduled:{(st or {}).get('id')}", key)
                 if draft_key:
@@ -390,7 +407,9 @@ class WritingMixin(CoreState):
                 st = self.api.post_status(
                     text, visibility, reply_to, spoiler, ids, self.markdown,
                     idempotency_key=key, timeout=(10, wait), **extra)
-            except (requests.Timeout, requests.ConnectionError) as e:
+            except (requests.Timeout, requests.ConnectionError, ServerError) as e:
+                if not answer_lost(e):
+                    raise
                 # the request may well have got there and the post been made, only the
                 # answer was lost: look before saying "not sent" (a retry = a double)
                 st = self._find_sent(text, reply_to, started)
@@ -417,7 +436,9 @@ class WritingMixin(CoreState):
                         prev = self.api.post_status(part, visibility, prev["id"], spoiler,
                                                     [], self.markdown, idempotency_key=pkey,
                                                     timeout=(10, wait), **more)
-                    except (requests.Timeout, requests.ConnectionError) as e:
+                    except (requests.Timeout, requests.ConnectionError, ServerError) as e:
+                        if not answer_lost(e):
+                            raise
                         found = self._find_sent(part, prev["id"], begun)
                         if found is None:
                             raise MaybeSent(e) from e
