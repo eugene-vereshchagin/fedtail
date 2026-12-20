@@ -116,6 +116,14 @@ class FlowTest {
         waitText(text, 1)  // says what the screen held
     }
 
+    /** What the first fold button says ("− 4", "+ 4"): the count is the core's, the
+     *  demo's thread grows (0.26.0: four answers under /1, the test still waited "+ 2"). */
+    private fun foldLabel(): String = steady {
+        compose.onAllNodesWithContentDescription("Fold or unfold this comment's branch",
+            useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
+            ?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") ?: ""
+    }
+
     /** The first fold button pressed: the branch away (folded) or back. It toggles, so it
      *  is pressed again only after the wait, and only while the state is still the old. */
     private fun fold(folded: Boolean) {
@@ -392,9 +400,12 @@ class FlowTest {
         waitText("/1")
         waitText("/2")
         waitDescription("Fold or unfold this comment's branch")
+        val count = foldLabel().removePrefix("− ")
+        assertTrue("the branch's size on its button: ${foldLabel()}", count.toIntOrNull() != null)
         fold(true)
-        waitText("+ 2")
+        waitText("+ $count")
         fold(false)
+        waitText("− $count")
     }
 
     @Test
@@ -415,12 +426,13 @@ class FlowTest {
             launch("thread" to "101")
             waitText("/2")
             waitDescription(foldButton)
+            val count = foldLabel().removePrefix("− ")
             fold(true)
             waitFor("the core told what is folded", 10_000) { kept() == 1 }
             scenario?.close()
             launch("thread" to "101")
             waitText("/1")
-            waitText("+ 2")
+            waitText("+ $count")
             assertTrue("folded as it was left", second().isEmpty())
             fold(false)
             waitFor("the core told nothing is folded", 10_000) { kept() == 0 }
