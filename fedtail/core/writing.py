@@ -416,7 +416,8 @@ class WritingMixin(CoreState):
                 if st is None:
                     raise MaybeSent(e) from e
                 log.info("send: no answer (%s), but the post is there: %s",
-                         e.__class__.__name__, st.get("id"))
+                         f"HTTP {e.status}" if isinstance(e, ServerError)
+                         else e.__class__.__name__, st.get("id"))
             log.debug("posted %s", st.get("id"))
             self._note_send_key(st.get("id"), key)
             chain, prev = [st], st
