@@ -7,6 +7,15 @@
 
 ## What's next
 
+- **Fixed: through a proxy, media on a server only the proxy knows was refused** — a
+  video or picture on a host the computer itself cannot resolve (a lab, a name behind
+  Tor) was "Refused: does not resolve" before the proxy was even asked, and the player
+  said "the server didn't stream the video". Through a proxy (net.proxy or the
+  environment's) a name is now the proxy's to resolve; written-out private addresses
+  and local names are still refused.
+- **Fixed: the live stream ignored a CA bundle the requests were given** —
+  `REQUESTS_CA_BUNDLE` / `SSL_CERT_FILE` (a private CA) worked for every request but the
+  streaming connection, which kept to certifi's roots and failed its handshake.
 - **Fixed: a send answered with 502 or 504 could go out twice** — a proxy in front of a
   slow server gives up waiting and says 502 (or 504), while the server may well make the
   post meanwhile; fedtail said "failed", and sending again made a double. Now it is the

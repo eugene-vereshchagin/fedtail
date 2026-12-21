@@ -53,6 +53,21 @@ class RemoteTest(unittest.TestCase):
             with self.assertRaises(remote.Refused, msg=url):
                 remote.check(url)
 
+    def test_a_name_behind_a_proxy_is_the_proxys_to_resolve(self):
+        # A lab or .onion name only the proxy knows: local DNS can't refuse it; written-out
+        # private addresses and local names are still refused through a proxy.
+        import os
+        from unittest import mock
+        env = {"HTTPS_PROXY": "http://127.0.0.1:3128", "NO_PROXY": ""}
+        with mock.patch.dict(os.environ, env):
+            remote.check("https://masto.lab.test/system/a.mp4")
+            for url in ("https://10.0.0.1/x", "https://[::1]/x", "https://localhost/x",
+                        "https://box.local/x"):
+                with self.assertRaises(remote.Refused, msg=url):
+                    remote.check(url)
+        with self.assertRaises(remote.Refused):  # without one: doesn't resolve, refused
+            remote.check("https://masto.lab.test/system/a.mp4")
+
     def test_allowed_addresses(self):
         remote.check("https://93.184.216.34/users/a")
         remote.check("https://[2606:2800:220:1:248:1893:25c8:1946]/x")

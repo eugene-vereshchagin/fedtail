@@ -48,6 +48,10 @@ class StreamError(Exception):
 
 
 def _ssl_context():
+    import os
+    bundle = os.environ.get("REQUESTS_CA_BUNDLE") or os.environ.get("SSL_CERT_FILE")
+    if bundle and os.path.isfile(bundle):  # the same roots requests is given
+        return ssl.create_default_context(cafile=bundle)
     try:
         import certifi  # requests brings it; the same roots as every other request
         return ssl.create_default_context(cafile=certifi.where())

@@ -107,6 +107,24 @@ def wait(cond, timeout=5):
 
 
 class StreamTest(unittest.TestCase):
+    def test_tls_takes_the_bundle_requests_is_given(self):
+        # REQUESTS_CA_BUNDLE (a private CA, a test server): the stream trusts what every
+        # other request trusts, not certifi's roots alone.
+        import os
+        import ssl
+        from unittest import mock
+        from fedtail.protocols.mastodon import stream
+        seen = {}
+        real = ssl.create_default_context
+
+        def ctx(*a, **kw):
+            seen.update(kw)
+            return real()
+        with mock.patch.dict(os.environ, {"REQUESTS_CA_BUNDLE": __file__}), \
+                mock.patch.object(ssl, "create_default_context", ctx):
+            stream._ssl_context()
+        self.assertEqual(seen.get("cafile"), __file__)
+
     def test_the_handshake_key_is_rfc_6455s(self):
         # the GUID had two digits swapped: every real server's accept was "not as
         # expected" in the log (relays, mastodon.social) — RFC 6455's own example

@@ -99,6 +99,25 @@ def _is_own(host, port, own):
                else (e[0] == host and e[1] == port) for e in own)
 
 
+def _literal(host):
+    """Is host an IP address written out (those are checked even through a proxy)?"""
+    try:
+        ipaddress.ip_address(host.strip("[]").split("%", 1)[0])
+        return True
+    except ValueError:
+        return False
+
+
+def _via_proxy(url):
+    """Will requests send url through a proxy (net.proxy or the environment's)? Then a
+    name only the proxy knows (a lab, .onion behind Tor) is not checked by local DNS:
+    the proxy resolves it, and the connection goes to the proxy, not to that address."""
+    try:
+        return bool(requests.utils.get_environ_proxies(url))
+    except Exception:  # noqa: BLE001 — a broken environment: check as without one
+        return False
+
+
 def check(url, schemes=("https",), own_hosts=()):
     """Raise Refused unless url may be fetched. own_hosts: the user's own server
     (hostnames, or (host, port) pairs), exempt from the public-address rule — only on
@@ -117,6 +136,8 @@ def check(url, schemes=("https",), own_hosts=()):
         return  # the connection resolves and pins it all the same
     if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
         raise Refused(f"local name {host}")
+    if _via_proxy(url) and not _literal(host):
+        return  # a name: the proxy resolves it and connects, as the user chose (see Adapter)
     try:
         addrs = {a[4][0] for a in socket.getaddrinfo(host, u.port or _default_port(u.scheme),
                                                      type=socket.SOCK_STREAM)}
