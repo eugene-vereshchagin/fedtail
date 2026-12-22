@@ -2994,6 +2994,117 @@ class CoreTest(TmpDir):
         core._step("counts")  # the round's own: the 20 s are its
         self.assertGreaterEqual(core._steps["counts"], 20)
 
+    def test_lanes_are_made_by_one_thread_at_a_time(self):
+        """The round, the read thread and a screen's request made the same lanes side by
+        side, each twice as slow under the GIL (22.12: a phone's first round 43 s, 28 of
+        them warming; two warms of 10 s at once). A lane is made once: who asks meanwhile
+        waits and takes it; a warm asked during a warm is one more pass of that one, and
+        returns when the lanes are made."""
+        import threading
+        core, w = self.make()
+        core.connect().result()
+        for i in range(5):
+            w.add(status(f"05{i}", BOB, minute=i, text=f"p{i}"), home=True)
+        core.poll_once()
+        real = core._lane_entries
+        made, inside, go = [], threading.Event(), threading.Event()
+
+        def slow(name, make=True):
+            if not make:
+                return real(name, make=False)
+            if real(name, make=False) is None:  # really made now, not taken
+                made.append(name)
+                if name == "home" and not go.is_set():
+                    inside.set()
+                    go.wait(5)
+            return real(name, make=make)
+        core._lane_cache.clear()
+        core._unread_cache = {}
+        got = {}
+        with mock.patch.object(core, "_lane_entries", slow):
+            first = threading.Thread(target=core._warm_lanes)
+            first.start()
+            self.assertTrue(inside.wait(5))
+            second = threading.Thread(target=lambda: got.setdefault("w", core._warm_lanes()))
+            asker = threading.Thread(target=lambda: got.setdefault("h",
+                                                                   core.lane_entries("home")))
+            second.start()
+            asker.start()
+            time.sleep(0.1)
+            self.assertNotIn("w", got)  # waits for the warm going on…
+            self.assertNotIn("h", got)  # …and for the lane being made
+            go.set()
+            for t in (first, second, asker):
+                t.join(5)
+                self.assertFalse(t.is_alive())
+        self.assertEqual(made.count("home"), 1)  # once, not by each of the three
+        self.assertEqual([e[1]["id"] for e in got["h"]][-1], "054")
+        self.assertEqual(len(made), len(set(made)))  # no lane made twice
+
+    def test_lists_in_my_order_are_not_changed_lists(self):
+        """Lists moved by hand differ from the server's order: each refresh took them for
+        changed and made every lane anew (22.12: 4–12 s a time on a phone)."""
+        core, w = self.make()
+        core.connect().result()
+        a, b = (core.create_list(t).result()["id"] for t in ("A", "B"))
+        core.move_list(b, -1)
+        self.assertEqual([x["id"] for x in core.lists], [b, a])
+        with mock.patch.object(core, "_apply_lists") as applied:
+            core._refresh_lists()
+            applied.assert_not_called()
+            w.lists[b]["title"] = "renamed"
+            core._refresh_lists()
+            applied.assert_called_once()
+
+    def test_events_out_of_sight_do_not_make_the_lanes(self):
+        """A phone's app in the background: an event after a changed post made every lane
+        anew for nobody (22.12: 12 s more in a background round); in sight it does."""
+        import threading
+        core, w = self.make()
+        core.connect().result()
+        core.poll_once()
+
+        def event():
+            core.store.status_version += 1
+            t = threading.Thread(target=core._warm_if_changed)
+            t.start()
+            t.join(5)
+        with mock.patch.object(core, "_warm_lanes") as warm:
+            core._paused = True
+            event()
+            warm.assert_not_called()
+            core._paused = False
+            me, core.me = core.me, None  # connecting: who I am changes every lane
+            event()
+            warm.assert_not_called()
+            core.me = me
+            event()
+            warm.assert_called_once()
+
+    def test_connecting_makes_the_lanes_once(self):
+        """An event amid connecting ("unsupported") made every lane, undone at once by the
+        lists (22.12: 3 s of a phone's start): made once, when all is known."""
+        core, w = self.make()
+        core.connect().result()
+        for i in range(3):
+            w.add(status(f"06{i}", BOB, minute=i, text=f"p{i}"), home=True)
+        core.poll_once()
+        core.me = None
+        warmed, real = [], core._warm_lanes
+
+        def warm():
+            warmed.append((core.me is not None, core._lists_version))
+            real()
+
+        def languages():  # amid it: the posts changed, and an event
+            core.store.status_version += 1
+            core.emit("unsupported", "x")
+        with mock.patch.object(core, "_warm_lanes", warm), \
+                mock.patch.object(core, "load_translation_languages", languages):
+            core.connect().result()
+        self.assertEqual(warmed, [(True, core._lists_version)])
+        self.assertFalse(core._connecting)
+
     def test_the_report_says_which_posts_are_unread(self):
         """Two devices' counts that differ are compared post by post: the bug report has
         each lane's unread ids (ids only, never words) — 31.10, the phone 37, the desktop

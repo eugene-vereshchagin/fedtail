@@ -1164,6 +1164,23 @@ class BridgeQuickStartTest(_Base):
         self.call("open")
         self.assertTrue(self.call("stage")["text"])
 
+    def test_kept_lanes_are_made_before_the_round(self):
+        """With posts kept, the first screen's lanes are made before the poller starts:
+        beside a round each was made again and again (22.12: 10 s of a phone's start)."""
+        self.demo()
+        core = self.bridge._s["core"]
+        order = []
+        with mock.patch.object(self.bridge, "_kept_posts", return_value=True), \
+                mock.patch.object(self.bridge._s["web"], "lanes",
+                                  side_effect=lambda: order.append("lanes") or []), \
+                mock.patch.object(core, "_poller", None), \
+                mock.patch.object(core, "start_polling",
+                                  side_effect=lambda: order.append("round")):
+            got = json.loads(self.bridge.open())
+        self.assertEqual(got.get("lanes"), [])
+        self.assertEqual(order[:2], ["lanes", "round"])
+        self.assertEqual(order.count("lanes"), 1)
+
     def test_the_first_start_waits_for_the_round(self):
         got = json.loads(self.bridge.start(str(self.files), str(self.cache), "en", True))
         self.assertNotIn("error", got)

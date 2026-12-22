@@ -7,6 +7,14 @@
 
 ## What's next
 
+- **Fixed: the lanes were made several times over in one round** — most felt on a phone,
+  where making them all takes seconds: the round, the read marks and the background work
+  each made the same lanes side by side (now one does, the others take what it made);
+  lists moved into an order of one's own were taken for changed at every refresh; and
+  with the app out of sight, events made every lane anew for nobody.
+- **The phone opens on its lanes sooner** — the lanes for the first screen are made before
+  the first round starts, not beside it (the round undid them as they were made), and
+  connecting no longer waits for lanes made before it is known whose they are.
 - **Fixed: through a proxy, media on a server only the proxy knows was refused** — a
   video or picture on a host the computer itself cannot resolve (a lab, a name behind
   Tor) was "Refused: does not resolve" before the proxy was even asked, and the player

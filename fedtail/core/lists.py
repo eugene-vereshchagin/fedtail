@@ -32,7 +32,9 @@ class ListsMixin(CoreState):
             members.setdefault(list_id, set()).add(acc_id)
         self._lists_checked = time.monotonic()
         self._keep_lists(got, members)
-        if got == self.lists and members == self.list_members:
+        # in my order, as self.lists is: against the server's, lists moved by hand looked
+        # changed at every refresh, and every lane was made anew for nothing (22.12)
+        if self._ordered_lists(got) == self.lists and members == self.list_members:
             return
         self._apply_lists(got, members)
 

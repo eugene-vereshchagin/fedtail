@@ -445,6 +445,11 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         after a thread came in, 26.10)."""
         if threading.current_thread() is threading.main_thread():
             return  # the window's own act: counting here is counting there
+        if self._paused:
+            return  # out of sight: no window counts now, and the round warms once itself
+        if self._connecting or self.me is None:
+            return  # who I am, then the lists change every lane: made once, at "ready" —
+            # the connection itself waited for each time (22.12: 3 s of a phone's start)
         store = getattr(self, "store", None)
         if store is None or not getattr(self, "lanes", None) or self._warming:
             return
@@ -794,6 +799,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
 
     def connect(self):
         def job():
+            self._connecting = True
             if not self._poll_count:  # (connecting anew later: not starting)
                 self._starting = True
                 self.emit("poll_state", True)
@@ -803,6 +809,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 self._starting = False  # nothing is coming: the opossum stands still
                 self.emit("poll_state", False)
                 raise
+            finally:
+                self._connecting = False
 
         def connect():
             if not remote.cleartext_ok(self.auth["server"]):
@@ -876,6 +884,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             if not done and (self.cfg["lanes"].get("tag_groups") or
                              self.store.kv_get("tag_groups")):
                 self._apply_lists([], {})  # the tag lanes come all the same
+            self._connecting = False  # all known: the lanes are made now, for "ready"
             self.emit("ready", me)
             self.sound_moment("online")
             return me
@@ -1638,8 +1647,21 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
 
         Cached until the store changes: the GUI asks for this on every
         scroll-triggered badge update, and parsing thousands of JSON blobs
-        each time is what makes a client feel sticky.
+        each time is what makes a client feel sticky. Made by one thread at a time
+        (_making): another asking for it meanwhile waits and takes what was made.
         """
+        got = self._lane_entries(name, make=False)
+        if got is not None:
+            return got
+        with self._making:
+            self._making_here.depth = getattr(self._making_here, "depth", 0) + 1
+            try:
+                return self._lane_entries(name)
+            finally:
+                self._making_here.depth -= 1
+
+    def _lane_entries(self, name, make=True):
+        """lane_entries' work; make=False: None when the lane isn't made already."""
         lane = self.lane_by_name.get(name)
         if lane is None or not lane.source:  # a list deleted meanwhile
             return []
@@ -1654,6 +1676,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         hit = self._lane_cache.get(name)
         if hit and hit[0] == key:
             return hit[1]
+        if not make:
+            return None
         ctx = self._ctx()
         kept = []
         # the quick filters (a free lane's switches, the funnel "only video…") count
@@ -2031,15 +2055,37 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         """The lanes and their unread counts worked out here, in the poll thread, before
         the window hears of news: it then finds them made, instead of reading thousands
         of stored posts itself between two frames (the freezes of 250 ms to a second
-        after each poll)."""
+        after each poll). One at a time: asked while another thread warms, it is one more
+        pass of that warm (what changed since is made then; the rest is still made), not a
+        second warm beside it — the round, the read thread and the background pool warmed
+        side by side, every lane made two and three times over (22.12: a phone's first
+        round 43 s, 28 of them warming)."""
+        if not self._warm_gate.acquire(blocking=False):
+            self._warm_again = True
+            # (not its own warm asked again, nor from inside a lane being made: the warm
+            # going on may wait for that lane — the two would wait for each other)
+            if self._warm_owner != threading.get_ident() and \
+                    not getattr(self._making_here, "depth", 0):
+                with self._warm_gate:  # made when this returns, as before: the other's
+                    pass
+            return
+        self._warm_owner = threading.get_ident()
         t = time.monotonic()
-        for lane in list(self.lanes):
-            if lane.lazy or self._stop.is_set():
-                continue
-            try:
-                self.unread_count(lane.name)
-            except Exception as e:  # noqa: BLE001 — the window will try again itself
-                log.debug("warm %s: %s", lane.name, e)
+        try:
+            for _pass in range(3):  # (asked on and on: the next warm takes the rest)
+                self._warm_again = False
+                for lane in list(self.lanes):
+                    if lane.lazy or self._stop.is_set():
+                        continue
+                    try:
+                        self.unread_count(lane.name)
+                    except Exception as e:  # noqa: BLE001 — the window will try again itself
+                        log.debug("warm %s: %s", lane.name, e)
+                if not self._warm_again:
+                    break
+        finally:
+            self._warm_owner = None
+            self._warm_gate.release()
         self._step("warm lanes")
         try:
             self._warmed_at = (self.store.status_version,

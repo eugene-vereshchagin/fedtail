@@ -26,6 +26,7 @@ class CoreState:
     _backup_step = ""  # …and the file it reads now
     _paused = False  # out of sight (a phone in the background): no rounds
     _polling = False  # a round is going on
+    _connecting = False  # connect() is at work: the lanes aren't made till it is done
     _starting = False  # from the making until the first round is over
     _urgent = False  # a round asked for by hand goes before the quiet time
     _quiet_said: float | None = None  # the rate limit's window said once (its reset time)
@@ -94,6 +95,16 @@ class CoreState:
         self._events_cache = {}        # the activity's events as last read (activity.py)
         self._events_counts = {}       # lane of events → (_events_count_key, its count)
         self._events_counting = False  # those counts being made in the read thread
+        # one thread makes a lane at a time (app.lane_entries): two made the same lanes at
+        # once — the poll's round, the read thread, a screen's request — each twice as slow
+        # under the GIL, for nothing (22.12: two warms of 10 s side by side on a phone)
+        self._making = threading.RLock()
+        self._making_here = threading.local()  # .depth: this thread is inside _making
+        # one warm of every lane at a time (app._warm_lanes); another asked meanwhile is
+        # one more pass of the warm going on, not a second one beside it
+        self._warm_gate = threading.Lock()
+        self._warm_again = False
+        self._warm_owner = None  # the thread warming now (threading.get_ident)
         # ---- threads (thread_ops.py) ---------------------------------------------------
         self._thread_root_of = {}      # post id → the root of the thread being fetched
         self._thread_steps = {}        # root → how its fetching goes (thread_progress)

@@ -522,12 +522,17 @@ def open():  # noqa: A001 — what Kotlin calls it
                 if t["relogin"]:  # as the windows: the login from scratch, not revoked
                     core.logout(revoke=False)
                 return {"error": t["text"], "relogin": t["relogin"], "again": t["again"]}
+        lanes = None
         if getattr(core, "_poller", None) is None:  # a background round made it: no poller
             # the poller's first round before the first screen — only when there is
             # nothing to show yet (the first start after a login): it opens filled, not
             # empty. With posts kept from before the lanes open on them at once and the
             # round fills them in place, as the windows do: waiting for it took the phone
             # seconds on every start, half a minute on a slow network (13.12)
+            if _kept_posts(core):
+                # the lanes for the screen before the round starts: beside it each was made
+                # again and again, what the round stored undoing it (22.12: 10 s of a start)
+                lanes = _s["web"].lanes()
             done = threading.Event()
             core.events.on("first_poll_done", lambda _n, _p: done.set())
             t = time.monotonic()
@@ -559,7 +564,7 @@ def open():  # noqa: A001 — what Kotlin calls it
         # how often the server's announcements are asked (0: at the start only)
         out["announcements_minutes"] = int(core.cfg["poll"].get("announcements_minutes", 30))
         out["accounts"] = sum(1 for p in _profiles() if p["logged_in"])
-        return {"me": out, "lanes": web.lanes()}
+        return {"me": out, "lanes": web.lanes() if lanes is None else lanes}
     return _answer(go)
 
 
