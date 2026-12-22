@@ -5,7 +5,7 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
-## What's next
+## 0.26.2 — 2026-12-23
 
 - **Fixed: the lanes were made several times over in one round** — most felt on a phone,
   where making them all takes seconds: the round, the read marks and the background work

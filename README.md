@@ -553,7 +553,7 @@ wrong. Commits carry a `Co-Authored-By: Claude` line.
 ### In numbers
 
 <!-- stats -->
-As of 20 December 2026, counted at the release (the first commit: 15 October 2026):
+As of 23 December 2026, counted at the release (the first commit: 15 October 2026):
 
 | What | Lines |
 |---|---|
@@ -564,7 +564,7 @@ As of 20 December 2026, counted at the release (the first commit: 15 October 202
 | tools, packaging, CI | ~13 000 |
 | docs in Markdown, Russian and English | ~24 000 |
 
-Some 212 000 lines of code without the docs; the sync server (its own repository) adds 800 more. 1 429 commits, 55 releases.
+Some 213 000 lines of code without the docs; the sync server (its own repository) adds 800 more. 1 441 commits, 57 releases.
 
 Tokens, from Claude Code's logs since 29 October 2026 (the earlier logs are gone, so the real total is higher): about 4.7 billion processed — of them 4.65 billion read from the prompt cache, 43 million written to it, 10.6 million generated. Mostly Claude Opus.
 <!-- /stats -->
