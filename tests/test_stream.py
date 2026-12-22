@@ -113,6 +113,7 @@ class StreamTest(unittest.TestCase):
         import os
         import ssl
         from unittest import mock
+
         from fedtail.protocols.mastodon import stream
         seen = {}
         real = ssl.create_default_context
