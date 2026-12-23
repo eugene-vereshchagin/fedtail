@@ -2481,6 +2481,96 @@ class CoreTest(TmpDir):
             core._loop_round()
         self.assertEqual([t for t in told if t], [["140"], "looked", ["125"]])
 
+    def again(self, core, **over):
+        """The same profile's core made anew, as the program started again."""
+        core.shutdown()
+        world = FakeApi.world
+        new, _w = self.make(**over)
+        FakeApi.world = world
+        new.connect().result()
+        return new
+
+    def test_a_start_asks_for_the_lists_and_the_muted_after_the_posts(self):
+        """A start by what the last run knew: the muted are hidden from the first lane
+        made, and the server is asked who is muted, in which list — and the store is
+        tidied up — once the new posts are told (a phone: seconds before them)."""
+        core, w = self.make(feed={"page_size": 40})
+        w.lists = {"L1": {"title": "News", "exclusive": False, "members": {"N"}}}
+        core.connect().result()
+        w.add(status("100", BOB, minute=10), home=True)
+        w.add(status("101", NEWS, minute=11), home=True)
+        core.poll_once()
+        core.mute("N").result()
+        core = self.again(core, feed={"page_size": 40})
+        self.assertEqual([i for i, _st in core.lane_entries("home")], ["100"])  # not asked yet
+        w.add(status("102", BOB, minute=12), home=True)
+        w.lists["L2"] = {"title": "New", "exclusive": False, "members": set()}
+        order = []
+        core.events.on("lanes_updated", lambda _n, p: order.append("told")
+                       if "102" in (p.get("home") or ()) else None)
+        for name in ("_refresh_silence", "_refresh_lists", "collect_garbage"):
+            real = getattr(core, name)
+            setattr(core, name, lambda name=name, real=real: (order.append(name), real())[1])
+        core.store.kv_set(core.GC_KEPT, 0)  # long ago
+        core._loop_round()
+        self.assertEqual(order, ["told", "_refresh_silence", "_refresh_lists",
+                                 "collect_garbage"])
+        self.assertIn("list:L2", core.sources)
+        self.assertTrue(core._urgent)  # a list made elsewhere: its posts, at once
+        order.clear()
+        core._loop_round()
+        self.assertEqual(order, [])  # done: not again with every round
+
+    def test_the_store_is_tidied_up_by_the_clock_of_all_runs(self):
+        """storage.gc_hours counted anew with each start: a phone's app, made for a round
+        in the background every twenty minutes, tidied up in each."""
+        core, _w = self.make()
+        core.connect().result()
+        self.assertTrue(core._gc_due())
+        core.poll_once()
+        self.assertFalse(core._gc_due())
+        core = self.again(core)
+        self.assertFalse(core._gc_due())
+        core.store.kv_set(core.GC_KEPT, time.time() - 7 * 3600)
+        self.assertTrue(core._gc_due())
+        core.store.kv_set(core.GC_KEPT, time.time() + 7 * 3600)  # a clock set back
+        self.assertTrue(core._gc_due())
+
+    def test_a_round_asks_its_sources_side_by_side(self):
+        """One after another, a dozen lanes were a dozen waits for the server. A source
+        that fails is said, the others come all the same."""
+        core, w = self.make(feed={"page_size": 40})
+        core.connect().result()
+        w.add(status("100", BOB, minute=10), home=True)
+        w.add(status("101", BOB, minute=11, text="@me"), mention=True)
+        core.poll_once()
+        w.add(status("102", BOB, minute=12), home=True)
+        w.add(status("103", BOB, minute=13, text="@me"), mention=True)
+        both = threading.Barrier(2, timeout=5)  # broken unless they wait at the same time
+        for name in ("home", "mentions"):
+            fetch = core.sources[name].fetch
+
+            def slow(fetch=fetch, **kw):
+                if kw.get("min_id") in ("100", core.store.newest_item("mentions")):
+                    both.wait()
+                return fetch(**kw)
+            core.sources[name].fetch = slow
+        core.cfg["feed"]["late_minutes"] = 0
+        core.poll_once()
+        self.assertFalse(both.broken)
+        self.assertIsNotNone(core.store.get_status("102"))
+        self.assertIsNotNone(core.store.get_status("103"))
+        self.assertIsNone(core._ahead)
+
+        def fails(**kw):
+            raise RuntimeError("no")
+        core.sources["mentions"].fetch = fails
+        core.sources["home"].fetch = lambda **kw: core.api.home(**kw)
+        w.add(status("104", BOB, minute=14), home=True)
+        core.poll_once()
+        self.assertIsNotNone(core.store.get_status("104"))
+        self.assertIn(("error", "mentions: no"), self.events)
+
     def test_a_put_off_look_for_late_posts_is_not_lost(self):
         """The first round cut short, or the app put away before the look: due still."""
         core, w = self.make(feed={"page_size": 40})

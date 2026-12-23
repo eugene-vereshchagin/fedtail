@@ -5,6 +5,7 @@ server's request budget, backing off — and the live stream that wakes it."""
 import logging
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 
 import requests
@@ -327,7 +328,7 @@ class PollMixin(CoreState):
             raise
         self._back_online()
         self._refreshed(asked, {"new": int(self._round_new or 0)})
-        self._late_after_round()
+        self._after_round()
         self._reading_moment()  # marks stopped a while: "reading ended" (diag.moment)
 
     def _cut_off(self, e):
@@ -435,6 +436,9 @@ class PollMixin(CoreState):
             self._fails_in_row = self._fails_in_row + 1
             raise
         finally:
+            for _cursor, page in (self._ahead or {}).values():  # a round cut short: not needed
+                page.cancel()
+            self._ahead = None
             self._polling = False
             self._round_at = None
             self._starting = False  # the first round is over, however it went
@@ -535,28 +539,80 @@ class PollMixin(CoreState):
             log.info("%s: %d came late (numbered back among the fetched)", name, len(late))
         return late
 
-    def _late_after_round(self):
-        """The look for late posts the loop's first round put off (_late_later): the lanes
-        are on screen by now. What it finds is stored and left to the next round to sort
-        and tell (_unrouted), and that round comes at once."""
-        names, self._late_later = self._late_later or [], None
-        for i, name in enumerate(names):
-            if self._stop.is_set() or self._paused:
-                for n in names[i:]:  # not looked through: due still
-                    self._late_checked.pop(n, None)
-                return
-            try:
-                with self._poll_lock:
-                    if name not in self.sources:  # its lane gone meanwhile
-                        continue
-                    late = self._look_for_late(name)
-                    if late:
-                        waiting = self._unrouted = self._unrouted or {}
-                        waiting[name] = _join(late, waiting.get(name))
-                        self.poll_now()
-            except Exception as e:  # noqa: BLE001 — the rounds say what's wrong, not this
-                log.info("late posts of %s: %s", name, e)
-                self._late_checked.pop(name, None)
+    def _after_round(self):
+        """What the loop's first round put off (_late_later): the lanes are on screen by
+        now, "updating the lanes…" is gone. Whom I muted and my lists asked of the server
+        (the round went by those kept from the last run), the look for late posts, the
+        store tidied up. What brings news is told by the next round, asked for at once."""
+        names, self._late_later = self._late_later, None
+        if names is None:
+            return
+        every = self.cfg["lists"]["refresh_minutes"] * 60
+        if _due(self._silence_checked, every):
+            self._put_off("silence", self._refresh_silence)
+        if self.cfg["lists"]["enabled"] and _due(self._lists_checked, every):
+            had = self._lists_version
+            self._put_off("lists", self._refresh_lists)
+            if self._lists_version != had:  # a list made elsewhere: its posts
+                self.poll_now()
+        for name in names:
+            if not self._put_off(name, lambda name=name: self._late_put_off(name)):
+                self._late_checked.pop(name, None)  # not looked through: due still
+        if self._gc_due():
+            self._put_off("gc", self.collect_garbage)
+
+    def _put_off(self, what, job):
+        """One of _after_round's jobs → was it done. The program put away or closing: not;
+        a later round does it, for it is due still."""
+        if self._stop.is_set() or self._paused:
+            return False
+        try:
+            with self._poll_lock:
+                job()
+            return True
+        except Exception as e:  # noqa: BLE001 — the rounds say what's wrong, not this
+            log.info("after the first round: %s: %s", what, e)
+            return False
+
+    def _late_put_off(self, name):
+        if name not in self.sources:  # its lane gone meanwhile
+            return
+        late = self._look_for_late(name)
+        if late:
+            waiting = self._unrouted = self._unrouted or {}
+            waiting[name] = _join(late, waiting.get(name))
+            self.poll_now()
+
+    GC_KEPT = "gc_at"  # when the store was last tidied up (unix time), over restarts
+
+    def _gc_due(self):
+        """storage.gc_hours, by the clock of all runs: a phone's app, made anew every
+        twenty minutes for a round in the background, tidied up in every one of them (4–15 s
+        each), and at every start before it said the lanes were in."""
+        every = max(1, self.cfg["storage"]["gc_hours"]) * 3600
+        if self._gc_done is not None:
+            return _due(self._gc_done, every)
+        ago = time.time() - float(self.store.kv_get(self.GC_KEPT) or 0)
+        return not 0 <= ago < every
+
+    ASK_AT_ONCE = 4  # requests side by side: the server is somebody's small machine
+
+    def _ask_ahead(self, names, page_size):
+        """The first page of each source asked side by side (_ahead): one after another,
+        a dozen lanes were a dozen waits for the server. Only the asking: what came is
+        stored in the round's own thread, source by source, as ever."""
+        asks = {}
+        for name in names:
+            source = self.sources.get(name)
+            cursor = self.store.newest_item(name) if source is not None else None
+            if cursor is not None:  # (nothing stored yet: catch_up's own way)
+                asks[name] = (cursor, source)
+        if len(asks) < 2:
+            return
+        pool = ThreadPoolExecutor(self.ASK_AT_ONCE, thread_name_prefix="fedtail-ask")
+        self._ahead = {name: (cursor, pool.submit(source.fetch, limit=page_size, min_id=cursor))
+                       for name, (cursor, source) in asks.items()}
+        pool.shutdown(wait=False)
 
     def _step(self, name):
         """Poll timing: the time since the last step goes to name (summed). The round's
@@ -609,7 +665,8 @@ class PollMixin(CoreState):
             every = self.cfg["lists"]["refresh_minutes"] * 60
             self._step("start")
             self.retry_caps()  # the server's limits, when the connection missed them
-            if _due(self._silence_checked, every):
+            later = self._late_later is not None  # the start: the lanes first (_after_round)
+            if _due(self._silence_checked, every) and not (later and self._silence_kept):
                 try:
                     self._refresh_silence()
                 except Exception as e:  # an old server without mutes/blocks: never mind
@@ -626,7 +683,8 @@ class PollMixin(CoreState):
                     self._check_announcements()
                 except Exception as e:  # noqa: BLE001 — a banner is never worth a round
                     log.debug("announcements: %s", e)
-            if self.cfg["lists"]["enabled"] and _due(self._lists_checked, every):
+            if self.cfg["lists"]["enabled"] and _due(self._lists_checked, every) and \
+                    not (later and self._lists_kept):
                 try:
                     self._refresh_lists()
                 except Exception as e:  # noqa: BLE001 — try again next round, not every poll
@@ -678,6 +736,7 @@ class PollMixin(CoreState):
             watch_sources = [f"account:{a}/posts" for a in watched]
             needed = list(dict.fromkeys(lanes.sources_needed(self.lanes) +
                                         self._waiting_sources() + watch_sources))
+            self._ask_ahead([n for n in needed if n not in lazy], fc["page_size"])
             for i, name in enumerate(needed):
                 self._round_at = (i, len(needed), name)  # poll_state's "at": how far
                 if name not in self.sources and self.api is not None:
@@ -736,10 +795,11 @@ class PollMixin(CoreState):
                     continue
                 try:
                     new_by_source[name] = _join(sources.catch_up(
-                        self.store, self.sources[name], fc["page_size"], fc["catch_up_limit"]),
+                        self.store, self.sources[name], fc["page_size"], fc["catch_up_limit"],
+                        ahead=(self._ahead or {}).get(name)),
                         new_by_source.get(name))
                     if not first_run and self._late_due(name):
-                        if self._late_later is not None:  # the start: the lanes first
+                        if self._late_later is not None:
                             self._late_later.append(name)
                         else:
                             new_by_source[name] = _join(new_by_source[name],
@@ -882,7 +942,7 @@ class PollMixin(CoreState):
             self._unrouted = None  # sorted and told: nothing left for the next round
             self._fetch_parents(new_statuses)
             self._step("parents")
-            if _due(self._gc_done, max(1, self.cfg["storage"]["gc_hours"]) * 3600):
+            if not later and self._gc_due():
                 self.collect_garbage()
                 self._step("gc")
             self._round_new = len(new_statuses) + len(new_activity) + len(new_requests)

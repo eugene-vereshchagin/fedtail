@@ -215,15 +215,20 @@ def _newest_raw_id(source, page):
     return best[1] if best else None
 
 
-def catch_up(store, source, page_size, limit):
-    """Fetch everything newer than what we have (up to `limit`). Returns new item ids."""
+def catch_up(store, source, page_size, limit, ahead=None):
+    """Fetch everything newer than what we have (up to `limit`). Returns new item ids.
+    ahead: (cursor, future) — the page after that cursor, asked already."""
     newest = store.newest_item(source.name)
     if newest is None:
         return _fill_empty(store, source, page_size, limit)
 
     new, cursor = [], newest
     while True:
-        page = source.fetch(limit=page_size, min_id=cursor)
+        if ahead is not None and ahead[0] == cursor:
+            page = ahead[1].result()
+        else:
+            page = source.fetch(limit=page_size, min_id=cursor)
+        ahead = None
         if not page:
             break
         new += store.put_items(source.name, _entries(source, page))

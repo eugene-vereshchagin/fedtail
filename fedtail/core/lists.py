@@ -31,6 +31,7 @@ class ListsMixin(CoreState):
         for list_id, acc_id, _since in self._list_pending():  # still waiting: in, here
             members.setdefault(list_id, set()).add(acc_id)
         self._lists_checked = time.monotonic()
+        self._lists_kept = False
         self._keep_lists(got, members)
         # in my order, as self.lists is: against the server's, lists moved by hand looked
         # changed at every refresh, and every lane was made anew for nothing (22.12)

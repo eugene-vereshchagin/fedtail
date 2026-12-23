@@ -45,6 +45,10 @@ class CoreState:
     _unrouted: dict[Any, list[Any]] | None = None  # a cut round's new posts, for the next
     # sources to look through for late posts once the first round is told; None — at once
     _late_later: list[str] | None = None
+    # source → (cursor, its page being asked); each round makes its own (poll._ask_ahead)
+    _ahead: dict[str, tuple[Any, Any]] | None = None
+    _lists_kept = False  # the lists are the last run's: the server not asked yet
+    _silence_kept = False  # …and so whom I muted and blocked
     _lists_checked: float | None = None  # when the lists were last asked (monotonic)
     _announced_at: float | None = None  # …and the announcements
     _silence_checked: float | None = None  # …and whom I muted and blocked

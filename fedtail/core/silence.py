@@ -33,15 +33,42 @@ class SilenceMixin(CoreState):
         blocked = {a["id"] for a in self.api.blocks()}
         domains = self._domain_blocks()
         self._silence_checked = time.monotonic()
+        self._silence_kept = False
         people_changed = (muted, blocked, domains) != (self.muted, self.blocked,
                                                        self.blocked_domains)
         if people_changed:
             self.muted, self.blocked, self.blocked_domains = muted, blocked, domains
             self._silence_version += 1
+        self._keep_silence()
         if people_changed or filters_changed and self._muted_tags_of(got) != \
                 self._tags_seen_muted:
             self._tags_seen_muted = self._muted_tags_of(got)
             self.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
+
+    KEPT_SILENCE = "silence"
+
+    def _keep_silence(self):
+        """Whom I muted and blocked and the server's filters, kept for the next start: its
+        lanes were made before the server was asked, with the muted in them."""
+        now = {"muted": sorted(self.muted), "blocked": sorted(self.blocked),
+               "domains": sorted(self.blocked_domains), "filters": self._server_filters}
+        try:
+            if self.store.kv_get(self.KEPT_SILENCE) != now:
+                self.store.kv_set(self.KEPT_SILENCE, now)
+        except Exception as e:  # noqa: BLE001 — the next start asks first, as before
+            log.debug("silence: not kept: %s", e)
+
+    def _take_kept_silence(self):
+        """_keep_silence's, taken at the start; none — the first round asks before all."""
+        kept = self.store.kv_get(self.KEPT_SILENCE)
+        if not isinstance(kept, dict):
+            return
+        self.muted, self.blocked, self.blocked_domains = (
+            set(kept.get(k) or ()) for k in ("muted", "blocked", "domains"))
+        self._server_filters = list(kept.get("filters") or ())
+        self._tags_seen_muted = self._muted_tags_of(self._server_filters)
+        self._silence_version += 1
+        self._silence_kept = True
 
     TAG_MUTE_CONTEXTS = ("home", "public", "notifications", "thread", "account")
 
@@ -151,6 +178,7 @@ class SilenceMixin(CoreState):
             rel = call(acc_id, on)
             (bucket.add if on else bucket.discard)(acc_id)
             self._silence_version += 1
+            self._keep_silence()
             self.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
             return rel
         return self.submit(job)
@@ -163,6 +191,7 @@ class SilenceMixin(CoreState):
             self.api.block_domain(domain, on)
             (self.blocked_domains.add if on else self.blocked_domains.discard)(domain)
             self._silence_version += 1
+            self._keep_silence()
             self.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
             return domain
         return self.submit(job)

@@ -866,6 +866,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             self.sources = sources.make_sources(api, me["id"])
             self.sources.update(sources.wider_sources(api, self.cfg["lanes"].get("bubble")))
             self._silence_seen = {}
+            if self._silence_checked is None:
+                self._take_kept_silence()  # before the lanes are made
             self.sources["mentions"].entry = self._mention_entry
             done = False
             kept = self.kept_lists() if self.cfg["lists"]["enabled"] else None
@@ -874,6 +876,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 # round (_lists_checked stays None). Asking it here, and counting every
                 # lane anew after, took a phone seconds on every start (13.12)
                 self._apply_lists(kept[0], kept[1], warm=False)
+                self._lists_kept = True
                 done = True
             elif self.cfg["lists"]["enabled"]:
                 try:
@@ -933,6 +936,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         """Forget posts nothing points at (Store.gc); over the size budget, cut every
         lane shorter and collect again, until it fits or lanes reach KEEP_FLOOR."""
         self._gc_done = time.monotonic()
+        self.store.kv_set(self.GC_KEPT, time.time())  # the next runs know it too (_gc_due)
         try:  # the pictures' files too, whichever interface fetched them (diskcache.py)
             from . import diskcache
             diskcache.prune_all(self.cfg, self.paths.cache_dir)
