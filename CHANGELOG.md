@@ -15,6 +15,10 @@
 - **A post changed makes anew only the lanes it can change** — a page of the federated
   lane, a like counted anywhere made every lane again (seconds each time on a phone);
   now those the post is in, and those whose rules look at the thread it stands over.
+- **A start shows what is new sooner** — the look back for posts that came late (twelve
+  hours of Home, page by page) went before the new posts were shown; it goes after them
+  now, and a start within `late_minutes` of the last look doesn't repeat it: a phone's app,
+  started many times a day, fetched the same hours over and over.
 
 ## 0.26.2 — 2026-12-23
 

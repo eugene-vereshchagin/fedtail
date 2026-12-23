@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from fedtail.core import auth, config, model, paths, threads
+from fedtail.core import auth, config, model, paths, sources, threads
 from fedtail.core.app import Core
 from fedtail.core.store import EVERYWHERE, Store
 from fedtail.protocols.mastodon.api import ApiError, capabilities_from_instance
@@ -2429,6 +2429,71 @@ class CoreTest(TmpDir):
         core._late_checked["home"] -= 3600
         core.poll_once()
         self.assertIsNone(core.store.get_status("126"))
+
+    def test_a_start_shows_what_is_new_before_it_looks_for_late_posts(self):
+        """The loop's first round fetched Home's last twelve hours again before it showed
+        anything (a phone, 7–9 s): the lanes are told first now, then the look back — and
+        what it finds is told by a round of its own, at once."""
+        core, w = self.make(feed={"page_size": 40})
+        core.connect().result()
+        for i in (100, 110, 120, 130):
+            w.add(status(str(i), BOB, minute=i // 10), home=True)
+        core.poll_once()  # the first run ever
+        core._poll_count = 0  # …and the program started again
+        w.add(status("125", BOB, minute=12, text="late"), home=True)
+        w.add(status("140", BOB, minute=14, text="new"), home=True)
+        told, look = [], sources.late_arrivals
+        core.events.on("lanes_updated", lambda _n, lanes: told.append(lanes.get("home")))
+
+        def looked(*a, **kw):
+            told.append("looked")
+            return look(*a, **kw)
+        with mock.patch.object(sources, "late_arrivals", looked):
+            core._loop_round()
+            self.assertEqual([t for t in told if t], [["140"], "looked"])
+            self.assertTrue(core._urgent)  # the next round doesn't wait its time
+            core._loop_round()
+        self.assertEqual([t for t in told if t], [["140"], "looked", ["125"]])
+
+    def test_a_put_off_look_for_late_posts_is_not_lost(self):
+        """The first round cut short, or the app put away before the look: due still."""
+        core, w = self.make(feed={"page_size": 40})
+        core.connect().result()
+        w.add(status("100", BOB, minute=10), home=True)
+        w.add(status("130", BOB, minute=13), home=True)
+        core.poll_once()
+        w.add(status("125", BOB, minute=12, text="late"), home=True)
+        core._poll_count, core._paused = 0, True
+        core._loop_round()  # put away: not looked
+        self.assertIsNone(core.store.get_status("125"))
+        core._paused, core._poll_count = False, 0
+        with mock.patch.object(core, "_split_by_lane", side_effect=RuntimeError("cut")), \
+                self.assertRaises(RuntimeError):
+            core._loop_round()
+        self.assertIsNone(core.store.get_status("125"))
+        core._loop_round()
+        self.assertIsNotNone(core.store.get_status("125"))
+
+    def test_the_look_for_late_posts_keeps_its_time_over_a_restart(self):
+        """A phone's app starts many times a day: started again within feed.late_minutes,
+        it doesn't fetch the same twelve hours anew; past them, it does."""
+        core, w = self.make(feed={"page_size": 40})
+        core.connect().result()
+        w.add(status("100", BOB, minute=10), home=True)
+        w.add(status("130", BOB, minute=13), home=True)
+        core.poll_once()
+        core.poll_once()  # looked through
+        w.add(status("125", BOB, minute=12, text="late"), home=True)
+        core._late_checked.clear()  # a new process knows nothing but the store
+        core.poll_once()
+        self.assertIsNone(core.store.get_status("125"))
+        for at in (time.time() - 3600, time.time() + 3600):  # long ago; a clock set back
+            core.store.kv_set(core.LATE_KEPT, {"home": at})
+            core._late_checked.clear()
+            self.assertTrue(core._late_due("home"))
+        core._late_checked.clear()
+        core.poll_once()
+        self.assertIsNotNone(core.store.get_status("125"))
 
     def test_a_late_post_goes_to_the_end(self):
         """27.11: two boosts came five hours late (their server held them) and stood back

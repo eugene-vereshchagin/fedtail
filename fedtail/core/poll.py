@@ -305,6 +305,12 @@ class PollMixin(CoreState):
         with self._hand_lock:
             asked, self._hand_waiting = self._hand_waiting, []
         self._round_new = 0
+        # the first round shows what is new before it looks for late posts (in slow mode the
+        # next round is far off: all in one, as ever)
+        first = self._poll_count == 0 and not self.slow_minutes()
+        for name in self._late_later or ():  # put off by a round that was cut short: due still
+            self._late_checked.pop(name, None)
+        self._late_later = [] if first else None
         try:
             self.poll_once()  # counts the rounds failing in a row itself
         except Offline as e:
@@ -321,6 +327,7 @@ class PollMixin(CoreState):
             raise
         self._back_online()
         self._refreshed(asked, {"new": int(self._round_new or 0)})
+        self._late_after_round()
         self._reading_moment()  # marks stopped a while: "reading ended" (diag.moment)
 
     def _cut_off(self, e):
@@ -499,10 +506,57 @@ class PollMixin(CoreState):
             return False
         done = self._late_checked
         now = time.monotonic()
+        if name not in done:  # not in this run: the last one's time counts (LATE_KEPT)
+            ago = time.time() - float((self.store.kv_get(self.LATE_KEPT) or {}).get(name, 0))
+            if 0 <= ago < every:  # (a clock set back since: looked through)
+                done[name] = now - ago
         if now - done.get(name, now - every - 1) < every:
             return False
         done[name] = now
         return True
+
+    # {source: when it was last looked through for late posts} (unix time), over restarts:
+    # a phone's app is started many times a day, and each start fetched Home's last twelve
+    # hours again before it showed what was new
+    LATE_KEPT = "late_checked"
+
+    def _look_for_late(self, name):
+        """`name` looked through for posts that came late → their item ids, stored."""
+        fc = self.cfg["feed"]
+        late = sources.late_arrivals(
+            self.store, self.sources[name], fc["page_size"],
+            _iso_ago(float(fc.get("late_hours", 12)) * 3600),
+            at_end=bool(fc.get("late_at_end", True)))
+        now = time.time()  # done whole: a look cut short is no look, the next start's again
+        kept = self.store.kv_get(self.LATE_KEPT) or {}
+        self.store.kv_set(self.LATE_KEPT, {
+            **{k: at for k, at in kept.items() if now - at < 86400}, name: now})
+        if late:
+            log.info("%s: %d came late (numbered back among the fetched)", name, len(late))
+        return late
+
+    def _late_after_round(self):
+        """The look for late posts the loop's first round put off (_late_later): the lanes
+        are on screen by now. What it finds is stored and left to the next round to sort
+        and tell (_unrouted), and that round comes at once."""
+        names, self._late_later = self._late_later or [], None
+        for i, name in enumerate(names):
+            if self._stop.is_set() or self._paused:
+                for n in names[i:]:  # not looked through: due still
+                    self._late_checked.pop(n, None)
+                return
+            try:
+                with self._poll_lock:
+                    if name not in self.sources:  # its lane gone meanwhile
+                        continue
+                    late = self._look_for_late(name)
+                    if late:
+                        waiting = self._unrouted = self._unrouted or {}
+                        waiting[name] = _join(late, waiting.get(name))
+                        self.poll_now()
+            except Exception as e:  # noqa: BLE001 — the rounds say what's wrong, not this
+                log.info("late posts of %s: %s", name, e)
+                self._late_checked.pop(name, None)
 
     def _step(self, name):
         """Poll timing: the time since the last step goes to name (summed). The round's
@@ -685,14 +739,11 @@ class PollMixin(CoreState):
                         self.store, self.sources[name], fc["page_size"], fc["catch_up_limit"]),
                         new_by_source.get(name))
                     if not first_run and self._late_due(name):
-                        late = sources.late_arrivals(
-                            self.store, self.sources[name], fc["page_size"],
-                            _iso_ago(float(fc.get("late_hours", 12)) * 3600),
-                            at_end=bool(fc.get("late_at_end", True)))
-                        if late:
-                            log.info("%s: %d came late (numbered back among the fetched)",
-                                     name, len(late))
-                            new_by_source[name] = _join(new_by_source[name], late)
+                        if self._late_later is not None:  # the start: the lanes first
+                            self._late_later.append(name)
+                        else:
+                            new_by_source[name] = _join(new_by_source[name],
+                                                        self._look_for_late(name))
                     self._step(name)
                     self.store.prune(name, self.keep_per_lane())
                     self._step("prune")

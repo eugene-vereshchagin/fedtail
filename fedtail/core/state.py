@@ -43,6 +43,8 @@ class CoreState:
 
     _last_poll_s: float | None = None  # how long the last round took
     _unrouted: dict[Any, list[Any]] | None = None  # a cut round's new posts, for the next
+    # sources to look through for late posts once the first round is told; None — at once
+    _late_later: list[str] | None = None
     _lists_checked: float | None = None  # when the lists were last asked (monotonic)
     _announced_at: float | None = None  # …and the announcements
     _silence_checked: float | None = None  # …and whom I muted and blocked

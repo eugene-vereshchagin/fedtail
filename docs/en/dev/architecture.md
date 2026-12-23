@@ -468,7 +468,10 @@ the prefixed ones a rule names (`account:`, `remote:`, `rss:`… — `sources.py
 
 1. Lists and members re-read every `lists.refresh_minutes` (`_refresh_lists`).
 2. Subscriptions checked (`subs.check`) → new items in source `subs`.
-3. Every needed source caught up (`sources.catch_up`) and pruned. 401/403 →
+3. Every needed source caught up (`sources.catch_up`) and pruned. Every
+   `reading.late_minutes` the look back for posts that came late (`_look_for_late`); the
+   loop's first round puts it off until the lanes are told (`_late_after_round`: what it
+   finds is told by the next round, asked for at once). 401/403 →
    event `auth_failed` and stop.
 4. Follow requests fetched; new ones (vs. the previous poll) noted.
 5. Activity notifications fetched forward (`_poll_activity`); the very first
