@@ -78,34 +78,20 @@ class ThreadsMixin(CoreState):
         me = (self.me or {}).get("id")
         if not me:
             return False
-        store, cur, top = self.store, status_id, status_id
-        for _ in range(self.SUB_CHAIN):
-            st = store.get_status(cur)
-            if not st:
-                break
-            if cur != status_id and (st.get("account") or {}).get("id") == me:
-                return True
-            top = cur
-            cur = raw.reply_to(st)
-            if not cur:
-                break
-        return top in self._my_roots() or store.sub_root_of(status_id) in self._my_roots()
+        chain = self.store.climb(status_id, self.SUB_CHAIN)
+        if any(who == me for _id, _up, who in chain[1:]):
+            return True
+        top = chain[-1][0] if chain else status_id
+        roots = self._my_roots()
+        return top in roots or self.store.sub_root_of(status_id) in roots
 
     def self_thread(self, status_id):
         """kind = "self_thread": every post from this one up to the top is its author's —
         a thread of one's own going on (1/5, 2/5…), not an answer to oneself under someone
         else's comment, which kind = "self_reply" takes too (11.11: such pieces of others'
         talk reached Home). The store only: a parent not there — not known, so no."""
-        st = self.store.get_status(status_id)
-        who = ((st or {}).get("account") or {}).get("id")
-        for _ in range(self.SUB_CHAIN):
-            if not st or (st.get("account") or {}).get("id") != who:
-                return False
-            pid = raw.reply_to(st)
-            if not pid:
-                return True
-            st = self.store.get_status(pid)
-        return False
+        chain = self.store.climb(status_id, self.SUB_CHAIN)
+        return bool(chain) and not chain[-1][1] and len({who for _id, _up, who in chain}) == 1
 
     def _my_roots(self):
         """The tops of the threads I wrote in, as the store has them (cached until a
@@ -117,16 +103,8 @@ class ThreadsMixin(CoreState):
         me = (self.me or {}).get("id")
         roots = set()
         for parent in (self.store.replied_to_by(me) if me else ()):
-            cur, top = parent, parent
-            for _ in range(self.SUB_CHAIN):
-                st = self.store.get_status(cur)
-                if not st:
-                    break
-                top = cur
-                cur = raw.reply_to(st)
-                if not cur:
-                    break
-            roots.add(top)
+            chain = self.store.climb(parent, self.SUB_CHAIN)
+            roots.add(chain[-1][0] if chain else parent)
         self._my_roots_cache = (key, roots)
         return roots
 

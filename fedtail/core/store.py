@@ -955,6 +955,18 @@ class Store:
             row = db.execute("SELECT data FROM statuses WHERE id=?", (sid,)).fetchone()
         return self._parse(sid, row[0]) if row else None
 
+    def climb(self, sid, most):
+        """[(id, the id it answers, its author's id)] from this post up its stored parents,
+        at most `most` of them: who answers whom is in columns of their own — a rule asks
+        this of every reply in a lane, and each step parsed a whole post for two ids."""
+        with self._reading() as db:
+            return db.execute(
+                "WITH RECURSIVE up(n, id, reply_to, author) AS ("
+                "SELECT 1, id, reply_to, author FROM statuses WHERE id=? UNION ALL "
+                "SELECT up.n + 1, s.id, s.reply_to, s.author FROM up "
+                "JOIN statuses s ON s.id = up.reply_to WHERE up.n < ?) "
+                "SELECT id, reply_to, author FROM up ORDER BY n", (sid, int(most))).fetchall()
+
     def get_statuses(self, ids):
         ids = list(ids)
         out = {}

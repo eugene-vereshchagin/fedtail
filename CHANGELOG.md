@@ -15,6 +15,8 @@
 - **A post changed makes anew only the lanes it can change** — a page of the federated
   lane, a like counted anywhere made every lane again (seconds each time on a phone);
   now those the post is in, and those whose rules look at the thread it stands over.
+- **Home is made anew about twice as fast** — its rules ask of every reply whose thread it
+  is in; each step up to the top read a whole post for that, now two ids.
 - **A start shows what is new sooner** — the look back for posts that came late (twelve
   hours of Home, page by page) went before the new posts were shown; it goes after them
   now, and a start within `late_minutes` of the last look doesn't repeat it: a phone's app,

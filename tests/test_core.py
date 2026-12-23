@@ -2430,6 +2430,32 @@ class CoreTest(TmpDir):
         core.poll_once()
         self.assertIsNone(core.store.get_status("126"))
 
+    def test_who_answers_whom_is_asked_without_parsing_posts(self):
+        """me = "in_my_thread" and kind = "self_thread" climb a reply's stored parents by
+        the store's columns: each step parsed a whole post for two ids, half of a lane's
+        making. A parent not stored, a loop, a chain too long — as before."""
+        core, w = self.make()
+        core.connect().result()
+        put = core.store.put_statuses
+        put([status("1", BOB), status("2", BOB, "1", "B"), status("3", BOB, "2", "B"),
+             status("4", NEWS, "3", "B"), status("5", NEWS, "4", "N"),
+             status("6", ME, "5", "N"), status("7", BOB, "6", ME["id"]),
+             status("20", BOB, "19", "B"),                               # the top isn't here
+             status("30", BOB, "31", "B"), status("31", BOB, "30", "B")])  # a loop
+        put([status(str(100 + i), BOB, str(99 + i) if i else None, "B" if i else None)
+             for i in range(core.SUB_CHAIN + 1)])
+        self.assertEqual([r[0] for r in core.store.climb("3", 40)], ["3", "2", "1"])
+        self.assertEqual([r[0] for r in core.store.climb("3", 2)], ["3", "2"])
+        self.assertEqual(core.store.climb("none", 40), [])
+        with mock.patch.object(core.store, "_parse", side_effect=AssertionError("parsed")):
+            self.assertEqual(core._my_roots(), {"1"})
+            self.assertTrue(all(core.in_my_thread(i) for i in "1234567"))
+            self.assertFalse(any(core.in_my_thread(i) for i in ("20", "30", "100", "none")))
+            self.assertTrue(all(core.self_thread(i) for i in ("1", "2", "3", "139")))
+            # 140: its top is past SUB_CHAIN
+            self.assertFalse(any(core.self_thread(i) for i in ("4", "7", "20", "30", "140",
+                                                              "none")))
+
     def test_a_start_shows_what_is_new_before_it_looks_for_late_posts(self):
         """The loop's first round fetched Home's last twelve hours again before it showed
         anything (a phone, 7–9 s): the lanes are told first now, then the look back — and
