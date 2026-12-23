@@ -441,8 +441,8 @@ private fun ThreadPlace(
                 model.unfoldFor(want)  // (aimed into a folded branch: it opens)
                 val i = model.threadShown.indexOfFirst { it.sid == want || it.id == want }
                     .takeIf { it >= 0 } ?: model.threadShown.indexOfFirst { it.sid == focus }
-                // the head is the list's first item: every post one further
-                if (i >= 0) state.scrollToItem(i + if (model.threadHead != null) 1 else 0)
+                // the head is the list's first item, always (below): every post one further
+                if (i >= 0) state.scrollToItem(i + 1)
                 model.threadAimed = model.threadOpening
                 model.threadAimAt = null
             }
@@ -452,7 +452,7 @@ private fun ThreadPlace(
                 model.threadGoTo = null
                 model.unfoldFor(to)
                 val i = model.threadShown.indexOfFirst { it.id == to }
-                if (i >= 0) state.animateScrollToItem(i + if (model.threadHead != null) 1 else 0)
+                if (i >= 0) state.animateScrollToItem(i + 1)
             }
             MarkWhileScrolling(state, model.markOnScroll, model.dwellMs) { model.markRead(it, inThread = true) }
             if (model.threadPosts.isEmpty()) Centered {
@@ -465,7 +465,10 @@ private fun ThreadPlace(
             }
             else PostList(model.threadShown, state, null, act, model.hideSensitive,
                 thread = true, focus = focus,
-                header = head?.let { h -> @Composable { ThreadHead(h, model.threadProgress) } })
+                // its place is there with no head yet too: the list could be drawn once
+                // before the head came to it, and the aim, one further for the head, stood
+                // on the next comment (23.12)
+                header = { head?.let { ThreadHead(it, model.threadProgress) } })
             // "to the next new one" (NOTES/15), floating over the thread so it is at hand
             // wherever one reads (in the head it scrolled away with the post): the core
             // named the next new comment after every post — none after it, the first

@@ -7,6 +7,10 @@
 
 ## What's next
 
+- **Fixed: on the phone a thread could open one comment too far** — opened at a comment
+  (from its card, a notification), it now and then stood on the next one, the one asked
+  for just above the screen's top.
+
 ## 0.26.2 — 2026-12-23
 
 - **Fixed: the lanes were made several times over in one round** — most felt on a phone,

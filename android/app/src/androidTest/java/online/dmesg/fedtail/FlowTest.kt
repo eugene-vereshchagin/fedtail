@@ -393,6 +393,24 @@ class FlowTest {
     }
 
     @Test
+    fun aThreadStandsOnThePostItWasOpenedAt() {
+        // the head's place in the list was counted before the list had it: every other
+        // opening stood one post too far, the comment tapped under the bar (23.12 — the
+        // fold tests pressed its button there and nothing came of it). A race: five times
+        repeat(5) { n ->
+            launch("thread" to "101")
+            waitText("/2")
+            compose.waitForIdle()
+            val top = steady { compose.onAllNodesWithText("/1").fetchSemanticsNodes()
+                .firstOrNull()?.boundsInRoot }
+            // (what is scrolled away is clipped to nothing)
+            assertTrue("opening ${n + 1}: the comment opened is off the screen ($top)",
+                top != null && top.height > 0f)
+            scenario?.close()
+        }
+    }
+
+    @Test
     fun aThreadsBranchFoldsAndUnfolds() {
         // the windows' and the terminal's "-", the page's "− N": a top comment's branch
         // away on a tap and back on the next (the phone had no such thing, 24.11)
