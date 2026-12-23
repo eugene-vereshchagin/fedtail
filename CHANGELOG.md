@@ -10,6 +10,8 @@
 - **Fixed: on the phone a thread could open one comment too far** — opened at a comment
   (from its card, a notification), it now and then stood on the next one, the one asked
   for just above the screen's top.
+- **Fixed: the phone's app could close by itself** as the core was made anew under it
+  (another language, another account): the screen took the core's error for its lanes.
 
 ## 0.26.2 — 2026-12-23
 

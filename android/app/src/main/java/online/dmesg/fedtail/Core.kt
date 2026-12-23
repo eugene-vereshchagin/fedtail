@@ -27,7 +27,7 @@ object Core {
         "start", context.filesDir.absolutePath, context.cacheDir.absolutePath, lang, demo, true,
         deviceFacts(context).toString())
 
-    suspend fun selfcheckSteps(): JSONArray = JSONArray(call("selfcheck_steps"))
+    suspend fun selfcheckSteps(): JSONArray = arr("selfcheck_steps")
     suspend fun selfcheckStep(name: String) = obj("selfcheck_step", name)
     suspend fun selfcheckReport(results: JSONArray, device: JSONObject) =
         obj("selfcheck_report", results.toString(), device.toString())
@@ -40,7 +40,10 @@ object Core {
     suspend fun open() = obj("open")
     /** What the start waits for now, in words (no lock: answers while open() waits). */
     suspend fun stage() = obj("stage")
-    suspend fun lanes() = JSONArray(call("lanes"))
+    /** null: the core said an error instead (it is being made anew — another language,
+     *  another account): the screen keeps the lanes it has. Taken for a list, it closed
+     *  the app (23.12). */
+    suspend fun lanes(): JSONArray? = listOrNull(call("lanes"))
     suspend fun lane(name: String, keep: Boolean) = obj("lane", name, keep)
     suspend fun hub() = obj("hub")
     suspend fun older(name: String, ahead: Boolean = false) = obj("older", name, ahead)
@@ -62,11 +65,13 @@ object Core {
         act: List<String>, confirmed: Boolean, values: JSONObject? = null, answer: String? = null,
     ) = obj("place_act", JSONArray(act).toString(), confirmed, values?.toString(), answer)
 
-    /** A list from the bridge — or the error it said instead (as {"error"}). */
-    private suspend fun arr(name: String, vararg args: Any?): JSONArray {
-        val text = call(name, *args)
-        return if (text.trimStart().startsWith("[")) JSONArray(text) else JSONArray()
-    }
+    /** The bridge's answer as a list; null — it said an error ({"error": …}). */
+    internal fun listOrNull(text: String): JSONArray? =
+        if (text.trimStart().startsWith("[")) JSONArray(text) else null
+
+    /** A list from the bridge; an error instead — an empty one. */
+    private suspend fun arr(name: String, vararg args: Any?): JSONArray =
+        listOrNull(call(name, *args)) ?: JSONArray()
 
     // every place of the windows' ≡ menu, as data (common/places.py)
     suspend fun places(): JSONArray = arr("places")

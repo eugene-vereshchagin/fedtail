@@ -1352,7 +1352,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                         if (e.length() > 0) message = e.optString(e.length() - 1)
                     }
                     Notifier.take(getApplication(), notes)
-                    lanes = parseLanes(Core.lanes())
+                    Core.lanes()?.let { lanes = parseLanes(it) }
                     loadHub()
                     current?.let { loadLane(it, keep = true) }
                     // an open thread grows by itself: replies from other servers, edits

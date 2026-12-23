@@ -393,6 +393,13 @@ class FlowTest {
     }
 
     @Test
+    fun anErrorInPlaceOfAListIsNoCrash() {
+        // the core made anew under a screen asking for the lanes: the app closed (23.12)
+        assertTrue(Core.listOrNull("{\"error\": \"ProgrammingError: closed\"}") == null)
+        assertTrue(Core.listOrNull(" [1, 2]")?.length() == 2)
+    }
+
+    @Test
     fun aThreadStandsOnThePostItWasOpenedAt() {
         // the head's place in the list was counted before the list had it: every other
         // opening stood one post too far, the comment tapped under the bar (23.12 — the
@@ -494,7 +501,7 @@ class FlowTest {
         // "Mark all read" waits 5 s for its Undo; the same in another lane within them
         // cancelled the first — that lane came back unread after a refresh (24.11)
         fun unread(): Map<String, Int> {
-            val a = kotlinx.coroutines.runBlocking { Core.lanes() }
+            val a = kotlinx.coroutines.runBlocking { Core.lanes()!! }
             return (0 until a.length()).associate {
                 a.getJSONObject(it).let { o -> o.optString("name") to o.optInt("unread") } }
         }
