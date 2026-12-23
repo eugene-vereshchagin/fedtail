@@ -92,9 +92,21 @@ android {
             signingConfig = signingConfigs.getByName("dev")
             // the dev build stands next to the released one, never replaces it
             applicationIdSuffix = ".dev"
+            // the demo world, the self-check: in both dev builds (BuildConfig.DEBUG is
+            // only the debuggable one's)
+            buildConfigField("boolean", "DEV_TOOLS", "true")
+        }
+        // the dev build to read with: the same id and key, so it goes over the debug one
+        // and keeps its login and data — but not debuggable. Android runs a debuggable
+        // app without its optimizations, and Compose draws a lane several times slower so
+        create("fast") {
+            initWith(getByName("debug"))
+            isDebuggable = false
+            matchingFallbacks += "release"
         }
         release {
             isMinifyEnabled = false
+            buildConfigField("boolean", "DEV_TOOLS", "false")
             signingConfig = signingConfigs.findByName("release")
         }
     }
@@ -112,6 +124,10 @@ android {
         aidl = true  // Offline Translator's API (src/main/aidl/dev/davidv/translator, MIT)
     }
 }
+
+// the dev build is no release: no lint gate before it (the release keeps its own)
+tasks.matching { it.name.startsWith("lintVital") && it.name.endsWith("Fast") }
+    .configureEach { enabled = false }
 
 val corePython = layout.buildDirectory.dir("fedtail-python")
 

@@ -1,0 +1,11 @@
+# What Android compiles ahead of time (at night, on the charger) instead of interpreting it
+# as one scrolls: an app installed from an APK, not from a shop, starts with nothing
+# compiled. Compose brings a profile of its own for a part of itself; here is the rest of
+# what draws a lane. H — hot, S — at the start, P — after it; ** — any. Installed by
+# androidx.profileinstaller at the first launch; not in the debuggable build.
+HSPLonline/dmesg/fedtail/**->**(**)**
+HSPLandroidx/compose/**->**(**)**
+HSPLandroidx/collection/**->**(**)**
+HSPLcoil/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**
+HSPLkotlin/**->**(**)**

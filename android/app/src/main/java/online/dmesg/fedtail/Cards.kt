@@ -57,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -102,6 +103,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -189,7 +191,16 @@ class CardActions(
     val goTo: (String) -> Unit = {},
 )
 
-fun AppModel.cardActions(openBrowser: (String) -> Unit, cwOpen: Boolean = false) = CardActions(
+/** The cards' actions, the same object while nothing they are made of changes: made anew at
+ *  every pass of the screen (a post read, a round's lane), they were new to every card on
+ *  screen — and each was drawn again. */
+@Composable
+fun AppModel.cardActions(openBrowser: (String) -> Unit, cwOpen: Boolean = false): CardActions {
+    val browse by rememberUpdatedState(openBrowser)
+    return remember(this, cwOpen) { derivedStateOf { makeActions({ browse(it) }, cwOpen) } }.value
+}
+
+private fun AppModel.makeActions(openBrowser: (String) -> Unit, cwOpen: Boolean) = CardActions(
     fold = { toggleFold(it.id) }, folded = threadFolded, goTo = { threadGoTo = it },
     open = { openThread(it.sid, it.openAt) }, reply = { compose(it) }, like = { act(it, "like") }, act = { p, a -> act(p, a) },
     media = { list, i ->  // ui.image_viewer = "browser": a picture opens there
@@ -268,6 +279,26 @@ fun nameText(name: String, html: String): AnnotatedString {
  *  on the text, and a tap beside a link must open the thread (PostWords decides). */
 fun postText(html: String, plain: String, linkColor: Color): AnnotatedString {
     if (html.isBlank()) return AnnotatedString(plain)
+    val key = html to linkColor
+    return POST_WORDS.get(key) ?: parsedText(html, plain, linkColor).also { POST_WORDS.put(key, it) }
+}
+
+/** Posts' words made of their HTML, kept past their cards: a card scrolled away forgets what
+ *  it remembered, and coming back parsed its HTML in the middle of the scroll again. */
+private val POST_WORDS = android.util.LruCache<Pair<String, Color>, AnnotatedString>(600)
+private const val WORDS_AHEAD = 300 // posts whose words are made ahead: they all stay in POST_WORDS
+
+/** The words of these posts made ahead, off the screen's thread (PostList). */
+private suspend fun wordsAhead(posts: List<PostItem>, linkColor: Color) =
+    withContext(Dispatchers.Default) {
+        posts.forEach { p ->
+            ensureActive()
+            if (p.blocks.isEmpty()) postText(p.html, p.text, linkColor)
+            else p.blocks.forEach { if (it.kind == "text") postText(it.html, "", linkColor) }
+        }
+    }
+
+private fun parsedText(html: String, plain: String, linkColor: Color): AnnotatedString {
     return try {
         val (marked, urls) = emojiMarks(html)
         val a = AnnotatedString.fromHtml(marked)
@@ -560,6 +591,11 @@ fun PostList(
         return
     }
     if (prefetch != "off") Ahead(state, posts, prefetch)
+    val linkColor = MaterialTheme.colorScheme.primary
+    LaunchedEffect(posts, linkColor) {  // from where one reads, outwards: the nearest first
+        val at = state.firstVisibleItemIndex.coerceIn(0, posts.size)
+        wordsAhead((posts.drop(at) + posts.take(at).asReversed()).take(WORDS_AHEAD), linkColor)
+    }
     LazyColumn(state = state, modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = if (thread) 0.dp else 8.dp,
             end = if (thread) 0.dp else 8.dp, top = topRoom, bottom = bottomRoom.dp),
@@ -569,9 +605,11 @@ fun PostList(
         // it stands over (the list keeps its place by the first item's key on a refresh)
         posts.forEach { p ->
             divider?.takeIf { it.first == p.key }?.let { (_, words) ->
-                item(key = "new-below") { NewBelow(words) }
+                item(key = "new-below", contentType = "line") { NewBelow(words) }
             }
-            item(key = p.key) {
+            // the kind: a card scrolled away is made over into the next of its kind, not
+            // into an event's row
+            item(key = p.key, contentType = if (p.event != null) "event" else "post") {
                 val ev = p.event
                 if (ev != null) EventRow(ev, p.unread, act)  // a lane's event, among its posts
                 else if (thread) ThreadRow(p, focused = p.sid == focus, act, hideSensitive)

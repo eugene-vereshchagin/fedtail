@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // demo: the made-up world of fedtail's screenshots (CI's emulator), dev builds only
-        val demo = BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)
+        val demo = BuildConfig.DEV_TOOLS && intent.getBooleanExtra("demo", false)
         // a note tapped in the shade: its thread or lane (any build); the demo's own extras
         val noteThread = intent.getStringExtra(Notifier.EXTRA_THREAD)?.takeIf { it.isNotBlank() }
         val noteLane = intent.getStringExtra(Notifier.EXTRA_LANE)?.takeIf { it.isNotBlank() }

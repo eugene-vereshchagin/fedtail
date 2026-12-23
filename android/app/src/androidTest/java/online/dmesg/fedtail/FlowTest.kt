@@ -400,6 +400,22 @@ class FlowTest {
     }
 
     @Test
+    fun aRoundKeepsThePostsThatDidNotChange() {
+        // a card is drawn again when its post is another object: every round made them all
+        fun post(key: String, likes: Int = 0) = PostItem(key = key, id = key, sid = key,
+            alias = "", name = "", handle = "", avatar = "", created = "", text = "t",
+            warning = "", sensitive = false, media = emptyList(), card = null, poll = "",
+            html = "", url = "", shared = false, bookmarked = false, unread = false,
+            sharedBy = "", contextHandle = "", contextText = "", replies = 0, shares = 0,
+            likes = likes, liked = false, number = null, depth = 0)
+        val had = listOf(post("1"), post("2"))
+        val now = sameAsBefore(had, listOf(post("2", likes = 1), post("1"), post("3")))
+        assertTrue(now.map { it.key } == listOf("2", "1", "3"))
+        assertTrue(now[1] === had[0])
+        assertTrue(now[0].likes == 1)
+    }
+
+    @Test
     fun aThreadStandsOnThePostItWasOpenedAt() {
         // the head's place in the list was counted before the list had it: every other
         // opening stood one post too far, the comment tapped under the bar (23.12 — the

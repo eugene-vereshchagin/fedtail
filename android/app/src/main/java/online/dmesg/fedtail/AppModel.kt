@@ -147,6 +147,14 @@ data class LinkCard(
     val description: String = "",
 )
 
+/** The list with each post that didn't change as the very object it was: a round brings the
+ *  whole lane, and a card whose post is the same object isn't drawn again. */
+internal fun sameAsBefore(had: List<PostItem>, now: List<PostItem>): List<PostItem> {
+    if (had.isEmpty()) return now
+    val old = had.associateBy { it.key }
+    return now.map { p -> old[p.key]?.takeIf { it == p } ?: p }
+}
+
 data class PostItem(
     val key: String, val id: String, val sid: String, val alias: String, val name: String,
     // where its thread opens: "post" / "first_unread" (CardSpec.open_at)
@@ -964,9 +972,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         if (name != current) return // the reader moved on meanwhile
         title = got.optString("title").ifBlank { laneTitle(name) }
         laneSwitches = parseSwitches(got)
-        var list = withEvents(parsePosts(got.optJSONArray("posts")), got.optJSONArray("events"))
-        if (newestFirst) list = list.reversed()
-        posts = list
+        val had = if (keep) posts else emptyList()
+        val list = withContext(Dispatchers.Default) {  // hundreds of posts: not between two frames
+            val now = withEvents(parsePosts(got.optJSONArray("posts")), got.optJSONArray("events"))
+            sameAsBefore(had, if (newestFirst) now.reversed() else now)
+        }
+        if (name != current) return
+        // read on screen while the list was being made: read in it too
+        val meanwhile = if (keep && posts !== had)
+            posts.filter { !it.unread }.mapTo(HashSet()) { it.key } else emptySet<String>()
+        posts = if (meanwhile.isEmpty()) list
+                else list.map { if (it.unread && it.key in meanwhile) it.copy(unread = false) else it }
         laneOlder = got.optBoolean("older")
         val div = got.optJSONObject("divider")
         divider = div?.let { d ->

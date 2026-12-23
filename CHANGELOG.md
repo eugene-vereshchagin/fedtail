@@ -15,6 +15,10 @@
 - **A post changed makes anew only the lanes it can change** — a page of the federated
   lane, a like counted anywhere made every lane again (seconds each time on a phone);
   now those the post is in, and those whose rules look at the thread it stands over.
+- **Lanes on the phone scroll and refresh smoother** — the app tells Android which of its
+  code draws the lanes, and Android compiles it at night, on the charger (a fresh install
+  interprets it); a round redraws only the cards that changed, and a
+  lane's posts and their words are made off the screen's thread.
 - **Home is made anew about twice as fast** — its rules ask of every reply whose thread it
   is in; each step up to the top read a whole post for that, now two ids.
 - **A start shows what is new sooner** — the look back for posts that came late (twelve

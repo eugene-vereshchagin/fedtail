@@ -81,6 +81,16 @@ builds the same commit signed with the release key (when the repository has it) 
 settings kept — without the dev tools (the self-check). Take that one to try a fix on the
 phone you read with; the dev one stands apart for tests and the demo.
 
+**Two dev builds, one app** (the same id and key: each installs over the other, login and
+data kept). `assembleDebug` is debuggable: Android runs it without its optimizations, and a
+lane scrolled costs the screen's thread twice the work (an emulator, 23.12: 2000 ms against
+900). It is for the UI tests and `run-as`. To read with, take `assembleFast`: the same dev
+tools, not debuggable. And an app put on from an APK starts interpreted; what draws a lane is
+listed in `src/main/baseline-prof.txt`, and Android compiles it at night, on the charger (340
+ms then). At once, by hand:
+`adb shell cmd package compile -m speed-profile -f online.dmesg.fedtail.dev`, after the
+app was open for some ten seconds.
+
 ## Testing
 
 * **The Python door** — `tests/test_android_bridge.py`, on any computer (and first in CI):
@@ -114,6 +124,7 @@ with the same version it ships), then
 ```sh
 cd android
 ./gradlew assembleDebug        # → app/build/outputs/apk/debug/
+./gradlew assembleFast         # → app/build/outputs/apk/fast/ — the one to read with
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 

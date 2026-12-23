@@ -176,7 +176,7 @@ fun HubScreen(model: AppModel, snack: SnackbarHostState, pane: Boolean = false) 
                                 // only deep in "Places" before (a tester, 20.12)
                                 DropdownMenuItem(text = { Text(stringResource(R.string.about)) },
                                     onClick = { menu = false; model.openPage("about") })
-                                if (BuildConfig.DEBUG) {  // dev builds only
+                                if (BuildConfig.DEV_TOOLS) {  // dev builds only
                                     DropdownMenuItem(text = { Text(stringResource(R.string.selfcheck)) },
                                         onClick = { menu = false; model.openSelfCheck() })
                                 }
