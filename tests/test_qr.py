@@ -104,6 +104,9 @@ class QrTest(unittest.TestCase):
             from fedtail.frontends.gtk.place import _qr_picture
         except (ImportError, ValueError):
             self.skipTest("no GTK 4")
+        from gi.repository import Gtk
+        if not Gtk.init_check():  # a widget made then is a segfault: the whole run gone
+            self.skipTest("no display")
         rows = qr.rows(qr.matrix("fedtail-sync:test"))
         self.assertEqual(_qr_picture(rows, module=2).get_paintable().get_width(),
                          len(rows) * 2)
