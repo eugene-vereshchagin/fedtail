@@ -1624,7 +1624,10 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         limit = self._limits.get(name, self.cfg["feed"]["render_limit"])
         rule = next((c for c in self.customs if c.name == name), None)
         state = rule is not None and "state" in rule.needs  # unread, new_replies…
-        return (self.store.items_version.get(lane.source, 0), self.store.status_version,
+        posts = self.store.posts_version(lane.source)
+        if not self._own_posts_only(name, rule):
+            posts += self.store.around_version()
+        return (self.store.items_version.get(lane.source, 0), posts,
                 limit, self.me["id"] if self.me else None, self.posts_only(name),
                 self._lists_version, self._silence_version,
                 self.cfg["feed"].get("repeat_boosts", False),
@@ -1641,6 +1644,22 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 # each minute
                 int(time.time() // 60) if getattr(lane, "window", 0)
                 or getattr(lane, "sort", "") == "density" else 0)
+
+    # the axes a rule may answer by other posts than the one asked about: its parent, its
+    # thread, what is known of it elsewhere (core/atoms.post_facts)
+    LOOKS_AROUND = frozenset(("me", "parent", "kind", "state", "target"))
+
+    def _own_posts_only(self, name, rule):
+        """Is what this lane shows told by its own source's posts alone? Then another
+        post changed elsewhere leaves it as it was made; else it hangs on what is around
+        its posts too (store.around_version)."""
+        if self._by_thread(name):
+            return False  # its number counts threads: by the parents stored
+        if rule is None:
+            return True  # a list, a tag lane, a browsed one: whatever its stream holds
+        if self.lane_filter(name) != "all" and self.LOOKS_AROUND & rule.needs:
+            return False  # a quick filter on: it is asked about each post here
+        return rule.routed or not self.LOOKS_AROUND & rule.take_needs
 
     def lane_entries(self, name):
         """[(item_id, status)] oldest → newest, at most the lane's render limit.

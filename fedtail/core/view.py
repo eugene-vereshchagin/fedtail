@@ -390,14 +390,17 @@ class View:
     def entries(self, lane):
         """[(item id, Post | Share)] oldest → newest, as Core.lane_entries."""
         raw = self._core.lane_entries(lane)
+        # what fills the cards from elsewhere (emoji, a video's frame, a thread's size):
+        # come since, they are made anew though the lane stands as it was
+        fill = getattr(self._core, "fill_gen", 0)
         with self._lock:
             hit = self._cache.get(lane)
-            if hit and hit[0] is raw:
+            if hit and hit[0] is raw and hit[2] == fill:
                 return hit[1]
         people = self._people()  # asked once for the lane, not once a post
         out = [(item, self.entry(st, people)) for item, st in raw]
         with self._lock:
-            self._cache[lane] = (raw, out)
+            self._cache[lane] = (raw, out, fill)
         return out
 
     def unread(self, entries):
@@ -995,7 +998,8 @@ class View:
             # the same entries, nothing read since: the same conversations (grouping
             # them reads every post's parent from the store — too slow to redo per event)
             raw = c.lane_entries(lane)
-            key = (lane, id(raw), len(raw), getattr(c.store, "read_version", None))
+            key = (lane, id(raw), len(raw), getattr(c.store, "read_version", None),
+                   getattr(c.store, "status_version", None))  # (a parent come to the store)
             cache = self._roster_convs
             if cache.get(lane, (None,))[0] != key:
                 entries = self.entries(lane)

@@ -470,7 +470,10 @@ class CommonPartsTest(Base):
         self.assertEqual(post_title(P(title="", warning="W")), "")
 
     def test_the_editor_offers_title_and_circles_where_the_server_has_them(self):
+        from fedtail import i18n
         from fedtail.frontends.common import compose
+        self.addCleanup(i18n.setup, i18n.current_language())
+        i18n.setup("en")  # (a test before this one may have left another)
         core, w = self.make()
         w.lists["9"] = {"title": "Close", "exclusive": False, "members": set()}
         core.lists = [{"id": "9", "title": "Close", "exclusive": False}]

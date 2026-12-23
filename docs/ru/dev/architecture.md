@@ -370,8 +370,14 @@ docs/                ru/dev/, en/dev/ — документы для разраб
 | `activity(id, type, account, status_id, sort)` | уведомления о лайках, бустах, подписках |
 | `kv(key, value)` | мелкое JSON-состояние: `initialized`, `source_since:<src>`, `activity_seen`, состояние GUI (`geometry`, `lane`, `posts_only.<lane>`, …), `replies_checked:<id>` |
 
-* `Store.items_version[source]` и `status_version` растут при каждом изменении;
-  `Core.lane_entries` использует их как ключ кэша.
+* `Store.items_version[source]` и `status_version` растут при каждом изменении. Собранную
+  ленту (`Core.lane_entries`) держат более узкие: `posts_version(source)` — изменился пост
+  в её источнике — и, если её правило смотрит на другие посты (`Core.LOOKS_AROUND`:
+  родитель, тред), `around_version()` — изменилось то, что стоит над сохранённым постом.
+  То, что лишь дополняет карточки со стороны (эмодзи, кадр видео, размер треда),
+  увеличивает `Core.fill_gen`: `View.entries` делает карточки заново, лента остаётся. Если
+  правило спрашивает у хранилища что-то новое, это должно войти в `Core._lane_key`, иначе
+  лента покажет старые посты.
 * Изменения схемы: `CREATE TABLE IF NOT EXISTS` для новых таблиц; новые столбцы
   добавляются в `Store._migrate()` (см. миграцию v2 с `reply_to`). Данные не выбрасываем
   никогда.

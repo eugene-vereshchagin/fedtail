@@ -74,6 +74,7 @@ class CoreState:
     # what servers run, as the nodeinfo cache said (core/software.py): host → one word
     # ("" — asked, it didn't say); None — not read from the store yet
     _software_mem: dict[str, str] | None = None
+    fill_gen = 0  # grows when what fills cards from elsewhere came (emoji, frames, sizes)
     software_gen = 0  # grows when a host's software is learned: posts are made anew
 
     def _init_state(self):

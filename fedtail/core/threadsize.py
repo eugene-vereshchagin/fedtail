@@ -196,6 +196,7 @@ class ThreadSizeMixin(CoreState):
             if before and before[0] == n:
                 return
             mine = {s for s, r in self._ts_root.items() if r == root}
+        self.fill_gen += 1  # (off the screen: their cards say it when next drawn)
         with self._screen_lock():
             shown = set(self._on_screen)
         said = 0

@@ -366,8 +366,13 @@ Rules:
 | `activity(id, type, account, status_id, sort)` | favourites/boosts/follows notifications |
 | `kv(key, value)` | small JSON state: `initialized`, `source_since:<src>`, `activity_seen`, GUI state (`geometry`, `lane`, `posts_only.<lane>`, …), `replies_checked:<id>` |
 
-* `Store.items_version[source]` and `status_version` are bumped on every change;
-  `Core.lane_entries` uses them as a cache key.
+* `Store.items_version[source]` and `status_version` are bumped on every change. A made
+  lane (`Core.lane_entries`) is kept by narrower ones: `posts_version(source)` — a post in
+  its source changed — and, when its rule looks at other posts (`Core.LOOKS_AROUND`: the
+  parent, the thread), `around_version()` — what stands over a stored post changed. What
+  only fills the cards from elsewhere (emoji, a video's frame, a thread's size) bumps
+  `Core.fill_gen`: `View.entries` makes the cards anew, the lane stays. A new thing a rule
+  asks of the store must be in `Core._lane_key`, or the lane shows old posts.
 * Schema changes: `CREATE TABLE IF NOT EXISTS` for new tables; column additions
   go in `Store._migrate()` (see the v2 `reply_to` migration). Never drop data.
 * `prune(source, keep)` keeps the newest `Core.keep_per_lane()` items per source

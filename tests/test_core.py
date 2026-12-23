@@ -3081,6 +3081,129 @@ class CoreTest(TmpDir):
             event()
             warm.assert_called_once()
 
+    def _made(self, core):
+        """The lanes made anew since the last look, by name."""
+        before = getattr(self, "_lists_were", {})
+        now = {x.name: core.lane_entries(x.name) for x in core.lanes if x.source}
+        self._lists_were = now
+        return {n for n, got in now.items() if before.get(n) is not got}
+
+    def test_a_post_elsewhere_leaves_the_lanes_made(self):
+        """Any one post changed made every lane anew — a page of the federated lane, a
+        like counted (22.12: seconds each on a phone): now the lanes it is in, and those
+        whose rules look at what stands over their posts, when that changed."""
+        core, w = self.make()
+        core.connect().result()
+        w.add(status("010", BOB, "009", "X", minute=1), home=True)
+        w.add(status("011", BOB, minute=2), home=True)
+        core.poll_once()
+        self._made(core)
+        self.assertEqual(self._made(core), set())
+        core.store.put_items("federated", [("500", status("500", NEWS, minute=3), "2099")])
+        self.assertLessEqual(self._made(core), {"federated"})
+        core.store.put_statuses([status("501", NEWS, minute=3)])  # in no lane
+        self.assertEqual(self._made(core), set())
+        liked = dict(core.store.get_status("011"), favourites_count=7)
+        core.store.put_statuses([liked])
+        made = self._made(core)
+        self.assertIn("home", made)
+        self.assertNotIn("mentions", made)
+        got = dict(core.lane_entries("home"))
+        self.assertEqual(got["011"]["favourites_count"], 7)
+        core.store.put_statuses([status("009", NEWS, minute=0)])  # what 010 answers came
+        self.assertIn("home", self._made(core))
+        core.store.put_statuses([status("502", ME, "499", "X", minute=4)])  # I wrote in one
+        self.assertIn("home", self._made(core))
+        core.store.sub_checked("010", "2099", "2099", ["777"])  # a followed thread grew
+        self.assertIn("home", self._made(core))
+        core.store.sub_checked("010", "2099", "2099", ["777"])  # …and did not
+        self.assertEqual(self._made(core), set())
+
+    def test_a_lane_kept_is_the_lane_made_anew(self):
+        """Whatever happens to the posts, a lane taken as made is what making it now
+        gives, and so is its count (the keys leave out what a lane doesn't hang on:
+        something forgotten there would show old posts, silently)."""
+        import random
+        rules = {"par": {"any": [{"source": "home", "parent": ["mine", "stranger"]}]},
+                 "own": {"any": [{"source": "home", "kind": "self_thread"}]},
+                 "talk": {"any": [{"source": "home", "me": ["in_my_thread",
+                                                            "reply_to_comment"]}]},
+                 "news": {"any": [{"source": "home", "state": ["subscribed", "liked",
+                                                               "new_replies"]}]},
+                 "threads": {"any": [{"source": "home"}], "view": "threads"},
+                 "both": {"any": [{"source": ["home", "mentions"], "kind": "reply"}]}}
+        core, w = self.make(lanes={"enabled": [*fakes.CLASSIC_LANES, *rules],
+                                   "custom": [dict(r, name=n) for n, r in rules.items()]})
+        core.connect().result()
+        core.poll_once()
+        self.assertLessEqual(set(rules), {x.name for x in core.lanes})
+        store, people = core.store, [ME, BOB, NEWS]
+        for seed in range(6):
+            rnd = random.Random(seed)
+            ids = [f"{seed}{n:03d}" for n in range(24)]
+            for step in range(60):
+                have = [i for i in ids if store.get_status(i)]
+                what = rnd.choice(["post"] * 6 + ["count", "like", "read", "delete", "sub",
+                                                  "unsub", "checked", "inline", "edit"])
+                sid = rnd.choice(have or ids)
+                st = store.get_status(sid)
+                if what == "post":  # an answer may come before what it answers
+                    up = rnd.choice([None, rnd.choice(ids), rnd.choice(ids)])
+                    new = rnd.choice(ids)
+                    if up == new or store.get_status(new):
+                        continue
+                    who = rnd.choice(people)
+                    over = (store.get_status(up) or {}).get("account") if up else None
+                    post = status(new, who, up, (over or rnd.choice(people))["id"] if up
+                                  else None, minute=rnd.randrange(60))
+                    src = rnd.choice(["home", "home", "mentions", "federated", "subs", None])
+                    if src:
+                        store.put_items(src, [(new, post, post["created_at"])])
+                    else:
+                        store.put_statuses([post])
+                elif st is None:
+                    continue
+                elif what in ("count", "like", "edit"):
+                    store.put_statuses([dict(st, **{
+                        "count": {"favourites_count": rnd.randrange(9)},
+                        "like": {"favourited": not st["favourited"]},
+                        "edit": {"content": f"<p>{step}</p>"}}[what])])
+                elif what == "read":
+                    core.mark_read([sid])
+                elif what == "delete":
+                    store.delete_status(sid)
+                elif what == "sub":
+                    store.sub_add(sid, "2000", "2099", False, [sid])
+                elif what == "unsub":
+                    store.sub_remove(sid)
+                elif what == "checked":
+                    store.sub_checked(sid, "2099", "2099", [rnd.choice(ids)])
+                elif what == "inline":
+                    store.set_inline(sid, {"n": step})
+                kept = {x.name: (core.lane_entries(x.name), core.unread_count(x.name))
+                        for x in core.lanes if x.source}
+                core._lane_cache.clear()
+                core._unread_cache.clear()
+                for name, (entries, n) in kept.items():
+                    with self.subTest(seed=seed, step=step, what=what, lane=name):
+                        self.assertEqual(entries, core.lane_entries(name))
+                        self.assertEqual(n, core.unread_count(name))
+
+    def test_what_fills_a_card_from_elsewhere_is_seen_in_a_kept_lane(self):
+        """A thread's size (emoji and frames of other servers the same) learned: the lane
+        stands as made, its cards are made anew."""
+        from fedtail.core.view import View
+        core, w = self.make()
+        core.connect().result()
+        w.add(status("010", BOB, minute=1), home=True)
+        core.poll_once()
+        view = View(core)
+        raw = core.lane_entries("home")
+        self.assertNotEqual(view.entries("home")[-1][1].counts.thread, 5)
+        core.learn_thread_size("010", ["010"], 5)
+        self.assertIs(core.lane_entries("home"), raw)
+        self.assertEqual(view.entries("home")[-1][1].counts.thread, 5)
+
     def test_connecting_makes_the_lanes_once(self):
         """An event amid connecting ("unsupported") made every lane, undone at once by the
         lists (22.12: 3 s of a phone's start): made once, when all is known."""

@@ -12,6 +12,9 @@
   for just above the screen's top.
 - **Fixed: the phone's app could close by itself** as the core was made anew under it
   (another language, another account): the screen took the core's error for its lanes.
+- **A post changed makes anew only the lanes it can change** — a page of the federated
+  lane, a like counted anywhere made every lane again (seconds each time on a phone);
+  now those the post is in, and those whose rules look at the thread it stands over.
 
 ## 0.26.2 — 2026-12-23
 

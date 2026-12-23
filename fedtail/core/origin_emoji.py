@@ -119,4 +119,5 @@ class OriginEmojiMixin(CoreState):
             state["asked"].discard(host)
         log.info("origin emoji %s: %d", host, len(emojis))
         if emojis:
+            self.fill_gen += 1  # the lanes stand as they are, their cards are made anew
             self.emit("lanes_updated", {lane.name: [] for lane in self.lanes})

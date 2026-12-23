@@ -267,6 +267,7 @@ class OriginMediaMixin(CoreState):
         if self.store:
             self.store.kv_set(f"origin_media:{uri}", got)
         if new.get("preview") or new.get("bytes"):
+            self.fill_gen += 1  # the lanes stand as they are, their cards are made anew
             self.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
 
     def _grab_frame(self, url):
@@ -325,5 +326,6 @@ class OriginMediaMixin(CoreState):
             self.store.kv_set(f"origin_media:{uri}", got)
         log.info("origin media %s: %d", urlsplit(uri).hostname, len(found))
         if found:
+            self.fill_gen += 1  # the lanes stand as they are, their cards are made anew
             self.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
         self._frames_wanted(uri, got, wanted)

@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS items (
     PRIMARY KEY (source, item_id)
 );
 CREATE INDEX IF NOT EXISTS items_sort ON items (source, sort);
+CREATE INDEX IF NOT EXISTS items_status ON items (status_id);
 CREATE TABLE IF NOT EXISTS read (
     status_id TEXT PRIMARY KEY
 );
@@ -278,6 +279,9 @@ class Store:
         # bumped on every change, so callers can cache what they derive from the store
         self.items_version = {}
         self.status_version = 0
+        self._posts_version = {}  # source → bumped when a post in it changed (posts_version)
+        self._posts_all = 0  # …and this one when any may have (a post deleted, gc…)
+        self._around = 0  # …and this one when what stands over a stored post did (around_version)
         # status id → its Stored form, while anyone holds it (weak: a post no lane, thread
         # or card keeps goes with the last of them)
         self._parsed = weakref.WeakValueDictionary()
@@ -680,10 +684,10 @@ class Store:
                 db.execute("DELETE FROM read_shared WHERE status_id NOT IN "
                            "(SELECT id FROM statuses)")
                 self._read = None
-            if out["statuses"]:
-                self.status_version += 1
             if out["activity"]:
                 self._bump("activity")
+        if out["statuses"]:
+            self._posts_changed()
         while True:  # freed pages back to the system, a slice at a time
             with self.lock:
                 if not self.db.execute("PRAGMA freelist_count").fetchone()[0]:
@@ -720,6 +724,58 @@ class Store:
         self._wake.set()
 
     # ---- statuses -------------------------------------------------------------
+    def posts_version(self, source):
+        """What changes when a post in this source does — status_version for one source:
+        a lane that looks at nothing but its own posts holds good while others' change
+        (every page of the federated lane, every like counted made every lane anew)."""
+        return self._posts_all, self._posts_version.get(source, 0)
+
+    def around_version(self):
+        """What changes when a rule may answer otherwise about a post by the others around
+        it — its parents, its thread, my own posts there: a post came that a stored one
+        answers, or one of mine, or who answers whom changed. Not when anybody's new post
+        came: nothing stored hangs on it."""
+        return self._posts_all, self._around, self.items_version.get("subs", 0)
+
+    def _moves_others(self, db, rows, old, changed):
+        """Do these stored rows change what is around other posts (around_version)?"""
+        new = [r[0] for r in rows if r[0] not in old]
+        for r in rows:
+            if r[0] not in changed:
+                continue
+            if self.me_id is None or r[4] == self.me_id:
+                return True
+            if r[0] in old and tuple(old[r[0]][1:]) != (r[3], r[4]):
+                return True
+        fresh = set(new)
+        for i in range(0, len(new), 500):
+            part = new[i:i + 500]
+            if any(c[0] not in fresh for c in db.execute(
+                    f"SELECT id FROM statuses WHERE reply_to IN ({','.join('?' * len(part))})",
+                    part)):
+                return True
+        return False
+
+    def _posts_changed(self, ids=None, around=False):
+        """The stored posts changed: these (ids), or any (None); around: _moves_others.
+        Called once they are committed: a lane made between the bump and the commit would
+        keep the old text under the new version."""
+        with self.lock:
+            if around:
+                self._around += 1
+            if ids is None:
+                self._posts_all += 1
+            else:
+                ids, sources = list(ids), set()
+                for i in range(0, len(ids), 500):
+                    part = ids[i:i + 500]
+                    sources.update(r[0] for r in self.db.execute(
+                        "SELECT DISTINCT source FROM items WHERE status_id IN "
+                        f"({','.join('?' * len(part))})", part))
+                for s in sources:
+                    self._posts_version[s] = self._posts_version.get(s, 0) + 1
+            self.status_version += 1
+
     def put_statuses(self, statuses):
         rows = []
         touched = now_iso()
@@ -740,19 +796,20 @@ class Store:
             for i in range(0, len(rows), 500):
                 part = [r[0] for r in rows[i:i + 500]]
                 marks = ",".join("?" * len(part))
-                old.update(db.execute(f"SELECT id, data FROM statuses WHERE id IN ({marks})",
-                                      part))
-            if any(raw.INLINE in v for v in old.values()):
-                rows = [self._keep_inline(r, old) for r in rows]
-            changed = any(old.get(r[0]) != r[1] for r in rows)
+                old.update((r[0], r[1:]) for r in db.execute(
+                    f"SELECT id, data, reply_to, author FROM statuses WHERE id IN ({marks})",
+                    part))
+            if any(raw.INLINE in v[0] for v in old.values()):
+                texts = {k: v[0] for k, v in old.items()}
+                rows = [self._keep_inline(r, texts) for r in rows]
+            changed = {r[0] for r in rows if r[0] not in old or old[r[0]][0] != r[1]}
+            around = bool(changed) and self._moves_others(db, rows, old, changed)
             db.executemany("INSERT OR REPLACE INTO statuses (id, data, created_at, reply_to, "
                            "author, touched) VALUES (?, ?, ?, ?, ?, ?)", rows)
             if mine:
                 db.executemany("INSERT OR IGNORE INTO read VALUES (?)", [(i,) for i in mine])
                 if self._read is not None:
                     self._read.update(mine)
-            if changed:
-                self.status_version += 1
             if self._tags is not None:
                 for st in statuses:
                     for t in raw.real(st).get("tags") or ():
@@ -760,6 +817,8 @@ class Store:
             if self._people is not None:
                 for st in statuses:
                     self._count_people(raw.real(st))
+        if changed:
+            self._posts_changed(changed, around)
 
     @staticmethod
     def _keep_inline(row, old):
@@ -784,7 +843,7 @@ class Store:
         — and inside the boosts of it stored, which hold a copy of their own. True when
         something changed."""
         like = raw.boost_like(sid)
-        changed = False
+        changed = set()
         with self._tx() as db:
             row = db.execute("SELECT data FROM statuses WHERE id=?", (sid,)).fetchone()
             if row is None:
@@ -793,7 +852,7 @@ class Store:
             if raw.inline(st) != data:
                 db.execute("UPDATE statuses SET data=? WHERE id=?",
                            (json.dumps(raw.with_inline(st, data)), sid))
-                changed = True
+                changed.add(sid)
             for wid, text in db.execute(
                     "SELECT id, data FROM statuses WHERE data LIKE ? ESCAPE '\\' AND id != ?",
                     (like, sid)).fetchall():
@@ -803,10 +862,10 @@ class Store:
                         and raw.inline(inner) != data:
                     db.execute("UPDATE statuses SET data=? WHERE id=?", (
                         json.dumps(raw.with_boosted(w, raw.with_inline(inner, data))), wid))
-                    changed = True
-            if changed:
-                self.status_version += 1
-        return changed
+                    changed.add(wid)
+        if changed:
+            self._posts_changed(changed)
+        return bool(changed)
 
     def _count_tag(self, name):
         if not name or self._tags is None:
@@ -918,7 +977,7 @@ class Store:
                 db.execute("DELETE FROM statuses WHERE id=?", (x,))
                 db.execute("DELETE FROM items WHERE status_id=?", (x,))
                 self._parsed.pop(x, None)
-            self.status_version += 1
+        self._posts_changed()
 
     def mark_missing(self, sid):
         with self.lock:
@@ -1427,6 +1486,7 @@ class Store:
                        " VALUES (?, ?, ?, '', ?)", (root_id, since, last_activity, int(auto)))
             db.executemany("INSERT OR IGNORE INTO sub_members VALUES (?, ?)",
                            [(m, root_id) for m in members])
+        self._around += 1  # its posts are "in a followed thread" now
 
     def sub_remove(self, root_id, remember=True, members=()):
         """Leave a thread: its comments vanish from the lane, and (remember)
@@ -1446,6 +1506,7 @@ class Store:
             db.execute("DELETE FROM subs WHERE root_id=?", (root_id,))
             if remember:
                 db.execute("INSERT OR IGNORE INTO unsubs VALUES (?)", (root_id,))
+        self._around += 1
 
     def sub_root_of(self, status_id):
         """The followed thread a post belongs to, or None."""
@@ -1555,8 +1616,10 @@ class Store:
         with self._tx() as db:
             db.execute("UPDATE subs SET checked=?, last_activity=MAX(last_activity, ?) "
                        "WHERE root_id=?", (checked, last_activity, root_id))
-            db.executemany("INSERT OR IGNORE INTO sub_members VALUES (?, ?)",
-                           [(m, root_id) for m in members])
+            more = db.executemany("INSERT OR IGNORE INTO sub_members VALUES (?, ?)",
+                                  [(m, root_id) for m in members]).rowcount
+        if more > 0:
+            self._around += 1
 
     def sub_wake(self, root_id, now):
         """A followed thread asked about at the next round, however quiet it was: its
@@ -1800,7 +1863,7 @@ class Store:
                 return False
             self._read = None
             self.read_version += 1
-            self.status_version += 1
+            self._posts_changed()
             return True
 
     def read_set(self, status_ids):
