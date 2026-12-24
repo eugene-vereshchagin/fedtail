@@ -3153,7 +3153,7 @@ keep_per_lane = 3000
 # How many of the latest entries "Activity" keeps (favourites, boosts, new followers).
 keep_activity = 3000
 
-# How often to clean the database, hours. The first time — at the first poll after start.
+# How often to clean the database, hours. The time is kept between starts.
 gc_hours = 6
 
 # A post stored recently (an open thread, somebody's profile) stays this many hours even

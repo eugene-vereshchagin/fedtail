@@ -22,11 +22,14 @@
 - **Home is made anew about twice as fast** — its rules ask of every reply whose thread it
   is in; each step up to the top read a whole post for that, now two ids.
 - **"Updating the lanes…" is over several times sooner at a start** — the lanes were asked
-  of the server one after another; now side by side. The lists, whom I muted and the
-  database's tidying up no longer stand before the new posts: the start goes by what the
-  last run knew and asks after. The tidying up keeps to `gc_hours` over restarts (a phone
-  did it at every start and in every background round, 2–15 s each). And the lanes of a
-  start no longer show, for a moment, the people I muted.
+  of the server one after another; now side by side, whom I muted among them. The
+  lists and the database's tidying up no longer stand before the new posts: the start
+  goes by the lists of the last run and asks after. The tidying up keeps to `gc_hours`
+  over restarts (a phone did it at every start and in every background round, 2–15 s
+  each). And the lanes of a start no longer show, for a moment, the people I muted.
+- **A mute made while the lanes were updating stays** — the server's answer on its way was
+  older than the mute and took it back till the next check (an unmute, a block, a muted
+  hashtag as well). On the phone so does a like tapped while its lane was being made anew.
 - **A start shows what is new sooner** — the look back for posts that came late (twelve
   hours of Home, page by page) went before the new posts were shown; it goes after them
   now, and a start within `late_minutes` of the last look doesn't repeat it: a phone's app,

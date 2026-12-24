@@ -358,6 +358,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         self.hidden_posts = set()  # "Hide this post": out of sight at once, not on the next fetch
         self.blocked_domains = set()
         self._silence_version = 0
+        self._silence_edits = 0  # my mutes, blocks… made here (_apply_silence)
+        self._silence_lock = threading.Lock()  # the two above and whom they are about
         self._silence_checked = None
         self._gc_done = None  # monotonic time of the last store gc; None: not this run
         self._poll_count = 0
@@ -936,7 +938,6 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         """Forget posts nothing points at (Store.gc); over the size budget, cut every
         lane shorter and collect again, until it fits or lanes reach KEEP_FLOOR."""
         self._gc_done = time.monotonic()
-        self.store.kv_set(self.GC_KEPT, time.time())  # the next runs know it too (_gc_due)
         try:  # the pictures' files too, whichever interface fetched them (diskcache.py)
             from . import diskcache
             diskcache.prune_all(self.cfg, self.paths.cache_dir)
@@ -966,6 +967,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             log.info("storage gc: %s; %.1f MB of %d, %d per lane, %.2f s",
                      {k: v for k, v in sorted(total.items()) if v} or "nothing",
                      size, sc["max_mb"], keep, time.monotonic() - t)
+            # done whole: the next runs know it too (_gc_due); cut short, they do it again
+            self.store.kv_set(self.GC_KEPT, time.time())
             if size > sc["max_mb"]:
                 log.warning("storage: still %.1f MB after gc (budget %d MB)", size,
                             sc["max_mb"])

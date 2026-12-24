@@ -621,7 +621,7 @@ Where it lives: ~/.config/fedtail/<profile>/config.toml  (without --profile — 
 | `storage.max_mb` | `1024` | The size limit of the profile's database (state.db), MB: it takes no more. Posts nothing points at any more — no lane, followed thread, activity entry or reply draft — are forgotten by themselves (every gc_hours); when needed, they are fetched from the server again. If the database is still bigger than this, lanes get shorter until it fits (never below 300 posts) and grow back once there is room. Short ids (#a3f) are never forgotten. |
 | `storage.keep_per_lane` | `3000` | How many entries each lane keeps (the newest). "More" below them comes from the server. |
 | `storage.keep_activity` | `3000` | How many of the latest entries "Activity" keeps (favourites, boosts, new followers). |
-| `storage.gc_hours` | `6` | How often to clean the database, hours. The first time — at the first poll after start. |
+| `storage.gc_hours` | `6` | How often to clean the database, hours. The time is kept between starts. |
 | `storage.grace_hours` | `48` | A post stored recently (an open thread, somebody's profile) stays this many hours even if no lane points at it. |
 
 ### `[debug]`

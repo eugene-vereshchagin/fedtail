@@ -47,6 +47,7 @@ class CoreState:
     _late_later: list[str] | None = None
     # source → (cursor, its page being asked); each round makes its own (poll._ask_ahead)
     _ahead: dict[str, tuple[Any, Any]] | None = None
+    _silence_ahead: Any = None  # …and whom I muted, being asked beside them
     _lists_kept = False  # the lists are the last run's: the server not asked yet
     _silence_kept = False  # …and so whom I muted and blocked
     _lists_checked: float | None = None  # when the lists were last asked (monotonic)

@@ -399,15 +399,30 @@ class FlowTest {
         assertTrue(Core.listOrNull(" [1, 2]")?.length() == 2)
     }
 
+    private fun post(key: String, likes: Int = 0) = PostItem(key = key, id = key, sid = key,
+        alias = "", name = "", handle = "", avatar = "", created = "", text = "t",
+        warning = "", sensitive = false, media = emptyList(), card = null, poll = "",
+        html = "", url = "", shared = false, bookmarked = false, unread = false,
+        sharedBy = "", contextHandle = "", contextText = "", replies = 0, shares = 0,
+        likes = likes, liked = false, number = null, depth = 0)
+
+    @Test
+    fun whatIsDoneWhileALaneIsOnItsWayStays() {
+        // a like tapped while a round's list was being made: the older list took it back
+        val had = listOf(post("1").copy(unread = true), post("2").copy(unread = true), post("3"))
+        val shown = listOf(had[0].copy(liked = true, likes = 1), had[1].copy(unread = false), had[2])
+        val came = listOf(had[0].copy(replies = 2), had[1].copy(replies = 3),
+                          post("3", likes = 7), post("4"))
+        val now = withMeanwhile(had, shown, came)
+        assertTrue(now[0].liked && now[0].likes == 1 && now[0].unread && now[0].replies == 2)
+        assertTrue(!now[1].unread && now[1].replies == 3)
+        assertTrue(now[2] === came[2] && now[3] === came[3])  // not touched: as they came
+        assertTrue(withMeanwhile(had, had, came) === came)
+    }
+
     @Test
     fun aRoundKeepsThePostsThatDidNotChange() {
         // a card is drawn again when its post is another object: every round made them all
-        fun post(key: String, likes: Int = 0) = PostItem(key = key, id = key, sid = key,
-            alias = "", name = "", handle = "", avatar = "", created = "", text = "t",
-            warning = "", sensitive = false, media = emptyList(), card = null, poll = "",
-            html = "", url = "", shared = false, bookmarked = false, unread = false,
-            sharedBy = "", contextHandle = "", contextText = "", replies = 0, shares = 0,
-            likes = likes, liked = false, number = null, depth = 0)
         val had = listOf(post("1"), post("2"))
         val now = sameAsBefore(had, listOf(post("2", likes = 1), post("1"), post("3")))
         assertTrue(now.map { it.key } == listOf("2", "1", "3"))

@@ -17,6 +17,9 @@ class Source:
     name: str
     fetch: Callable  # fetch(limit=, max_id=, min_id=) -> list of raw objects
     entry: Callable  # raw -> (item_id, status, created_at) or None
+    # may its page be asked and thrown away (a round cut short)? Not where the asking
+    # itself notes what was given: it would never be given again
+    ahead: bool = True
 
 
 def _status_entry(st):
@@ -172,14 +175,15 @@ def prefixed_source(api, name, remote=None, rss=None):
     if kind == "search" and arg.strip():
         return Source(name, lambda **kw: api.search_statuses(arg, **kw), _status_entry)
     if kind == "rss" and rss is not None and arg.strip():
-        return Source(name, _first_page(lambda _n: rss(arg)), _status_entry)
+        return Source(name, _first_page(lambda _n: rss(arg)), _status_entry, ahead=False)
     if kind == "link":
         return Source(name, lambda **kw: api.link_timeline(arg, **kw), _status_entry)
     if kind == "quotes":
         return Source(name, lambda limit=40, max_id=None, min_id=None:
                       api.quotes(arg, max_id)[0] or [], _status_entry)
     if kind == "remote" and remote is not None:
-        return Source(name, _first_page(lambda _n: remote(arg)), _status_entry)
+        return Source(name, _first_page(lambda _n: remote(arg)), _status_entry,
+                      ahead=False)
     return None
 
 

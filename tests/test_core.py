@@ -1,5 +1,6 @@
 """Core tests. No network, no display:  python3 -m unittest -v"""
 
+import contextlib
 import json
 import os
 import re
@@ -12,6 +13,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import requests
+
 from fedtail.core import auth, config, model, paths, sources, threads
 from fedtail.core.app import Core
 from fedtail.core.store import EVERYWHERE, Store
@@ -19,6 +22,8 @@ from fedtail.protocols.mastodon.api import ApiError, capabilities_from_instance
 
 from . import fakes
 from .fakes import BOB, ME, NEWS, FakeApi, status
+
+CAROL = fakes.acct("C", "carol@far.example")
 
 
 class TmpDir(unittest.TestCase):
@@ -2490,17 +2495,18 @@ class CoreTest(TmpDir):
         new.connect().result()
         return new
 
-    def test_a_start_asks_for_the_lists_and_the_muted_after_the_posts(self):
+    def test_a_start_asks_for_the_lists_after_the_posts(self):
         """A start by what the last run knew: the muted are hidden from the first lane
-        made, and the server is asked who is muted, in which list — and the store is
-        tidied up — once the new posts are told (a phone: seconds before them)."""
+        made, and the server is asked who is in which list — and the store is tidied up —
+        once the new posts are told (a phone: seconds before them)."""
         core, w = self.make(feed={"page_size": 40})
         w.lists = {"L1": {"title": "News", "exclusive": False, "members": {"N"}}}
         core.connect().result()
         w.add(status("100", BOB, minute=10), home=True)
-        w.add(status("101", NEWS, minute=11), home=True)
+        w.add(status("101", CAROL, minute=11), home=True)
         core.poll_once()
-        core.mute("N").result()
+        self.assertEqual([i for i, _st in core.lane_entries("home")], ["100", "101"])
+        core.mute("C").result()
         core = self.again(core, feed={"page_size": 40})
         self.assertEqual([i for i, _st in core.lane_entries("home")], ["100"])  # not asked yet
         w.add(status("102", BOB, minute=12), home=True)
@@ -2508,18 +2514,179 @@ class CoreTest(TmpDir):
         order = []
         core.events.on("lanes_updated", lambda _n, p: order.append("told")
                        if "102" in (p.get("home") or ()) else None)
-        for name in ("_refresh_silence", "_refresh_lists", "collect_garbage"):
+        for name in ("_refresh_lists", "collect_garbage"):
             real = getattr(core, name)
             setattr(core, name, lambda name=name, real=real: (order.append(name), real())[1])
         core.store.kv_set(core.GC_KEPT, 0)  # long ago
         core._loop_round()
-        self.assertEqual(order, ["told", "_refresh_silence", "_refresh_lists",
-                                 "collect_garbage"])
+        self.assertEqual(order, ["told", "_refresh_lists", "collect_garbage"])
         self.assertIn("list:L2", core.sources)
         self.assertTrue(core._urgent)  # a list made elsewhere: its posts, at once
         order.clear()
         core._loop_round()
         self.assertEqual(order, [])  # done: not again with every round
+
+    def told_of(self):
+        """The posts the events "notify" named so far."""
+        return [st["id"] for n, p in self.events if n == "notify" for _lane, st in p]
+
+    def muted_start(self, between, **over):
+        """A profile with a post of CAROL's in Home, closed; between(world) happens; the
+        program again, with a new post of CAROL's waiting → the core after its first round."""
+        over = {"feed": {"page_size": 40}, "notify": {"lanes": ["home"]}, **over}
+        core, w = self.make(**over)
+        core.connect().result()
+        w.add(status("100", BOB, minute=10), home=True)
+        w.add(status("101", CAROL, minute=11), home=True)
+        core.poll_once()
+        core.shutdown()
+        between(w)
+        core = self.again(core, **over)
+        w.add(status("102", CAROL, minute=12), home=True)
+        self.events.clear()
+        core._loop_round()
+        return core
+
+    def test_who_was_muted_elsewhere_is_not_told_of_at_the_start(self):
+        """The first round went by the muted of the last run and asked after it: someone
+        muted in another client meanwhile was notified of (the audit of 24.12)."""
+        for how in ("nobody", "muted", "blocked"):
+            with self.subTest(how), tempfile.TemporaryDirectory(dir=self.tmp) as profile:
+                own, self.tmp = self.tmp, Path(profile)
+                try:
+                    core = self.muted_start(lambda w, how=how: None if how == "nobody"
+                                            else getattr(w, how).add("C"))
+                finally:
+                    self.tmp = own
+                    core.shutdown()
+                if how == "nobody":  # (told of, then)
+                    self.assertEqual(self.told_of(), ["102"])
+                    continue
+                self.assertEqual(self.told_of(), [])
+
+    def test_the_muted_kept_are_the_account_s_own(self):
+        """Another account logged in in the same profile: whom the one before had muted
+        is not what it goes by, nor are its lists."""
+        def other(w):
+            w.me = dict(w.me, id="ME2", acct="other", username="other")
+        core, w = self.make()
+        w.lists = {"L1": {"title": "News", "exclusive": False, "members": {"N"}}}
+        core.connect().result()
+        core.mute("C").result()
+        core.poll_once()
+        core = self.again(core)
+        self.assertTrue(core._silence_kept)
+        self.assertTrue(core._lists_kept)
+        other(w)
+        w.muted.clear()
+        core = self.again(core)
+        self.assertFalse(core._silence_kept)
+        self.assertFalse(core._lists_kept)
+        self.assertEqual(core.muted, set())
+
+    def test_a_mute_while_the_muted_are_asked_is_not_undone(self):
+        """The server's answer, on its way while I muted (or unmuted) someone, was older
+        than that and took it back — and was kept for the next start."""
+        acts = {"mute": ("muted", lambda c, on: c.mute("C", on)),
+                "block": ("blocked", lambda c, on: c.block("C", on)),
+                "domain": ("blocked_domains", lambda c, on: c.block_domain("far.example", on))}
+        for what, (attr, act) in acts.items():
+            for on in (True, False):
+                with self.subTest(what, on=on):
+                    core, _w = self.make()
+                    core.connect().result()
+                    core.supports = lambda _what: True
+                    if not on:
+                        act(core, True).result()
+                    who = {"far.example" if what == "domain" else "C"}
+                    real, once = core.api.domain_blocks, []
+
+                    def late(core=core, act=act, on=on, real=real, once=once):
+                        got = real()  # the last of the questions: all answered by now
+                        if not once:
+                            once.append(1)
+                            act(core, on).result(5)
+                        return got
+                    core.api.domain_blocks = late
+                    core._refresh_silence()
+                    self.assertTrue(once)
+                    self.assertEqual(getattr(core, attr), who if on else set())
+                    kept = core.store.kv_get(core.KEPT_SILENCE)
+                    key = {"blocked_domains": "domains"}.get(attr, attr)
+                    self.assertEqual(set(kept[key]), who if on else set())
+
+    def test_a_mute_waiting_its_turn_lands_in_the_muted_of_then(self):
+        """The mute's job held the set of the moment it was asked: a refresh meanwhile put
+        another in its place, and the mute went into the one thrown away."""
+        core, w = self.make()
+        core.connect().result()
+        jobs = []
+        core.submit, real = lambda job: jobs.append(job), core.submit
+        core.mute("C")
+        core.submit = real
+        w.muted.add("X")
+        core._refresh_silence()
+        jobs[0]()
+        self.assertEqual(core.muted, {"C", "X"})
+
+    def test_a_late_post_found_after_the_first_round_outlives_a_restart(self):
+        """Found and stored after the first round, sorted into lanes of rules by the next:
+        the program closed in between, no round ever brought it to them again."""
+        over = {"feed": {"page_size": 40}, "lanes": {
+            "enabled": [*fakes.CLASSIC_LANES, "mix"],
+            "custom": [{"name": "mix", "any": [{"source": ["home", "mentions"]}]}]}}
+        core, w = self.make(**over)
+        core.connect().result()
+        for n in (100, 110, 130):
+            w.add(status(str(n), BOB, minute=n // 10), home=True)
+        core._loop_round()
+        core._loop_round()
+        core = self.again(core, **over)
+        core.store.kv_set(core.LATE_KEPT, {})
+        w.add(status("125", BOB, minute=12), home=True)
+        core._loop_round()
+        self.assertIsNotNone(core.store.get_status("125"))
+        core = self.again(core, **over)
+        core._loop_round()
+        self.assertIn("125", [i for i, _st in core.lane_entries("mix")])
+        self.events.clear()
+        core._loop_round()  # sorted once, not with every round
+        self.assertFalse([p for n, p in self.events if n == "arrived" and p])
+
+    def test_a_round_cut_short_loses_no_post_of_another_server(self):
+        """A source that notes what it has given (remote:, rss:) isn't asked ahead: the
+        round cut short, its page was thrown away and never asked again."""
+        page = [status("201", NEWS, minute=5)]
+        core, w = self.make(lanes={"enabled": [*fakes.CLASSIC_LANES, "far"], "custom": [
+            {"name": "far", "source": "remote:far.example", "any": [{}]}]})
+        core.connect().result()
+        w.add(status("900", BOB, minute=1), home=True)
+        core.wider.remote_lane = lambda host: [page.pop()] if page else []  # each once
+        core.poll_once()
+        page.append(status("202", NEWS, minute=6))
+        home = core.sources["home"].fetch
+
+        def cut(**kw):
+            time.sleep(0.2)
+            raise requests.ConnectionError("reset")
+        core.sources["home"].fetch = cut
+        with contextlib.suppress(Exception):
+            core.poll_once()
+        core.sources["home"].fetch = home
+        core.poll_once()
+        self.assertEqual([i for i, _st in core.lane_entries("far")], ["201", "202"])
+
+    def test_a_tidying_up_that_failed_is_due_at_the_next_start(self):
+        core, _w = self.make()
+        core.connect().result()
+
+        def fails(*a, **kw):
+            raise RuntimeError("disk")
+        core.store.gc = fails
+        core.poll_once()
+        self.assertFalse(core._gc_due())  # not with every round
+        core = self.again(core)
+        self.assertTrue(core._gc_due())
 
     def test_the_store_is_tidied_up_by_the_clock_of_all_runs(self):
         """storage.gc_hours counted anew with each start: a phone's app, made for a round

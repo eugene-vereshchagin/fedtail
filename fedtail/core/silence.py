@@ -18,39 +18,77 @@ class SilenceMixin(CoreState):
     """A part of Core (core/app.py): see the module's words."""
 
     def _refresh_silence(self):
+        for _try in range(5):
+            if self._apply_silence(self._ask_silence()):
+                return
+        log.info("silence: changed here with every answer; asked again later")
+
+    def _ask_silence(self):
+        """The server's word on whom I muted and blocked, and its filters: only the asking
+        (any thread's), for _apply_silence."""
+        got = {"edits": self._silence_edits, "filters": None, "failed": None}
         try:  # the server's filters, by their words (a lane's filter_context)
-            got = [f for f in self.api.filters() or () if isinstance(f, dict)]
+            got["filters"] = [f for f in self.api.filters() or () if isinstance(f, dict)]
         except Exception as e:  # noqa: BLE001 — what we had stays
             log.debug("filters: %s", e)
-            got = self._server_filters
-        filters_changed = got != self._server_filters
-        if filters_changed:
-            # a copy: an API handing back objects it keeps (a cache, the tests' fake)
-            # mustn't change ours under us, or the next change would look like none
-            self._server_filters = copy.deepcopy(got)
-            self._silence_version += 1
-        muted = {a["id"] for a in self.api.mutes()}
-        blocked = {a["id"] for a in self.api.blocks()}
-        domains = self._domain_blocks()
-        self._silence_checked = time.monotonic()
-        self._silence_kept = False
-        people_changed = (muted, blocked, domains) != (self.muted, self.blocked,
-                                                       self.blocked_domains)
-        if people_changed:
-            self.muted, self.blocked, self.blocked_domains = muted, blocked, domains
-            self._silence_version += 1
-        self._keep_silence()
-        if people_changed or filters_changed and self._muted_tags_of(got) != \
-                self._tags_seen_muted:
-            self._tags_seen_muted = self._muted_tags_of(got)
+        try:
+            got["muted"] = {a["id"] for a in self.api.mutes()}
+            got["blocked"] = {a["id"] for a in self.api.blocks()}
+            got["domains"] = set(self._domain_blocks())
+        except Exception as e:  # noqa: BLE001 — raised by _apply_silence, the filters taken
+            got["failed"] = e
+        return got
+
+    def _apply_silence(self, got):
+        """_ask_silence's answer taken. False: I muted or unmuted someone here while it was
+        on its way — it may be older than that, and would undo it: to be asked again."""
+        with self._silence_lock:
+            if got["edits"] != self._silence_edits:
+                return False
+            filters = got["filters"]
+            changed = False
+            if filters is not None and filters != self._server_filters:
+                # a copy: an API handing back objects it keeps (a cache, the tests' fake)
+                # mustn't change ours under us, or the next change would look like none
+                self._server_filters = copy.deepcopy(filters)
+                self._silence_version += 1
+                tags = self._muted_tags_of(filters)
+                changed = tags != self._tags_seen_muted
+                self._tags_seen_muted = tags
+            if got["failed"] is None:
+                self._silence_checked = time.monotonic()
+                self._silence_kept = False
+                people = (got["muted"], got["blocked"], got["domains"])
+                if people != (self.muted, self.blocked, self.blocked_domains):
+                    self.muted, self.blocked, self.blocked_domains = people
+                    self._silence_version += 1
+                    changed = True
+                self._keep_silence()
+        if changed:
             self.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
+        if got["failed"] is not None:
+            raise got["failed"]
+        return True
+
+    def _silence_edit(self, field=None, who=None, on=True):
+        """My own change, done on the server: noted here (field: "muted", "blocked",
+        "blocked_domains"; none — the filters), and answers asked before it are void."""
+        with self._silence_lock:
+            self._silence_edits += 1
+            if field is None:
+                return
+            had = getattr(self, field)  # another set, not this one: lanes read it meanwhile
+            setattr(self, field, had | {who} if on else had - {who})
+            self._silence_version += 1
+            self._keep_silence()
+        self.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
 
     KEPT_SILENCE = "silence"
 
     def _keep_silence(self):
         """Whom I muted and blocked and the server's filters, kept for the next start: its
         lanes were made before the server was asked, with the muted in them."""
-        now = {"muted": sorted(self.muted), "blocked": sorted(self.blocked),
+        now = {"of": self._whose(), "muted": sorted(self.muted), "blocked": sorted(self.blocked),
                "domains": sorted(self.blocked_domains), "filters": self._server_filters}
         try:
             if self.store.kv_get(self.KEPT_SILENCE) != now:
@@ -58,10 +96,15 @@ class SilenceMixin(CoreState):
         except Exception as e:  # noqa: BLE001 — the next start asks first, as before
             log.debug("silence: not kept: %s", e)
 
+    def _whose(self):
+        """The account whose lists and silence are kept in the store."""
+        return f"{(self.me or {}).get('id')} {getattr(self.api, 'base', '')}"
+
     def _take_kept_silence(self):
-        """_keep_silence's, taken at the start; none — the first round asks before all."""
+        """_keep_silence's, taken at the start; none, or another account's (logged in in
+        the same profile) — the first round asks before all."""
         kept = self.store.kv_get(self.KEPT_SILENCE)
-        if not isinstance(kept, dict):
+        if not isinstance(kept, dict) or kept.get("of") != self._whose():
             return
         self.muted, self.blocked, self.blocked_domains = (
             set(kept.get(k) or ()) for k in ("muted", "blocked", "domains"))
@@ -121,6 +164,7 @@ class SilenceMixin(CoreState):
                         self.api.delete_filter(f["id"])
                     else:
                         self.api.update_filter(f["id"], remove=tuple(k["id"] for k in kws))
+            self._silence_edit()  # the filters': a round's older answer mustn't undo it
             self._refresh_silence()
             return on
         return self.submit(job)
@@ -163,23 +207,20 @@ class SilenceMixin(CoreState):
         """duration: seconds until the mute ends by itself (0 — for good); notifications:
         theirs muted too, or still coming (a mute of their posts only)."""
         if not on or (not duration and notifications):
-            return self._silence(self.api.mute, self.muted, acc_id, on)
+            return self._silence(self.api.mute, "muted", acc_id, on)
         return self._silence(lambda a, o: self.api.mute(a, o, duration=duration,
                                                          notifications=notifications),
-                             self.muted, acc_id, on)
+                             "muted", acc_id, on)
 
     def block(self, acc_id, on=True):
         if on:
             self.derived.mark_mine(acc_id)  # a block ends their follow: my doing
-        return self._silence(self.api.block, self.blocked, acc_id, on)
+        return self._silence(self.api.block, "blocked", acc_id, on)
 
-    def _silence(self, call, bucket, acc_id, on):
+    def _silence(self, call, field, acc_id, on):
         def job():
             rel = call(acc_id, on)
-            (bucket.add if on else bucket.discard)(acc_id)
-            self._silence_version += 1
-            self._keep_silence()
-            self.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
+            self._silence_edit(field, acc_id, on)
             return rel
         return self.submit(job)
 
@@ -189,10 +230,7 @@ class SilenceMixin(CoreState):
 
         def job():
             self.api.block_domain(domain, on)
-            (self.blocked_domains.add if on else self.blocked_domains.discard)(domain)
-            self._silence_version += 1
-            self._keep_silence()
-            self.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
+            self._silence_edit("blocked_domains", domain, on)
             return domain
         return self.submit(job)
 
@@ -239,10 +277,12 @@ class SilenceMixin(CoreState):
     def silenced_people(self):
         """{"muted": [accounts], "blocked": [accounts]} for the Silence dialog."""
         def job():
+            edits = self._silence_edits
             muted, blocked = self.api.mutes(), self.api.blocks()
-            self.muted = {a["id"] for a in muted}
-            self.blocked = {a["id"] for a in blocked}
-            self.blocked_domains = self._domain_blocks()
+            self._apply_silence({
+                "edits": edits, "filters": None, "failed": None,
+                "muted": {a["id"] for a in muted}, "blocked": {a["id"] for a in blocked},
+                "domains": set(self._domain_blocks())})
             return {"muted": muted, "blocked": blocked,
                     "domains": sorted(self.blocked_domains)}
         return self.submit(job)

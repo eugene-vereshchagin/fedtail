@@ -470,10 +470,12 @@ the prefixed ones a rule names (`account:`, `remote:`, `rss:`… — `sources.py
 2. Subscriptions checked (`subs.check`) → new items in source `subs`.
 3. Every needed source caught up (`sources.catch_up`) and pruned. Every
    `reading.late_minutes` the look back for posts that came late (`_look_for_late`); the
-   loop's first round puts it off until the lanes are told, and with it the lists and the
-   muted (it goes by those kept in the store) and the tidying up (`_after_round`: what they
-   find is told by the next round, asked for at once). The first pages of the sources are
-   asked side by side (`_ask_ahead`), stored one by one. 401/403 →
+   loop's first round puts it off until the lanes are told, and with it the lists (it
+   goes by those kept in the store) and the tidying up (`_after_round`: what they find is
+   told by the next round, asked for at once; late posts wait for it in the store,
+   `LATE_FOUND`). The first pages of the sources are asked side by side (`_ask_ahead`; not
+   those with `Source.ahead = False`), stored one by one; at the start whom I muted is
+   asked beside them and known before anything is told. 401/403 →
    event `auth_failed` and stop.
 4. Follow requests fetched; new ones (vs. the previous poll) noted.
 5. Activity notifications fetched forward (`_poll_activity`); the very first

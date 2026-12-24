@@ -155,6 +155,25 @@ internal fun sameAsBefore(had: List<PostItem>, now: List<PostItem>): List<PostIt
     return now.map { p -> old[p.key]?.takeIf { it == p } ?: p }
 }
 
+/** The lane as it came, with what was done on screen while it was on its way: a card read is
+ *  read, one liked or shared as it stands (had: the cards as they were when it was asked). */
+internal fun withMeanwhile(had: List<PostItem>, shown: List<PostItem>,
+                           came: List<PostItem>): List<PostItem> {
+    if (shown === had) return came
+    val old = had.associateBy { it.key }
+    val done = shown.filter { s -> old[s.key].let { it != null && it !== s && it != s } }
+        .associateBy { it.key }
+    if (done.isEmpty()) return came
+    return came.map { p ->
+        val s = done[p.key] ?: return@map p
+        val was = old.getValue(p.key)
+        if (s == was.copy(unread = s.unread)) p.copy(unread = s.unread && p.unread)
+        else p.copy(unread = s.unread && p.unread, liked = s.liked, likes = s.likes,
+            shared = s.shared, shares = s.shares, bookmarked = s.bookmarked,
+            dislikes = s.dislikes, disliked = s.disliked)
+    }
+}
+
 data class PostItem(
     val key: String, val id: String, val sid: String, val alias: String, val name: String,
     // where its thread opens: "post" / "first_unread" (CardSpec.open_at)
@@ -966,23 +985,28 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { loadHub() }
     }
 
+    private var laneAsked = 0  // loadLane's turns: the last asked for…
+    private var laneShown = 0  // …and the one on screen
+
     private suspend fun loadLane(name: String, keep: Boolean) {
+        val turn = ++laneAsked
+        val had = if (keep) posts else emptyList()
         val got = Core.lane(name, keep)
         Core.failed(got)?.let { message = it; return }
         if (name != current) return // the reader moved on meanwhile
         title = got.optString("title").ifBlank { laneTitle(name) }
         laneSwitches = parseSwitches(got)
-        val had = if (keep) posts else emptyList()
-        val list = withContext(Dispatchers.Default) {  // hundreds of posts: not between two frames
+        val fresh = withContext(Dispatchers.Default) {  // hundreds of posts: not between two frames
             val now = withEvents(parsePosts(got.optJSONArray("posts")), got.optJSONArray("events"))
             sameAsBefore(had, if (newestFirst) now.reversed() else now)
         }
         if (name != current) return
-        // read on screen while the list was being made: read in it too
-        val meanwhile = if (keep && posts !== had)
-            posts.filter { !it.unread }.mapTo(HashSet()) { it.key } else emptySet<String>()
-        posts = if (meanwhile.isEmpty()) list
-                else list.map { if (it.unread && it.key in meanwhile) it.copy(unread = false) else it }
+        // a refresh asked before the one on screen: older (an opening is always taken: it
+        // says where reading starts)
+        if (keep && turn < laneShown) return
+        laneShown = maxOf(laneShown, turn)
+        val list = if (keep) withMeanwhile(had, posts, fresh) else fresh
+        posts = list
         laneOlder = got.optBoolean("older")
         val div = got.optJSONObject("divider")
         divider = div?.let { d ->

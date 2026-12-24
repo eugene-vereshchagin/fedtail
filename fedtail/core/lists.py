@@ -96,7 +96,8 @@ class ListsMixin(CoreState):
 
     def _keep_lists(self, got, members):
         """The lists as the server said them, kept for the next start (kept_lists)."""
-        kept = {"lists": got, "members": {k: sorted(v) for k, v in members.items()}}
+        kept = {"of": self._whose(), "lists": got,
+                "members": {k: sorted(v) for k, v in members.items()}}
         try:
             if self.store.kv_get(self.KEPT_LISTS) != kept:
                 self.store.kv_set(self.KEPT_LISTS, kept)
@@ -109,6 +110,8 @@ class ListsMixin(CoreState):
             kept = self.store.kv_get(self.KEPT_LISTS)
             if not isinstance(kept, dict) or not isinstance(kept.get("lists"), list):
                 return None
+            if kept.get("of", self._whose()) != self._whose():  # (0.26.2 didn't say whose)
+                return None  # another account's, logged in in the same profile
             return kept["lists"], {k: set(v) for k, v in (kept.get("members") or {}).items()}
         except Exception:  # noqa: BLE001 — asked from the server then
             return None

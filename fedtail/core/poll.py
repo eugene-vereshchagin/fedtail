@@ -2,6 +2,7 @@
 rules, notifications), its pace — slow mode, "notify at most every N minutes", the
 server's request budget, backing off — and the live stream that wakes it."""
 
+import contextlib
 import logging
 import threading
 import time
@@ -436,9 +437,6 @@ class PollMixin(CoreState):
             self._fails_in_row = self._fails_in_row + 1
             raise
         finally:
-            for _cursor, page in (self._ahead or {}).values():  # a round cut short: not needed
-                page.cancel()
-            self._ahead = None
             self._polling = False
             self._round_at = None
             self._starting = False  # the first round is over, however it went
@@ -523,6 +521,7 @@ class PollMixin(CoreState):
     # a phone's app is started many times a day, and each start fetched Home's last twelve
     # hours again before it showed what was new
     LATE_KEPT = "late_checked"
+    LATE_FOUND = "late_found"  # {source: item ids} found so and not yet sorted into lanes
 
     def _look_for_late(self, name):
         """`name` looked through for posts that came late → their item ids, stored."""
@@ -531,6 +530,10 @@ class PollMixin(CoreState):
             self.store, self.sources[name], fc["page_size"],
             _iso_ago(float(fc.get("late_hours", 12)) * 3600),
             at_end=bool(fc.get("late_at_end", True)))
+        if late:  # stored, and by no lane of rules known yet: sorted there by this round or
+            # the next — or by the next run, the program closed in between
+            found = self.store.kv_get(self.LATE_FOUND) or {}
+            self.store.kv_set(self.LATE_FOUND, {**found, name: _join(late, found.get(name))})
         now = time.time()  # done whole: a look cut short is no look, the next start's again
         kept = self.store.kv_get(self.LATE_KEPT) or {}
         self.store.kv_set(self.LATE_KEPT, {
@@ -541,9 +544,10 @@ class PollMixin(CoreState):
 
     def _after_round(self):
         """What the loop's first round put off (_late_later): the lanes are on screen by
-        now, "updating the lanes…" is gone. Whom I muted and my lists asked of the server
-        (the round went by those kept from the last run), the look for late posts, the
-        store tidied up. What brings news is told by the next round, asked for at once."""
+        now, "updating the lanes…" is gone. My lists asked of the server (the round went by
+        those kept from the last run), and whom I muted, had that failed beside the posts;
+        the look for late posts, the store tidied up. What brings news is told by the next
+        round, asked for at once."""
         names, self._late_later = self._late_later, None
         if names is None:
             return
@@ -597,19 +601,33 @@ class PollMixin(CoreState):
 
     ASK_AT_ONCE = 4  # requests side by side: the server is somebody's small machine
 
-    def _ask_ahead(self, names, page_size):
+    @contextlib.contextmanager
+    def _asking_ahead(self):
+        """A round's requests made side by side (_ask_ahead), dropped with its end."""
+        self._ahead, self._silence_ahead = {}, None
+        try:
+            yield
+        finally:
+            for _cursor, page in self._ahead.values():  # a round cut short: not needed
+                page.cancel()
+            self._ahead, self._silence_ahead = None, None
+
+    def _ask_ahead(self, names, page_size, silence=False):
         """The first page of each source asked side by side (_ahead): one after another,
         a dozen lanes were a dozen waits for the server. Only the asking: what came is
-        stored in the round's own thread, source by source, as ever."""
+        stored in the round's own thread, source by source, as ever. silence: whom I muted
+        asked beside them (_silence_ahead) — known before the round tells of anything."""
         asks = {}
         for name in names:
             source = self.sources.get(name)
             cursor = self.store.newest_item(name) if source is not None else None
-            if cursor is not None:  # (nothing stored yet: catch_up's own way)
+            if cursor is not None and source.ahead:  # (nothing stored: catch_up's own way)
                 asks[name] = (cursor, source)
-        if len(asks) < 2:
+        if len(asks) < 2 and not silence:
             return
         pool = ThreadPoolExecutor(self.ASK_AT_ONCE, thread_name_prefix="fedtail-ask")
+        if silence:
+            self._silence_ahead = pool.submit(self._ask_silence)
         self._ahead = {name: (cursor, pool.submit(source.fetch, limit=page_size, min_id=cursor))
                        for name, (cursor, source) in asks.items()}
         pool.shutdown(wait=False)
@@ -652,7 +670,7 @@ class PollMixin(CoreState):
         return extra
 
     def _poll_once(self):
-        with self._poll_lock:
+        with self._poll_lock, self._asking_ahead():
             first_run = not self.store.kv_get("initialized", False)
             fc = self.cfg["feed"]
             # what a round cut short (out of reach, the token refused) had stored but not
@@ -660,6 +678,10 @@ class PollMixin(CoreState):
             # catch_up never brings it again (a free lane missed it for good, 21.11)
             new_by_source = {k: list(v) for k, v in (self._unrouted or {}).items()
                              if k in self.sources or k == "subs"}
+            if self._poll_count == 0:  # …and what the last run found late, cut off before it
+                for k, ids in (self.store.kv_get(self.LATE_FOUND) or {}).items():
+                    if k in self.sources:
+                        new_by_source[k] = _join(ids, new_by_source.get(k))
             self._unrouted = new_by_source
             browse_changed = set()  # browse sources that turned empty or stopped being so
             every = self.cfg["lists"]["refresh_minutes"] * 60
@@ -736,7 +758,8 @@ class PollMixin(CoreState):
             watch_sources = [f"account:{a}/posts" for a in watched]
             needed = list(dict.fromkeys(lanes.sources_needed(self.lanes) +
                                         self._waiting_sources() + watch_sources))
-            self._ask_ahead([n for n in needed if n not in lazy], fc["page_size"])
+            self._ask_ahead([n for n in needed if n not in lazy], fc["page_size"],
+                            silence=later and _due(self._silence_checked, every))
             for i, name in enumerate(needed):
                 self._round_at = (i, len(needed), name)  # poll_state's "at": how far
                 if name not in self.sources and self.api is not None:
@@ -813,11 +836,21 @@ class PollMixin(CoreState):
                     # lane of its own refused
                     if e.status in (401, 403) and self.token_refused():
                         self.emit("auth_failed", str(e))
+                        for n in self._late_later or ():  # nothing to ask with (_after_round)
+                            self._late_checked.pop(n, None)
+                        self._late_later = None
                         return
                     self._round_error(name, e)
                 except Exception as e:  # noqa: BLE001 — network down etc.
                     self._round_error(name, e)
 
+            if self._silence_ahead is not None:  # before anyone is told of anything
+                try:
+                    if not self._apply_silence(self._silence_ahead.result()):
+                        self._refresh_silence()
+                except Exception as e:  # noqa: BLE001 — by those kept; asked after the round
+                    log.info("silence at the start: %s", e)
+                self._step("silence+lists")
             since = self.store.kv_get("people.reply_watch_since", {}) or {}
             for acc, name in zip(watched, watch_sources, strict=True):  # their new posts: followed
                 if new_by_source.get(name):
@@ -940,6 +973,8 @@ class PollMixin(CoreState):
                 self._sync_markers()
                 self._step("markers")
             self._unrouted = None  # sorted and told: nothing left for the next round
+            if self.store.kv_get(self.LATE_FOUND):
+                self.store.kv_set(self.LATE_FOUND, {})
             self._fetch_parents(new_statuses)
             self._step("parents")
             if not later and self._gc_due():
