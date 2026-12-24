@@ -175,6 +175,34 @@ internal fun withMeanwhile(had: List<PostItem>, shown: List<PostItem>,
     }
 }
 
+/** The loads of the open lane on their way, several at times: which is the newest, and what
+ *  the reader did on screen meanwhile (the main thread's only). */
+internal class LaneLoads {
+    private var asked = 0     // the turn of the last asked for…
+    private var shown = 0     // …and of the one on screen
+    private var underWay = 0
+    // the cards without the reader's doing: as they were when the lane was asked for, then
+    // as a load brought them
+    private var base = emptyList<PostItem>()
+
+    fun begin(onScreen: List<PostItem>): Int {
+        if (underWay++ == 0) base = onScreen
+        return ++asked
+    }
+
+    /** The cards to show; null: asked before the ones on screen, older (an opening — not
+     *  keep — is always taken: it says where reading starts). */
+    fun take(turn: Int, keep: Boolean, onScreen: List<PostItem>,
+             came: List<PostItem>): List<PostItem>? {
+        if (keep && turn < shown) return null
+        shown = maxOf(shown, turn)
+        return (if (keep) withMeanwhile(base, onScreen, came) else came).also { base = came }
+    }
+
+    /** However it went: taken, failed, the reader gone to another lane. */
+    fun end() { underWay -= 1 }
+}
+
 data class PostItem(
     val key: String, val id: String, val sid: String, val alias: String, val name: String,
     // where its thread opens: "post" / "first_unread" (CardSpec.open_at)
@@ -986,21 +1014,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { loadHub() }
     }
 
-    private var laneAsked = 0  // loadLane's turns: the last asked for…
-    private var laneShown = 0  // …and the one on screen
-
-    // what the reader's own doing is told from (withMeanwhile): the cards when the lane was
-    // asked for, then those a load brought — as it brought them
-    private var laneBase = emptyList<PostItem>()
-    private var laneLoads = 0  // on their way now
+    private val laneLoads = LaneLoads()
 
     private suspend fun loadLane(name: String, keep: Boolean) {
-        if (laneLoads++ == 0) laneBase = posts
-        try { takeLane(name, keep) } finally { laneLoads -= 1 }
+        val turn = laneLoads.begin(posts)
+        try { takeLane(name, keep, turn) } finally { laneLoads.end() }
     }
 
-    private suspend fun takeLane(name: String, keep: Boolean) {
-        val turn = ++laneAsked
+    private suspend fun takeLane(name: String, keep: Boolean, turn: Int) {
         val got = Core.lane(name, keep)
         Core.failed(got)?.let { message = it; return }
         if (name != current) return // the reader moved on meanwhile
@@ -1012,12 +1033,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             sameAsBefore(had, if (newestFirst) now.reversed() else now)
         }
         if (name != current) return
-        // a refresh asked before the one on screen: older (an opening is always taken: it
-        // says where reading starts)
-        if (keep && turn < laneShown) return
-        laneShown = maxOf(laneShown, turn)
-        val list = if (keep) withMeanwhile(laneBase, posts, fresh) else fresh
-        laneBase = fresh
+        val list = laneLoads.take(turn, keep, posts, fresh) ?: return
         posts = list
         laneOlder = got.optBoolean("older")
         val div = got.optJSONObject("divider")

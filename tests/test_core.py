@@ -2694,6 +2694,21 @@ class CoreTest(TmpDir):
         core.poll_once()
         self.assertEqual([i for i, _st in core.lane_entries("far")], ["201", "202"])
 
+    def test_the_bookmarks_and_their_folders_are_not_asked_at_once(self):
+        """The client keeps one "older goes on here" for them all: asked side by side, one
+        lane could take the other's."""
+        core, w = self.make()
+        core.connect().result()
+        folder = sources.prefixed_source(core.api, "bookmarks:7")
+        core.sources["bookmarks:7"] = folder
+        w.add(status("100", BOB, minute=1), home=True)
+        core.poll_once()
+        names = ["home", "mentions", "bookmarks", "bookmarks:7"]
+        core.store.newest_item = lambda name: "1"  # (all have been asked before)
+        with core._asking_ahead():
+            core._ask_ahead(names, 40)
+            self.assertEqual(sorted(core._ahead), ["home", "mentions"])
+
     def test_a_tidying_up_that_failed_is_due_at_the_next_start(self):
         core, _w = self.make()
         core.connect().result()

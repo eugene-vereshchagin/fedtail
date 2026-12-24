@@ -418,11 +418,31 @@ class FlowTest {
         assertTrue(!now[1].unread && now[1].replies == 3)
         assertTrue(now[2] === came[2] && now[3] === came[3])  // not touched: as they came
         assertTrue(withMeanwhile(had, had, came) === came)
-        // two refreshes on their way: what the first brought is not the reader's doing
-        val first = listOf(post("1", likes = 5), post("2"))
-        val onScreen = listOf(first[0], first[1].copy(liked = true, likes = 1))
-        val second = withMeanwhile(first, onScreen, listOf(post("1", likes = 7), post("2")))
-        assertTrue(second[0].likes == 7 && second[1].liked)
+    }
+
+    @Test
+    fun refreshesOnTheirWayTogetherShowTheNewest() {
+        // what one refresh brought was taken for the reader's doing, and kept over the next's
+        val loads = LaneLoads()
+        val asked = listOf(post("1", likes = 3), post("2"))
+        val a = loads.begin(asked)
+        val b = loads.begin(asked)
+        val lost = loads.begin(asked)
+        loads.end()  // that one failed
+        var screen = loads.take(a, true, asked, listOf(post("1", likes = 5), post("2")))!!
+        loads.end()
+        assertTrue(screen[0].likes == 5)
+        screen = listOf(screen[0], screen[1].copy(liked = true, likes = 1))  // a tap
+        screen = loads.take(b, true, screen, listOf(post("1", likes = 7), post("2")))!!
+        assertTrue(screen[0].likes == 7 && screen[1].liked)
+        assertTrue(loads.take(a, true, screen, asked) == null)  // older than the screen
+        assertTrue(loads.take(a, false, screen, asked) === asked)  // an opening: always
+        loads.end()
+        // all over: the next is measured against the screen as it is, the failed one or not
+        val c = loads.begin(screen)
+        assertTrue(c > lost)
+        val now = loads.take(c, true, screen, listOf(post("1", likes = 8), post("2")))!!
+        assertTrue(now[0].likes == 8 && !now[1].liked)  // unliked elsewhere since
     }
 
     @Test
