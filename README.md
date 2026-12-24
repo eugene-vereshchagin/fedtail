@@ -553,18 +553,18 @@ wrong. Commits carry a `Co-Authored-By: Claude` line.
 ### In numbers
 
 <!-- stats -->
-As of 23 December 2026, counted at the release (the first commit: 15 October 2026):
+As of 25 December 2026, counted at the release (the first commit: 15 October 2026):
 
 | What | Lines |
 |---|---|
-| the program in Python (core, Qt, GTK, terminal, web server, the phone's bridge) | ~112 000 |
+| the program in Python (core, Qt, GTK, terminal, web server, the phone's bridge) | ~113 000 |
 | tests | ~70 000 |
 | the Android app in Kotlin | ~11 000 |
 | the web page (JS, CSS, HTML) | ~5 700 |
 | tools, packaging, CI | ~13 000 |
 | docs in Markdown, Russian and English | ~24 000 |
 
-Some 213 000 lines of code without the docs; the sync server (its own repository) adds 800 more. 1 441 commits, 57 releases.
+Some 214 000 lines of code without the docs; the sync server (its own repository) adds 800 more. 1 454 commits, 58 releases.
 
 Tokens, from Claude Code's logs since 29 October 2026 (the earlier logs are gone, so the real total is higher): about 4.7 billion processed — of them 4.65 billion read from the prompt cache, 43 million written to it, 10.6 million generated. Mostly Claude Opus.
 <!-- /stats -->
