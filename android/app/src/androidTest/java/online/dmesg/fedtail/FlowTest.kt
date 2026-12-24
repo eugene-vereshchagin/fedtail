@@ -418,6 +418,11 @@ class FlowTest {
         assertTrue(!now[1].unread && now[1].replies == 3)
         assertTrue(now[2] === came[2] && now[3] === came[3])  // not touched: as they came
         assertTrue(withMeanwhile(had, had, came) === came)
+        // two refreshes on their way: what the first brought is not the reader's doing
+        val first = listOf(post("1", likes = 5), post("2"))
+        val onScreen = listOf(first[0], first[1].copy(liked = true, likes = 1))
+        val second = withMeanwhile(first, onScreen, listOf(post("1", likes = 7), post("2")))
+        assertTrue(second[0].likes == 7 && second[1].liked)
     }
 
     @Test

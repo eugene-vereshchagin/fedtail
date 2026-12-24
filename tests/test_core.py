@@ -2615,6 +2615,24 @@ class CoreTest(TmpDir):
                     key = {"blocked_domains": "domains"}.get(attr, attr)
                     self.assertEqual(set(kept[key]), who if on else set())
 
+    def test_the_silence_dialog_puts_off_no_look_at_the_filters(self):
+        """The dialog asks who is muted, not the filters: a hashtag muted elsewhere stayed
+        in the lanes for as long as the dialog was opened now and then."""
+        core, _w = self.make()
+        core.connect().result()
+        core.silenced_people().result()
+        self.assertIsNone(core._silence_checked)
+        real, asked = core.api.filters, []
+
+        def filters():
+            asked.append(1)
+            raise ApiError(404, "no filters here")
+        core.api.filters = filters
+        core.poll_once()
+        self.assertTrue(asked)
+        self.assertIsNotNone(core._silence_checked)  # an old server: not with every round
+        core.api.filters = real
+
     def test_a_mute_waiting_its_turn_lands_in_the_muted_of_then(self):
         """The mute's job held the set of the moment it was asked: a refresh meanwhile put
         another in its place, and the mute went into the one thrown away."""

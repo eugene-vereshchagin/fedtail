@@ -18,7 +18,8 @@ class Source:
     fetch: Callable  # fetch(limit=, max_id=, min_id=) -> list of raw objects
     entry: Callable  # raw -> (item_id, status, created_at) or None
     # may its page be asked and thrown away (a round cut short)? Not where the asking
-    # itself notes what was given: it would never be given again
+    # itself notes what was given: it would never be given again; nor where the client keeps
+    # one "older goes on here" for several lanes (bookmarks and their folders)
     ahead: bool = True
 
 
@@ -75,7 +76,7 @@ class _Cursor:
 def make_sources(api, me_id):
     return {
         "bookmarks": Source("bookmarks", _Cursor(api.bookmarks, "bookmarks_next"),
-                            _status_entry),
+                            _status_entry, ahead=False),
         "favourites": Source("favourites", _Cursor(api.favourites, "favourites_next"),
                              _status_entry),
         "home": Source("home", api.home, _status_entry),
@@ -168,7 +169,7 @@ def prefixed_source(api, name, remote=None, rss=None):
                       _status_entry)
     if kind == "bookmarks" and arg.strip():  # one bookmark folder (Pleroma, Akkoma, GtS++)
         return Source(name, _Cursor(lambda **kw: api.bookmarks(folder=arg, **kw),
-                                    "bookmarks_next", owner=api), _status_entry)
+                                    "bookmarks_next", owner=api), _status_entry, ahead=False)
     if kind == "channel" and arg.strip():  # Friendica's: a list's timeline, no members
         return Source(name, lambda **kw: api.list_timeline(raw.CHANNEL + arg.strip(), **kw),
                       _status_entry)

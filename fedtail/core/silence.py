@@ -26,7 +26,7 @@ class SilenceMixin(CoreState):
     def _ask_silence(self):
         """The server's word on whom I muted and blocked, and its filters: only the asking
         (any thread's), for _apply_silence."""
-        got = {"edits": self._silence_edits, "filters": None, "failed": None}
+        got = {"edits": self._silence_edits, "whole": True, "filters": None, "failed": None}
         try:  # the server's filters, by their words (a lane's filter_context)
             got["filters"] = [f for f in self.api.filters() or () if isinstance(f, dict)]
         except Exception as e:  # noqa: BLE001 — what we had stays
@@ -56,8 +56,9 @@ class SilenceMixin(CoreState):
                 changed = tags != self._tags_seen_muted
                 self._tags_seen_muted = tags
             if got["failed"] is None:
-                self._silence_checked = time.monotonic()
-                self._silence_kept = False
+                if got["whole"]:  # (the Silence dialog asks of people only: due still)
+                    self._silence_checked = time.monotonic()
+                    self._silence_kept = False
                 people = (got["muted"], got["blocked"], got["domains"])
                 if people != (self.muted, self.blocked, self.blocked_domains):
                     self.muted, self.blocked, self.blocked_domains = people
@@ -280,7 +281,7 @@ class SilenceMixin(CoreState):
             edits = self._silence_edits
             muted, blocked = self.api.mutes(), self.api.blocks()
             self._apply_silence({
-                "edits": edits, "filters": None, "failed": None,
+                "edits": edits, "whole": False, "filters": None, "failed": None,
                 "muted": {a["id"] for a in muted}, "blocked": {a["id"] for a in blocked},
                 "domains": set(self._domain_blocks())})
             return {"muted": muted, "blocked": blocked,

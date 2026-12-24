@@ -156,7 +156,8 @@ internal fun sameAsBefore(had: List<PostItem>, now: List<PostItem>): List<PostIt
 }
 
 /** The lane as it came, with what was done on screen while it was on its way: a card read is
- *  read, one liked or shared as it stands (had: the cards as they were when it was asked). */
+ *  read, one liked or shared as it stands (had: the cards without that — when it was asked,
+ *  or as another load brought them since). */
 internal fun withMeanwhile(had: List<PostItem>, shown: List<PostItem>,
                            came: List<PostItem>): List<PostItem> {
     if (shown === had) return came
@@ -988,14 +989,24 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private var laneAsked = 0  // loadLane's turns: the last asked for…
     private var laneShown = 0  // …and the one on screen
 
+    // what the reader's own doing is told from (withMeanwhile): the cards when the lane was
+    // asked for, then those a load brought — as it brought them
+    private var laneBase = emptyList<PostItem>()
+    private var laneLoads = 0  // on their way now
+
     private suspend fun loadLane(name: String, keep: Boolean) {
+        if (laneLoads++ == 0) laneBase = posts
+        try { takeLane(name, keep) } finally { laneLoads -= 1 }
+    }
+
+    private suspend fun takeLane(name: String, keep: Boolean) {
         val turn = ++laneAsked
-        val had = if (keep) posts else emptyList()
         val got = Core.lane(name, keep)
         Core.failed(got)?.let { message = it; return }
         if (name != current) return // the reader moved on meanwhile
         title = got.optString("title").ifBlank { laneTitle(name) }
         laneSwitches = parseSwitches(got)
+        val had = if (keep) posts else emptyList()
         val fresh = withContext(Dispatchers.Default) {  // hundreds of posts: not between two frames
             val now = withEvents(parsePosts(got.optJSONArray("posts")), got.optJSONArray("events"))
             sameAsBefore(had, if (newestFirst) now.reversed() else now)
@@ -1005,7 +1016,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         // says where reading starts)
         if (keep && turn < laneShown) return
         laneShown = maxOf(laneShown, turn)
-        val list = if (keep) withMeanwhile(had, posts, fresh) else fresh
+        val list = if (keep) withMeanwhile(laneBase, posts, fresh) else fresh
+        laneBase = fresh
         posts = list
         laneOlder = got.optBoolean("older")
         val div = got.optJSONObject("divider")
