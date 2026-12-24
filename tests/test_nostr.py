@@ -29,6 +29,20 @@ ALICE, BOB, CAROL, MALLORY = 11, 12, 13, 14
 RELAY = "wss://relay.test"
 
 
+def bytes_of(path, wait=10.0):
+    """What is in a file of a running core's profile. On Windows a part of the base's
+    -shm locked by a write going on in the background can't be read at that moment: tried
+    again till it can be — never skipped, an error when it stays locked."""
+    until = time.monotonic() + wait
+    while True:
+        try:
+            return path.read_bytes()
+        except PermissionError:
+            if time.monotonic() >= until:
+                raise
+            time.sleep(0.05)
+
+
 class Bech32Test(unittest.TestCase):
     def test_nip19_examples(self):
         # NIP-19's own examples
@@ -1961,7 +1975,7 @@ class AccountTest(unittest.TestCase):
         self.assertEqual(keys.keys, {"nostr:" + pk: sk})
         for f in Path(self.tmp).rglob("*"):
             if f.is_file():
-                self.assertNotIn(b"monkey parrot", f.read_bytes(), f)
+                self.assertNotIn(b"monkey parrot", bytes_of(f), f)
         self.assertNotIn("monkey", "\n".join(logs.output))
 
     def test_login_with_a_key_and_write(self):
@@ -1994,7 +2008,7 @@ class AccountTest(unittest.TestCase):
         core.store.flush() if hasattr(core.store, "flush") else None
         for f in Path(self.tmp).rglob("*"):  # nowhere in the profile's files and base…
             if f.is_file():
-                text = f.read_bytes()
+                text = bytes_of(f)
                 self.assertFalse(any(h.encode() in text for h in hidden), f)
         self.assertFalse(any(h in "\n".join(logs.output) for h in hidden))  # …nor the log
         self.assertEqual(keys.keys, {"nostr:" + pubkey(CAROL): secret(CAROL)})
