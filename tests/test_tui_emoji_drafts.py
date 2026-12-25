@@ -114,6 +114,17 @@ class TuiEmojiDraftsTest(Base):
             await self.wait(pilot, lambda: app.screen is not editor)
             self.assertIsNone(core.get_draft("new"))
 
+    async def test_a_redraw_after_the_screens_are_gone(self):
+        """A post went out as the app was closing: the redraw queued came when there was no
+        screen any more, and the program ended with an error."""
+        from unittest import mock
+        core, _w = self.make()
+        app = self.app_of(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await self.wait(pilot, lambda: app.lane)
+            with mock.patch.dict(app._screen_stacks, {app._current_mode: []}):
+                await app.refresh_posts()
+
     async def test_no_shelve_button_when_off_or_for_a_reply(self):
         core, w = self.make()
         core.cfg["post"]["drafts_place"] = False

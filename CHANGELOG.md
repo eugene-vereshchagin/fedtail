@@ -148,6 +148,8 @@
   account's server didn't answer at that moment: it is tried again.
 - **Fixed, sync: a full journal packed as the network went down could leave new devices
   without what was in it** — the snapshot goes in at the next round.
+- **Fixed: the terminal interface (`--ui tui`, `--ui tv`) could end with an error** when it
+  was closed while a post was on its way or a lane being redrawn.
 
 ## 0.26.3 — 2026-12-25
 

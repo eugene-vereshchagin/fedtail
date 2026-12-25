@@ -1407,7 +1407,9 @@ class FedtailApp(App, PostsMixin):
         """A widget of the main screen, whatever screen is on top now: core events come
         while a thread, a profile or the composer is open (App.query_one only looks at
         the screen on top, and the lanes aren't there)."""
-        screen = self.screen_stack[0] if self.screen_stack else self.screen
+        if not self.screen_stack:  # the app closing: as a widget gone, not an error
+            raise NoMatches(f"no screen for {selector}")
+        screen = self.screen_stack[0]
         return screen.query_one(selector, kind) if kind else screen.query_one(selector)
 
     def _make_sounds(self):
