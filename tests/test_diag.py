@@ -497,14 +497,21 @@ class CtrlCWatchTest(unittest.TestCase):
                                   str(hung.pid), wait, "HUNG", "ENDED"],
                                  stdin=subprocess.PIPE, stderr=subprocess.PIPE)
         self.addCleanup(lambda: watch.poll() is None and watch.kill())
+        # Both ready. The watch: its second thread, started after its handler is set — not
+        # "SIGINT is caught": Python's own handler is there from its first moments, and a
+        # signal then ended the watch (CI, 25.12: no press could end the hung one after)
+        def field(proc, name):
+            status = Path(f"/proc/{proc.pid}/status").read_text()
+            return next(x for x in status.splitlines() if x.startswith(name + ":")).split()[1]
+
         end = time.monotonic() + 10
-        while time.monotonic() < end:  # its handler in place, as the terminal finds it
-            status = Path(f"/proc/{watch.pid}/status").read_text()
-            caught = int(next(x for x in status.splitlines()
-                              if x.startswith("SigCgt:")).split()[1], 16)
-            if caught & (1 << (signal.SIGINT - 1)):
+        while time.monotonic() < end:
+            if int(field(watch, "Threads")) > 1 and \
+                    int(field(hung, "SigCgt"), 16) & (1 << (signal.SIGUSR1 - 1)):
                 break
             time.sleep(0.02)
+        else:
+            self.fail("the watch or the hung one didn't start in 10 s")
         return hung, watch
 
     def test_twice_ends_a_hung_one(self):
