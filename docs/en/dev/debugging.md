@@ -70,7 +70,7 @@ and `second try`.
 
 **A development version (a number with .dev, from git).** The debugging mode is on by itself there, and
 the start of every session's `fedtail.log` already has everything `--bug-report` would add: the versions
-(fedtail, Python, Qt / GTK), the system, the changed options and the `config.toml` itself. So
+(fedtail, Python, Qt / GTK), the system, the changed options and the `config.toml` itself, without its comments. So
 sending one log is enough (the logs folder is in the session's first line, `"logs": …`). There's no token and
 no database in the log.
 

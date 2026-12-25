@@ -28,6 +28,7 @@ import time
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
+from ..model.text import short_refs, unescape
 from .proto import raw
 from .state import CoreState
 
@@ -95,7 +96,7 @@ class _Splitter(HTMLParser):
             el[3] = False
         text = _NESTED_P.sub(r"\1", "".join(self.out))  # a <div> holding <p>s: one level
         self.out = []
-        if html.unescape(_TAGS.sub("", text)).replace("\xa0", " ").strip():
+        if unescape(_TAGS.sub("", text)).replace("\xa0", " ").strip():
             self.blocks.append({"kind": "text", "html": _EDGE_BR.sub("", text)})
 
     def _text(self, text):
@@ -177,7 +178,7 @@ def split_blocks(html_text):
     mail, pictures over https) and cut at every picture; the text pieces are valid HTML
     (what a cut opened is closed and not reopened for nothing), empty ones are gone."""
     p = _Splitter()
-    p.feed(html_text or "")
+    p.feed(short_refs(html_text or ""))
     return p.done()
 
 

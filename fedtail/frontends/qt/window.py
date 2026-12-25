@@ -1994,6 +1994,17 @@ class MainWindow(QMainWindow):
             self.images.prefetch_video(payload)
         elif name == "error":
             self.statusBar().showMessage(_("error", err=payload), 10_000)
+        elif name == "ask_first":  # (the core: a Nostr account with no follow list)
+            box = QMessageBox(QMessageBox.Icon.Question, payload["title"], payload["text"],
+                              parent=self)
+            box.setTextFormat(Qt.TextFormat.PlainText)
+            yes = box.addButton(payload["yes"], QMessageBox.ButtonRole.AcceptRole)
+            box.setDefaultButton(box.addButton(QMessageBox.StandardButton.No))
+            box.exec()
+            if box.clickedButton() is yes:
+                self.bridge.call(self.ctx.view.follow_anew(payload["id"]),
+                                 ok=lambda _r: self.statusBar().showMessage(
+                                     _("followed_now", acct=payload["who"]), 8000))
         elif name == "auth_failed":
             QMessageBox.warning(self, _("auth_failed_title"), _("auth_failed"))
             self.relogin()

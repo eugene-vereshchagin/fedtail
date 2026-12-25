@@ -71,10 +71,62 @@ class SecretsTest(unittest.TestCase):
                      '[net]\nproxy = "http://me:p@SECRET@h.example:1"',
                      '[net]\nproxy = "http:\\u002f/me:SECRET@h.example:1"',
                      '[[x]]\nsource = "rss:https://h.example/f.atom?token=SECRET"',
-                     '[feed]\ntranslate_key = "SECRET'):
+                     '[feed]\ntranslate_key = "SECRET',
+                     '[feed]\ntranslate_key = "x"  # was "SECRET"',
+                     '[feed]\ntranslate_key = ""  # SECRET', '# translate_key = SECRET',
+                     '# "translate_key" = "SECRET"', '# feed.translate_key = "SECRET"',
+                     '# old: translate_key = "SECRET"', '# translate_key = """SECRET"""',
+                     '# translate_key = "a\\"SECRET"',
+                     '[net]\nproxy = "socks5h://me:a\'SECRET@h.example:1"',
+                     '# proxy = "socks5h://me:a\'SECRET@h.example:1"',
+                     '[net]\nproxy = "socks5h://me:a/SECRET@h.example:1"',
+                     '[net]\nproxy = "me:SECRET@h.example:1"',
+                     '# proxy = "me:SECRET@h.example:1"',
+                     '[[x]]\nsource = "https://h.example/f?a=\'&token=SECRET"',
+                     '[[x]]\nsource = "https://h.example/f?a=(b)&token=SECRET"',
+                     '[[x]]\nsource = "feed://h.example/f?token=SECRET"',
+                     '[x]\n"https://h.example/f?token=SECRET" = 1',
+                     '[net]\nproxy = "http://h:1"  # was socks5h://me:a/SECRET@h:1',
+                     '[net]\nproxy = ""  # me:SECRET@h:1', 'a = 1  # feed://h/f?token=SECRET',
+                     "a = 1  # https://h/f?a='&token=SECRET", '# TRANSLATE_KEY = "SECRET"',
+                     '# translate_key = """\n# SECRET\n# """', '# translate_key =\n# SECRET',
+                     'a = """x""""  # me:SECRET@h:1', "a = '''x\n# y''''' # me:SECRET@h:1",
+                     '[a]\nwebdav = "https://me:a#SECRET@h/x"',
+                     '[a]\nwebdav = "https://me:a/SECRET@h/x"',
+                     '[net]\nproxy = "http://me:a SECRET@h:1"',
+                     '[x]\nsource = "rss:https://SECRET@h.example/feed/@bob"',
+                     '[net]\nproxy = ["me:SECRET@h:1"]', '[net]\nproxy2 = "me:SECRET@h:1"',
+                     '[a]\nsource = "https://h.example/f?q=a b&token=SECRET"'):
             got = diag.redact_config("# mine\n" + line + "\n")
             self.assertNotIn("SECRET", got, line)
             self.assertTrue(got.strip(), line)
+
+    def test_the_changed_options(self):
+        got = diag.changed_options({"net": {"proxy": "me:a/SECRET@h.example:1"},
+                                    "feed": {"translate_key": "SECRET"}})
+        self.assertEqual(got, {"net.proxy": "***@h.example:1", "feed.translate_key": "***"})
+
+    def test_no_text_holds_it_up(self):
+        import time
+        for bad in ("a", "a.", "https://x", "http://a@", "a?", "://", "@", "http://a?"):
+            start = time.monotonic()
+            diag.redact(bad * (30000 // len(bad)))
+            diag.redact_config(f'a = "{bad * (30000 // len(bad))}"')
+            self.assertLess(time.monotonic() - start, 2, bad)
+
+    def test_an_address_with_no_secret_stays(self):
+        for text in ("https://h.example/@bob", "https://h.example/x#y", "#ff00aa", "@bob@h"):
+            self.assertEqual(diag.redact(text), text)
+            self.assertIn(text, diag.redact_config(f'a = "{text}"  # note'))
+
+    def test_a_text_with_no_secret_stays_a_text(self):
+        for lang in ("en", "ru"):
+            text = (Path(diag.__file__).parent / "data" / f"config.example.{lang}.toml"
+                    ).read_text("utf-8")
+            got = diag.redact_config(text)
+            self.assertNotIn("# as fedtail reads it", got)
+            self.assertGreater(len(got.splitlines()), 300)
+            self.assertIn('translate_key = ""', got)
 
     def test_the_command_line(self):
         from fedtail.frontends import cli

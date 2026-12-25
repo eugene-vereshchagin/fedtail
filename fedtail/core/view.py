@@ -728,6 +728,10 @@ class View:
     def follow(self, acc_id, on=True):
         return _then(self._core.follow(acc_id, on), adapter.relationship)
 
+    def follow_anew(self, acc_id):
+        """"Yes" to the event ask_first. Future: the Relationship."""
+        return _then(self._core.follow_anew(acc_id), adapter.relationship)
+
     def find_user(self, handle):
         return _then(self._core.find_user(handle), self.acc)
 

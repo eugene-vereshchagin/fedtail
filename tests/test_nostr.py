@@ -438,6 +438,58 @@ class WritingTest(unittest.TestCase):
         api.login_with(nsec(who) + " " + RELAY)
         return api
 
+    def test_no_follow_list_anywhere_is_asked_about(self):
+        """No relay knows a list of mine: a new account, or one whose list is on relays not
+        asked — a new list would replace that one, so the reader says which."""
+        from fedtail.protocols.base import AskFirst
+        pool, _ev = world()
+        api = client(pool)
+        api.login_with(nsec(CAROL) + " " + RELAY)
+        me, sent = pubkey(CAROL), []
+
+        def mine():
+            return [e for e in pool.query([{"kinds": [3], "authors": [me]}], [RELAY])]
+        with self.assertRaises(AskFirst) as got:
+            api.follow(pubkey(BOB))
+        self.assertEqual((got.exception.what, mine()), ("follow_list", sent))
+        self.assertNotIn(pubkey(BOB), api.my_follows())
+        api.follow(pubkey(BOB), on=False)  # nobody to take out: no empty list sent
+        self.assertEqual(mine(), [])
+        pool.silent.add(RELAY)
+        with self.assertRaises(ApiError):  # "yes", but nothing could be sent
+            api.begin_follow_list(pubkey(BOB))
+        pool.silent.clear()
+        with self.assertRaises(AskFirst):  # it was said of that one time
+            api.follow(pubkey(BOB))
+        api.begin_follow_list(pubkey(BOB))
+        self.assertEqual(events.follows(mine()[0]), [pubkey(BOB)])
+        api.follow(pubkey(ALICE))  # there is one now
+        self.assertEqual(len(events.follows(max(mine(), key=lambda e: e["created_at"]))), 2)
+
+    def test_a_relay_added_and_silent_is_no_none(self):
+        """Asked, the reader said no and named the relay that has the list; it is silent
+        now: that isn't "none of your relays has one"."""
+        from fedtail.protocols.base import AskFirst
+        b1, far = "wss://b1.test", "wss://far.test"
+        pool, _ev = world()
+        pool.on.clear()
+        pool.note(ALICE, "", T0, [["p", pubkey(BOB)]], kind=events.CONTACTS, relays=[far])
+        api = self.settled(pool, b1)
+        with self.assertRaises(AskFirst):
+            api.follow(pubkey(CAROL))
+        api.cfg["relays"] = [b1, far]
+        api._mine_home = (None, 0, [], None)
+        pool.silent = {far}
+        for go in (api.follow, api.begin_follow_list):
+            with self.assertRaises(ApiError) as e:
+                go(pubkey(CAROL))
+            self.assertNotIsInstance(e.exception, AskFirst)
+            self.assertIn(far, str(e.exception))
+        self.assertEqual(self.follows_out(pool), [])
+        pool.silent = set()
+        api.follow(pubkey(CAROL))
+        self.assertEqual(self.follows_out(pool)[-1], [pubkey(BOB), pubkey(CAROL)])
+
     def test_a_stranger_s_messages_spoil_no_talks(self):
         """Any depth of junk in one, thousands of another's from the year 9999: my talks
         stay, and can be kept."""
@@ -710,6 +762,69 @@ class WritingTest(unittest.TestCase):
             api._fetch_dms()  # at once, not after DM_TTL
             self.assertEqual(self.words(api), ["from bob"])
 
+    def test_a_silent_relay_is_not_waited_for_when_another_s_messages_are_here(self):
+        from unittest import mock
+        a, b = "wss://a.test", "wss://b.test"
+        pool, _ev = world()
+        api, real, go = self.settled(pool, a, b), pool.query, threading.Event()
+        pool.put(self.wrapped("from bob"), a)
+
+        def query(filters, relays, **k):
+            if relays == [b]:
+                go.wait(20)
+                return []
+            return real(filters, relays, **k)
+        with mock.patch.object(pool, "query", query), \
+                mock.patch.object(api, "DM_WAIT_S", 0.2):
+            api._fetch_dms(fresh=True)  # B is known to be slow from now on
+            api._read_letters((api.me_key, a), [a, b])  # read after its call was over
+            start = time.monotonic()
+            api._fetch_dms(fresh=True)
+            calls = [threading.Thread(target=api._fetch_dms, args=(True,)) for _n in range(3)]
+            for t in calls:
+                t.start()
+            for t in calls:
+                t.join()
+            self.assertLess(time.monotonic() - start, 2)
+            self.assertEqual(self.words(api), ["from bob"])
+            api._dm_asked = asked = time.time()
+            go.set()
+            _wait(lambda: not api._dm_reading)
+            self.assertEqual(api._dm_asked, asked)  # it brought nothing: DM_TTL holds
+
+    def test_a_page_made_smaller_grows_again(self):
+        api, _asked = self.flooded(40)
+        jobs = [(api.me_key, u) for u in api._dm_relays(api.me_key)]
+        api._dm_limit.update(dict.fromkeys(jobs, 5))
+        sizes = []
+        for _n in range(12):
+            api._dm_places.clear()
+            api._fetch_dms(fresh=True)
+            sizes.append(api._dm_limit.get(jobs[0], api.DM_PAGE))
+        self.assertEqual(sizes[:3], [10, 20, 40])  # once a reading
+        self.assertEqual(sizes[-1], api.DM_PAGE)
+
+    def test_a_page_grown_too_great_goes_back(self):
+        """A relay that says nothing at all to a page of the full size, any more."""
+        from unittest import mock
+        api, _asked = self.flooded(3)
+        jobs = [(api.me_key, u) for u in api._dm_relays(api.me_key)]
+        api._dm_limit.update(dict.fromkeys(jobs, api.DM_PAGE // 2))
+        real, sizes = api.pool.query, []
+
+        def query(filters, relays, answered=None, **k):
+            if any("#p" in f and 1059 in f["kinds"] for f in filters):
+                sizes.append(filters[0]["limit"])
+                if sizes[-1] == api.DM_PAGE:
+                    return []
+            return real(filters, relays, answered=answered, **k)
+        with mock.patch.object(api.pool, "query", query):
+            for _n in range(7):
+                api._fetch_dms(fresh=True)
+        self.assertIn(api.DM_PAGE, sizes)
+        self.assertLess(sizes.count(api.DM_PAGE), 3 * len(jobs))
+        self.assertEqual(sizes[-1], api.DM_PAGE // 2)
+
     def test_a_page_too_great_for_a_relay_is_made_smaller(self):
         from unittest import mock
         api, _asked = self.flooded(40)
@@ -812,6 +927,7 @@ class WritingTest(unittest.TestCase):
                and events.valid(e)][:2]
         for i in ids:
             api.status(i)
+        pool.note(ALICE, "", T0, kind=events.CONTACTS)
         real = pool.query
 
         def slow(*a, **k):
@@ -1760,6 +1876,7 @@ class WritingTest(unittest.TestCase):
         from fedtail.protocols.nostr import sets
         pool, ev = world()
         api = self.logged_in(pool)
+        pool.note(ALICE, "", T0, kind=events.CONTACTS)
         mine = api.post_status("pin me")
         # pins: public, on my profile
         self.assertTrue(api.pin(mine["id"])["pinned"])

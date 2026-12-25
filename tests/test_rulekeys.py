@@ -171,6 +171,23 @@ class WhyTest(FreeBase):
         self.assertEqual(taken, {"700": False, "701": True})
         self.assertIsNone(core.explain_lane("nope"))
 
+    def test_explain_lane_prints_no_commands(self):
+        import contextlib
+        import io
+
+        from fedtail.__main__ import print_explained
+        core, w = self.make([])
+        w.add(status("700", {**BOB, "acct": "bob\x1b[31m"}, minute=1,
+                     text="a\x1b]52;c;QQ==\x07\x9b2J"), home=True)
+        core.connect().result()
+        core.poll_once()
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            got = core.explain_lane("bots")
+            got["rows"][0]["created"] = "\x1b]0;x\x07"
+            print_explained("bots", got)
+        self.assertIn("@bob", out.getvalue())
+        self.assertNotRegex(out.getvalue(), r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
 
 class ParentsFirstTest(FreeBase):
     """A routed lane asking about the parent sorts a reply once its parent is known: the

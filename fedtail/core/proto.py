@@ -8,7 +8,7 @@ differs per account (its client, what it can do, how its login goes) is asked by
 account's address: client_at, of, login_address."""
 
 from .. import protocols
-from ..protocols.base import Capabilities, RateLimited, ServerError  # noqa: F401 — the core's
+from ..protocols.base import AskFirst, Capabilities, RateLimited, ServerError  # noqa: F401 — the core's
 
 PROTO = protocols.get()
 Error = PROTO.error          # what the client raises for an error answer

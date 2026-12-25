@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 
+from ..model.text import unescape
 from . import xmlsafe
 from .proto import raw
 
@@ -76,7 +77,7 @@ def _iso(d):
 def _summary(markup, most=SUMMARY_MAX):
     """A feed's HTML summary as safe short HTML: tags out, the text escaped, paragraphs
     kept as line breaks."""
-    text = html.unescape(_TAGS.sub(" ", markup or ""))
+    text = unescape(_TAGS.sub(" ", markup or ""))
     text = re.sub(r"[ \t\r\f\v]+", " ", text)
     text = re.sub(r"\s*\n\s*", "\n", text).strip()
     if len(text) > most:

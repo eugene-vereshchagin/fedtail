@@ -58,6 +58,7 @@ object Core {
     suspend fun quoteLines(text: String) = obj("quote_lines", text)
     suspend fun announcements() = obj("announcements")
     suspend fun announcementDismiss(id: String) = obj("announcement_dismiss", id)
+    suspend fun askAnswer(n: Int, yes: Boolean) = obj("ask_answer", n, yes)
     suspend fun announcementReact(id: String, name: String, on: Boolean) =
         obj("announcement_react", id, name, on)
     suspend fun pollRefresh(id: String) = obj("poll_refresh", id)

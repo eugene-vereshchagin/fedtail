@@ -221,6 +221,8 @@ class MergedCore:
         elif name == "ready":
             self._lists_burst()
             self.events.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
+        elif name == "ask_first":
+            self.events.emit(name, {**payload, "id": self._p(tag, payload["id"])})
         elif name == "error":
             self.events.emit(name, f"{self.via(tag)}: {payload}")
         # ready, me_updated, requests and activity of the others stay theirs
@@ -807,6 +809,9 @@ class MergedCore:
 
     def follow(self, acc_id, on=True):
         return self._acc("follow", acc_id, on)
+
+    def follow_anew(self, acc_id):
+        return self._acc("follow_anew", acc_id)
 
     def mute(self, acc_id, on=True, **kw):
         return self._acc("mute", acc_id, on, **kw)

@@ -288,7 +288,8 @@ data class LaneSwitches(
 sealed interface Asking {
     /** "Sure?" — yes runs again confirmed. */
     data class Confirm(val text: String, val yes: () -> Unit, val title: String = "",
-                       val yesLabel: String = "", val noLabel: String = "") : Asking
+                       val yesLabel: String = "", val noLabel: String = "",
+                       val no: () -> Unit = {}) : Asking
     /** One of a few answers, maybe a box to tick (how long a mute lasts…). */
     data class Choose(val title: String, val text: String, val options: List<Pair<String, String>>,
                       val check: String, val pick: (String, Boolean) -> Unit) : Asking
@@ -1412,6 +1413,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     asking = Asking.Confirm(a.optString("text"), { openPage("accounts") },
                         a.optString("title"), a.optString("button"))
                 }
+                // the core's own question (a Nostr account with no follow list): once each
+                st.optJSONObject("ask")?.takeIf { it.optInt("n") != askSaid }?.let { a ->
+                    askSaid = a.optInt("n")
+                    val n = askSaid
+                    asking = Asking.Confirm(a.optString("text"), { askAnswer(n, true) },
+                        a.optString("title"), a.optString("yes"), no = { askAnswer(n, false) })
+                }
                 val grew = st.optInt("threads")
                 if (v != version) {
                     version = v
@@ -1438,6 +1446,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var authSaid = false
+    private var askSaid = 0
+
+    private fun askAnswer(n: Int, yes: Boolean) {
+        viewModelScope.launch {
+            val got = Core.askAnswer(n, yes)
+            message = Core.failed(got) ?: got.optString("said").ifBlank { null }
+        }
+    }
 
     private var sharedOnStart: String? = null
 

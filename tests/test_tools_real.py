@@ -1,5 +1,6 @@
 """tools/real.py, the dev tools' --real: the copy of your profile they run on."""
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,7 +28,6 @@ class CopyGoesTest(unittest.TestCase):
     ROOT = Path(__file__).resolve().parent.parent
 
     def test_the_copy_goes_with_the_tool(self):
-        import os
         import subprocess
         import sys
         with tempfile.TemporaryDirectory() as d:
@@ -43,6 +43,30 @@ class CopyGoesTest(unittest.TestCase):
                                     XDG_CONFIG_HOME=str(Path(d) / "config")))
             self.assertFalse((Path(d) / "t" / "real").exists())
             self.assertTrue((data / "auth.json").exists())
+
+    @unittest.skipIf(os.name == "nt", "no such signals")
+    def test_the_copy_goes_with_a_tool_stopped(self):
+        import signal
+        import subprocess
+        import sys
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            with tempfile.TemporaryDirectory() as d:
+                data = Path(d) / "data" / "fedtail" / "default"
+                data.mkdir(parents=True)
+                (data / "auth.json").write_text("{}")
+                code = ("import sys, time; sys.path.insert(0, sys.argv[1]); from tools import "
+                        "real; real.snapshot(sys.argv[2], ['x', '--real']); print('ready', "
+                        "flush=True); time.sleep(60)")
+                with subprocess.Popen(
+                        [sys.executable, "-c", code, str(self.ROOT), str(Path(d) / "t")],
+                        stdout=subprocess.PIPE, text=True,
+                        env=dict(os.environ, XDG_DATA_HOME=str(Path(d) / "data"),
+                                 XDG_CONFIG_HOME=str(Path(d) / "config"))) as p:
+                    while "ready" not in p.stdout.readline():
+                        self.assertIsNone(p.poll())
+                    self.assertTrue((Path(d) / "t" / "real").exists())
+                    p.send_signal(sig)
+                self.assertFalse((Path(d) / "t" / "real").exists(), sig)
 
     def test_every_folder_of_the_tools_is_tidied_up(self):
         import re

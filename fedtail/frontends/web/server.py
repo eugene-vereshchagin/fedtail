@@ -268,7 +268,7 @@ def pass_ok(key, value, days, now=None):
     if not hmac.compare_digest(signature.encode(), _signed(key, said).encode()):
         return False
     left = int(said.partition(".")[0]) - (time.time() if now is None else now)
-    return 0 < left <= days * 86400
+    return 0 < left <= days * 86400 + 3600  # (this computer's clock set back a little)
 
 
 def web_clean(html, link_chars=40, markup=False):
@@ -783,6 +783,7 @@ class Web:
         self.note_seq = 0
         self.note_log = collections.deque(maxlen=20)  # (seq, {title, body, lane, thread})
         self.instance = None  # this profile's single-instance lock (web/__init__.run)
+        self.asked = None  # the core's question (ask_first), till the page answers it
         self.auth_failed = None  # the server refused the token: what the page says
         self._listen(self.core)
 
@@ -799,6 +800,7 @@ class Web:
         view.on("sound", lambda _n, p: self.chime(p))
         view.on("notify", lambda _n, p: self.notified(p))
         view.on("auth_failed", lambda _n, _p: self.auth_lost())
+        view.on("ask_first", lambda _n, p: self.ask_first(p) if view is self.core else None)
         view.on("error", lambda _n, p: self.error_said(p))
         # notify.filtered = "remind": the core asked once at start — a line, as an error's
         view.on("filtered_waiting", lambda _n, p: self.error_said(
@@ -837,6 +839,25 @@ class Web:
         with self.changed:
             self.poll_seq = getattr(self, "poll_seq", 0) + 1
             self.changed.notify_all()
+
+    def ask_first(self, ask):
+        with self.changed:
+            # (from the clock: the next Web's first question isn't taken for this one's)
+            self.ask_seq = max(getattr(self, "ask_seq", 0) + 1, int(time.time()))
+            self.asked = {**ask, "n": self.ask_seq}
+        self.bump()
+
+    def ask_answer(self, n, yes):
+        """The page's answer to the question number n; one answered already is over."""
+        with self.changed:
+            ask = self.asked
+            if ask is None or ask["n"] != n:
+                return {}
+            self.asked = None
+        if not yes:
+            return {}
+        self.core.follow_anew(ask["id"]).result()
+        return {"said": _("followed_now", acct=ask["who"])}
 
     def auth_lost(self):
         """The server no longer takes the token: the page says so (the windows' words)
@@ -879,6 +900,7 @@ class Web:
         view = View(new)
         self._listen(view)
         self.core, self.cmds, self.models, self._saver = view, Commands(view), {}, None
+        self.asked = None  # it was the other account's question
         held, self.instance = self.instance, lock
         new.start_polling()
         log.info("web: profile %s -> %s", old.paths.profile, name)
@@ -1034,6 +1056,8 @@ class Web:
                # drawn anew — the phone asks the same number (bridge: "threads")
                "t": getattr(self, "thread_seq", 0),
                "busy": sidebar.polling(self.core)}
+        if self.asked:
+            out["ask"] = self.asked
         if self.auth_failed:
             out["auth_failed"] = self.auth_failed
         return out
@@ -3316,6 +3340,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/stood": lambda: web.stood(body.get("lane"), body.get("key"),
                                             bool(body.get("end"))),
             "/api/follow": lambda: web.follow(str(body.get("id")), body.get("on")),
+            "/api/ask_answer": lambda: web.ask_answer(body.get("n"), body.get("yes") is True),
             "/api/post": lambda: web.post(body),
             "/api/command": lambda: web.command(str(body.get("line", "")),
                                                 body.get("confirm") is True),

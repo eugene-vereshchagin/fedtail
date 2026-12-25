@@ -223,10 +223,11 @@ _LOGINS = {}
 
 def _plain(html):
     """The windows' words have <br> and <b> in them: as text."""
-    import html as html_mod
     import re
+
+    from ...model.text import unescape
     text = re.sub(r"<br\s*/?>", "\n", html or "")
-    return html_mod.unescape(re.sub(r"<[^>]+>", "", text))
+    return unescape(re.sub(r"<[^>]+>", "", text))
 
 
 class AccountPlaces:

@@ -1881,6 +1881,12 @@ class MainWindow(Gtk.ApplicationWindow):
             self.status(_("filtered_waiting", n=payload), seconds=30)
         elif name == "rate_limited":  # once, with when; not an error per lane
             self.status(results.rate_text(payload), seconds=20)
+        elif name == "ask_first":  # (the core: a Nostr account with no follow list)
+            self.confirm(payload["title"], payload["text"],
+                         lambda: self.call(self.view.follow_anew(payload["id"]),
+                                           lambda _r: self.status(
+                                               _("followed_now", acct=payload["who"]))),
+                         yes=payload["yes"])
         elif name == "auth_failed":
             self.alert(_("auth_failed_title"), _("auth_failed"))
             server = (self.view.auth or {}).get("server", "")

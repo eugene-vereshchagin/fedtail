@@ -899,6 +899,17 @@ class BridgePlacesTest(_Base):
         self.assertIn("log in again", got["text"])
         self.assertEqual(got["button"], "Log in again…")
 
+    def test_the_core_asks_first(self):
+        """The core's question comes with status(), once answered it is over."""
+        self.demo()
+        self.assertIsNone(self.call("status")["ask"])
+        self.bridge._core().emit("ask_first", {"what": "follow_list", "id": "7", "who": "@bob",
+                                               "title": "T", "text": "Q", "yes": "Begin"})
+        ask = self.call("status")["ask"]
+        self.assertEqual((ask["title"], ask["yes"]), ("T", "Begin"))
+        self.assertEqual(self.call("ask_answer", ask["n"], False), {})
+        self.assertIsNone(self.call("status")["ask"])
+
     def test_about_checks_for_updates(self):
         """About on the phone (the common place): the "Updates" row, "Check now" asks
         the website at once — but never from the demo's made-up world."""

@@ -310,9 +310,43 @@ class WebProfileTest(TmpDir):
             self.assertEqual(self.web.origin_list("B")["uris"], [])
         self.assertEqual(self.web.origin_fetch("B", [])["posts"], [])
 
+    def test_the_core_s_question(self):
+        """A first follow list (Nostr): asked on the page, and done on "yes" only."""
+        from unittest import mock
+
+        from fedtail.protocols.base import AskFirst
+        api, began = self.core.api, []
+        real = type(api).follow
+
+        def follow(me, acc_id, on=True):
+            if not began:
+                raise AskFirst("follow_list", "no list of yours")
+            return real(me, acc_id, on)
+
+        def begin(me, acc_id):
+            began.append(1)
+            return real(me, acc_id)
+        with mock.patch.object(type(api), "follow", follow), \
+                mock.patch.object(type(api), "begin_follow_list", begin, create=True):
+            with self.assertRaises(AskFirst):
+                self.web.follow(BOB["id"], True)
+            ask = self.web.wait_answer(-99, -1)["ask"]
+            self.assertEqual(ask["title"], i18n._("ask_follow_list_title"))
+            self.assertIn(BOB["acct"], ask["text"])
+            self.web.ask_answer(ask["n"], False)
+            self.assertNotIn("ask", self.web.wait_answer(-99, -1))
+            self.assertEqual((self.web.ask_answer(ask["n"], True), began), ({}, []))  # over
+            with self.assertRaises(AskFirst):
+                self.web.follow(BOB["id"], True)
+            again = self.web.wait_answer(-99, -1)["ask"]
+            self.assertNotEqual(again["n"], ask["n"])
+            self.assertIn(BOB["acct"], self.web.ask_answer(again["n"], True)["said"])
+            self.assertEqual(began, [1])
+
     def test_the_token_refused(self):
         """The server no longer takes the token: the page hears it with the news."""
         self.assertNotIn("auth_failed", self.web.wait_answer(-99, -1))
+        self.assertNotIn("ask", self.web.wait_answer(-99, -1))
         self.core.emit("auth_failed", "HTTP 401")
         got = self.web.wait_answer(-99, -1)
         self.assertEqual(got["auth_failed"]["title"], i18n._("auth_failed_title"))

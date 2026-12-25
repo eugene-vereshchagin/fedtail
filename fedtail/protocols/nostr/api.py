@@ -23,7 +23,7 @@ import threading
 import time
 from typing import Any
 
-from ..base import CLIENT, CLIENT_EXTRA, Budget, Capabilities
+from ..base import CLIENT, CLIENT_EXTRA, AskFirst, Budget, Capabilities
 from ..mastodon.api import ApiError
 from ..mastodon.stream import StreamError
 from . import bech32, events, keystore, nip06
@@ -341,8 +341,11 @@ class NostrApi(ChannelsMixin, SetsMixin):
         # to wait for, and what came: _letters_to_me
         self._dm_places: dict = {}
         self._dm_limit: dict = {}
+        self._dm_calm: dict = {}
+        self._dm_good: dict = {}
         self._dm_reading: set = set()
         self._dm_slow: set = set()
+        self._dm_heard: set = set()
         self._dm_late: dict = {}
         self._dm_waiting = 0
         self._dm_turn = threading.Condition()
@@ -578,8 +581,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
                       and e["pubkey"] == self.me_key), default=0)
         all_of = set(home or base) <= answered
         known = self._sure().get(str(kind))
-        some_of = bool(set(home or base) & answered and known is not None
-                       and newest >= known)
+        # (known 0 — "there was none" — says nothing of a relay that is silent now)
+        some_of = bool(set(home or base) & answered and known and newest >= known)
         if answered and all_of:
             self._sure_put(kind, newest)
         if not answered or not (all_of or some_of) or full and not whole:
@@ -967,6 +970,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
     DM_PAGES = 5         # at most so many times at one fetch
     DM_WAIT_S = 3.0      # the slower relays waited for so long at least
     DM_SHORT = 20        # fewer than so many: all it has (no relay's own limit is so low)
+    DM_CALM = 4          # readings with no failure before a smaller page grows again
 
     def _dm_load(self):
         with self._dm_lock:
@@ -1095,19 +1099,21 @@ class NostrApi(ChannelsMixin, SetsMixin):
         {reading: how far}, for _dm_places once they are opened). Each relay is read by a
         thread of its own (_read_letters). One known to be slow isn't waited for: its
         thread reads on, and what it brings is taken by the next call (_dm_late)."""
-        me, heard = self.me_key, []
+        me = self.me_key
         jobs = [(me, u) for u in relays] + [(me, "")]  # "": what I sent, of all of them
         turn = self._dm_turn
         start = time.monotonic()
         with turn:
             new = [j for j in jobs if j not in self._dm_reading and j not in self._dm_late]
             self._dm_reading.update(new)
+            self._dm_heard.difference_update(new)
             self._dm_waiting += 1
         for j in new:
-            threading.Thread(target=self._read_letters, args=(j, relays, heard), daemon=True,
+            threading.Thread(target=self._read_letters, args=(j, relays), daemon=True,
                              name="fedtail-nostr-letters").start()
         with turn:
-            turn.wait_for(lambda: heard or self._dm_reading.isdisjoint(jobs),
+            turn.wait_for(lambda: not self._dm_heard.isdisjoint(jobs) or
+                          self._dm_reading.isdisjoint(jobs),
                           self.pool.timeout * self.DM_PAGES)
             taken = time.monotonic() - start
             turn.wait_for(lambda: (self._dm_reading - self._dm_slow).isdisjoint(jobs),
@@ -1118,7 +1124,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
         got = {e["id"]: e for evs, _place in came.values() for e in evs}
         return list(got.values()), {j: p for j, (_evs, p) in came.items() if p is not None}
 
-    def _read_letters(self, job, relays, heard):
+    def _read_letters(self, job, relays):
         """One relay's messages to me into _dm_late, in pages: from now back to three days
         before its last full reading began (a wrap's date is up to two days older than its
         message); DM_PAGES at a time, the next reading goes on from there — a stranger's
@@ -1126,7 +1132,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
         sent, the events of no use too (expired, of the future). (Where more than its limit
         are of one second, the rest of that second can't be asked for.)"""
         me, url = job
-        start, out, kept = time.monotonic(), {}, None
+        start, out, kept, whole = time.monotonic(), {}, None, False
         try:
             if not url:
                 out = {e["id"]: e for e in self._ask(
@@ -1147,11 +1153,16 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 out.update((e["id"], e) for e in page)
                 n, oldest = raw.get(url, (0, 0))
                 if url not in said and n < limit:  # not all of the page: a smaller one next
-                    if n:
-                        self._dm_limit[job] = max(min(self.DM_SHORT, limit), limit // 2)
+                    good = self._dm_good.get(job, limit)  # the last page that came whole
+                    if n or good < limit:
+                        self._dm_limit[job] = max(min(self.DM_SHORT, limit), limit // 2,
+                                                  0 if n else good)
+                        self._dm_calm[job] = self.DM_CALM
+                    whole = False
                     break
+                whole, self._dm_good[job] = True, limit
                 with self._dm_turn:
-                    heard.append(url)
+                    self._dm_heard.add(job)
                     self._dm_turn.notify_all()
                 if top:
                     top = False
@@ -1162,16 +1173,24 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 place["until"] = oldest if oldest < until else until - 1
                 kept = dict(place)
         except ApiError as e:
+            whole = False
             log.info("nostr: messages: %s", e)
         finally:
+            if whole and self._dm_limit.get(job, self.DM_PAGE) < self.DM_PAGE:
+                # the pages made smaller by a bad hour grow again, a little later: a relay
+                # that can't give more would lose a reading to every try
+                if self._dm_calm.get(job, 0) > 0:
+                    self._dm_calm[job] -= 1
+                else:
+                    self._dm_limit[job] = min(2 * self._dm_limit[job], self.DM_PAGE)
             with self._dm_turn:
                 self._dm_reading.discard(job)
                 if out or kept:
                     self._dm_late[job] = (list(out.values()), kept)
+                    if not self._dm_waiting:
+                        self._dm_asked = 0.0  # nobody took it: the next look does, at once
                 if time.monotonic() - start < self.DM_WAIT_S:
                     self._dm_slow.discard(job)
-                if not self._dm_waiting:
-                    self._dm_asked = 0.0  # nobody took it: the next look does, at once
                 self._dm_turn.notify_all()
 
     @staticmethod
@@ -1977,7 +1996,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
     def relationship(self, acc_id):
         return self._relationship(acc_id)
 
-    def follow(self, acc_id, on=True):
+    def follow(self, acc_id, on=True, begin=False):
         """With a signer: my contact list published with them in or out. Without one:
         followed here — kept in the profile's store, my home lane takes their posts, the
         relays' list not changed."""
@@ -1985,7 +2004,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
         if not pk:
             raise ApiError(404, "Nostr: not a public key")
         if self.me_key and self.signer() is not None:
-            self._publish_follow(pk, on)
+            self._publish_follow(pk, on, begin)
         with self._lock:
             local = dict(self._get("follows", {}) or {})
             add = [p for p in local.get("add") or [] if p != pk]
@@ -3012,8 +3031,13 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 self._profiles[self.me_key] = (time.time(), signed)
         return self._account(self.me_key)
 
+    def begin_follow_list(self, acc_id):
+        """Follow them; the reader said that this account has no follow list yet, so one may
+        be begun. (Said of this one time: nothing sent — asked again.)"""
+        return self.follow(acc_id, begin=True)
+
     @in_turn
-    def _publish_follow(self, pk, on):
+    def _publish_follow(self, pk, on, begin=False):
         """My contact list (NIP-02) with one person more or less: the newest one asked
         afresh, every other tag and its content kept. Not sent when the relays can't be
         asked, or have no list though one was seen: a list rebuilt from nothing would
@@ -3024,6 +3048,13 @@ class NostrApi(ChannelsMixin, SetsMixin):
         if newest is None and seen:
             raise ApiError(503, "Nostr: your follow list wasn't found on the relays now; "
                                 "not changed, try again")
+        if newest is None and not on:
+            return  # no list, so nobody to take out of it
+        if newest is None and not begin:
+            # a new account — or an old one whose list is on relays not asked: a new list
+            # would replace it everywhere
+            raise AskFirst("follow_list", "Nostr: none of your relays has a follow list of "
+                                          "yours; nothing changed")
         tags = [list(t) for t in (newest or {}).get("tags") or ()]
         tags = [t for t in tags if not (t and t[0] == "p" and len(t) > 1 and t[1] == pk)]
         if on:

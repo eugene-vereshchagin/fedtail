@@ -143,6 +143,26 @@ class QtSmokeTest(unittest.TestCase):
         self.addCleanup(done)
         return win
 
+    def test_the_core_asks_first(self):
+        """A Nostr account with no follow list: asked, and begun on "yes" only."""
+        from unittest import mock
+
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QMessageBox
+        ask = {"what": "follow_list", "id": "7", "who": "@bob", "title": "T",
+               "text": "<b>Q</b>", "yes": "Begin"}
+        win, seen = self._window_with(), []
+        for yes in (False, True):
+            def pressed(box, yes=yes):
+                seen.append((box.text(), box.textFormat()))
+                (box.buttons()[0] if yes else box.defaultButton()).click()
+            with mock.patch.object(QMessageBox, "exec", pressed), \
+                    mock.patch.object(type(win.ctx.view), "follow_anew") as begun, \
+                    mock.patch.object(win.bridge, "call"):
+                win.on_event("ask_first", ask)
+            self.assertEqual(begun.call_count, int(yes))
+        self.assertEqual(seen[0], ("<b>Q</b>", Qt.TextFormat.PlainText))
+
     def test_status_bar_modes(self):
         """ui.status_bar: "off" — the bar never, a message neither, an error all the
         same (it has no other place) for its time; "messages" — hidden, a message brings

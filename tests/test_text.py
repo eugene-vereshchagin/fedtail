@@ -242,6 +242,43 @@ class LineSpacingTest(unittest.TestCase):
         self.assertNotIn("<ul style", got)  # a list's items carry it, not the list
 
 
+class LongReferenceTest(unittest.TestCase):
+    """A character's number of thousands of digits: Python refuses to read it, and one post
+    with it closed its whole lane."""
+
+    def test_nobody_falls(self):
+        from fedtail.core import inline, rss
+        from fedtail.frontends import pango, richtext
+        from fedtail.model.text import html_to_text
+        for ref in ("&#" + "1" * 5000 + ";", "&#" + "0" * 5000 + "65", "&#x" + "f" * 5000 + ";"):
+            for h in (f"<p>x {ref} y</p>", f'<p>x <a href="https://h.example/{ref}">y</a></p>'):
+                for fn in (html_to_text, richtext.clean, rss._summary, pango.markup):
+                    got = fn(h)
+                    self.assertIn("x", str(got))
+                self.assertTrue(inline.split_blocks(h))
+        self.assertEqual(html_to_text("&#65;&#x42;&amp;#1;"), "AB&#1;")
+
+    def test_a_tag_with_an_angle_in_its_attribute(self):
+        import time
+
+        from fedtail.model.text import html_to_text
+        self.assertEqual(html_to_text('<p title="a<b">x</p>'), "x")
+        self.assertEqual(html_to_text("<p title=it's>x</p>"), "x")
+        long, tag = "a" * 301, '<a class="u-url mention" target="_blank" rel="nofollow '
+        for one in ("<" + "a" * 30000, "<p>x</p> 1 < 2 and it is all right then, my friend",
+                    "<p>I'm <3 this wonderful picture and everything</p>",
+                    f'<img src="https://h.example/1.png" width="640" height="480" alt="{long}">',
+                    f'<img class="u-photo" src="https://h.example/1.png" width="640" alt="{long}">',
+                    f'{tag}noopener" href="https://h.example/{long}">x</a>'):
+            start = time.monotonic()
+            html_to_text(one)
+            self.assertLess(time.monotonic() - start, 1, one[:60])
+        for bad in ("<", '<"', '<"<"', "<a '", '<a b="<"', "<''"):
+            start = time.monotonic()
+            html_to_text(bad * (30000 // len(bad)))
+            self.assertLess(time.monotonic() - start, 1, bad)
+
+
 if __name__ == "__main__":
     unittest.main()
 

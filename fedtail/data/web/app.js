@@ -4677,6 +4677,12 @@ async function follow() {
       }
       for (const snd of r.sounds || []) playSound(snd);
       for (const note of r.notes || []) showNote(note);
+      if (r.ask && state.askSaid !== r.ask.n) {  // the core's own question (ask_first)
+        state.askSaid = r.ask.n;
+        const yes = window.confirm(r.ask.title + "\n\n" + r.ask.text + "\n\n" + r.ask.yes + "?");
+        api("/api/ask_answer", { n: r.ask.n, yes })
+          .then((got) => { if (got.said) toast(got.said); }, (e) => toast(e.message));
+      }
       if (r.auth_failed && !state.authSaid) {  // the token refused: log in again there
         state.authSaid = true;
         window.alert(r.auth_failed.title + "\n\n" + r.auth_failed.text);

@@ -1485,6 +1485,7 @@ class FedtailApp(App, PostsMixin):
         # the server no longer takes the token: said as the windows say it, and Accounts
         # opened — "log in again" is there
         self.core.on("auth_failed", lambda _n, _p: self.in_ui(self.auth_lost))
+        self.core.on("ask_first", lambda _n, p: self.in_ui(self.ask_first, p))
         self.sounds = self._make_sounds()
         if self.sounds is not None:
             self.core.on("sound", lambda _n, p: self.in_ui(self.play_sound, p))
@@ -1495,6 +1496,16 @@ class FedtailApp(App, PostsMixin):
             self.push_screen(LoginScreen())
             return
         self.begin()
+
+    def ask_first(self, ask):
+        """The core asks before it goes on (a Nostr account with no follow list)."""
+        from .screens import ConfirmScreen
+
+        def then(yes):
+            if yes:
+                self.later(self.core.follow_anew(ask["id"]), ok=lambda _r: self.notify(
+                    _("followed_now", acct=ask["who"]), markup=False))
+        self.push_screen(ConfirmScreen(ask["title"], ask["text"]), then)
 
     def auth_lost(self):
         if getattr(self, "_auth_said", False):

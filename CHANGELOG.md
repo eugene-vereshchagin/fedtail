@@ -54,7 +54,7 @@
   password, a post's text (`fedtail sync join …`, `fedtail post …`): only the command's name
   is written now. Logs made before may hold them: if one was sent to anybody, change them.
   A bug report's config hides an API key and a password however they are written, and an
-  address's query (a feed's token).
+  address's query (a feed's token); its comments, where an old key may stay, are left out.
 - **Fixed: a post with thousands of spaces, line breaks or open tags stopped every interface
   for seconds.** Someone's words are never a command to the terminal (`fedtail show`, the
   terminal interface), nor HTML in Qt's tooltips (the roster, the tabs).
@@ -96,6 +96,7 @@
   "None" from one relay while the one that keeps them was silent could replace the whole
   follow list, and your list of relays, with nearly empty ones. The message names the
   relays that didn't answer; one gone for good is named in the new `nostr.gone_relays`.
+  When none of them has a follow list of yours, fedtail asks before it begins a new one.
 - **Fixed, Nostr: a private message come while another was being sent was lost;** a
   thousand of a stranger's hid everyone else's.
 - **Fixed, the web page and the phone: a slow save could bring a sent or discarded text

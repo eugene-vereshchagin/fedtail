@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import atexit
 import shutil
+import signal
 import sqlite3
 import sys
 import tomllib
@@ -46,6 +47,10 @@ def snapshot(tmp, argv=None):
         raise SystemExit(f"--real: no login in {src.data_dir} (profile {src.profile})")
     dst = Path(tmp) / "real"
     atexit.register(shutil.rmtree, dst, ignore_errors=True)  # a login, the whole database
+    for sig in ("SIGTERM", "SIGHUP"):  # (a terminal closed: atexit runs for an exit only)
+        n = getattr(signal, sig, None)
+        if n is not None and signal.getsignal(n) == signal.SIG_DFL:
+            signal.signal(n, lambda *_a: sys.exit(1))
     (dst / "data").mkdir(parents=True, exist_ok=True)
     if src.config_file.exists():
         shutil.copy2(src.config_file, dst / "config.toml")

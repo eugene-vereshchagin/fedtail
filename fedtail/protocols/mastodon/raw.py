@@ -8,8 +8,9 @@ Only what Mastodon calls differently from everyone is here; what every protocol 
 one name — an id, the account, the text, who sees it, when — the core reads as it is.
 No I/O, no state."""
 
-import html as _html
 import re
+
+from ...model.text import unescape as _unescape
 
 # ---- a status ------------------------------------------------------------------------
 
@@ -546,10 +547,10 @@ def _not_downloaded(st):
     for item in _ITEM.findall(found.group(1) or ""):
         href = _HREF.search(item)
         if href:
-            hit = _REASON.search(_html.unescape(re.sub(r"<[^>]+>", "", item)))
+            hit = _REASON.search(_unescape(re.sub(r"<[^>]+>", "", item)))
             items.append((href.group(1), (hit.group(1) if hit else "").strip()))
     for i, (link, why) in enumerate(items):
-        link = _html.unescape(link)
+        link = _unescape(link)
         if not link.startswith(("https://", "http://")) or link in have:
             continue
         have.add(link)

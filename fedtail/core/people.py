@@ -5,8 +5,8 @@ Home", the bell, finding them."""
 import logging
 import time
 
+from .proto import AskFirst, raw
 from .proto import Error as ApiError  # the protocol's error answer (core/proto.py)
-from .proto import raw
 from .state import CoreState
 from .store import now_iso
 
@@ -83,11 +83,16 @@ class PeopleMixin(CoreState):
             return got[1]
         return None
 
-    def follow(self, acc_id, on=True):
+    def follow(self, acc_id, on=True, begin=False):
         """Follow or not. The server doesn't say since when I follow someone, so the
         moment it happens through fedtail is written down here (followed_since)."""
         def job():
-            rel = self.api.follow(acc_id, on)
+            try:
+                rel = self.api.begin_follow_list(acc_id) if begin else \
+                    self.api.follow(acc_id, on)
+            except AskFirst as e:
+                self._ask_first(e.what, acc_id)
+                raise
             self._relations[acc_id] = (time.monotonic(), rel)
             since = dict(self.store.kv_get("followed_at", {}) or {})
             if on:
@@ -106,6 +111,24 @@ class PeopleMixin(CoreState):
                     log.debug("my follow event: %s", e)
             return rel
         return self.submit(job)
+
+    def _ask_first(self, what, acc_id):
+        """The protocol wants a word of the reader first: the interfaces are told what to
+        ask (the event ask_first) and call follow_anew on "yes"."""
+        from ..i18n import _
+        try:
+            who = "@" + (raw.handle(self.api.account(acc_id)) or "?")
+        except Exception as e:  # noqa: BLE001 — asked without the name then
+            log.debug("ask first: %s", e)
+            who = "@?"
+        self.emit("ask_first", {"what": what, "id": acc_id, "who": who,
+                                "title": _(f"ask_{what}_title"),
+                                "text": _(f"ask_{what}", who=who),
+                                "yes": _(f"ask_{what}_yes")})
+
+    def follow_anew(self, acc_id):
+        """The answer "yes" to ask_first: my follow list begun, with them in it."""
+        return self.follow(acc_id, begin=True)
 
     MY_FOLLOW = "fedtail.followed"  # Activity's type for "I followed someone"
 

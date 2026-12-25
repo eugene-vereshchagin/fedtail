@@ -1031,6 +1031,11 @@ def announcement_dismiss(aid):
     return _answer(go)
 
 
+def ask_answer(n, yes):
+    """The answer to status()'s "ask" → {said} when something was done."""
+    return _answer(lambda: _s["web"].ask_answer(int(n), bool(yes)))
+
+
 def announcement_react(aid, name, on):
     """A reaction to an announcement put on or taken off → {ok}."""
     def go():
@@ -1513,7 +1518,9 @@ def status():
                 "threads": getattr(_s["web"], "thread_seq", 0),
                 # the server refused the token (a poll's 401): {title, text}, as the web
                 # page's — the phone says it once and opens Accounts, "Log in again" there
-                "auth_failed": getattr(_s["web"], "auth_failed", None)}
+                "auth_failed": getattr(_s["web"], "auth_failed", None),
+                # the core's question before it goes on (ask_first): {n, title, text, yes…}
+                "ask": getattr(_s["web"], "asked", None)}
     return _answer(go)
 
 

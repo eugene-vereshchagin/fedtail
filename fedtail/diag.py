@@ -1352,9 +1352,27 @@ def _toolkits():
 
 # options whose value is a secret: never in a log or a report as it is (redact)
 SECRET_OPTIONS = {"translate_key"}
-_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s\"']+@")  # to the last @ of it
-_SECRET_LINE = re.compile(r"(?m)^([\s#]*(?:" + "|".join(sorted(SECRET_OPTIONS)) +
-                          r")\s*=\s*)(\"(?!\"\")[^\"\n]*\"|'(?!'')[^'\n]*')")
+_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.-]{0,30}://)[^/\s\"']+@")  # to the last @ of it
+_SECRET_LINE = re.compile(r"(?m)^(.*?(?:" + "|".join(sorted(SECRET_OPTIONS)) +
+                          r")[\"']?\s*[=:][ \t]*)(.*)$")
+# TOML's strings (kept) and its comments
+_NOTES = re.compile(r'''"""(?:\\.|[^\\])*?"{3,5}|\'\'\'.*?\'{3,5}|"(?:\\.|[^"\\\n])*"|'''
+                    r'''\'[^'\n]*\'|#[^\r\n]*''', re.S)
+
+
+def _hide_login(text, always=False):
+    """An address's user and password out of an option's value: to the last "@", whatever
+    a password has in it. Not "https://host/@bob" (always: that too)."""
+    at, start = text.rfind("@"), text.find("://")
+    start = start + 3 if start >= 0 else 0
+    login = text[start:max(at, start)]
+    if at < start or not always and not start:
+        return text
+    if not always and "/" in login and ":" not in login:
+        at = text.rfind("@", start, text.index("/", start))
+        if at < 0:
+            return text
+    return text[:start] + "***" + text[at:]
 
 
 def redact(value):
@@ -1362,31 +1380,54 @@ def redact(value):
     me:pw@host" — net.proxy, a WebDAV address) taken out, whatever the option, and what
     its query says (a feed's "?token=…")."""
     if isinstance(value, str):
-        return hide_queries(_USERINFO.sub(r"\1***@", value))
+        value = _hide_login(value)
+        asks = value.find("?", value.find("://")) if "://" in value else -1
+        return hide_queries(value if asks < 0 or asks == len(value) - 1
+                            else value[:asks] + "?…")
     if isinstance(value, list):
         return [redact(v) for v in value]
     if isinstance(value, dict):
-        return {k: "***" if k in SECRET_OPTIONS and v else redact(v)
-                for k, v in value.items()}
+        return {redact(k): _redact_option(k, v) for k, v in value.items()}
     return value
+
+
+def _redact_option(key, value):
+    if key in SECRET_OPTIONS and value:
+        return "***"
+    if "proxy" in str(key).lower():  # with no scheme, "/" in a password…
+        if isinstance(value, str):
+            return _hide_login(value, always=True)
+        if isinstance(value, list):
+            return [_redact_option(key, v) for v in value]
+    return redact(value)
+
+
+def _redact_line(m):
+    """A line with a secret option in it, its value hidden; an empty one stays."""
+    head, rest = m.groups()
+    return m.group(0) if re.fullmatch(r"""(""|'')\s*#?\s*""", rest) or not rest.strip() \
+        else head + '"***"'
 
 
 def redact_config(text):
     """config.toml's text for a log or a report: the secret options' values (an API key)
-    and every URL's user, password and query replaced, the rest as it is. TOML has many
+    and every URL's user, password and query replaced, what the comments say taken out
+    (an old key, a login — nothing would find it there), the rest as it is. TOML has many
     ways to write a key and a string: what comes out is read again, and if a secret is
     left in it (or it can't be read at all), the text isn't given — the options are."""
     try:
         was = tomllib.loads(text)
     except (tomllib.TOMLDecodeError, RecursionError) as e:
         return f"# not shown: it can't be read as TOML ({e})\n"
-    text = _SECRET_LINE.sub(lambda m: m.group(1) + ('"***"' if len(m.group(2)) > 2
-                                                     else m.group(2)), text)
-    text = redact(text)
+    whole = text
+    text = _NOTES.sub(lambda m: "#" if m.group(0)[0] == "#" else m.group(0), text)
+    text = re.sub(r"(?m)^[ \t]*#\r?\n(?:[ \t]*\r?\n)*", "", text)
+    text = _SECRET_LINE.sub(_redact_line, text)
+    text = hide_queries(_USERINFO.sub(r"\1***@", text))
     want = json.dumps(redact(was), ensure_ascii=False, default=str, indent=1)
     try:
         if json.dumps(tomllib.loads(text), ensure_ascii=False, default=str, indent=1) == want:
-            return text
+            return text if "#" not in whole else "# (its comments are left out)\n" + text
     except (tomllib.TOMLDecodeError, RecursionError):
         pass
     return "# as fedtail reads it (its text has a secret in it)\n" + want + "\n"
@@ -1408,8 +1449,7 @@ def changed_options(cfg):
             if section == "lanes" and key in SETS_TABLES:
                 continue  # the sets of lanes and their words: tables, not options
             if key not in base or base[key] != val:
-                out[f"{section}.{key}"] = "***" if key in SECRET_OPTIONS and val \
-                    else redact(val)
+                out[f"{section}.{key}"] = _redact_option(key, val)
     return out
 
 

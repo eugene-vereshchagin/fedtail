@@ -1284,6 +1284,12 @@ _STRINGS = {
         "hint_config": "Конфиг: {opt}", "hint_help": "Справка: {page}",
         "connecting": "Подключаюсь…", "connected": "@{acct} на {server}",
         "server_down": "Сервер не отвечает: {err}. Попробую ещё раз через 20 секунд.",
+        "ask_follow_list_title": "Начать новый список подписок?",
+        "ask_follow_list": "Ни на одном из твоих релеев нет твоего списка подписок. Если аккаунт "
+                           "новый — всё верно, список начнётся с {who}. Если подписки у тебя уже "
+                           "были, откажись и добавь в настройку nostr.relays релеи, где они лежат: "
+                           "новый список заменил бы старый.",
+        "ask_follow_list_yes": "Начать новый",
         "auth_failed_title": "Сервер не пускает",
         "auth_failed": "Токен больше не принимается. Залогинься заново.",
         "tray_new": "{title} — новых: {n}",
@@ -3482,6 +3488,12 @@ _STRINGS = {
         "hint_config": "Config: {opt}", "hint_help": "Help: {page}",
         "connecting": "Connecting…", "connected": "@{acct} on {server}",
         "server_down": "Server is not answering: {err}. Retrying in 20 seconds.",
+        "ask_follow_list_title": "Begin a new follow list?",
+        "ask_follow_list": "None of your relays has a follow list of yours. If the account is new, "
+                           "that is right: the list will begin with {who}. If you followed people "
+                           "already, say no and add the relays that keep the list to nostr.relays: "
+                           "a new list would replace the old one.",
+        "ask_follow_list_yes": "Begin a new one",
         "auth_failed_title": "Access denied",
         "auth_failed": "The token is no longer accepted. Please log in again.",
         "tray_new": "{title} — new: {n}",

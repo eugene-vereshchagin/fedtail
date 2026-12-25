@@ -506,6 +506,8 @@ class WebTest(TmpDir):
         self.assertEqual(ask("/api/lanes", cookie)[0], 200)
         with mock.patch.object(web.time, "time", return_value=time.time() + 25 * 3600):
             self.assertEqual(ask("/api/lanes", cookie)[0], 403)
+        with mock.patch.object(web.time, "time", return_value=time.time() - 60):
+            self.assertEqual(ask("/api/lanes", cookie)[0], 200)  # the clock set back
         end, rnd, sign = value.split(".")
         for bad in (f"{int(end) + 9}.{rnd}.{sign}", f"{end}.{rnd}.", "", "..", self.key,
                     web.make_pass(self.key, 400), web.make_pass("another key", 1)):

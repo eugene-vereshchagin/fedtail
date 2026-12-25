@@ -203,7 +203,7 @@ def cmd_post(core, out, args, stdin=None):
     vis = VIS_ALIASES.get(args.visibility, args.visibility) or core.reply_visibility(parent)
     p = core.post(text, vis, parent, args.cw or "", language=args.lang).result()
     alias = core.short_ids([p]).get(p.id)
-    out.line(_("cli_posted", alias=f"#{alias}" if alias else p.id, vis=vis, url=p.url))
+    out.line(_("cli_posted", alias=f"#{alias}" if alias else p.id, vis=vis, url=printable(p.url)))
 
 
 def cmd_sync(core, out, args, stdin=None):

@@ -694,6 +694,7 @@ them in the GUI thread; `MainWindow.on_event` dispatches.
 | `error` | text | recoverable failure | status bar (and the log) |
 | `unsupported` | feature name | the server answered 404 to it | its menu items and buttons hide |
 | `auth_failed` | text | 401/403 | re-login dialog |
+| `ask_first` | {what, id, who, title, text, yes} | not done till the reader says yes (Nostr: no follow list of mine is found) | the question; on yes — `follow_anew(id)` |
 | `arrived` | [(post id, reply-to id)] | new posts stored | faces |
 | `announcements_updated` | how many | the core asked the server again (`poll.announcements_minutes`) and they changed | the banner looks again |
 | `thread_grew` | root id | an opened thread got replies: other servers', a round's, mine sent (the core decides which: `_answers_in_open_threads`) | its tab reloads |

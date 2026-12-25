@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 
+from ..model.text import short_refs, unescape
+
 _TAG = re.compile(r"(<[^>]*>)")
 _LONG_WORD = re.compile(r"\S{28,}")
 LINK_TEXT = 40   # feed.link_chars' default: a bare URL longer than this is shortened
@@ -53,7 +55,7 @@ def _fit_text(h, link_chars=LINK_TEXT):
                 in_link = False
             out.append(part)
             continue
-        text = html.unescape(part)
+        text = unescape(part)
         if in_link and re.match(r"^\s*https?://", text):
             text = _short_url(text.strip(), link_chars)  # short enough now: keep it unbroken
         else:
@@ -224,7 +226,7 @@ def sanitize(h):
     """Rebuild server HTML from the allowed tags only, attributes dropped but a
     web link's href; the blank lines at its start and end gone."""
     p = _Sanitizer()
-    p.feed(h or "")
+    p.feed(short_refs(h or ""))
     p.close()
     return trim_blank("".join(p.out))
 

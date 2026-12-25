@@ -1051,6 +1051,20 @@ class EdgesTest(Base):
         app_mod.FedtailApp.auth_lost(fake)  # and only once
         self.assertEqual(fake.show_error.call_count, 2)
 
+    def test_the_core_asks_first(self):
+        """A Nostr account with no follow list: asked, and begun on "yes" only."""
+        from fedtail.frontends.tui import app as app_mod
+        fake, ask = mock.Mock(), \
+            {"what": "follow_list", "id": "7", "who": "@bob", "title": "T",
+             "text": "<b>Q</b>", "yes": "Begin"}
+        app_mod.FedtailApp.ask_first(fake, ask)
+        screen, then = fake.push_screen.call_args[0]
+        self.assertEqual((screen.q_title, screen.text), ("T", "<b>Q</b>"))
+        then(False)
+        fake.core.follow_anew.assert_not_called()
+        then(True)
+        fake.core.follow_anew.assert_called_once_with("7")
+
     def test_render_and_an_older_textual(self):
         from fedtail.frontends.tui import app as app_mod
         from fedtail.frontends.tui.model import Shown

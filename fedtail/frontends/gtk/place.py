@@ -16,7 +16,8 @@ from .gi_setup import Gtk, tip, vscroll
 
 def _plain(text):
     import re
-    from html import unescape
+
+    from ...model.text import unescape
     return unescape(re.sub(r"<br\s*/?>", "\n", re.sub(r"<(?!br)[^>]+>", "", str(text or ""))))
 
 

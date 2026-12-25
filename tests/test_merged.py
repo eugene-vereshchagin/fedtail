@@ -68,6 +68,22 @@ class MergedRoutingTest(TmpDir):
         return [pl for n, pl in self.events if n == name]
 
     # ---- ids ------------------------------------------------------------------------
+    def test_another_account_s_question(self):
+        """Its follow asks first (Nostr with no follow list): asked here, answered there."""
+        from unittest import mock
+
+        from fedtail.protocols.base import AskFirst
+        with mock.patch.object(self.w.api, "follow", side_effect=AskFirst("follow_list", "-")):
+            with self.assertRaises(AskFirst):
+                self.m.follow("work~B").result(timeout=T)
+        ask, = self.emitted("ask_first")
+        self.assertEqual(ask["id"], "work~B")
+        with mock.patch.object(self.w, "follow_anew", wraps=lambda i: self.w.follow(i)) as begun, \
+                mock.patch.object(self.p, "follow_anew") as main:
+            self.m.follow_anew(ask["id"]).result(timeout=T)
+        begun.assert_called_once_with("B")
+        main.assert_not_called()
+
     def test_handles_and_ids(self):
         m = self.m
         self.assertEqual(m.handle(None), "@mira@example.test")
@@ -723,7 +739,6 @@ class MergedRoutingTest(TmpDir):
 
 if __name__ == "__main__":
     unittest.main()
-
 
 class MergedOtherPresetTest(MergedRoutingTest):
     """The other profile's own lane set is not the window's: its lanes follow the main

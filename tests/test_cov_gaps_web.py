@@ -281,7 +281,16 @@ class SwitchTurnsTest(TmpDir):
                 self.web.switch_profile("work")
         held = mock.Mock()
         self.web.instance = held
+        self.web.core.emit("ask_first", {"what": "follow_list", "id": "7", "who": "@bob",
+                                         "title": "T", "text": "Q", "yes": "Begin"})
+        n = self.web.wait_answer(-99, -1)["ask"]["n"]
+        old = self.web.core
         self.web.switch_profile("work")
+        old.emit("ask_first", {"what": "follow_list", "id": "7", "who": "@bob",
+                               "title": "T", "text": "Q", "yes": "Begin"})  # late
+        self.assertGreater(n, 10**9)  # another Web's first question has a number of its own
+        self.assertNotIn("ask", self.web.wait_answer(-99, -1))  # the other account's
+        self.assertEqual(self.web.ask_answer(n, True), {})
         held.close.assert_called_once()
         self.assertEqual(self.web.core.paths.profile, "work")
         self.addCleanup(lambda: self.web.instance.close())

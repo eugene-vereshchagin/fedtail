@@ -17,6 +17,8 @@ worker threads (see events.py):
   notify           [(lane, status)]         new unread comments / mentions
   error            str
   auth_failed      str                      token no longer accepted
+  ask_first        {what, id, who, title, text, yes}  not done till the reader says yes
+                                            (then follow_anew(id))
 """
 
 import json
@@ -192,7 +194,8 @@ def _by_counts(entries, how, oldest_first):
 def _filter_hits(st, filters):
     """The server's filters whose words this post has (its text and content warning)."""
     import re
-    from html import unescape
+
+    from ..model.text import unescape
     text = unescape(re.sub(r"<[^>]+>", " ", st.get("content") or "")) + " " + \
         raw.warning(st)
     low = text.lower()

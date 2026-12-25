@@ -1995,6 +1995,20 @@ class GtkSmokeTest(_GtkBase):
         self.assertEqual(win.get_title(), "notes.txt")
         win.close()
 
+    def test_the_core_asks_first(self):
+        """A Nostr account with no follow list: asked, and begun on "yes" only."""
+        from unittest import mock
+        ask = {"what": "follow_list", "id": "7", "who": "@bob", "title": "T", "text": "Q",
+               "yes": "Begin"}
+        with mock.patch.object(self.win, "confirm") as confirm, \
+                mock.patch.object(self.win, "call"), \
+                mock.patch.object(type(self.win.view), "follow_anew") as begun:
+            self.win.on_event("ask_first", ask)
+            self.assertEqual(confirm.call_args[0][:2], ("T", "Q"))
+            begun.assert_not_called()
+            confirm.call_args[0][2]()
+            begun.assert_called_once()
+
     def test_a_video_my_server_wouldnt_take_is_a_video_tile(self):
         """feed.media_from_origin: an attachment given as "unknown" (too big for my
         server) with the picture from its author's — a video tile, not a file line."""

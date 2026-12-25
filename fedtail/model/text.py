@@ -11,7 +11,9 @@ _H2T_BR = re.compile(r"<br\s*/?>", re.I)
 _H2T_PARA = re.compile(r"</p>\s*<p[^<>]*>", re.I)
 # other blocks (a quote, a list) are lines of their own too — not glued to the next
 _H2T_BLOCK = re.compile(r"</?(p|blockquote|li|ul|ol|div|pre|h[1-6])\b[^<>]*>", re.I)
-_H2T_TAG = re.compile(r"<[^<>]+>")
+# (a "<" inside an attribute's quotes is of the tag; so many of them, so long: no more. "+"
+# after a count: nothing is tried anew — without them "1 < 2 and…" took minutes)
+_H2T_TAG = re.compile(r"""<(?:[^<>"']++|"[^"]{0,300}"|'[^']{0,300}'){1,60}+>|<[^<>]+>""")
 _SPACE = re.compile(r"\s+")
 _NOT_PRINTED = {c: None for c in (*range(32), *range(127, 160)) if chr(c) not in "\t\n"}
 
@@ -22,17 +24,31 @@ def printable(text):
     return str(text or "").translate(_NOT_PRINTED)
 
 
+_LONG_REF = re.compile(r"&#(?:[0-9]{20,}|[xX][0-9a-fA-F]{20,});?")
+
+
+def short_refs(h):
+    """HTML a parser may read: a character's number of thousands of digits is none, and
+    Python refuses to read it at all (ValueError) — one such post closed its lane."""
+    return _LONG_REF.sub("\ufffd", h) if "&#" in h else h
+
+
+def unescape(text):
+    """html.unescape for someone else's HTML (see short_refs)."""
+    return html.unescape(short_refs(text))
+
+
 def html_to_text(h):
     """Called for every post Ctrl+F looks through: the patterns are compiled once."""
     if not h:
         return ""
     if "<" not in h:
-        return html.unescape(h).strip() if "&" in h else h.strip()
+        return unescape(h).strip() if "&" in h else h.strip()
     h = _H2T_BR.sub("\n", h)
     h = _H2T_PARA.sub("\n\n", h)
     h = _H2T_BLOCK.sub("\n", h)
     h = _H2T_TAG.sub("", h)
-    return html.unescape(h).strip()
+    return unescape(h).strip()
 
 
 def snippet(post, n=160):

@@ -86,7 +86,7 @@ fun AskDialogs(model: AppModel) {
     when (val a = model.asking) {
         null -> {}
         is Asking.Confirm -> AlertDialog(
-            onDismissRequest = { model.asking = null },
+            onDismissRequest = { model.asking = null; a.no() },
             title = if (a.title.isNotBlank()) { { Text(a.title) } } else null,
             text = { Text(a.text) },
             confirmButton = {
@@ -95,7 +95,7 @@ fun AskDialogs(model: AppModel) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { model.asking = null }) {
+                TextButton(onClick = { model.asking = null; a.no() }) {
                     Text(a.noLabel.ifBlank { stringResource(R.string.cancel) })
                 }
             })

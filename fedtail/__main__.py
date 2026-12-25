@@ -476,10 +476,35 @@ def _backup(cfg, where, dest):
         core.shutdown()
 
 
+def print_explained(name, got):
+    """What Core.explain_lane says, for a terminal."""
+    from .frontends.common.laneedit import cond_line
+    from .model.text import printable
+    def say(line):
+        print(printable(line))
+    say(f"lane {name}: reads {', '.join(got['feeds'])}"
+        + (" (a stream of its own)" if got["routed"] else ""))
+    for w in got["warnings"]:
+        say(f"  ⚠ {w}")
+    for r in got["rows"]:
+        mark = "✓" if r["taken"] else "·"
+        text = " ".join(printable(r["text"]).split())[:60]
+        say(f"{mark} {r['created'][:16]} @{r['who']}: {text}")
+        if r["taken"]:
+            raw = next(c for w, i, c, _r in r["conds"] if w == "any" and i == r["by"])
+            say(f"      taken by any[{r['by']}]: {cond_line(raw)}")
+        elif r["out"] is not None:
+            raw = next(c for w, i, c, _r in r["conds"] if w == "none" and i == r["out"])
+            say(f"      kept out by none[{r['out']}]: {cond_line(raw)}")
+        else:
+            for w, i, raw, why in r["conds"]:
+                if w == "any" and why:
+                    say(f"      any[{i}] {cond_line(raw)} — not: {why}")
+
+
 def _explain_lane(cfg, where, name):
     """--explain-lane NAME: what the lane's rule does with what is stored."""
     from .core.app import Core
-    from .frontends.common.laneedit import cond_line
     core = Core(cfg, where)
     try:
         try:
@@ -491,24 +516,7 @@ def _explain_lane(cfg, where, name):
             known = ", ".join(c.name for c in core.customs)
             print(f"fedtail: no lane of rules \"{name}\"; there are: {known}")
             return 1
-        print(f"lane {name}: reads {', '.join(got['feeds'])}"
-              + (" (a stream of its own)" if got["routed"] else ""))
-        for w in got["warnings"]:
-            print(f"  ⚠ {w}")
-        for r in got["rows"]:
-            mark = "✓" if r["taken"] else "·"
-            text = " ".join(r["text"].split())[:60]
-            print(f"{mark} {r['created'][:16]} @{r['who']}: {text}")
-            if r["taken"]:
-                raw = next(c for w, i, c, _r in r["conds"] if w == "any" and i == r["by"])
-                print(f"      taken by any[{r['by']}]: {cond_line(raw)}")
-            elif r["out"] is not None:
-                raw = next(c for w, i, c, _r in r["conds"] if w == "none" and i == r["out"])
-                print(f"      kept out by none[{r['out']}]: {cond_line(raw)}")
-            else:
-                for w, i, raw, why in r["conds"]:
-                    if w == "any" and why:
-                        print(f"      any[{i}] {cond_line(raw)} — not: {why}")
+        print_explained(name, got)
         return 0
     finally:
         core.shutdown()

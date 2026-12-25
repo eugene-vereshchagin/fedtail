@@ -23,10 +23,15 @@ def no_commands():
     take out five of them, an escape in a post's or a name's words reached the terminal.
     (Their own tables, one place for every widget; tests watch that they are there.)"""
     import rich.control
-    import textual.content
+    libs = [rich.control]
+    try:
+        import textual.content
+        libs.append(textual.content)
+    except ImportError:  # an older Textual (pyproject: from 0.86) draws with Rich alone
+        pass
 
     from ...model.text import _NOT_PRINTED
-    for lib in (rich.control, textual.content):
+    for lib in libs:
         table = getattr(lib, "_CONTROL_STRIP_TRANSLATE", None)
         if isinstance(table, dict):
             table.update(_NOT_PRINTED)

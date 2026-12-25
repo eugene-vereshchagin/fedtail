@@ -47,6 +47,16 @@ class RateLimited(ServerError):
         self.until = until
 
 
+class AskFirst(ServerError):
+    """Not done: the reader is to say something first. what — the question's name
+    ("follow_list": no list of mine is found anywhere, is one to be begun?)."""
+
+    def __init__(self, what, message):
+        super().__init__(409, message)
+        self.args = (message,)
+        self.what = what
+
+
 @dataclass
 class Budget:
     """What the server allows: requests per window, how many are left, when it starts
@@ -107,7 +117,8 @@ CLIENT = frozenset("""
 # login field read for what it holds besides the address (Nostr's key or remote signer)
 CLIENT_EXTRA = frozenset("""dislike undislike disliked_by circles event_answer
     delivery_report follow_thread friend_requests answer_friend_request use
-    live login_with key_here key_backup key_restore zap_account""".split())
+    live login_with key_here key_backup key_restore zap_account
+    begin_follow_list""".split())
 
 # what is known of a server without asking it: (software, feature) -> there or not
 # features only some software has: offered there alone (not "yes until it says no")
