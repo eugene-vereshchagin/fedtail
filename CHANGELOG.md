@@ -128,6 +128,26 @@
   switch to that account; it failed with an unclear error before.
 - **Drafts are in the menu while something is set aside there**, even with
   `post.drafts_place` off: it could be reached nowhere else.
+- **Fixed, sync: two devices with an order of lists, saved tags or names for people from
+  before sync was turned on took each other's and stayed apart** — they come together now,
+  those set apart already too; and what was set before sync no longer goes missing for a
+  new device once the journal is packed.
+- **Fixed, sync through a folder or WebDAV: the "password for new devices" stopped working
+  after the journal was packed** — the key under it went with the old files. If a new device
+  says there is no key in the journal, set the password once more. Set on two devices, the
+  newest opens it, in whatever order they are found.
+- **Fixed, sync through a folder: a file that came out of order (Syncthing) was never
+  read** — read marks or a draft in it did not arrive.
+- **Fixed, sync: a picture taken out of a draft stayed in it on the other devices** and
+  could be posted from there (between devices with this version; an older one says nothing
+  of it, and the picture stays). One that is too big to travel, or didn't come, is no more
+  lost from the draft by a change made elsewhere.
+- **Fixed, sync: "New draft" on a device that got the draft from another lost its
+  pictures.**
+- **Fixed, sync: a thread followed on another device was not followed here** when the
+  account's server didn't answer at that moment: it is tried again.
+- **Fixed, sync: a full journal packed as the network went down could leave new devices
+  without what was in it** — the snapshot goes in at the next round.
 
 ## 0.26.3 — 2026-12-25
 

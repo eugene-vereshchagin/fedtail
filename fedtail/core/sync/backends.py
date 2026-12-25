@@ -40,7 +40,7 @@ TIMEOUT = (10, 30)
 PAGE = 200  # blobs per pull
 SCAN_PAGE = 500  # …per page of a whole journal looked through (the most the server gives)
 FOLDER_MEDIA_KB = 4096  # a picture a folder takes (the server says its own)
-_MEDIA_NAME = re.compile(r"^[0-9a-f]{32,64}$")
+_MEDIA_NAME = re.compile(r"^[0-9a-f]{32,64}\Z")
 
 
 class BackendError(Exception):
@@ -265,6 +265,8 @@ class HttpBackend:
 
 
 _NAME = re.compile(r"^(\d{12})\.fts$")
+GAPS_MOST = 1000  # runs of missing numbers of one device looked out for, the newest
+GAP_DAYS = 30    # …for so long
 _DEVICE = re.compile(r"^[0-9a-f]{8,32}$")
 
 
@@ -292,23 +294,45 @@ class TreeBackend:
         return n
 
     def pull(self, cursor, device):
-        """The cursor: {device: the last number read from its folder}."""
+        """The cursor: {device: the last number read from its folder}, and "gaps":
+        {device: [[from, to, since when]]} — numbers below it that weren't there: a folder
+        synced by another program (Syncthing) brings files in any order. They are read
+        when they come (every op can be taken late, or twice); GAP_DAYS on they are let go
+        of: gone for good, a journal packed leaves such."""
         self.tree.ready()
         cursor = dict(cursor or {})
+        now = int(time.time())
+        gaps = {d: [g for g in v if now - g[2] < GAP_DAYS * 86400]
+                for d, v in (cursor.pop("gaps", None) or {}).items()}
         out, more = [], False
         for sub, is_dir in sorted(self.tree.list("") or ()):
             if not is_dir or sub == device or not _DEVICE.match(sub):
                 continue
             seen = int(cursor.get(sub, 0))
-            for n in (n for n in self._numbers(sub) if n > seen):
+            holes = gaps.setdefault(sub, [])
+            for n in [n for n in self._numbers(sub)
+                      if n > seen or any(a <= n <= b for a, b, _at in holes)]:
                 if len(out) >= PAGE:
                     more = True
                     break
                 blob = self.tree.read(f"{sub}/{n:012d}.fts")
                 if blob is None:  # being synced in right now: the next round
+                    if n <= seen:
+                        continue
                     break
                 out.append(blob)
+                if n <= seen:
+                    a, b, at = hole = next(g for g in holes if g[0] <= n <= g[1])
+                    holes.remove(hole)
+                    holes += [g for g in ([a, n - 1, at], [n + 1, b, at]) if g[0] <= g[1]]
+                    continue
+                last = int(cursor.get(sub, 0))
+                if n > last + 1:
+                    holes.append([last + 1, n - 1, now])
                 cursor[sub] = n
+        left = {d: sorted(v)[-GAPS_MOST:] for d, v in gaps.items() if v}
+        if left:
+            cursor["gaps"] = left
         return out, cursor, more
 
     def can_compact(self):

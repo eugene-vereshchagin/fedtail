@@ -4,6 +4,7 @@ import io
 import threading
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from fedtail.core import auth, config, paths
@@ -506,6 +507,780 @@ class FolderSyncTest(Devices):
         self.phone.sync_join(self.desk.sync_key())
         self.phone.sync_now()
         self.assertEqual(self.phone.store.read_set(["7"]), {"7"})
+
+    def test_settings_of_before_the_sync_end_up_the_same(self):
+        """Two devices, each with its own order of lists from before sync was turned on:
+        they took each other's and stayed apart for ever."""
+        self.desk.store.kv_set("list_order", ["L1", "L2"])
+        self.phone.store.kv_set("list_order", ["L2", "L1"])
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        for _ in range(2):
+            self.phone.sync_now()
+            self.desk.sync_now()
+        won = max((self.desk, ["L1", "L2"]), (self.phone, ["L2", "L1"]),
+                  key=lambda x: x[0].sync.device)[1]
+        self.assertEqual(self.desk.store.kv_get("list_order"), won)
+        self.assertEqual(self.phone.store.kv_get("list_order"), won)
+
+    def test_settings_swapped_by_an_older_fedtail_come_together(self):
+        """…and those it had set apart already: each holds the other's, stamped 0."""
+        import json
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        self.phone.sync_now()
+        for one, other, order in ((self.desk, self.phone, ["L1"]),
+                                  (self.phone, self.desk, ["L2"])):
+            one.store.kv_set("list_order", order)
+            one.store.sync_newer("k:list_order", 0, other.sync.device, json.dumps(order))
+            mark = one.store.kv_get("sync.snapshot")
+            one.store.kv_set("sync.snapshot", mark.rsplit(" v", 1)[0] + " v2")
+        for _ in range(2):
+            self.phone.sync_now()
+            self.desk.sync_now()
+        self.assertEqual(self.desk.store.kv_get("list_order"),
+                         self.phone.store.kv_get("list_order"))
+
+    def test_a_packed_journal_keeps_the_settings_and_the_password(self):
+        """What was set before sync was on, and the key under a password, went with the
+        old files when the journal was packed: a new device got neither."""
+        from unittest import mock
+        self.desk.store.kv_set("list_order", ["L2", "L1"])
+        self.desk.sync_now()
+        self.desk.sync_put_escrow("correct horse battery")
+        for i in range(30):
+            self.desk.mark_read([f"{i}"])
+            self.desk.sync_now()
+        mine = self.tmp / "meet" / self.desk.sync.device
+        for _ in range(2):  # packed twice: kept each time
+            with mock.patch.object(engine, "COMPACT_BYTES", 1), \
+                    mock.patch.object(engine, "COMPACT_GAIN", 0):
+                self.desk.sync_now()
+        self.assertEqual(len(list(mine.iterdir())), 2)  # the snapshot, the key
+        late = self.device("late", self.world)
+        self.assertEqual(late.sync_take_escrow("correct horse battery"),
+                         self.desk.sync_status()["key"])
+        late.sync_now()
+        self.assertEqual(late.store.kv_get("list_order"), ["L2", "L1"])
+
+    def test_another_device_s_password_is_not_put_back(self):
+        """The phone's password came after the desk's: the desk, packing, lets its own go."""
+        from unittest import mock
+        self.desk.sync_now()
+        self.desk.sync_put_escrow("correct horse battery")
+        self.phone.sync_join(self.desk.sync_key())
+        self.phone.sync_now()
+        self.phone.sync_put_escrow("another horse battery")
+        self.phone.sync_now()
+        self.desk.sync_now()
+        with mock.patch.object(engine, "COMPACT_BYTES", 1), \
+                mock.patch.object(engine, "COMPACT_GAIN", 0):
+            self.desk.mark_read(["1"])
+            self.desk.sync_now()
+        mine = self.tmp / "meet" / self.desk.sync.device
+        self.assertFalse([f for f in mine.iterdir() if crypto.is_escrow(f.read_bytes())])
+
+    def test_a_snapshot_that_did_not_go_in_goes_the_next_time(self):
+        """A full journal: this device's blobs are let go of to make room, and the network
+        fails before the snapshot is in. It must go in later, whatever its size."""
+        store = self.memory_store()
+        self.snapshot_goes_in(store, ["full", "full", "net"], {"1", "2", "3"})
+
+    def test_the_silent_device_s_marks_are_put_back(self):
+        """Room was made by a silent device's blobs, and the network failed then: what it
+        said was in no journal any more."""
+        store = self.memory_store()
+        self.snapshot_goes_in(store, ["full", "net"], {"1", "2", "3", "77"}, silent=True)
+
+    @staticmethod
+    def memory_store():
+        class Store:  # a server's numbers, in memory
+            where = "somewhere"
+
+            def __init__(self):
+                self.blobs, self.n, self.fail = [], 0, []
+
+            def push(self, blob, device):
+                if self.fail:
+                    raise backends.BackendError(self.fail.pop(0), "no")
+                self.n += 1
+                self.blobs.append((self.n, device, blob))
+                return self.n
+
+            def pull(self, cursor, device):
+                return [b for n, d, b in self.blobs if n > (cursor or 0) and d != device], \
+                    self.n, False
+
+            def scan(self, after):
+                return [b for b in self.blobs if b[0] > after], self.n, False
+
+            def can_compact(self):
+                return True
+
+            def compact(self, device, before):
+                was = len(self.blobs)
+                self.blobs = [b for b in self.blobs if b[1] != device or b[0] >= before]
+                return was - len(self.blobs)
+
+            def media_kb(self):
+                return 0
+
+        return Store()
+
+    def snapshot_goes_in(self, store, fail, want, silent=False):
+        from unittest import mock
+        key = crypto.new_key()
+        if silent:
+            store.push(crypto.seal(key, {"v": 1, "d": "c" * 16, "at": 1000,
+                                         "ops": [{"r": ["77"]}]}), "c" * 16)
+        crypto.save_key(engine.key_path(self.desk.paths), key)
+        with mock.patch.object(self.desk.sync, "backend", lambda key=None: store):
+            self.desk.mark_read(["1", "2"])
+            self.desk.sync_now()
+            self.desk.mark_read(["3"])
+            store.fail = list(fail)  # the batch, then the snapshot
+            self.desk.sync_now()
+            self.assertFalse([b for b in store.blobs if b[1] != self.desk.sync.device])
+            self.desk.sync_now()
+            n = len(store.blobs)
+            self.desk.sync_now()
+            self.assertEqual(len(store.blobs), n)  # once
+        read = {i for _n, _d, b in store.blobs for op in crypto.unseal(key, b)["ops"]
+                for i in op.get("r") or ()}
+        self.assertEqual(read, want)
+
+    def test_a_thread_followed_elsewhere_is_followed_when_the_server_answers(self):
+        """The server of the account was out when another device's "follow" came: the
+        thread was never followed here."""
+        import requests
+        root = self.world.add(status("500", fakes.ME, minute=1))
+        gone = self.world.add(status("501", fakes.ME, minute=2))
+        self.desk.subscribe(root).result()
+        self.desk.subscribe(gone).result()
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        from unittest import mock
+        with mock.patch.object(self.phone.api, "context",
+                               side_effect=requests.ConnectionError("out")):
+            self.phone.sync_now()
+            self.assertFalse(self.phone.subscribed(root))
+            self.phone.sync_now()  # still out: not given up
+        self.phone.unsubscribe(gone).result()  # meanwhile, here: the newer word
+        self.phone.sync_now()
+        self.assertTrue(self.phone.subscribed(root))
+        self.assertFalse(self.phone.subscribed(gone))
+        self.assertFalse(self.phone.store.kv_get("sync.threads_todo"))
+
+    def test_a_thread_gone_from_the_server_is_not_asked_for_ever(self):
+        from unittest import mock
+
+        from fedtail.core.proto import Error
+        root = self.world.add(status("500", fakes.ME, minute=1))
+        self.desk.subscribe(root).result()
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        with mock.patch.object(self.phone.api, "context", side_effect=Error(404, "gone")):
+            self.phone.sync_now()
+        self.assertFalse(self.phone.store.kv_get("sync.threads_todo"))
+
+    def test_a_picture_taken_out_of_a_draft_goes_everywhere(self):
+        """The picture was taken out on the desk, the words stayed: the phone kept its copy
+        and would have posted it."""
+        cat, dog = self.tmp / "cat.png", self.tmp / "dog.png"
+        cat.write_bytes(b"picture of a cat")
+        dog.write_bytes(b"picture of a dog")
+        self.desk.save_draft("new", {"text": "look", "media": [[str(cat), ""], [str(dog), ""]]})
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        self.phone.sync_now()
+        copies = [Path(m[0]) for m in self.phone.get_draft("new")["media"]]
+        self.assertEqual(len(copies), 2)
+        self.desk.save_draft("new", {"text": "look", "media": [[str(dog), ""]]})
+        self.desk.sync_now()
+        self.phone.sync_now()
+        self.assertEqual([f.exists() for f in copies], [False, True])
+        self.desk.save_draft("new", {"text": "look", "media": []})
+        self.desk.sync_now()
+        self.assertEqual(list((self.tmp / "meet" / "media").iterdir()), [])
+        self.phone.sync_now()
+        got = self.phone.get_draft("new")
+        self.assertEqual((got["text"], got["media"]), ("look", []))
+        self.assertFalse(copies[1].exists())
+        self.assertTrue(cat.exists() and dog.exists())
+
+    def test_a_picture_not_fetched_is_not_taken_for_one_taken_out(self):
+        """The phone could not fetch the picture and changed the words: the picture stays
+        in the store and with a third device that has it."""
+        from unittest import mock
+        cat = self.tmp / "cat.png"
+        cat.write_bytes(b"picture of a cat")
+        self.desk.save_draft("new", {"text": "look", "media": [[str(cat), ""]]})
+        self.desk.sync_now()
+        third = self.device("third", self.world)
+        for d in (self.phone, third):
+            d.sync_join(self.desk.sync_key())
+        third.sync_now()
+        with mock.patch.object(backends.FolderBackend, "media_get",
+                               side_effect=backends.BackendError("net", "out")):
+            self.phone.sync_now()
+        self.phone.save_draft("new", {"text": "look here", "media": []})
+        self.phone.sync_now()
+        third.sync_now()
+        got = third.get_draft("new")
+        self.assertEqual(got["text"], "look here")
+        self.assertEqual(len(got["media"]), 1)
+        self.assertTrue(Path(got["media"][0][0]).exists())
+        self.assertEqual(len(list((self.tmp / "meet" / "media").iterdir())), 1)
+
+    def test_a_file_that_came_late_into_the_folder_is_read(self):
+        """Syncthing brings files in any order: the second came after the third and was
+        never read."""
+        b = backends.FolderBackend(self.tmp / "meet")
+        d, me = "aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"
+        for i in range(1, 5):
+            b.push(f"blob{i}".encode(), d)
+        folder = self.tmp / "meet" / d
+        late = {n: folder / f"{n:012d}.fts" for n in (1, 3)}
+        for f in late.values():
+            f.rename(f.with_suffix(".away"))
+        got, cur, _more = b.pull(None, me)
+        self.assertEqual(got, [b"blob2", b"blob4"])
+        import json
+        cur = json.loads(json.dumps(cur))  # as the profile keeps it
+        for n, f in late.items():
+            f.with_suffix(".away").rename(f)
+            got, cur, _more = b.pull(cur, me)
+            self.assertEqual(got, [f"blob{n}".encode()])
+        self.assertEqual(b.pull(cur, me)[0], [])
+        # numbers gone for good (a journal packed) are waited for only so long
+        for _ in range(3):
+            b.push(b"x", d)
+        b.compact(d, 7)
+        _got, cur, _more = b.pull(cur, me)
+        self.assertTrue(cur["gaps"][d])
+        with unittest.mock.patch.object(backends, "GAP_DAYS", 0):
+            _got, cur, _more = b.pull(cur, me)
+        self.assertFalse(cur.get("gaps"))
+
+    # ---- found by the audit of the repairs above (26.12) ---------------------------
+    def three(self, *files):
+        """The desk with a draft of these pictures (its own files), the phone and a third
+        device joined, the third with the draft already. → (the third, the files)."""
+        made = []
+        for name, size in files:
+            f = self.tmp / name
+            f.write_bytes(name.encode() + b"x" * size)
+            made.append(f)
+        self.desk.save_draft("new", {"text": "x", "media": [[str(f), ""] for f in made]})
+        self.desk.sync_now()
+        third = self.device("third", self.world)
+        for d in (self.phone, third):
+            d.sync_join(self.desk.sync_key())
+        third.sync_now()
+        return third, made
+
+    @staticmethod
+    def pictures(core, key="new"):
+        return [m[0] for m in core.get_draft(key)["media"]]
+
+    def reword(self, core, text):
+        core.save_draft("new", dict(core.get_draft("new"), text=text))
+        core.sync_now()
+
+    def test_a_picture_only_some_devices_have_stays_with_them(self):
+        """One picture fetched, one not: the words changed there take neither from the
+        others — nor does the next device's version."""
+        third, files = self.three(("a.png", 9), ("b.png", 9))
+        real, asked = backends.FolderBackend.media_get, []
+
+        def once(tree, name):
+            asked.append(name)
+            if len(asked) > 1:
+                raise backends.BackendError("net", "out")
+            return real(tree, name)
+        with unittest.mock.patch.object(backends.FolderBackend, "media_get", once):
+            self.phone.sync_now()
+        self.assertEqual(len(self.pictures(self.phone)), 1)
+        self.reword(self.phone, "y")
+        self.desk.sync_now()
+        third.sync_now()
+        self.assertEqual(self.pictures(self.desk), [str(f) for f in files])  # its own files
+        self.assertEqual(len(self.pictures(third)), 2)
+        self.reword(third, "z")
+        self.assertEqual(len(list((self.tmp / "meet" / "media").iterdir())), 2)
+        self.phone.sync_now()  # and the phone gets at last what it missed
+        self.assertEqual(len(self.pictures(self.phone)), 2)
+
+    def test_a_picture_too_big_to_travel_stays_where_it_is(self):
+        with unittest.mock.patch.object(backends, "FOLDER_MEDIA_KB", 1):
+            _third, files = self.three(("a.png", 9), ("big.mp4", 3000))
+            self.phone.sync_now()
+            self.reword(self.phone, "y")
+            self.desk.sync_now()
+            self.assertEqual(self.pictures(self.desk), [str(f) for f in files])
+            # taken out on the phone, the small one goes from the desk's draft too
+            self.phone.save_draft("new", {"text": "y", "media": []})
+            self.phone.sync_now()
+            self.desk.sync_now()
+        self.assertEqual(self.pictures(self.desk), [str(files[1])])
+        self.assertTrue(files[0].exists())  # the file itself is the user's
+
+    def test_two_devices_that_got_no_picture_take_it_from_nobody(self):
+        third, _files = self.three(("cat.png", 9))
+        p2 = self.device("p2", self.world)
+        p2.sync_join(self.desk.sync_key())
+        with unittest.mock.patch.object(backends.FolderBackend, "media_get",
+                                        side_effect=backends.BackendError("net", "out")):
+            self.phone.sync_now()
+            p2.sync_now()
+            self.reword(self.phone, "y")
+            p2.sync_now()
+            self.reword(p2, "z")
+        third.sync_now()
+        self.assertEqual(third.get_draft("new")["text"], "z")
+        self.assertEqual(len(self.pictures(third)), 1)
+        self.assertEqual(len(list((self.tmp / "meet" / "media").iterdir())), 1)
+
+    def test_a_version_of_an_older_fedtail_takes_no_picture(self):
+        """It says nothing of the pictures it left out."""
+        third, _files = self.three(("cat.png", 9))
+        third.sync.apply({"d": "0" * 16, "ops": [
+            {"dr": "new", "at": engine.now_ms() + 9, "v": {"text": "old", "cw": ""}}]})
+        self.assertEqual(third.get_draft("new")["text"], "old")
+        self.assertEqual(len(self.pictures(third)), 1)
+
+    def test_a_device_away_learns_of_a_picture_taken_out_before(self):
+        """The draft was sent, another begun under the same key: only the last is in the
+        packed journal, and the old picture mustn't end up in it."""
+        third, files = self.three(("cat.png", 9))
+        self.desk.delete_draft("new")
+        self.desk.sync_now()
+        self.desk.save_draft("new", {"text": "another", "media": []})
+        self.desk.sync_now()
+        last = self.desk.store.sync_pending() or [
+            v for k, _at, _d, v in self.desk.store.sync_lww_rows() if k == "d:new"]
+        import json
+        third.sync.apply({"d": self.desk.sync.device, "ops": [
+            {"dr": "new", "at": engine.now_ms() + 9, "v": json.loads(last[0])}]})
+        self.assertEqual(self.pictures(third), [])
+        # put in again by hand, it travels again
+        self.desk.save_draft("new", {"text": "another", "media": [[str(files[0]), ""]]})
+        self.desk.sync_now()
+        self.phone.sync_now()
+        self.assertEqual(len(self.pictures(self.phone)), 1)
+
+    def test_a_draft_set_aside_keeps_its_picture(self):
+        """"New draft" on a device that has the picture as a copy: the draft's old key goes,
+        the new one comes, in one round — the copy was wiped between."""
+        third, _files = self.three(("cat.png", 9))
+        key = third.shelve_draft("new", third.get_draft("new"))
+        third.sync_now()
+        self.assertTrue(all(Path(f).exists() for f in self.pictures(third, key)))
+        self.phone.sync_now()
+        self.assertEqual(len(self.pictures(self.phone, key)), 1)
+
+    def test_a_picture_s_name_is_no_path(self):
+        """A bad batch names a "picture" outside its folder: nothing there is touched."""
+        self.desk.sync_now()
+        s = self.desk.sync
+        engine.media_dir(s.paths).mkdir(exist_ok=True)
+        at = engine.now_ms()
+        bad = ["../auth", "/x", "*", "", None, 5, ["a"], "a" * 32 + "\n"]
+        for refs in ([{"ref": b, "ext": ".png"} for b in bad], [1, None, {}], 5, "x", {}):
+            for v in ({"text": "x", "media_refs": refs, "media_out": bad},
+                      {"text": "x", "media_refs": [], "media_out": refs},
+                      {"text": "x", "media_out": {"../auth": at, "a" * 32: "x", "": None}},
+                      None):
+                at += 1
+                s.apply({"d": "e" * 16, "ops": [{"dr": "new", "at": at, "v": v}]})
+        self.desk.store.kv_set("sync.draft_media", {"new": ["../auth", "/x"]})  # kept before
+        s.apply({"d": "e" * 16, "ops": [{"dr": "new", "at": at + 1, "v": None}]})
+        self.assertTrue(s.paths.auth_file.exists())
+
+    def test_a_name_from_another_device_reaches_no_store(self):
+        self.desk.sync_now()
+        key = crypto.load_key(engine.key_path(self.desk.paths))
+        blob = crypto.seal(key, {"v": 1, "d": "e" * 16, "ops": [{"dr": "new", "at": 5, "v": {
+            "text": "x", "media_refs": [{"ref": "../auth", "ext": ".png"}]}}]})
+        backends.FolderBackend(self.tmp / "meet").push(blob, "e" * 16)
+        self.assertEqual(self.desk.sync_now()[1], 1)
+        self.assertEqual(self.desk.get_draft("new"), {"text": "x", "media": []})
+
+    def test_a_picture_put_in_later_is_not_the_one_taken_out(self):
+        """The desk posted a logo; the phone began another post with it, the desk one of
+        words alone, a moment later: the phone's logo stays."""
+        _third, files = self.three(("logo.png", 9))
+        self.phone.sync_now()
+        self.desk.delete_draft("new")
+        self.desk.sync_now()
+        self.phone.sync_now()
+        again = self.tmp / "again.png"
+        again.write_bytes(files[0].read_bytes())
+        time.sleep(0.01)
+        self.phone.save_draft("new", {"text": "phone", "media": [[str(again), ""]]})
+        time.sleep(0.01)
+        self.desk.save_draft("new", {"text": "desk, later", "media": []})
+        self.phone.sync_now()
+        self.desk.sync_now()
+        self.phone.sync_now()
+        self.assertEqual(self.phone.get_draft("new")["text"], "desk, later")
+        self.assertEqual(self.pictures(self.phone), [str(again)])
+
+    def test_pictures_taken_out_are_not_said_for_ever(self):
+        s = self.desk.sync
+        now = engine.now_ms()
+        kept = s._pics_set("new", {}, {f"{i:032x}": now - i for i in range(300)} |
+                           {"f" * 32: now - 40 * 86_400_000}, [])
+        self.assertEqual(len(kept), s.PICS_OUT)
+        self.assertIn("0" * 32, kept)  # the latest
+        self.assertNotIn("f" * 32, kept)
+        self.assertEqual(s._pics_set("new", {}, {"f" * 32: now - 40 * 86_400_000}, []), {})
+
+    def test_a_draft_of_before_the_update_loses_its_picture_everywhere(self):
+        """Synced by an older fedtail, which kept no note of the pictures: the note is made
+        at the first start, for one's own files and for copies."""
+        _third, files = self.three(("a.png", 9), ("b.png", 9))
+        self.phone.sync_now()
+        for c in (self.desk, self.phone):
+            c.store.kv_set("sync.draft_pics", None)
+            c.sync = engine.Sync(c)
+        self.desk.save_draft("new", {"text": "x", "media": [[str(files[1]), ""]]})
+        self.desk.sync_now()
+        self.phone.sync_now()
+        self.assertEqual(len(self.pictures(self.phone)), 1)
+        self.phone.save_draft("new", {"text": "x", "media": []})
+        self.phone.sync_now()
+        self.desk.sync_now()
+        self.assertEqual(self.pictures(self.desk), [])
+
+    def no_pictures(self):
+        return unittest.mock.patch.object(backends.FolderBackend, "media_get",
+                                          side_effect=backends.BackendError("net", "out"))
+
+    def test_a_picture_that_did_not_come_goes_with_its_draft(self):
+        """"New draft", and a post that failed and came back, on a device that couldn't
+        fetch the picture: the others still have it, a new device gets it."""
+        self.three(("cat.png", 9))
+        with self.no_pictures():
+            self.phone.sync_now()
+            key = self.phone.shelve_draft("new", self.phone.get_draft("new"))
+            self.phone.sync_now()
+        self.desk.sync_now()
+        self.assertEqual(len(self.pictures(self.desk, key)), 1)
+        with self.no_pictures():
+            flight = self.phone.send_begins(key)
+            self.phone.sync_now()
+            err = RuntimeError("no")
+            self.phone.send_ends(flight, err)
+            self.phone.sync_now()
+            self.assertEqual(self.phone.take_back(err.draft_key, key), key)
+            self.phone.sync_now()
+        self.desk.sync_now()
+        self.assertEqual(len(self.pictures(self.desk, key)), 1)
+        self.assertIsNone(self.desk.get_draft(err.draft_key))
+        late = self.device("late", self.world)
+        late.sync_join(self.desk.sync_key())
+        late.sync_now()
+        self.assertEqual(len(self.pictures(late, key)), 1)
+
+    def test_the_picture_stays_when_a_round_comes_while_the_post_goes(self):
+        """The words changed, "Send" at once, a round, a refusal: the old key, gone, took
+        off the store the picture this device never had."""
+        self.three(("cat.png", 9))
+        store = self.tmp / "meet" / "media"
+        with self.no_pictures():
+            self.phone.sync_now()
+            self.phone.save_draft("new", dict(self.phone.get_draft("new"), text="y"))
+            flight = self.phone.send_begins("new")
+            self.phone.sync_now()
+            err = RuntimeError("no")
+            self.phone.send_ends(flight, err)
+            self.phone.sync_now()
+            # opened from Drafts, not from its editor
+            self.assertEqual(self.phone.take_draft(err.draft_key), "new")
+            self.phone.sync_now()
+        self.desk.sync_now()
+        self.assertEqual(len(self.pictures(self.desk)), 1)
+        self.assertEqual(len(list(store.iterdir())), 1)
+        with self.no_pictures():  # and out at last: nothing of it stays on the store
+            flight = self.phone.send_begins("new")
+            self.phone.sync_now()
+            self.phone.send_ends(flight)
+            self.phone.sync_now()
+        self.assertEqual(list(store.iterdir()), [])
+        self.desk.sync_now()
+        self.assertIsNone(self.desk.get_draft("new"))
+
+    def test_a_draft_of_a_picture_too_big_wipes_no_words(self):
+        """An old post's picture is remembered as taken out: that alone sent a version with
+        no words over the ones being written on the phone."""
+        _third, _files = self.three(("cat.png", 9))
+        self.phone.sync_now()
+        self.desk.delete_draft("new")
+        self.desk.sync_now()
+        self.phone.sync_now()
+        self.phone.save_draft("new", {"text": "long words", "media": []})
+        time.sleep(0.01)
+        big = self.tmp / "big.mp4"
+        big.write_bytes(b"x" * 3000)
+        with unittest.mock.patch.object(backends, "FOLDER_MEDIA_KB", 1):
+            self.desk.save_draft("new", {"text": "", "media": [[str(big), ""]]})
+            for c in (self.phone, self.desk, self.phone):
+                c.sync_now()
+        self.assertEqual(self.phone.get_draft("new")["text"], "long words")
+
+    def test_a_picture_not_sent_this_time_is_not_taken_out(self):
+        third, files = self.three(("a.png", 9), ("b.png", 9))
+        files[0].unlink()  # moved away meanwhile; the draft still names it
+        self.reword(self.desk, "y")
+        with unittest.mock.patch.object(backends.FolderBackend, "media_kb", return_value=0):
+            self.reword(self.desk, "z")
+        third.sync_now()
+        self.assertEqual(third.get_draft("new")["text"], "z")
+        self.assertEqual(len(self.pictures(third)), 2)
+
+    def escrows(self):
+        return [f for f in (self.tmp / "meet").glob("*/*.fts")
+                if crypto.is_escrow(f.read_bytes())]
+
+    def pack(self, *cores):
+        for c in cores:
+            with unittest.mock.patch.object(engine, "COMPACT_BYTES", 1), \
+                    unittest.mock.patch.object(engine, "COMPACT_GAIN", 0):
+                c.mark_read([str(time.monotonic_ns())])
+                c.sync_now()
+
+    def test_of_two_passwords_the_newest_stays(self):
+        """Set on both before either saw the other's: both packed, both let go of theirs."""
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        self.phone.sync_now()
+        self.desk.sync_put_escrow("correct horse battery")
+        self.phone.sync_put_escrow("another horse battery")
+        for _ in range(2):
+            self.desk.sync_now()
+            self.phone.sync_now()
+        self.pack(self.desk, self.phone, self.desk)
+        self.assertEqual([f.parent.name for f in self.escrows()], [self.phone.sync.device])
+
+    def test_a_password_of_another_key_counts_for_nothing(self):
+        """The desk had a journal and a password of its own before it joined the phone's."""
+        self.desk.sync_now()
+        (self.tmp / "other").mkdir()
+        self.phone.sync.cfg["folder"] = str(self.tmp / "other")
+        self.phone.sync_now()
+        self.phone.sync_put_escrow("phone horse battery")
+        self.phone.sync_now()
+        self.desk.sync_put_escrow("desk horse battery")
+        self.desk.sync_now()
+        self.desk.sync.cfg["folder"] = str(self.tmp / "other")
+        self.desk.sync_join(self.phone.sync_key())
+        self.desk.sync_now()
+        self.phone.sync_now()
+        self.pack(self.desk, self.phone)
+        left = [f for f in (self.tmp / "other").glob("*/*.fts")
+                if crypto.is_escrow(f.read_bytes())]
+        self.assertEqual([f.parent.name for f in left], [self.phone.sync.device])
+
+    def test_the_newest_password_opens_whatever_the_order(self):
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        self.phone.sync_now()
+        for i, (old, new) in enumerate(((self.desk, self.phone), (self.phone, self.desk))):
+            old.sync_put_escrow(f"old horse battery {i}")
+            new.sync_put_escrow(f"new horse battery {i}")
+            late = self.device(f"late{i}", self.world)
+            with self.assertRaises(crypto.BadBlob):
+                late.sync_take_escrow("nobody's horse battery")
+            self.assertEqual(late.sync_take_escrow(f"new horse battery {i}"),
+                             self.desk.sync_status()["key"])
+
+    def test_a_password_seen_costs_no_journal(self):
+        """A mistyped one either: the journal is looked through once, then only what is
+        new; one that opens what was seen needs no network."""
+        self.desk.sync_now()
+        self.desk.sync_put_escrow("correct horse battery")
+        for i in range(40):
+            self.desk.mark_read([str(i)])
+            self.desk.sync_now()
+        read, real = [], backends.LocalTree.read
+
+        def counted(tree, path):
+            read.append(path)
+            return real(tree, path)
+        with unittest.mock.patch.object(backends.LocalTree, "read", counted):
+            for _ in range(2):
+                with self.assertRaises(crypto.BadBlob):
+                    self.phone.sync_take_escrow("a wrong horse battery")
+        self.assertEqual(len(read), len(set(read)))
+        with unittest.mock.patch.object(backends.LocalTree, "ready",
+                                        side_effect=backends.BackendError("net", "out")):
+            with self.assertRaises(crypto.BadBlob):
+                self.phone.sync_take_escrow("a wrong horse battery")
+            self.assertEqual(self.phone.sync_take_escrow("correct horse battery"),
+                             self.desk.sync_status()["key"])
+
+    def test_ones_own_password_beside_another_s(self):
+        """The key's file was lost: this device's own password brings it back."""
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        self.phone.sync_now()
+        self.desk.sync_put_escrow("desk horse battery")
+        self.phone.sync_put_escrow("phone horse battery")
+        self.phone.sync_now()
+        self.desk.sync_now()
+        kid = self.desk.sync_status()["key"]
+        engine.key_path(self.desk.paths).unlink()
+        self.assertEqual(self.desk.sync_take_escrow("desk horse battery"), kid)
+
+    def test_one_password_for_the_old_key_and_the_new(self):
+        """The desk began a new key under the password the phone had put the old one: typed
+        on the phone, it is the new key that is meant — come already or not yet."""
+        for come in (True, False):
+            with self.subTest(come=come):
+                a, b = (self.device(f"{n}{come}", self.world,
+                                    folder=str(self.tmp / f"meet{come}")) for n in "ab")
+                (self.tmp / f"meet{come}").mkdir()
+                a.sync_now()
+                b.sync_join(a.sync_key())
+                b.sync_now()
+                b.sync_put_escrow("correct horse battery")
+                engine.fresh_key(a)
+                a.sync_put_escrow("correct horse battery")
+                a.sync_now()
+                if come:
+                    b.sync_now()
+                self.assertEqual(b.sync_take_escrow("correct horse battery"),
+                                 a.sync_status()["key"])
+
+    def test_the_password_typed_again_leaves_the_key_as_it_is(self):
+        """The old key lies under the same password, and was read last."""
+        self.desk.sync_now()
+        old = crypto.load_key(engine.key_path(self.desk.paths))
+        kid = engine.fresh_key(self.desk)
+        self.desk.sync_put_escrow("correct horse battery")
+        self.desk.sync._keep_escrow(crypto.escrow_seal(old, "correct horse battery"))
+        self.assertEqual(self.desk.sync_take_escrow("correct horse battery"), kid)
+
+    def test_ones_own_password_after_many_others(self):
+        self.desk.sync_now()
+        self.desk.sync_put_escrow("desk horse battery")
+        kid = self.desk.sync_status()["key"]
+        for i in range(engine.Sync.ESCROWS):
+            self.desk.sync._keep_escrow(crypto.ESCROW + bytes([i]) * 80)
+        engine.key_path(self.desk.paths).unlink()
+        self.assertEqual(self.desk.sync_take_escrow("desk horse battery"), kid)
+
+    def test_a_new_key_after_the_old_was_lost(self):
+        """The key's file is gone and a new one begun: the old key under its password is
+        neither put back by the packing nor opened here."""
+        self.desk.sync_now()
+        self.desk.sync_put_escrow("correct horse battery")
+        engine.key_path(self.desk.paths).unlink()
+        kid = engine.fresh_key(self.desk)
+        with self.assertRaises(ValueError):
+            self.desk.sync_take_escrow("correct horse battery")
+        self.assertEqual(self.desk.sync_status()["key"], kid)
+        self.pack(self.desk)
+        self.assertEqual(self.escrows(), [])
+
+    def test_a_key_let_go_of_is_not_put_back(self):
+        """The desk's own password held the key it had before: packing doesn't bring that
+        blob again, and a mark of another key says nothing of this one's."""
+        self.desk.sync_now()
+        self.desk.sync_put_escrow("correct horse battery")
+        self.desk.sync_now()
+        self.desk.sync_join(crypto.key_text(crypto.new_key()))
+        self.pack(self.desk)
+        self.assertEqual(self.escrows(), [])
+        self.desk.sync.apply({"d": "e" * 16, "ops": [
+            {"e": "0" * 32, "kid": "another", "at": 5}, {"e": "0" * 32, "at": 6}]})
+        self.assertFalse([k for k, *_r in self.desk.store.sync_lww_rows()
+                          if k == f"e:{self.desk.sync._kid()}"])
+
+    def test_an_old_password_read_again_is_not_the_newest(self):
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        self.phone.sync_now()
+        self.phone.sync_put_escrow("another horse battery")
+        self.phone.sync_now()
+        self.desk.sync_now()
+        self.desk.sync_put_escrow("correct horse battery")
+        self.desk.sync_now()
+        self.phone.sync_now()
+        self.desk.store.kv_set("sync.where", "the folder's old path")  # from its start again
+        self.desk.sync_now()
+        self.pack(self.desk, self.phone)
+        self.assertEqual([f.parent.name for f in self.escrows()], [self.desk.sync.device])
+
+    def test_a_password_put_by_an_older_fedtail_is_kept(self):
+        self.desk.sync_now()
+        self.desk.sync_put_escrow("correct horse battery")
+        with self.desk.store._tx() as db:
+            db.execute("DELETE FROM sync_lww WHERE key LIKE 'e:%'")
+        self.desk.store.kv_set("sync.escrow_own", None)
+        self.pack(self.desk, self.desk)
+        self.assertEqual(len(self.escrows()), 1)
+
+    def test_the_newest_file_first(self):
+        """A new device, its folder still filling: hundreds of older files come later."""
+        b, d, me = backends.FolderBackend(self.tmp / "meet"), "a" * 16, "b" * 16
+        folder = self.tmp / "meet" / d
+        folder.mkdir()
+
+        def put(*numbers):
+            for n in numbers:
+                (folder / f"{n:012d}.fts").write_bytes(str(n).encode())
+        put(501)
+        _got, cur, _more = b.pull(None, me)
+        put(*range(1, 501, 2))
+        got, more = [], True
+        while more:
+            out, cur, more = b.pull(cur, me)
+            got += out
+        put(*range(2, 501, 2))
+        more = True
+        while more:
+            out, cur, more = b.pull(cur, me)
+            got += out
+        self.assertEqual(sorted(map(int, got)), list(range(1, 501)))  # all, none twice
+        self.assertNotIn("gaps", cur)
+
+    def test_threads_turned_off_are_not_tried_again(self):
+        root = self.world.add(status("500", fakes.ME, minute=1))
+        s = self.phone.sync
+        self.phone.store.sync_newer(f"t:{root}", 5, "x", "sub")
+        s._thread_todo(root, "sub", 5)
+        s.what.discard("threads")
+        s._threads_again()
+        self.assertFalse(self.phone.subscribed(root))
+        self.assertFalse(self.phone.store.kv_get("sync.threads_todo"))
+
+    def test_an_older_fedtail_s_setting_beats_nothing(self):
+        self.desk.store.kv_set("list_order", ["mine"])
+        self.desk.sync_now()
+        self.desk.sync.apply({"d": "f" * 16, "ops": [
+            {"k": "list_order", "v": ["old"], "at": 0}]})
+        self.assertEqual(self.desk.store.kv_get("list_order"), ["mine"])
+
+    def test_a_device_joining_beats_no_real_change(self):
+        for low in (True, False):  # whichever id is the greater
+            with self.subTest(low=low):
+                a, b = (self.device(f"{n}{low}", self.world,
+                                    folder=str(self.tmp / f"meet{low}")) for n in "ab")
+                (self.tmp / f"meet{low}").mkdir()
+                a.sync.device, b.sync.device = ("0" * 16, "f" * 16) if low else \
+                    ("f" * 16, "0" * 16)
+                a.store.kv_set("list_order", ["real"])
+                a.sync.record_setting("list_order")
+                a.sync_now()
+                b.store.kv_set("list_order", ["before"])
+                b.sync_join(a.sync_key())
+                for _ in range(2):
+                    b.sync_now()
+                    a.sync_now()
+                self.assertEqual([c.store.kv_get("list_order") for c in (a, b)],
+                                 [["real"]] * 2)
 
     def test_folder_backend_pages_and_skips_its_own(self):
         b = backends.FolderBackend(self.tmp / "meet")

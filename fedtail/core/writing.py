@@ -803,6 +803,8 @@ class WritingMixin(CoreState):
             home = data.get("from") or self._homes.get(key)
             self.store.save_draft(at, dict(data, **{"from": home if _answers(home) else key}))
             self.store.delete_draft(key)
+            if self.sync:
+                self.sync.draft_moved(key, at)
         return key, at, data
 
     def send_ends(self, flight, err=None):
@@ -818,6 +820,8 @@ class WritingMixin(CoreState):
                 self._flying = self._flying - {at}
                 if err is None:
                     self.store.delete_draft(at)
+                    if self.sync:
+                        self.sync.draft_done(at)
                     if _same_words(self.store.get_draft(key), data):
                         self.store.delete_draft(key)  # an autosave a moment late: the same
                 elif isinstance(err, BaseException):
@@ -839,6 +843,8 @@ class WritingMixin(CoreState):
             there = self.store.get_draft(key)
             if rival or there and not _same_words(there, data):
                 return at  # (its "from" stays: opened from Drafts, an answer is one still)
+            if self.sync:
+                self.sync.draft_moved(at, key)
             self.save_draft(key, _homeless(data), keep=True)
             self.delete_draft(at)
         return key
@@ -851,6 +857,8 @@ class WritingMixin(CoreState):
             for at, data, _u in self.store.list_drafts():
                 key = data.get("from") if isinstance(data, dict) else None
                 if key and at not in self._flying and not self.store.get_draft(key):
+                    if self.sync:
+                        self.sync.draft_moved(at, key)
                     self.save_draft(key, _homeless(data), keep=True)
                     self.delete_draft(at)  # (my other devices hear of both)
 
@@ -932,6 +940,8 @@ class WritingMixin(CoreState):
                 return None
             new = self._free_name()
             home = data.get("from") or key  # an answer is opened as one (draft_home)
+            if kept and self.sync:  # (before the save: a round may come in between)
+                self.sync.draft_moved(key, new)
             self.save_draft(new, dict(_homeless(data, "line"),
                                       **({"from": home} if _answers(home) else {})), keep=True)
             if kept:
@@ -963,6 +973,8 @@ class WritingMixin(CoreState):
                 return None
             if kept != key:
                 self.set_aside(key)
+                if self.sync:
+                    self.sync.draft_moved(kept, key)
                 self.save_draft(key, _homeless(data, "line"), keep=True)
                 self.delete_draft(kept)
         return key

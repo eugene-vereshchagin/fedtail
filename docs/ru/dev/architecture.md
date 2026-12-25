@@ -623,9 +623,11 @@ docs/                ru/dev/, en/dev/ — документы для разраб
   `sync.interval_seconds` или через 3 с после записи:
   `sync_pending` → пачки операций, запечатанные `crypto.seal` (AES-256-GCM ключом
   `data/sync.key`, id ключа открыто) → `backend.push`; потом `backend.pull(cursor)` (kv
-  `sync.cursor`, сбрасывается при смене `sync.where`) → `crypto.unseal` → `Sync.apply`:
+  `sync.cursor`, сбрасывается при смене `sync.where`; в дереве ещё `gaps` — номера, которых
+  пока нет: читаются, когда придут) → `crypto.unseal` → `Sync.apply`:
   прочитанное объединяется (`read_changed`), состояния тредов идут через `sync_newer` →
-  `Core.apply_thread_state` (subs.subscribe / leave, без повторной записи). Ленты
+  `Core.apply_thread_state` (subs.subscribe / leave, без повторной записи; сервер не
+  ответил — остаётся в kv `sync.threads_todo` и повторяется каждый раунд). Ленты
   (`sync.lanes`): `Core.move_list` и сохранённые ленты тегов (`save_tag_group`,
   `add_tag_to_group`, `drop_tag_group`) зовут `Sync.record_setting(key)` с новым значением
   kv целиком (`list_order`, `tag_groups`; ключ `k:<name>` в `sync_lww`, побеждает самое
@@ -635,9 +637,11 @@ docs/                ru/dev/, en/dev/ — документы для разраб
   (`sync.tiles`): `Core.set_pinned_tiles` → kv `pinned_tiles`, так же; применение →
   `tiles_changed`. Черновики (`sync.drafts`): `Core.save_draft` / `delete_draft` (и при
   отправленном посте) помечают ключ изменённым; `_flush_drafts` раунда отправляет
-  последнюю версию каждого без `media` (файлы этого компьютера; черновик из одних картинок
-  не отправляется), `None` для удалённых (ключ `d:<ключ черновика>`, побеждает самое
-  свежее); при применении локальные `media` для этого ключа остаются, → `drafts_changed`.
+  последнюю версию каждого без `media` (файлы этого компьютера), но с `media_refs` —
+  картинками, положенными в хранилище, и `media_out` — убранными руками (черновик из одних
+  картинок, которые не могут поехать, не отправляется), `None` для удалённых (ключ `d:<ключ черновика>`, побеждает самое
+  свежее); при применении свои файлы устройства остаются, копии картинок, убранных на
+  другом, уходят, → `drafts_changed`.
   Активность (`sync.activity`): `dismiss_activity` / `answer_interaction` записывают то,
   что вернул `store.activity_hide`, `(id, sort, ключ группы)`; применяется через
   `store.activity_hide_known` (объединяется в `activity_hidden` / `_groups`, строки
