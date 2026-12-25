@@ -5,6 +5,8 @@
      or a bigger one): call that page "What's next" / "Что будет дальше", never by a
      version number. -->
 
+## What's next
+
 ## 0.26.3 — 2026-12-25
 
 - **Fixed: on the phone a thread could open one comment too far** — opened at a comment
