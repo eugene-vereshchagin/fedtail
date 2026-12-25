@@ -134,8 +134,8 @@
   new device once the journal is packed.
 - **Fixed, sync through a folder or WebDAV: the "password for new devices" stopped working
   after the journal was packed** — the key under it went with the old files. If a new device
-  says there is no key in the journal, set the password once more. Set on two devices, the
-  newest opens it, in whatever order they are found.
+  says there is no key in the journal, set the password once more. Set on two devices,
+  either one opens it.
 - **Fixed, sync through a folder: a file that came out of order (Syncthing) was never
   read** — read marks or a draft in it did not arrive.
 - **Fixed, sync: a picture taken out of a draft stayed in it on the other devices** and
