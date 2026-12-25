@@ -431,7 +431,7 @@ fun OutlinedTextField(
 fun OutlinedTextField(
     value: androidx.compose.ui.text.input.TextFieldValue,
     onValueChange: (androidx.compose.ui.text.input.TextFieldValue) -> Unit,
-    modifier: Modifier = Modifier, enabled: Boolean = true,
+    modifier: Modifier = Modifier, enabled: Boolean = true, readOnly: Boolean = false,
     textStyle: androidx.compose.ui.text.TextStyle =
         androidx.compose.material3.LocalTextStyle.current,
     label: (@Composable () -> Unit)? = null, placeholder: (@Composable () -> Unit)? = null,
@@ -445,8 +445,8 @@ fun OutlinedTextField(
     var below by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     androidx.compose.material3.OutlinedTextField(value = value, onValueChange = onValueChange,
         modifier = modifier.fieldRelief(s) { if (supportingText != null) below else 0f },
-        enabled = enabled, textStyle = textStyle, label = label, placeholder = placeholder,
-        supportingText = measured(supportingText) { below = it },
+        enabled = enabled, readOnly = readOnly, textStyle = textStyle, label = label,
+        placeholder = placeholder, supportingText = measured(supportingText) { below = it },
         keyboardOptions = keyboardOptions, singleLine = singleLine, maxLines = maxLines,
         minLines = minLines, shape = s)
 }

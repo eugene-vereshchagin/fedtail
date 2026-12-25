@@ -15,6 +15,9 @@ from fedtail.protocols.mastodon.api import ApiError
 
 
 class Sock:
+    def shutdown(self, _how):
+        pass
+
     """recv() hands out `chunks` in order (an exception in the list is raised there);
     what is sent is kept."""
 

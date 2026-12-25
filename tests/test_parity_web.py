@@ -259,7 +259,7 @@ class EditorExtrasTest(ParityWebTest):
         self.assertIn(i18n._("drafts_waiting", n=1), r["drafts_label"])
         self.assertEqual(self.web_start()["drafts_waiting"], 1)
         self.core.cfg["post"]["drafts_place"] = False
-        self.assertEqual(self.web_start()["drafts_waiting"], 0)
+        self.assertEqual(self.web_start()["drafts_waiting"], 1)  # else out of reach for good
         self.core.cfg["post"]["drafts_place"] = True
         self.assertEqual(self.core.get_draft(r["key"])["text"], "half")
         # nothing kept, or not a new post's: nothing set aside

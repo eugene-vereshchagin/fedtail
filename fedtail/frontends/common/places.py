@@ -109,7 +109,10 @@ class Out:
     ask: tuple = ()            # (title, question, text): a line to type, then act with it
     open: dict | None = None   # {"thread": id} {"account": id} {"url": u} {"back": True}
     #                            {"page": name, "arg": a, "tab": t, "cursor": c, "anchor": x}
-    compose: dict | None = None
+    compose: dict | None = None  # {"text": t}; "draft": True — the draft kept under "new"
+    draft: tuple = ()          # (kept, key): a draft to go under key once no editor open
+    #                            writes there (core.take_draft); Places.act does it itself
+    #                            unless the interface says it will (Places.editors_open)
     refresh: bool = False      # draw the place again
     copy: str = ""             # put this text on the clipboard (with message said)
 
@@ -199,6 +202,9 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
 
     def __init__(self, view, date=None):
         self.view = view
+        # an editor may stand open beside the place (the windows): they close it first and
+        # take Out.draft themselves
+        self.editors_open = False
         self.date = date or (lambda d: d.astimezone().strftime("%d.%m.%Y %H:%M") if d else "")
 
     # ---- asking for a place ----------------------------------------------------------
@@ -226,7 +232,7 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
                 continue
             if n in ("suggestions", "directory") and not sup(n):
                 continue
-            if n == "drafts" and not (self.view.cfg.get("post") or {}).get("drafts_place"):
+            if n == "drafts" and not self.view.drafts_shown():
                 continue
             if n == "stats" and not (self.view.cfg.get("feed") or {}).get("stats"):
                 continue
@@ -242,7 +248,11 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
         if fn is None:
             raise KeyError(f"{place}.{key}")
         try:
-            return fn(str(data or ""), dict(values or {}), bool(confirmed), answer) or Out()
+            out = fn(str(data or ""), dict(values or {}), bool(confirmed), answer) or Out()
+            if out.draft and not self.editors_open:
+                self.view.take_draft(*out.draft)
+                out.draft = ()
+            return out
         except Exception as e:  # noqa: BLE001 — the interface shows what failed
             log.info("place %s.%s: %s", place, key, e.__class__.__name__)
             return Out(error=str(e) or e.__class__.__name__)
@@ -1384,12 +1394,18 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
         return Out(refresh=True)
 
     def _a_scheduled_edit(self, sid, _v, _confirmed, _ans):
-        """post.scheduled_to_draft: off the schedule, its text in the editor."""
-        text = next((s.text for s in _wait(self.view.scheduled()) if s.id == sid), None)
-        if text is None:
+        """post.scheduled_to_draft: off the schedule, all of it in the editor; a reply —
+        in its thread, as Drafts opens one. With pictures it stays where it is."""
+        got = _wait(self.view.scheduled_to_draft(sid))
+        if got is None:
             return Out(refresh=True)
-        _wait(self.view.cancel_scheduled(sid))
-        return Out(compose={"text": text}, refresh=True)
+        if got.get("media"):
+            return Out(error=_("scheduled_has_media"))
+        draft = (got["kept"], got["key"]) if got["kept"] else ()
+        if got["thread"]:
+            return Out(open={"thread": got["thread"]}, draft=draft,
+                       message=_("scheduled_draft_kept"))
+        return Out(compose={"text": got["text"], "draft": True}, draft=draft, refresh=True)
 
     # ---- "Statistics" (feed.stats): the week, day by day; who filled Home -----------
     def _p_stats(self, _arg, _tab, _cur):
@@ -1440,10 +1456,13 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
         """A new post's draft: the editor (it picks the draft up); a reply's, a quote's,
         a correction's: the thread it belongs to, where it is picked up again."""
         what, _s, sid = key.partition(":")
+        home = self.view.draft_home(key)
+        if what == "new" and home != "new":  # an answer that failed to go
+            return Out(open={"thread": home.partition(":")[2]}, draft=(key, home))
         if what == "new":  # a set-aside one comes back as the new post's draft
-            key = self.view.unshelve_draft(key) or key
-            data = next((d for k, d, _u in self.view.drafts() if k == key), None) or {}
-            return Out(compose={"text": str(data.get("text") or "")})
+            data = self.view.get_draft(key) or {}
+            return Out(compose={"text": str(data.get("text") or ""), "draft": True},
+                       draft=(key, "new") if data and key != "new" else ())
         return Out(open={"thread": sid}) if sid else Out()
 
     def _a_drafts_delete(self, key, _v, confirmed, _ans):

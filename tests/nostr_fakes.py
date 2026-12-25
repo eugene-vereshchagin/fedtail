@@ -71,7 +71,8 @@ class FakePool:
     def ok(self, ev):
         return events.valid(ev, self.verify)
 
-    def query(self, filters, relays, timeout=None, limit=5000, answered=None, patient=False):
+    def query(self, filters, relays, timeout=None, limit=5000, answered=None, patient=False,
+              raw=None):
         with self.lock:
             self.asked.append((list(relays), [dict(f) for f in filters]))
             seen, out = set(), []
@@ -92,6 +93,10 @@ class FakePool:
                     if ev["id"] not in seen:
                         seen.add(ev["id"])
                         out.append((ev, r))
+        if raw is not None:
+            for ev, r in out:
+                n, at = raw.get(r, (0, ev["created_at"]))
+                raw[r] = (n + 1, min(at, ev["created_at"]))
         return [dict(ev, _relay=r) for ev, r in out if self.ok(ev)]
 
     def publish(self, ev, relays, timeout=None):

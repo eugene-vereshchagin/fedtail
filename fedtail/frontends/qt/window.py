@@ -67,6 +67,7 @@ from ..common.commands import line_always
 from ..common.lanekeep import KeptLanes
 from ..common.links import Links
 from ..common.sound import Sounds
+from ..richtext import plain_tip
 from . import badge
 from . import card as card_module
 from . import feed as feed_module
@@ -134,7 +135,7 @@ class LaneItem(QWidget):
         self.title = title or presets.title(name)
         self.current = False
         self.counts_on = lanetools.part_on(cfg, "counts") if cfg else True  # ui.sidebar_parts
-        self.setToolTip(sidebar.lane_tip(name, number, cfg, tip))
+        self.setToolTip(plain_tip(sidebar.lane_tip(name, number, cfg, tip)))
         h = QHBoxLayout(self)
         h.setContentsMargins(10, 8, 10, 8)
         h.setSpacing(10)
@@ -1198,7 +1199,7 @@ class MainWindow(QMainWindow):
         m.addMenu(self._tender_menu(m))
         if self.cfg["post"].get("schedule", True):
             m.addAction(_("scheduled_title") + "…", self.show_scheduled)
-        if self.cfg["post"].get("drafts_place"):
+        if self.ctx.view.drafts_shown():
             m.addAction(_("drafts_title") + "…", lambda: self.open_place("drafts"))
         m.addAction(_("slow_title") + "…", lambda: self.open_place("slow"))
         if self.cfg["feed"].get("stats"):
@@ -2262,7 +2263,7 @@ class MainWindow(QMainWindow):
         if i >= 0:
             self.tabs.setTabText(i, ("📌 " if getattr(w, "_ft_pinned", False) else "") +
                                  (w.title if len(w.title) < 40 else w.title[:39] + "…"))
-            self.tabs.setTabToolTip(i, w.title)
+            self.tabs.setTabToolTip(i, plain_tip(w.title))
 
     def _tab_menu(self, pos):
         i = self.tabs.tabBar().tabAt(pos)
@@ -2399,18 +2400,11 @@ class MainWindow(QMainWindow):
 
     def _redrafted(self, d):
         """The deleted post back in the composer, as it was typed (d: a Redraft)."""
+        from ..common import compose as rules
         parent = self.ctx.view.by_id(d.reply_to) if d.reply_to else None
-        dlg = Compose(self, reply_to=parent)
-        dlg.text.setPlainText(d.text)
-        if d.warning:
-            dlg.cw.setText(d.warning)
-            dlg.cw.setVisible(True)
-        i = dlg.vis.findData(d.visibility)
-        if i >= 0:
-            dlg.vis.setCurrentIndex(i)
-        if d.language:
-            dlg.set_language(d.language)
-        dlg.show()
+        self.make_room(rules.draft_key(self.ctx.view, parent))
+        rules.redraft_kept(self.ctx.view, d, parent)
+        Compose(self, reply_to=parent).show()
         if d.media:
             self.statusBar().showMessage(_("redraft_media", n=d.media), 8000)
 
@@ -2457,10 +2451,12 @@ class MainWindow(QMainWindow):
     def answer_follow(self, acc_id, approve):
         self.bridge.call(self.core.answer_follow(acc_id, approve))
 
-    def compose(self, reply_to=None, attach=(), text=""):
+    def compose(self, reply_to=None, attach=(), text="", draft=False):
+        """draft: the text is the draft kept under "new" (Drafts → Open) — shown whole, in
+        the full editor; else words to begin a post with."""
         if not self.core.me:
             return
-        if self.dock is not None and not attach and not (text and reply_to):
+        if self.dock is not None and not attach and not draft and not (text and reply_to):
             # the split layout: a reply or a new post goes into the input line
             self.show_raise()
             if isinstance(reply_to, str):
@@ -2472,7 +2468,29 @@ class MainWindow(QMainWindow):
             else:
                 self.dock.text.setFocus()
             return
-        self.compose_window(reply_to, attach, text)
+        self.compose_window(reply_to, attach, text, draft)
+
+    def editors(self, key):
+        """The editors open on the draft of this key."""
+        out = []
+        for c in list(getattr(self, "open_composes", [])):
+            try:
+                if c.isVisible() and c.key == key and not c.edit and not c.sent:
+                    out.append(c)
+            except RuntimeError:  # closed and gone
+                continue
+        return out
+
+    def make_room(self, key, line=True):
+        """An editor is about to begin with words of its own under this key: one open there
+        closes, its text and the draft kept are set aside in Drafts — the input line's too
+        (line: unless they are what the editor begins with)."""
+        if line and self.dock is not None:
+            self.dock.make_room(key)
+        for c in self.editors(key):
+            c.put_by()
+        if self.ctx.view.set_aside(key):
+            self.statusBar().showMessage(_("draft_shelved"), 6000)
 
     def write_to(self, account):
         """A private message to someone: the input line in the split layout, else the
@@ -2482,31 +2500,42 @@ class MainWindow(QMainWindow):
             self.open_talk(account)  # a tab of our own: only our private messages
             self.dock.write_to(account)
             return
+        self.make_room("new")
         dlg = Compose(self, text="@" + account.handle + " ")
         i = dlg.vis.findData("direct")
         if i >= 0:
             dlg.vis.setCurrentIndex(i)
         dlg.show()
 
-    def compose_window(self, reply_to=None, attach=(), text=""):
+    def compose_window(self, reply_to=None, attach=(), text="", draft=False):
         """The full Compose window, whatever the layout (⤢ from the input line)."""
         if not self.core.me:
             return
         if not self.isVisible():  # a panel of the main window: the window comes too
             self.show_raise()
-        if text and not reply_to and not attach:
+        if text and not reply_to and not draft:
+            self.make_room("new")
+        elif text and not reply_to and not attach:
             # a set-aside draft opened (Drafts): an editor of a new post already open
             # shows what the store holds under "new" now, instead of saving its own over it
             for c in list(getattr(self, "open_composes", [])):
                 try:
                     if c.isVisible() and c.key == "new" and not c.edit and not c.sent \
-                            and self.core.get_draft("new"):
+                            and not c.on_way and self.core.get_draft("new"):
                         c.reload(text)
                         c.raise_()
                         c.activateWindow()
                         return
                 except RuntimeError:  # closed and gone
                     continue
+        if reply_to and not attach and not text and self.cfg["ui"]["compose"] != "inline":
+            from ..common import compose as rules
+            post = self.ctx.view.by_id(reply_to) if isinstance(reply_to, str) else reply_to
+            for c in self.editors(rules.draft_key(self.ctx.view, post)) if post else ():
+                if not c.on_way:  # being written already: that one
+                    c.raise_()
+                    c.activateWindow()
+                    return
         Compose(self, reply_to, attach, text).show()
 
     def quote_reply(self, st, text, whole=False):
@@ -2523,8 +2552,11 @@ class MainWindow(QMainWindow):
                     return
             except RuntimeError:  # closed and gone
                 continue
-        dlg = Compose(self, reply_to=st)
-        dlg.show()
+        if self.dock is not None and self.dock.holds(self.core.draft_key(st.id)):
+            dlg = self.dock.to_editor()  # begun in the line: its words come along
+        else:
+            dlg = Compose(self, reply_to=st)
+            dlg.show()
         dlg.insert_quote(text, whole, at_end=True)
 
     # pictures dropped anywhere on the window start a new post with them
@@ -2613,6 +2645,8 @@ class MainWindow(QMainWindow):
             lay.addWidget(said)
         dlg.note = note  # (tests)
         quote = QLabel(snippet(st, 200))
+        quote.setTextFormat(Qt.TextFormat.PlainText)
+        dlg.quote = quote  # (tests)
         quote.setWordWrap(True)
         quote.setObjectName("muted")
         lay.addWidget(quote)
@@ -2633,7 +2667,7 @@ class MainWindow(QMainWindow):
         def got_rules(info):
             for rid, (text, _hint) in zip(info.rule_ids, info.rules, strict=False):
                 box = QCheckBox(text)
-                box.setToolTip(_hint or text)
+                box.setToolTip(plain_tip(_hint or text))
                 rule_ticks.append((rid, box))
                 rules_lay.addWidget(box)
 

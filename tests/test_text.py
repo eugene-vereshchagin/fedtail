@@ -256,6 +256,31 @@ class TrimBlankTest(unittest.TestCase):
                                   '</p><p></p><br>\n'), "<p>Hi <b>you</b></p>")
         self.assertEqual(sanitize("<p>a</p><p>b</p>"), "<p>a</p><p>b</p>")
         self.assertEqual(sanitize("<p>a<br><br>b</p>"), "<p>a<br><br>b</p>")  # inside: kept
+        self.assertEqual(sanitize("<p>a</p><p> <br></p>\n<br> "), "<p>a</p>")
+        self.assertEqual(sanitize("<p>a <br> </p> "), "<p>a</p>")
+
+    def test_a_server_s_shortened_address(self):
+        from fedtail.frontends.richtext import sanitize
+        self.assertEqual(sanitize('<a href="https://x.test/a/b"><span class="invisible">https://'
+                                  '</span><span class="ellipsis">x.test/a</span><span '
+                                  'class="invisible">/b</span></a>'),
+                         '<a href="https://x.test/a/b"><span>x.test/a…</span></a>')
+        self.assertEqual(sanitize('<p>a <img alt=":cat:" src="x"/> &amp; '
+                                  '<img src="y" alt="&lt;b&gt;"></p>'),
+                         "<p>a :cat: &amp; &lt;b&gt;</p>")
+
+    def test_a_long_row_of_anything_holds_nothing_up(self):
+        """20,000 spaces in a post took seconds, with every interface waiting."""
+        import time
+
+        from fedtail.model.text import html_to_text
+        for piece in ("\u00a0", "<br> ", "<p></p>", "<p>", '<span class="invisible">',
+                      '<span class="ellipsis">', "<img ", "<script>", "<", "<a href='", " **a"):
+            text = "<p>a" + piece * 30000 + "b</p>"
+            start = time.monotonic()
+            clean(text, markup=True)
+            html_to_text(text)
+            self.assertLess(time.monotonic() - start, 5, piece)  # (from 10 s to minutes)
 
 
 class VideoPreviewTest(unittest.TestCase):

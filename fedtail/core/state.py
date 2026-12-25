@@ -17,6 +17,8 @@ from typing import Any
 class CoreState:
     # ---- the rounds (poll.py) --------------------------------------------------------
     _poll_count = 0  # rounds made since the start
+    # ---- drafts of posts on their way (writing.py), under names of their own ---------
+    _flying: frozenset = frozenset()
     _poll_failures = 0  # …and how many of them failed
     _poll_max_s: float = 0.0  # the longest round so far, seconds
     _fails_in_row = 0  # rounds failed in a row: the next waits longer (backoff)
@@ -90,6 +92,7 @@ class CoreState:
         self._unread_cache = {}        # lane → (store versions, the unread ids)
         self._filter_out_ids = {}      # lane → ids the server's filters keep out
         self._lang_out_counts = {}     # lane → how many the languages filter hides
+        self._homes = {}  # {a second editor's draft: the answer it is} (writing.free_draft)
         self._older_busy = set()       # lanes whose "Older" is being fetched
         self._older_none = set()       # lanes the server has nothing older for
         self._browse_waiting_set = set()  # browse lanes opened, not answered yet

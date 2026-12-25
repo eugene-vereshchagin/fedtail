@@ -26,6 +26,7 @@ from ...i18n import _
 from ..common import roster as rules
 from ..common import sidebar
 from ..common.roster import LOOK, row_key  # noqa: F401  (Qt's names)
+from ..richtext import plain_tip
 from .text import display_name, esc
 
 log = logging.getLogger(__name__)
@@ -121,7 +122,7 @@ class RosterRow(QWidget):
         self.badge.setVisible(new)
         line, tip, status = rules.lines(item, self.faces)
         self.line.setText(line)
-        self.line.setToolTip(tip)
+        self.line.setToolTip(plain_tip(tip))  # someone's words
         self.line.setVisible(bool(line) and not self.compact)
         if self.faces:
             self.status.setText(status)
@@ -150,7 +151,7 @@ class RosterRow(QWidget):
         self._tip(item, new)
 
     def _tip(self, item, _new=None):
-        self.setToolTip(rules.tip(item))  # a person has the card instead of a tooltip
+        self.setToolTip(plain_tip(rules.tip(item)))  # a person has the card instead of a tooltip
 
     def matches(self, text):
         return rules.matches(self.item, self.line.text(), text)

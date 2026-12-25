@@ -117,11 +117,17 @@ object Core {
     suspend fun imageApply(token: String, edit: JSONObject) = obj(
         "image_apply", JSONObject().put("token", token).put("edit", edit).toString())
     suspend fun textFile(sid: String, i: Int) = obj("text_file", sid, i)
-    suspend fun draftStart(replyTo: String) = obj("draft_start", replyTo, "", "", false)
+    suspend fun draftStart(replyTo: String, quote: String = "", edit: String = "",
+                           invite: Boolean = false) =
+        obj("draft_start", replyTo, quote, edit, invite)
+    suspend fun draftAside(key: String, snap: JSONObject? = null) =
+        obj("draft_aside", key, snap?.toString())
     suspend fun draftShelvable(key: String) = obj("draft_shelvable", key)
-    suspend fun draftShelve(key: String) = obj("draft_shelve", key)
+    suspend fun draftShelve(key: String, snap: JSONObject) =
+        obj("draft_shelve", key, snap.toString())
     suspend fun draftsWaiting(key: String) = obj("drafts_waiting", key)
     suspend fun draftSave(key: String, snap: JSONObject) = obj("draft_save", key, snap.toString())
+    suspend fun draftBack(at: String) = obj("draft_back", at)
     suspend fun draftDrop(key: String) = obj("draft_drop", key)
     suspend fun preview(body: JSONObject) = obj("preview", body.toString())
     // the shade: the windows' notes, while open and from a round in the background

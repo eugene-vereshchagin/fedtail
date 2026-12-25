@@ -7,6 +7,127 @@
 
 ## What's next
 
+- **Fixed: on Nostr anyone could put words in another's mouth** — a post's signature was
+  remembered by the id it claimed: a repost carrying made-up words under the id of a real
+  post seen before was shown as its author's. What a post holds is now checked every time;
+  a relay's fake no longer hides the real post either, and one with broken text doesn't
+  stop the lane from loading.
+- **Fixed: a draft to a circle came back as a post to all followers** (Friendica, GtS++;
+  every interface). It stays with its circle; when the circle is gone, only those
+  mentioned will see the post, and the editor says so.
+- **Fixed: the input line of the split layout could answer a private message in public** —
+  words typed first, "Reply" pressed after: the line kept the wider visibility. Now it is
+  no wider than the post answered (`post.reply_never_wider`).
+- **Fixed: on the phone a file still being attached could land in another post** — the
+  editor closed meanwhile and a new one opened: it goes to its own editor or nowhere.
+- **Fixed: words typed could be lost to other words** — "Delete and redraft", "Write
+  privately", "Mention" and a link's quote began over an unfinished post, and in the split
+  layout's input line. What was there is now set aside in Drafts, and the editor says so;
+  a redraft is kept as a draft at once.
+- **Fixed: a post on its way could take the next one's draft with it** — begun and left
+  while the first was still being sent. A draft now goes along with its post under a name of
+  its own; if the send fails it comes back to its editor, or waits in Drafts when that is
+  gone — an answer still opens under the post it answers.
+- **Fixed: a chain cut short lost the parts not sent** — they are kept as a draft, a reply
+  to the last part that went out.
+- **Fixed: a post taken off the schedule came back as bare text** — its warning, who sees
+  it, language, poll and the post it answers come too, and it leaves the schedule only once
+  the draft is kept. One with pictures stays scheduled: they can't be had back.
+- **Fixed: a picture sent without words could pass for sent when it wasn't** — with no
+  answer from the server, the post before it was taken for it, and the draft was dropped.
+- **Fixed: the editor closed while a post was on its way** — if it fails, Qt shows it
+  again with the text, GTK keeps the text as a draft. With `post.drafts_autosave` off GTK
+  asks before closing over words typed.
+- **Fixed: a command in GTK's input line was wiped before it was done** — a failed one
+  stays there to mend.
+- **Fixed: on the phone a post sent and left at once could drop another post's draft.**
+- **Fixed: a post that failed and one begun meanwhile could write over each other** — each
+  keeps a draft of its own now. While a post is being sent its text can't be changed: words
+  added then were lost.
+- **Fixed: with no answer from the server a short post could be taken for sent** when an
+  older one merely held its words ("yes" in "Yesterday…"); its draft was dropped.
+- **Fixed: on the web page a text the core could not be given was lost on closing the
+  editor** — closing asks now, and what could not be kept is tried again. "Send" did nothing
+  while the lanes were being updated; who sees a post, once picked, is no more changed by a
+  draft that comes late (the phone too).
+- **Fixed: with debugging on, a command's arguments went into the log** — a sync key, a
+  password, a post's text (`fedtail sync join …`, `fedtail post …`): only the command's name
+  is written now. Logs made before may hold them: if one was sent to anybody, change them.
+  A bug report's config hides an API key and a password however they are written, and an
+  address's query (a feed's token).
+- **Fixed: a post with thousands of spaces, line breaks or open tags stopped every interface
+  for seconds.** Someone's words are never a command to the terminal (`fedtail show`, the
+  terminal interface), nor HTML in Qt's tooltips (the roster, the tabs).
+- **Fixed: `web.lan_login_days` ended nothing** — the web page's cookie held the profile's
+  key itself, good for ever for anybody who heard it on the network. It is a pass now that
+  ends on its day. With the page open to a network (`web.host`) browsers log in anew by the
+  link printed at start; an old link with the key in it (`?k=`) works on this computer only.
+- **Fixed: "Delete and redraft" lost the poll** — its options and length come into the
+  editor; a redraft the server refused leaves no copy in Drafts.
+- **Fixed: with several accounts a circle of one could be used to post from another** —
+  the same number is another circle there; the editor says to pick again.
+- **Fixed: on Nostr one absurd post (a date past any calendar, endless nesting) could stop a
+  lane from loading, and one relay's flood of fakes could crowd out real posts.**
+- **Fixed: in the split layout's input line, words beginning with a hashtag went out with
+  the default visibility** — "#cats …" with no such post is sent as the line says now:
+  who sees it, the post it answers, its warning.
+- **Fixed: opening the full editor from the input line changed who sees a draft kept
+  there**, and closing it at once lost the words brought from the line (Qt).
+- **Fixed: two "New post" windows wrote over each other's draft** (`ui.compose = "window"`):
+  each has its own.
+- **Fixed: `post.default_visibility = "server"` was "public" until the server answered** —
+  the setting is remembered between starts; never heard yet, it is "followers".
+- **Fixed: an answer to a post of a visibility fedtail doesn't know (Akkoma's "list")
+  could be public.**
+- **Fixed: on Nostr a relay could pass someone else's list off as mine** — whom I follow,
+  my mutes, my relays for messages; "Follow" then published it as my own. Only what was
+  asked for is taken from a relay now.
+- **Fixed: on Nostr one stranger's message could shut all private talks for good**, and a
+  forged zap or a poll with an odd date stop a lane, a thread or the notifications.
+- **Fixed: with `post.drafts_autosave` off "New draft" threw the text away** (every
+  interface but the terminal) — it goes to Drafts. The terminal, the web page and the
+  phone now ask before closing over words typed, as the windows do.
+- **Fixed: on the web page and the phone a draft of a quote or a reply could be written
+  over** — a quote's was never shown again, a reply typed before its draft arrived
+  replaced it, "Call into the thread…" took the reply's draft for its own.
+- **Fixed: a correction of a post left halfway was lost on the web page, and on the phone
+  written over at the next "Edit"** — it is kept and comes back, as in the windows.
+- **Nostr: follows, lists and the profile are changed only on what your own relays said.**
+  "None" from one relay while the one that keeps them was silent could replace the whole
+  follow list, and your list of relays, with nearly empty ones. The message names the
+  relays that didn't answer; one gone for good is named in the new `nostr.gone_relays`.
+- **Fixed, Nostr: a private message come while another was being sent was lost;** a
+  thousand of a stranger's hid everyone else's.
+- **Fixed, the web page and the phone: a slow save could bring a sent or discarded text
+  back as a draft, or write over another draft;** a correction the server refused after
+  its editor was closed is kept.
+- **Fixed: a draft of nothing but a poll was thrown away.**
+- **Fixed: a draft's words erased and typed again (or undone) were not kept at closing.**
+- **Fixed: with drafts not kept (`post.drafts_autosave = false`) the web page and the phone
+  closed the editor without a question when only the warning, the title or a picture was
+  new; on a tablet "Reply" beside an open editor threw its words away.**
+- **Fixed: a draft opened from Drafts while the split layout's input line held a new post**
+  left the line's words in both places: they go to Drafts now, the line starts clean.
+- **Fixed: on Nostr following someone could replace the whole follow list with that one
+  person** — when the question where my relays are had failed (no network at a start). Now
+  nothing is published until my own relays have answered.
+- **Fixed: on Nostr two quick changes of one list** (two bookmarks, two follows) **kept only
+  the second.**
+- **Fixed: on Nostr a dead or slow relay could hold the live lane, a remote signer's or a
+  wallet's answer, and closing** — nobody waits for it now. An event from the far future
+  is not taken (a lane stopped at it), one stranger's thousands of messages push nobody
+  else's out, and what a relay adds to a post beside what is signed is dropped.
+- **Fixed: a lane changed in the lane editor could take tables out of config.toml** —
+  `[lanes.words."друзья"]` or `[lanes.words.my-lane]` right after it. Any change that would
+  touch other settings is now refused, the file left as it was; `--rebuild-config` and
+  `--lanes-to-config` check the same.
+- **Fixed: the lane editor cut words with `+`, `,` or `;` to pieces** — "C++" became "C",
+  which is in nearly every post. Such a word is shown and typed in quotes: `text: "C++"`.
+- "Delete and redraft" of another account's post (several accounts in one window) says to
+  switch to that account; it failed with an unclear error before.
+- **Drafts are in the menu while something is set aside there**, even with
+  `post.drafts_place` off: it could be reached nowhere else.
+
 ## 0.26.3 — 2026-12-25
 
 - **Fixed: on the phone a thread could open one comment too far** — opened at a comment

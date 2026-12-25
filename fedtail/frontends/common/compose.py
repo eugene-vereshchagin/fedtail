@@ -51,7 +51,8 @@ def draft_key(view, reply_to=None, quote=None, edit=None, invite=False):
 
 @dataclass
 class Start:
-    """What a new editor holds at first. visibility is one of VISIBILITIES; language
+    """What a new editor holds at first. visibility is one of VISIBILITIES or a circle
+    (CIRCLE + its id: only one the account has, circle_choices); language
     None means "leave the editor's choice"; hint is an i18n key or ""."""
     text: str = ""
     cw: str = ""
@@ -75,14 +76,14 @@ def start(view, key, reply_to=None, start_text="", invite=False):
     if d:
         s.text = d.get("text", "")
         s.cw = d.get("cw", "")
-        vis = OLD_VIS.get(d.get("visibility"), d.get("visibility") or vis)
+        vis, gone = draft_visibility(view, d.get("visibility") or vis)
         if "language" in d:
             s.language = d["language"]
         s.media = [tuple(m) for m in d.get("media", [])]
         s.sensitive = bool(d.get("sensitive"))
         s.poll = d.get("poll") or None
         s.pictures = str(d.get("pictures") or "")
-        s.hint, s.restored = "draft_restored", True
+        s.hint, s.restored = "draft_circle_gone" if gone else "draft_restored", True
     else:
         if start_text:
             s.text = start_text
@@ -96,11 +97,28 @@ def start(view, key, reply_to=None, start_text="", invite=False):
             head, tail = reply_prefix(view, reply_to)
             s.text, s.cursor = head + tail, len(head)
             s.cw = (reply_to.warning or "") if keep_cw else ""
-    s.visibility = vis if vis in VISIBILITIES else DEFAULT_VIS
+    s.visibility = vis if vis in VISIBILITIES or is_circle(vis) else DEFAULT_VIS
     return s
 
 
 CIRCLE = "circle:"  # a visibility chooser's value for one of my circles (Friendica, GtS++)
+
+
+def is_circle(value):
+    """Is this visibility (a chooser's, a draft's) one of the circles?"""
+    return isinstance(value, str) and value.startswith(CIRCLE)
+
+
+def draft_visibility(view, value):
+    """(who sees a draft brought back, is its circle gone): a circle stays itself while the
+    account has it; one that is gone gives the narrowest — never all the followers for a
+    post meant for a few."""
+    value = OLD_VIS.get(value, value)
+    if is_circle(value) and value not in dict(circle_choices(view)):
+        return VISIBILITIES[-1], True
+    if value and not is_circle(value) and value not in VISIBILITIES:
+        return VISIBILITIES[-1], True  # a server's word nobody here knows: no guess wider
+    return value, False
 
 
 def title_field(view):
@@ -124,7 +142,7 @@ def circle_choices(view):
 def visibility_args(value):
     """What the editor's chooser value means to View.post: (visibility, {"circle": id} or {}).
     A circle goes as a private post to that circle."""
-    if isinstance(value, str) and value.startswith(CIRCLE):
+    if is_circle(value):
         return "followers", {"circle": value[len(CIRCLE):]}
     return value, {}
 
@@ -138,11 +156,43 @@ def snapshot(text, cw, visibility, media, language, sensitive, poll, pictures=""
     return snap
 
 
+def redraft_kept(view, d, parent=None):
+    """A post deleted to be written anew (d: a Redraft): its words are nowhere but here
+    now — kept as the draft of the editor about to open, which picks them up. → the
+    draft's key. (parent: the post it answers, when there is one to show.)"""
+    key = draft_key(view, parent)
+    kept = d.kept or view.set_aside(data=snapshot(
+        d.text, d.warning or "", d.visibility or DEFAULT_VIS, [], d.language or None, False,
+        None))
+    if not view.take_draft(kept, key):  # (a post of pictures alone: no words to keep)
+        view.set_aside(key)
+    return key
+
+
+def spare(view, key, snap):
+    """An editor is about to show the draft kept under its key instead of what it holds
+    (snap): that is set aside in Drafts, unless it is the same."""
+    had = view.get_draft(key) or {}
+    if snap["text"].strip() and snap["text"].strip() != str(had.get("text") or "").strip():
+        view.set_aside(data=snap)
+
+
+def failed_key(view, key, err, rival):
+    """A send failed (err) and its editor is back: the key its draft goes on under. rival:
+    another editor was begun under the same one meanwhile — the draft keeps the name it
+    went under then, or the two would write over each other."""
+    at = getattr(err, "draft_key", "")
+    if not at:
+        return key
+    return view.take_back(at, key, rival)
+
+
 def keep(snap, initial, has_draft):
     """What to do with the draft now: "skip" (nothing new), "delete" (emptied), "save"."""
     if snap == initial and not has_draft:
         return "skip"
-    if not snap["text"].strip() and not snap["media"] and not snap["cw"]:
+    asked = any(str(o).strip() for o in (snap.get("poll") or {}).get("options") or ())
+    if not snap["text"].strip() and not snap["media"] and not snap["cw"] and not asked:
         return "delete"
     return "save"
 

@@ -14,6 +14,7 @@ mentions from people not followed are left out unless ``nostr.mentions_from = "a
 Every other method of the Mastodon client the core may call answers "no such thing here"
 (404), so the core hides the feature (Capabilities); writing answers 501 until stage N2."""
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -33,7 +34,7 @@ from . import zaps as zaps_mod
 from .channels import ChannelsMixin
 from .relay import Pool
 from .relay import info as relay_info
-from .sets import SetsMixin
+from .sets import SetsMixin, in_turn
 
 log = logging.getLogger(__name__)
 _UNSET = object()
@@ -43,6 +44,9 @@ SCHEME = "nostr:"
 ANON = "nostr"  # the id of "me" with no key at all: a reader of relays
 PROFILE_TTL = 3600
 RELAYS_TTL = 3600
+RELAY_LISTS_AGAIN_S = 600  # my relay lists not published (a relay silent): tried again
+MINE_RELAYS = 20     # of my write relays, so many asked for my lists
+ASK_AGAIN_S = 60  # no relay answered about someone: asked again so soon, not in an hour
 CONTACTS_TTL = 300
 ABSENT_S = 600  # an event the relays didn't have: "no such thing" for so long, not asked
 NIP05 = re.compile(r"^(?:nostr:)?([\w.+-]+@)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)$", re.I)
@@ -301,6 +305,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
         self.cfg: dict = dict(DEFAULTS)
         self.pool = pool or Pool(verify=True, timeout=DEFAULTS["timeout_seconds"])
         self.pool.authenticator = self._auth_sign  # NIP-42, when a relay asks
+        self.pool.me = lambda: self.me_key
         self.store = None
         self._kv = {}
         self._kept = None  # my lists' newest versions seen: _keep_mine
@@ -311,7 +316,13 @@ class NostrApi(ChannelsMixin, SetsMixin):
         self._web_dirty = set()
         self._lock = threading.RLock()
         self._profiles = {}   # pubkey -> (when asked, kind 0 event or None)
-        self._relay_lists = {}  # pubkey -> (when asked, write, read)
+        self._relay_lists = {}  # pubkey -> (write, read, when asked)
+        self._mine_lock = threading.RLock()  # sets.in_turn
+        self._turn_depth = 0  # how deep in one change (_turn)
+        self._mine_got: Any = None  # (my key, what _mine_round got): this change's
+        # (my key, when, the settings' relays, my write relays or None): surely read
+        self._mine_home: Any = (None, 0.0, [], None)
+        self._relay_lists_again = 0.0  # not published yet: not tried before this time
         self._contacts = {}   # pubkey -> (when asked, [pubkeys], created_at)
         self._events = {}     # id -> event (bounded)
         self._deleted = {}    # id -> {pubkeys whose deletion names it} (NIP-09)
@@ -326,6 +337,16 @@ class NostrApi(ChannelsMixin, SetsMixin):
         self._dms: dict | None = None  # message id -> the message (a rumor, opened): dm.py
         self._dm_wraps = set()  # wraps (and kind 4s) opened or given up: not again
         self._dm_asked = 0.0
+        # messages, by (me, relay): how far read, the page it manages, read now, too slow
+        # to wait for, and what came: _letters_to_me
+        self._dm_places: dict = {}
+        self._dm_limit: dict = {}
+        self._dm_reading: set = set()
+        self._dm_slow: set = set()
+        self._dm_late: dict = {}
+        self._dm_waiting = 0
+        self._dm_turn = threading.Condition()
+        self._dm_lock = threading.RLock()  # a message sent while others are fetched
 
     # ---- what the core gives the client --------------------------------------------------
     def use(self, store=None, cfg=None, data_dir=None):
@@ -382,14 +403,16 @@ class NostrApi(ChannelsMixin, SetsMixin):
             out += list(w) + list(r)
         return list(dict.fromkeys(out))
 
-    def _ask(self, filters, relays=None, timeout=None, answered=None, patient=False):
+    def _ask(self, filters, relays=None, timeout=None, answered=None, patient=False,
+             raw=None):
         relays = relays if relays is not None else self._base_relays()
         if not relays:
             raise ApiError(503, "Nostr: no relay to ask — add one (nostr.relays)")
         self.requests += 1
         try:
             got = self.pool.query(filters, relays, timeout=timeout, answered=answered,
-                                  patient=patient) if answered is not None or patient \
+                                  patient=patient, **({} if raw is None else {"raw": raw})) \
+                if answered is not None or patient \
                 else self.pool.query(filters, relays, timeout=timeout)
         except StreamError as e:
             raise ApiError(503, f"Nostr: {e}") from None
@@ -416,7 +439,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
             if ev["pubkey"] == self.me_key and ev["kind"] == events.DELETION:
                 self._tomb_mine(ev)
         for ev in out:
-            if ev["pubkey"] == self.me_key and _kept_kind(ev["kind"]):
+            if ev["pubkey"] == self.me_key and events.kept_kind(ev["kind"]):
                 self._keep_mine(ev)
         return out
 
@@ -458,7 +481,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
             return
         for a in events.deleted_addresses(ev):
             kind, _pk, d = (a.split(":", 2) + ["", ""])[:3]
-            if kind.isdigit() and _kept_kind(int(kind)):
+            if events.number(kind, 65535) is not None and events.kept_kind(int(kind)):
                 self._kept_put(f"{int(kind)}:{d}", {"pubkey": ev["pubkey"], "tomb": True,
                                                     "created_at": ev["created_at"]}, sent)
 
@@ -468,28 +491,124 @@ class NostrApi(ChannelsMixin, SetsMixin):
         return None if ev is None or ev.get("tomb") or ev.get("pubkey") != self.me_key \
             or self._gone(ev) else dict(ev)
 
-    def _ask_mine(self, kind, extra=(), what="list"):
-        """My events of this kind, asked to be built anew on: every relay of mine waited
-        for, and one of them must have answered in full — else nothing is changed (503)."""
-        relays = list(dict.fromkeys(self._relays_for([self.me_key]) + self._write_relays()))
-        answered = []
-        try:
-            got = self._ask([{"kinds": [kind], "authors": [self.me_key], "limit": 200},
-                             *extra], relays, answered=answered, patient=True)
-        except ApiError as e:
-            raise ApiError(503, f"Nostr: your {what} couldn't be read ({e}) — "
-                                "nothing changed") from None
-        if not answered:
-            raise ApiError(503, f"Nostr: no relay answered in time for your {what} — "
-                                "nothing changed, so nothing of it is lost; try again")
+    # asked together: one change needs most of them, and a silent relay is waited for once
+    MINE = (events.PROFILE, events.CONTACTS, events.RELAYS, dm_mod.DM_RELAYS)
+
+    @contextlib.contextmanager
+    def _turn(self):
+        """One change of what is mine, from reading to publishing: alone (sets.in_turn),
+        what the relays said at its start good for all of it."""
+        with self._mine_lock:
+            if not self._turn_depth:
+                self._mine_got = None
+            self._turn_depth += 1
+            try:
+                yield
+            finally:
+                self._turn_depth -= 1
+
+    def _mine_round(self):
+        """What my relays say of me (MINE) → (events, relays asked, those that answered in
+        full, the settings' relays, my write relays — kind 10002, None: not found). The
+        settings' are asked first, then those my list names. Without nostr.gone_relays."""
+        if self._mine_got is not None and self._mine_got[0] == self.me_key:
+            return self._mine_got[1]
+        gone = {events.norm_relay(x) for x in self.cfg.get("gone_relays") or ()}
+        base = [r for r in dict.fromkeys(events.norm_relay(x) for x in
+                                         self.cfg.get("relays") or ()) if r and r not in gone]
+        got: list = []
+        asked: list = []
+        answered: list = []
+        home = None
+        for _again in range(3):  # (a newer list on the relays the older one names)
+            newest = max([e for e in got if e["kind"] == events.RELAYS
+                          and e["pubkey"] == self.me_key]
+                         + [e for e in [self._kept_mine(events.RELAYS)] if e],
+                         key=lambda e: e["created_at"], default=None)
+            if newest is not None:
+                w, r = events.relay_list(newest)
+                home = [u for u in w if u not in gone][:MINE_RELAYS]
+                with self._lock:
+                    self._relay_lists[self.me_key] = (w, r, time.time())
+            rest = [u for u in dict.fromkeys(base + (home or [])) if u not in asked]
+            if not rest:
+                break
+            asked += rest
+            try:
+                got += self._ask([{"kinds": list(self.MINE), "authors": [self.me_key],
+                                   "limit": 200}], rest, answered=answered, patient=True)
+            except ApiError as e:
+                log.info("nostr: my lists: %s", e)
+        out = (got, asked, set(answered), base, home)
+        if self._turn_depth:
+            self._mine_got = (self.me_key, out)
+        if home is not None or base and set(base) <= out[2]:  # surely read
+            self._mine_home = (self.me_key, time.time(), base, home)
+        return out
+
+    def _ask_mine(self, kind, extra=(), what="list", full=False):
+        """My events of this kind, asked to be built anew on — or 503, nothing changed. A
+        list published again from "none" or an old answer replaces the real one
+        everywhere, so: every relay my own list of relays names (with no such list found —
+        every one of the settings) must have answered — or some, if they have a version
+        no older than the newest known here since all of them did (_sure). full: with
+        nothing found, those of the settings in any case. A relay that is no more is named in
+        nostr.gone_relays — by the reader, not guessed."""
+        me, at, base, home = self._mine_home
+        if kind in self.MINE or me != self.me_key or time.time() - at > RELAYS_TTL:
+            got, asked, answered, base, home = self._mine_round()
+        else:
+            got, asked, answered = [], base + [u for u in home or () if u not in base], None
+        if kind not in self.MINE:
+            said: list = []
+            relays = [u for u in asked if answered is None or u in answered]
+            try:
+                got = self._ask([{"kinds": [kind], "authors": [self.me_key], "limit": 200},
+                                 *extra], relays, answered=said, patient=True) if relays else []
+            except ApiError as e:
+                log.info("nostr: my %s: %s", what, e)
+                got = []
+            answered = set(said)
+        with self._lock:
+            found = any(e["kind"] == kind and e["pubkey"] == self.me_key for e in got) or \
+                any(k.startswith(f"{kind}:") and v.get("pubkey") == self.me_key
+                    for k, v in self._kept_all().items())
+        whole = found or set(base) <= answered
+        newest = max((e["created_at"] for e in got if e["kind"] == kind
+                      and e["pubkey"] == self.me_key), default=0)
+        all_of = set(home or base) <= answered
+        known = self._sure().get(str(kind))
+        some_of = bool(set(home or base) & answered and known is not None
+                       and newest >= known)
+        if answered and all_of:
+            self._sure_put(kind, newest)
+        if not answered or not (all_of or some_of) or full and not whole:
+            silent = [u for u in (home or base) + base if u not in answered]
+            raise ApiError(503, f"Nostr: your {what} couldn't be read in full — nothing "
+                                "changed, so nothing of it is lost; try again. No answer: "
+                                f"{', '.join(dict.fromkeys(silent)) or 'no relay is set'} (one "
+                                "gone for good: name it in nostr.gone_relays)")
         return got
 
-    def _base_for(self, kind, what):
+    def _sure(self):
+        """{kind: the date of my newest event of it when all my relays had answered, or of
+        one published here since} (0: there was none), kept in the profile."""
+        got = self._get("mine_sure")
+        return got.get("kinds") or {} if isinstance(got, dict) and \
+            got.get("me") == self.me_key else {}
+
+    def _sure_put(self, kind, at):
+        with self._lock:
+            was = self._sure()
+            if at > was.get(str(kind), -1):
+                self._set("mine_sure", {"me": self.me_key, "kinds": {**was, str(kind): at}})
+
+    def _base_for(self, kind, what, full=False):
         """The newest of my replaceable event (kind 0, 3, 1xxxx), a new version built on:
         the relays' answer or the one kept here, whichever is newer."""
-        got = self._ask_mine(kind, what=what)
-        newest = max((e for e in got if e["kind"] == kind), key=lambda e: e["created_at"],
-                     default=None)
+        got = self._ask_mine(kind, what=what, full=full)
+        newest = max((e for e in got if e["kind"] == kind and e["pubkey"] == self.me_key),
+                     key=lambda e: e["created_at"], default=None)
         kept = self._kept_mine(kind)
         if kept and (newest is None or kept["created_at"] > newest["created_at"]):
             log.info("nostr: kind %d: the relays had an older version than the one seen here",
@@ -512,9 +631,12 @@ class NostrApi(ChannelsMixin, SetsMixin):
             want = [p for p in pubkeys if p not in self._relay_lists or
                     now - self._relay_lists[p][2] > RELAYS_TTL]
         base = [r for r in (events.norm_relay(x) for x in self.cfg.get("relays") or ()) if r]
-        if want and base:
+        for i in range(0, len(want) if base else 0, 500):
+            some = want[i:i + 500]
+            answered: list = []
             try:
-                got = self._ask([{"kinds": [events.RELAYS], "authors": want[:500]}], base)
+                got = self._ask([{"kinds": [events.RELAYS], "authors": some}], base,
+                                answered=answered)
             except ApiError as e:
                 log.info("nostr: relay lists: %s", e)
                 got = []
@@ -524,9 +646,14 @@ class NostrApi(ChannelsMixin, SetsMixin):
                         ev["created_at"] >= newest.get(ev["pubkey"], {}).get("created_at", -1):
                     newest[ev["pubkey"]] = ev
             with self._lock:
-                for p in want:
-                    w, r = events.relay_list(newest[p]) if p in newest else ([], [])
-                    self._relay_lists[p] = (w, r, now)
+                for p in some:
+                    if p in newest:
+                        w, r = events.relay_list(newest[p])
+                    else:  # (not found now: what was known stays)
+                        w, r, _t = self._relay_lists.get(p, ([], [], 0))
+                    known = p in newest or answered
+                    self._relay_lists[p] = (w, r, now if known else
+                                            now - RELAYS_TTL + ASK_AGAIN_S)
         with self._lock:
             return {p: self._relay_lists.get(p, ((), (), 0)) for p in pubkeys}
 
@@ -555,11 +682,12 @@ class NostrApi(ChannelsMixin, SetsMixin):
             want = [p for p in pubkeys if p not in self._profiles or
                     now - self._profiles[p][0] > PROFILE_TTL]
         if want:
-            newest = {}
+            newest, unheard = {}, set()
             for chunk in (want[i:i + 300] for i in range(0, len(want), 300)):
+                answered: list = []
                 try:
                     got = self._ask([{"kinds": [events.PROFILE], "authors": chunk}],
-                                    self._relays_for(chunk))
+                                    self._relays_for(chunk), answered=answered)
                 except ApiError as e:
                     log.info("nostr: profiles: %s", e)
                     got = []
@@ -567,9 +695,13 @@ class NostrApi(ChannelsMixin, SetsMixin):
                     if ev["kind"] == events.PROFILE and \
                             ev["created_at"] >= newest.get(ev["pubkey"], {}).get("created_at", -1):
                         newest[ev["pubkey"]] = ev
+                if not answered:
+                    unheard.update(chunk)
             with self._lock:
-                for p in want:
-                    self._profiles[p] = (now, newest.get(p))
+                for p in want:  # (not found now: the name known stays)
+                    ev = newest.get(p) or self._profiles.get(p, (0, None))[1]
+                    self._profiles[p] = (now if p in newest or p not in unheard else
+                                         now - PROFILE_TTL + ASK_AGAIN_S, ev)
         with self._lock:
             out = {p: events.profile(self._profiles[p][1]) if self._profiles.get(p, (0, None))[1]
                    else {} for p in pubkeys}
@@ -679,7 +811,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
         except ApiError as e:
             log.info("nostr: contacts: %s", e)
             return list(got[1]) if got else []
-        newest = max((e for e in evs if e["kind"] == events.CONTACTS),
+        newest = max((e for e in evs if e["kind"] == events.CONTACTS
+                      and e["pubkey"] == pubkey),
                      key=lambda e: e["created_at"], default=None)
         follows = events.follows(newest) if newest else []
         with self._lock:
@@ -788,7 +921,10 @@ class NostrApi(ChannelsMixin, SetsMixin):
             q = None
             qid = events.quoted(e)
             if qid and qid in quoted and depth < 1 and quoted[qid]["kind"] in events.NOTES:
-                q = note(quoted[qid], depth + 1)
+                try:
+                    q = note(quoted[qid], depth + 1)
+                except Exception:  # noqa: BLE001 — the post is shown without it
+                    log.exception("nostr: a quoted event not shown: %s", qid)
             return events.status(e, acc(e["pubkey"]), self._name, quote=q,
                                  relays=[e["_relay"]] if e.get("_relay") else ())
 
@@ -796,14 +932,17 @@ class NostrApi(ChannelsMixin, SetsMixin):
         for ev in evs:
             if ev["pubkey"] in muted:
                 continue
-            if ev["kind"] in events.NOTES or events.alt_shown(ev):
-                out.append(note(ev))
-            else:
+            try:
+                if ev["kind"] in events.NOTES or events.alt_shown(ev):
+                    out.append(note(ev))
+                    continue
                 got = inner.get(ev["id"])
                 if got is None or got["kind"] not in events.NOTES or self._gone(got) \
                         or got["pubkey"] in muted:
                     continue
                 out.append(events.status(ev, acc(ev["pubkey"]), reblog=note(got)))
+            except Exception:  # noqa: BLE001 — one odd event, anyone's, stops no page
+                log.exception("nostr: an event not shown: %s", ev["id"])
         out.sort(key=lambda s: (s["created_at"], s["id"]), reverse=True)
         if counts and out and self.cfg.get("counts", True):
             self._count(out, also=[e["id"] for e in more.values()
@@ -823,21 +962,53 @@ class NostrApi(ChannelsMixin, SetsMixin):
 
     # ---- direct messages (stage N4): NIP-17, NIP-04 read; dm.py ------------------------
     DM_TTL = 30          # the relays asked again for messages after so long
-    DM_KEEP = 3000       # messages kept (the profile's store), the newest
+    DM_KEEP = 3000       # messages kept (the profile's store), the newest: of my talks
+    DM_PAGE = 1000       # messages to me asked of a relay at once
+    DM_PAGES = 5         # at most so many times at one fetch
+    DM_WAIT_S = 3.0      # the slower relays waited for so long at least
+    DM_SHORT = 20        # fewer than so many: all it has (no relay's own limit is so low)
 
     def _dm_load(self):
-        if self._dms is None:
-            got = self._get("dms") or {}
-            self._dms = {r["id"]: r for r in got.get("messages") or () if r.get("id")}
-            self._dm_wraps = set(got.get("opened") or ())
-        return self._dms
+        with self._dm_lock:
+            if self._dms is None:
+                got = self._get("dms") or {}
+                self._dm_wraps = set(got.get("opened") or ())
+                self._dms = {r["id"]: dm_mod.kept(r) for r in got.get("messages") or ()
+                             if dm_mod.readable(r) and r.get("id")}
+            return self._dms
+
+    def _dm_add(self, rums, opened=()):
+        """Messages come or sent, and the wraps opened for them, kept: put into what is
+        there now — one sent while others were fetched made them go to a list of before."""
+        with self._dm_lock:
+            self._dms = {**self._dm_load(), **{r["id"]: r for r in rums}}
+            self._dm_wraps = self._dm_wraps | set(opened)
+            self._dm_save()
 
     def _dm_save(self):
-        keep = sorted(self._dm_load().values(), key=lambda r: r["created_at"])[-self.DM_KEEP:]
+        keep = self._dm_newest(list(self._dm_load().values()))
         self._dms = {r["id"]: r for r in keep}
         opened = list(self._dm_wraps)[-self.DM_KEEP * 3:]
         self._dm_wraps = set(opened)
         self._set("dms", {"messages": keep, "opened": opened})
+
+    def _dm_newest(self, rums):
+        """The messages kept: the DM_KEEP newest of my talks, every talk in its turn, and
+        those of strangers I never answered in the room left, a third of DM_KEEP at least
+        — thousands of one stranger's push nobody else's out."""
+        rums.sort(key=lambda r: r["created_at"])
+        if len(rums) <= self.DM_KEEP:
+            return rums
+        mine = {self._dm_key(r) for r in rums if r["pubkey"] == self.me_key}
+        parts, nth = ([], []), {}
+        for r in reversed(rums):
+            k = self._dm_key(r)
+            nth[k] = nth.get(k, 0) + 1
+            parts[k not in mine].append((nth[k], -r["created_at"], r["id"], r))
+        known, strange = (sorted(p, key=lambda x: x[:3]) for p in parts)
+        strange = strange[:max(self.DM_KEEP // 3, self.DM_KEEP - len(known))]
+        return sorted((x[3] for x in known[:self.DM_KEEP] + strange),
+                      key=lambda r: r["created_at"])
 
     def _dm_relays(self, pk):
         """Where messages to someone go (their kind 10050); else their read relays; else
@@ -875,8 +1046,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
         signed = self._publish({"kind": dm_mod.LEGACY, "content": content, "tags": tags},
                                relays=list(reads)[:3], only=False)
         rum = dm_mod.legacy(signed, self.me_key, s)
-        self._dm_load()[rum["id"]] = rum
-        self._dm_save()
+        self._dm_add([rum])
         log.info("nostr: a message sent the old way (NIP-04)")
         return self._dm_statuses([rum])[0]
 
@@ -892,15 +1062,9 @@ class NostrApi(ChannelsMixin, SetsMixin):
         self._dm_asked = time.time()
         me = self.me_key
         relays = list(dict.fromkeys(self._dm_relays(me) + self._base_relays()))
-        try:
-            got = self._ask([{"kinds": [dm_mod.GIFT_WRAP], "#p": [me], "limit": 1000},
-                             {"kinds": [dm_mod.LEGACY], "#p": [me], "limit": 500},
-                             {"kinds": [dm_mod.LEGACY], "authors": [me], "limit": 500}],
-                            relays)
-        except ApiError as e:
-            log.info("nostr: messages: %s", e)
-            return msgs
-        new = 0
+        got, places = self._letters_to_me(relays)
+        new: list = []
+        opened: list = []
         for ev in sorted(got, key=lambda e: e["created_at"]):
             if ev["id"] in self._dm_wraps:
                 continue
@@ -909,44 +1073,145 @@ class NostrApi(ChannelsMixin, SetsMixin):
                     dm_mod.GIFT_WRAP else dm_mod.legacy(ev, me, s)
             except dm_mod.DmError as e:
                 log.info("nostr: a message not opened: %s", e)
-                if e.away:  # the signer is away: these are opened next time, not lost
+                if e.away:  # the signer is away: these are read and opened next time
+                    places = {}
                     break
-                self._dm_wraps.add(ev["id"])
+                opened.append(ev["id"])
                 continue
-            self._dm_wraps.add(ev["id"])
-            if me not in dm_mod.people(rum):
+            except Exception:  # noqa: BLE001 — one stranger's message stops no other
+                log.exception("nostr: a message not opened")
                 continue
-            msgs[rum["id"]] = rum
-            new += 1
-        if new or got:
-            self._dm_save()
-        log.info("nostr: messages: %d new of %d asked", new, len(got))
-        return msgs
+            opened.append(ev["id"])
+            if me in dm_mod.people(rum):
+                new.append(rum)
+        self._dm_places.update(places)
+        if new or opened:
+            self._dm_add(new, opened)
+        log.info("nostr: messages: %d new of %d asked", len(new), len(got))
+        return self._dm_load()
+
+    def _letters_to_me(self, relays):
+        """The wraps (NIP-59) and kind 4s to me, and the kind 4s I sent → ([events],
+        {reading: how far}, for _dm_places once they are opened). Each relay is read by a
+        thread of its own (_read_letters). One known to be slow isn't waited for: its
+        thread reads on, and what it brings is taken by the next call (_dm_late)."""
+        me, heard = self.me_key, []
+        jobs = [(me, u) for u in relays] + [(me, "")]  # "": what I sent, of all of them
+        turn = self._dm_turn
+        start = time.monotonic()
+        with turn:
+            new = [j for j in jobs if j not in self._dm_reading and j not in self._dm_late]
+            self._dm_reading.update(new)
+            self._dm_waiting += 1
+        for j in new:
+            threading.Thread(target=self._read_letters, args=(j, relays, heard), daemon=True,
+                             name="fedtail-nostr-letters").start()
+        with turn:
+            turn.wait_for(lambda: heard or self._dm_reading.isdisjoint(jobs),
+                          self.pool.timeout * self.DM_PAGES)
+            taken = time.monotonic() - start
+            turn.wait_for(lambda: (self._dm_reading - self._dm_slow).isdisjoint(jobs),
+                          max(0.0, max(self.DM_WAIT_S, 2 * taken) - taken))
+            self._dm_slow |= self._dm_reading & set(jobs)
+            self._dm_waiting -= 1
+            came = {j: self._dm_late.pop(j) for j in jobs if j in self._dm_late}
+        got = {e["id"]: e for evs, _place in came.values() for e in evs}
+        return list(got.values()), {j: p for j, (_evs, p) in came.items() if p is not None}
+
+    def _read_letters(self, job, relays, heard):
+        """One relay's messages to me into _dm_late, in pages: from now back to three days
+        before its last full reading began (a wrap's date is up to two days older than its
+        message); DM_PAGES at a time, the next reading goes on from there — a stranger's
+        thousands, dated now, hid every other's. What a page was is told by all the relay
+        sent, the events of no use too (expired, of the future). (Where more than its limit
+        are of one second, the rest of that second can't be asked for.)"""
+        me, url = job
+        start, out, kept = time.monotonic(), {}, None
+        try:
+            if not url:
+                out = {e["id"]: e for e in self._ask(
+                    [{"kinds": [dm_mod.LEGACY], "authors": [me], "limit": 500}], relays)}
+                return
+            now = int(time.time())
+            place = {"since": 0, "until": None, "began": now, **self._dm_places.get(job, {})}
+            top = place["until"] is not None  # going on: what came since is looked at too
+            for _n in range(self.DM_PAGES):
+                limit = min(self._dm_limit.get(job, self.DM_PAGE), self.DM_PAGE)
+                until = now + events.AHEAD_S if top or place["until"] is None else \
+                    place["until"]
+                said: list = []
+                raw: dict = {}
+                page = self._ask([{"kinds": [dm_mod.GIFT_WRAP, dm_mod.LEGACY], "#p": [me],
+                                   "limit": limit, "until": until}], [url],
+                                 answered=said, raw=raw)
+                out.update((e["id"], e) for e in page)
+                n, oldest = raw.get(url, (0, 0))
+                if url not in said and n < limit:  # not all of the page: a smaller one next
+                    if n:
+                        self._dm_limit[job] = max(min(self.DM_SHORT, limit), limit // 2)
+                    break
+                with self._dm_turn:
+                    heard.append(url)
+                    self._dm_turn.notify_all()
+                if top:
+                    top = False
+                    continue
+                if n < min(self.DM_SHORT, limit) or oldest < place["since"]:
+                    kept = {"since": max(0, place["began"] - 3 * 86400)}
+                    break
+                place["until"] = oldest if oldest < until else until - 1
+                kept = dict(place)
+        except ApiError as e:
+            log.info("nostr: messages: %s", e)
+        finally:
+            with self._dm_turn:
+                self._dm_reading.discard(job)
+                if out or kept:
+                    self._dm_late[job] = (list(out.values()), kept)
+                if time.monotonic() - start < self.DM_WAIT_S:
+                    self._dm_slow.discard(job)
+                if not self._dm_waiting:
+                    self._dm_asked = 0.0  # nobody took it: the next look does, at once
+                self._dm_turn.notify_all()
 
     @staticmethod
     def _dm_key(rum):
         return "dm" + hashlib.sha256(",".join(dm_mod.people(rum)).encode()).hexdigest()[:20]
 
-    def _dm_talk(self, rum):
-        """The talk a message is in: its messages, oldest first — an answer after what
-        it answers, though both came in one second."""
-        key = self._dm_key(rum)
-        talk = {r["id"]: r for r in self._dm_load().values() if self._dm_key(r) == key}
+    def _dm_groups(self):
+        """{talk: its messages}, all gone through once."""
+        out = {}
+        for r in list(self._dm_load().values()):
+            out.setdefault(self._dm_key(r), []).append(r)
+        return out
 
-        def depth(r, seen=()):
-            up = next((t[1] for t in r.get("tags") or () if len(t) > 1 and t[0] == "e"
-                       and t[1] in talk and t[1] not in seen), None)
-            return 0 if up is None else 1 + depth(talk[up], (*seen, r["id"]))
-        return sorted(talk.values(), key=lambda r: (r["created_at"], depth(r), r["id"]))
+    @staticmethod
+    def _dm_talk(rums):
+        """A talk's messages (_dm_groups), oldest first — an answer after what it
+        answers, though both came in one second."""
+        talk = {r["id"]: r for r in rums}
+
+        up = {i: next((t[1] for t in r.get("tags") or () if len(t) > 1 and t[0] == "e"
+                       and t[1] in talk and t[1] != i), None) for i, r in talk.items()}
+        depth = {}
+        for i in talk:  # (a loop, not a recursion: a stranger can make a chain of any length)
+            path: dict = {}
+            while i is not None and i not in depth and i not in path:
+                path[i] = True
+                i = up[i]
+            n = depth.get(i, -1)
+            for j in reversed(path):
+                n += 1
+                depth[j] = n
+        return sorted(talk.values(), key=lambda r: (r["created_at"], depth[r["id"]], r["id"]))
 
     def _dm_statuses(self, rums):
         """Messages → statuses (direct): each answers the one it names, else the one
         before it in its talk — a talk reads as a chain."""
         if not rums:
             return []
-        talks = {}
-        for r in rums:
-            talks.setdefault(self._dm_key(r), self._dm_talk(r))
+        groups = self._dm_groups()
+        talks = {k: self._dm_talk(groups.get(k, ())) for k in map(self._dm_key, rums)}
         names = {p for r in rums for p in dm_mod.people(r)}
         profiles = self._profiles_of(list(names))
         out = []
@@ -976,11 +1241,9 @@ class NostrApi(ChannelsMixin, SetsMixin):
         """My talks, newest first: [{id, unread, accounts, last_status}] — as Mastodon's."""
         if not self.me_key:
             return []
-        talks = {}
-        for r in self._fetch_dms().values():
-            k = self._dm_key(r)
-            if k not in talks:
-                talks[k] = self._dm_talk(r)[-1]  # its last: in the talk's own order
+        self._fetch_dms()
+        # each one's last: in the talk's own order
+        talks = {k: self._dm_talk(rums)[-1] for k, rums in self._dm_groups().items()}
         read = self._dm_read()
         last = sorted(talks.items(), key=lambda kv: kv[1]["created_at"], reverse=True)[:limit]
         sts = {st["id"]: st for st in self._dm_statuses([r for _k, r in last])}
@@ -1047,8 +1310,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
             raise ApiError(502, "Nostr: the message reached no relay of " + ", ".join(
                 self._name(p) or events.short_npub(p) for p in failed if p != self.me_key))
         log.info("nostr: a message sent to %d (wrapped %d)", len(to), len(wraps))
-        self._dm_load()[rum["id"]] = rum
-        self._dm_save()
+        self._dm_add([rum])
         return self._dm_statuses([rum])[0]
 
     # ---- calendar events (NIP-52) -------------------------------------------------------
@@ -1550,7 +1812,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 str(sid) not in self._events and events._HEX.match(str(sid)):
             msgs = self._fetch_dms()  # a message come since (as status() asks)
         if str(sid) in msgs:
-            talk = self._dm_talk(msgs[str(sid)])
+            talk = self._dm_talk(self._dm_groups()[self._dm_key(msgs[str(sid)])])
             sts = self._dm_statuses(talk)
             i = next(n for n, st in enumerate(sts) if st["id"] == str(sid))
             return {"ancestors": sts[:i], "descendants": sts[i + 1:]}
@@ -1865,7 +2127,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
         got = known.get(url)
         if got and now - got[0] < NIPS_TTL:
             return set(got[1])
-        nips = [n for n in (relay_info(url, self.session, timeout=5).get("supported_nips")
+        nips = [n for n in (relay_info(url, timeout=5).get("supported_nips")
                             or []) if isinstance(n, int)]
         known[url] = [now, nips]
         self._set("nips", dict(list(known.items())[-200:]))
@@ -2127,9 +2389,11 @@ class NostrApi(ChannelsMixin, SetsMixin):
             raise ApiError(403, "Nostr: reading only — log in with your nsec1… (kept in "
                                 "the system's keyring) or a bunker://… to write")
         if not self._relay_lists_done and ev.get("kind") not in (
-                events.RELAYS, dm_mod.DM_RELAYS):
+                events.RELAYS, dm_mod.DM_RELAYS) and \
+                time.time() >= self._relay_lists_again:
             self._relay_lists_done = True
-            self._publish_relay_lists()
+            with self._turn():
+                self._publish_relay_lists()
         ev = dict(ev, created_at=max(int(time.time()), int(after) + 1 if after else 0))
         bits = min(int(self.cfg.get("pow", 0) or 0), POW_MAX)
         if bits and ev.get("kind") not in (events.DELETION,):
@@ -2171,8 +2435,9 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 f"{u}: {w}" for u, (_ok, w) in list(said.items())[:4]))
         with self._lock:
             self._events[signed["id"]] = dict(signed, _relay=took[0])
-        if _kept_kind(signed["kind"]):
+        if events.kept_kind(signed["kind"]):
             self._keep_mine(signed, sent=True)
+            self._sure_put(signed["kind"], signed["created_at"])
         elif signed["kind"] == events.DELETION:
             self._tomb_mine(signed, sent=True)
         return signed
@@ -2181,7 +2446,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
         """Before my first event: where I write and read (NIP-65, kind 10002) and where my
         messages go (NIP-17, kind 10050) published — the configured relays — when I have
         none anywhere (nostr.publish_relays): else no one finds my posts' replies or can
-        write to me. Never over one that exists (asked as for any list of mine)."""
+        write to me. Never over one that exists: only when every relay of the settings
+        said there is none."""
         relays = [r for r in (events.norm_relay(x) for x in self.cfg.get("relays") or ()) if r]
         if not relays or not self.cfg.get("publish_relays", True) or not self.me_key:
             return
@@ -2189,11 +2455,12 @@ class NostrApi(ChannelsMixin, SetsMixin):
             return
         for kind, tag in ((events.RELAYS, "r"), (dm_mod.DM_RELAYS, "relay")):
             try:
-                if self._base_for(kind, "relay list") is not None:
+                if self._base_for(kind, "relay list", full=True) is not None:
                     continue
                 if kind == events.RELAYS and (  # only a new account's: one with a past may
-                        self._base_for(events.PROFILE, "profile") is not None  # have its list
-                        or self._base_for(events.CONTACTS, "follow list") is not None):
+                        self._base_for(events.PROFILE, "profile", full=True) is not None
+                        or self._base_for(events.CONTACTS, "follow list", full=True)
+                        is not None):  # have its list
                     continue  # on relays not asked here — a new one would replace it
                 self._publish({"kind": kind, "content": "",
                                "tags": [[tag, r] for r in relays[:8]]})
@@ -2201,8 +2468,9 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 with self._lock:
                     if kind == events.RELAYS:
                         self._relay_lists.pop(self.me_key, None)
-            except ApiError as e:  # asked again with the next event of mine
+            except ApiError as e:  # asked again with an event of mine, some time later
                 self._relay_lists_done = False
+                self._relay_lists_again = time.time() + RELAY_LISTS_AGAIN_S
                 log.info("nostr: kind %d not published: %s", kind, e)
         if self._relay_lists_done:  # looked at in full: not asked again for this key
             self._set("relay_lists_seen", self.me_key)
@@ -2715,34 +2983,36 @@ class NostrApi(ChannelsMixin, SetsMixin):
             typed[key] = value
         pictures = {k: self.upload_media(p)["url"] for k, p in
                     (("picture", avatar), ("banner", header)) if p}
-        newest = self._base_for(events.PROFILE, "profile") if self.me_key else None
-        try:
-            prof = json.loads(newest["content"]) if newest else {}
-        except ValueError:
-            prof = {}
-        prof = prof if isinstance(prof, dict) else {}
-        if display_name is not None:
-            prof["display_name"] = display_name
-            prof.setdefault("name", display_name)
-        if note is not None:
-            prof["about"] = note
-        if bot is not None:
-            prof["bot"] = bool(bot)
-        if fields is not None:
-            for _name, key in PROFILE_FIELDS:
-                if typed.get(key):
-                    prof[key] = typed[key]
-                else:
-                    prof.pop(key, None)
-        prof.update(pictures)
-        signed = self._publish({"kind": events.PROFILE, "content": json.dumps(
-            prof, ensure_ascii=False), "tags": [list(t) for t in (newest or {}).get("tags")
-                                                or ()]},
-            after=(newest or {}).get("created_at", 0))
-        with self._lock:
-            self._profiles[self.me_key] = (time.time(), signed)
+        with self._turn():  # (the pictures are up by now)
+            newest = self._base_for(events.PROFILE, "profile") if self.me_key else None
+            try:
+                prof = json.loads(newest["content"]) if newest else {}
+            except ValueError:
+                prof = {}
+            prof = prof if isinstance(prof, dict) else {}
+            if display_name is not None:
+                prof["display_name"] = display_name
+                prof.setdefault("name", display_name)
+            if note is not None:
+                prof["about"] = note
+            if bot is not None:
+                prof["bot"] = bool(bot)
+            if fields is not None:
+                for _name, key in PROFILE_FIELDS:
+                    if typed.get(key):
+                        prof[key] = typed[key]
+                    else:
+                        prof.pop(key, None)
+            prof.update(pictures)
+            signed = self._publish({"kind": events.PROFILE, "content": json.dumps(
+                prof, ensure_ascii=False), "tags": [list(t) for t in (newest or {}).get("tags")
+                                                    or ()]},
+                after=(newest or {}).get("created_at", 0))
+            with self._lock:
+                self._profiles[self.me_key] = (time.time(), signed)
         return self._account(self.me_key)
 
+    @in_turn
     def _publish_follow(self, pk, on):
         """My contact list (NIP-02) with one person more or less: the newest one asked
         afresh, every other tag and its content kept. Not sent when the relays can't be
@@ -2764,14 +3034,6 @@ class NostrApi(ChannelsMixin, SetsMixin):
         with self._lock:
             self._contacts[self.me_key] = (time.time(), events.follows(signed),
                                            signed["created_at"])
-
-
-
-def _kept_kind(kind):
-    """The replaceable kinds of mine kept (_keep_mine): the profile, the follow list, the
-    lists (NIP-51, 1xxxx) and the sets (3000x) — not articles and the like."""
-    return kind in (events.PROFILE, events.CONTACTS) or 10000 <= kind < 20000 \
-        or 30000 <= kind < 30100
 
 
 LIVE_RENEW_S = 600  # the live subscription made anew (whom I follow may have changed)

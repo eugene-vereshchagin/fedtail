@@ -1066,7 +1066,10 @@ class View:
         own = getattr(self._core, "circles", None)
         if own or self.supports("circles"):
             return [adapter.user_list(x, self.profile) for x in own or ()]
-        return [adapter.user_list(x, self.profile) for x in self._core.lists or ()
+        have = self._core.lists
+        if not have:  # a start, the server not asked yet: as last heard
+            have = (getattr(self._core, "kept_lists", lambda: None)() or ((), {}))[0]
+        return [adapter.user_list(x, self.profile) for x in have or ()
                 if not srv.is_antenna(x)]
 
     @property
@@ -1144,7 +1147,8 @@ class View:
             return Redraft(text=d.get("text") or "", warning=d.get("cw") or "",
                            visibility=adapter.visibility_in(d.get("visibility") or ""),
                            language=d.get("language") or "",
-                           reply_to=d.get("reply_to"), media=int(d.get("media") or 0))
+                           reply_to=d.get("reply_to"), media=int(d.get("media") or 0),
+                           kept=d.get("kept") or "")
         return _then(self._core.redraft(self._raw(real(post))), made)
 
     # ---- events --------------------------------------------------------------------

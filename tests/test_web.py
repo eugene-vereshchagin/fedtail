@@ -289,7 +289,7 @@ class WebTest(TmpDir):
         self.assertIn("gif 5", body)
         self.req("/api/draft_save", {"key": "new", "snap": {"text": "с картинкой",
                                                             "pictures": "light"}})
-        st = json.loads(self.req("/api/draft_start", {})[2])
+        st = json.loads(self.req("/api/draft_start", {"reply_to": ""})[2])
         self.assertEqual(st["pictures"], "light")
         seen = {}
         real = cc.fit_media
@@ -485,13 +485,32 @@ class WebTest(TmpDir):
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
-        try:
-            urllib.request.build_opener(NoRedirect).open(
-                f"http://127.0.0.1:{srv.server_address[1]}/?k={self.key}", timeout=10)
-            self.fail("expected a redirect")
-        except urllib.error.HTTPError as e:
-            self.assertIn(f"Max-Age={24 * 3600}", e.headers["Set-Cookie"])
-            self.assertNotIn("Secure", e.headers["Set-Cookie"])  # plain HTTP: it'd break
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+        def ask(path, cookie=""):
+            try:
+                with urllib.request.build_opener(NoRedirect).open(urllib.request.Request(
+                        base + path, headers={"Cookie": cookie}), timeout=10) as r:
+                    return r.status, r.headers
+            except urllib.error.HTTPError as e:
+                return e.code, e.headers
+        code, h = ask(srv.web.login_link(base)[len(base):])
+        said = h["Set-Cookie"]
+        self.assertEqual(code, 303)
+        self.assertIn(f"Max-Age={24 * 3600}", said)
+        self.assertNotIn("Secure", said)  # plain HTTP: it'd break
+        # what is heard on the network ends on its day, whoever holds it
+        self.assertNotIn(self.key, said)
+        cookie = said.split(";")[0]
+        name, value = cookie.split("=", 1)
+        self.assertEqual(ask("/api/lanes", cookie)[0], 200)
+        with mock.patch.object(web.time, "time", return_value=time.time() + 25 * 3600):
+            self.assertEqual(ask("/api/lanes", cookie)[0], 403)
+        end, rnd, sign = value.split(".")
+        for bad in (f"{int(end) + 9}.{rnd}.{sign}", f"{end}.{rnd}.", "", "..", self.key,
+                    web.make_pass(self.key, 400), web.make_pass("another key", 1)):
+            self.assertEqual(ask("/api/lanes", f"{name}={bad}")[0], 403, bad)
+        self.assertEqual(ask(f"/?k={self.key}")[0], 403)  # the key itself: only at home
 
     def _run_start(self, host, env=None):
         import io
@@ -541,7 +560,9 @@ class WebTest(TmpDir):
             cookie = e.headers["Set-Cookie"]
             # named by the port: two profiles' pages on 127.0.0.1 keep a cookie each
             port = self.srv.server_address[1]
-            self.assertIn(f"{web.COOKIE}_{port}={self.key}", cookie)
+            self.assertIn(f"{web.COOKIE}_{port}=", cookie)
+            self.assertNotIn(self.key, cookie)
+            self.assertTrue(web.pass_ok(self.key, cookie.split(";")[0].split("=", 1)[1], 400))
             self.assertIn("HttpOnly", cookie)
             self.assertIn(f"Max-Age={400 * 24 * 3600}", cookie)  # web.login_days' default
         self.core.cfg["web"]["login_days"] = 7  # …and the reader's own
@@ -564,8 +585,9 @@ class WebTest(TmpDir):
         with self.assertRaises(urllib.error.HTTPError) as e:
             opener.open(self.base + path, timeout=10)
         self.assertEqual(e.exception.code, 303)
-        self.assertIn(f"{web.COOKIE}_{self.srv.server_address[1]}={self.key}",
-                      e.exception.headers["Set-Cookie"])
+        said = e.exception.headers["Set-Cookie"]
+        self.assertIn(f"{web.COOKIE}_{self.srv.server_address[1]}=", said)
+        self.assertNotIn(self.key, said)
         self.assertEqual(self.req(path, cookie=False)[0], 403)  # used: dead
         old = self.srv.web.login_link(self.base)
         token = old.split("t=")[1]
@@ -1635,6 +1657,20 @@ class FriendicaWebTest(TmpDir):
         code, _h, text = self.req("/api/post", {"text": "to friends", "visibility": "circle:1"})
         self.assertEqual(code, 200, text)
         self.assertEqual(self.w.friendica_posts[-1], ("", "1"))  # the circle's id
+
+    def test_a_circle_s_draft_stays_with_the_circle(self):
+        from .fakes import FakeFriendicaApi
+        self.start(FakeFriendicaApi)
+        self.core.cfg["post"]["send_in_background"] = True
+        with mock.patch.object(self.core.api, "post_status",
+                               side_effect=ConnectionError("down")):
+            self.req("/api/post", {"text": "to friends", "visibility": "circle:1"})
+            time.sleep(0.5)
+        (key, d, _u), = self.core.drafts()  # it waits in Drafts, its circle with it
+        self.assertEqual(d["visibility"], "circle:1")
+        self.core.take_draft(key, "new")
+        got = json.loads(self.req("/api/draft_start", {"reply_to": ""})[2])
+        self.assertEqual(got["visibility"], "circle:1")
 
     def test_a_mastodon_account_has_none_of_it(self):
         from .fakes import FakeApi

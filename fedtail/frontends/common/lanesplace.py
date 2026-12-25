@@ -468,8 +468,10 @@ class LanePlaces:
         hidden = bool((values or {}).get("hidden"))
 
         def change(c):
+            asked = {k: v for k, v in c.items() if k not in ("switch", "shown")}
             c.clear()
-            c.update(new)
+            # the line not touched: the condition stays to the letter, whatever its words
+            c.update(asked if asked and line == laneedit.cond_line(asked).strip() else new)
             if switch:
                 c["switch"] = switch
                 if hidden:
@@ -537,9 +539,11 @@ class LanePlaces:
             other = [v for v in now if v not in choices]
             form = [Field("ticked", _("le_part_words"), known, "checks",
                           tuple((v, laneedit.value_words(key, v)) for v in choices)),
-                    Field("typed", _("le_part_more"), ", ".join(other), tip=tip)]
+                    Field("typed", _("le_part_more"),
+                          ", ".join(map(laneedit.quoted, other)), tip=tip)]
         else:
-            form = [Field("typed", _("le_part_typed"), ", ".join(now), tip=tip)]
+            form = [Field("typed", _("le_part_typed"),
+                          ", ".join(map(laneedit.quoted, now)), tip=tip)]
         page.form = tuple(form)
         page.submit = self._btn(_("save"), "condpart", "save", data, primary=True)
         return page

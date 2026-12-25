@@ -257,7 +257,7 @@ EDITOR_PARTS = {
     "cover": r"media_cover|coverPreview",  # (the phone's own word for it)
     "poll": r"poll_add|PollEditor|state\.poll\b|tui_poll|poll_option",
     "schedule": r"schedule_when|tui_when|composeWhen|schedule_tip|#when\b",
-    "drafts": r"drafts_waiting|draft_shelve|draftsWaiting|openDrafts",
+    "drafts": r"drafts_waiting|draft_shelve(?!d)|draftsWaiting|openDrafts",
     "preview": r"preview_tip|preview_md|/api/preview|PreviewScreen|model\.preview\(\)",
     "from": r"post_from|fromAccounts|post_accounts|key == \"from\"",
     "spell": r"spell",

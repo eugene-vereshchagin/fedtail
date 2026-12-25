@@ -43,6 +43,10 @@ def changed_post(payload):
     return str(sid) if isinstance(sid, (str, int)) and str(sid) else ""
 
 
+HANDSHAKE_S = 15  # seconds for the whole answer to the upgrade
+FRAME_MOST = 16 * 1024 * 1024  # bytes of one message, whole or in pieces
+
+
 class StreamError(Exception):
     pass
 
@@ -87,15 +91,16 @@ def proxy_for(scheme, host):
     return found.get("https" if scheme == "wss" else "http") or found.get("all") or None
 
 
-def _tunnel(proxy, host, port):
-    """A connection to host:port through an HTTP proxy (CONNECT). A SOCKS proxy the
+def _tunnel(proxy, host, port, timeout=HANDSHAKE_S):
+    """A connection to host:port through an HTTP proxy (CONNECT), made in timeout. A SOCKS proxy the
     standard library can't speak: no stream then (polling goes on, through it)."""
     from urllib.parse import unquote
     p = urlsplit(proxy if "://" in proxy else "http://" + proxy)
     if p.scheme not in ("http", "https"):
         raise StreamError(f"{p.scheme} proxy: the stream can't go through it")
+    end = time.monotonic() + timeout
     raw = socket.create_connection((p.hostname, p.port or (443 if p.scheme == "https"
-                                                           else 80)), timeout=15)
+                                                           else 80)), timeout=timeout)
     try:
         if p.scheme == "https":
             raw = _ssl_context().wrap_socket(raw, server_hostname=p.hostname)
@@ -106,6 +111,10 @@ def _tunnel(proxy, host, port):
         raw.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
         head = b""
         while b"\r\n\r\n" not in head:
+            left = end - time.monotonic()
+            if left <= 0:
+                raise StreamError("proxy: too slow")
+            raw.settimeout(left)
             chunk = raw.recv(4096)
             if not chunk or len(head) > 16384:
                 raise StreamError("proxy: no answer to CONNECT")
@@ -113,6 +122,7 @@ def _tunnel(proxy, host, port):
         status = head.split(b"\r\n", 1)[0].decode("latin-1")
         if " 200 " not in status + " ":
             raise StreamError(f"proxy refused: {status[:60]}")
+        raw.settimeout(HANDSHAKE_S)
     except BaseException:
         raw.close()
         raise
@@ -120,7 +130,10 @@ def _tunnel(proxy, host, port):
 
 
 class WebSocket:
-    def __init__(self, url, headers, timeout=IDLE_PING):
+    most = None  # bytes of one message at most (None: FRAME_MOST)
+
+    def __init__(self, url, headers, timeout=IDLE_PING, most=None):
+        self.most = most
         u = urlsplit(url)
         if u.scheme not in ("ws", "wss"):
             raise StreamError(f"not a websocket url: {u.scheme}")
@@ -165,7 +178,12 @@ class WebSocket:
         self.sock.settimeout(timeout)
 
     def _read_until(self, end):
+        until = time.monotonic() + HANDSHAKE_S  # all of it: not so long for every byte
         while end not in self.buf:
+            left = until - time.monotonic()
+            if left <= 0:
+                raise StreamError("handshake too slow")
+            self.sock.settimeout(left)
             chunk = self.sock.recv(4096)
             if not chunk:
                 raise StreamError("closed during handshake")
@@ -184,7 +202,8 @@ class WebSocket:
         out, self.buf = self.buf[:n], self.buf[n:]
         return out
 
-    def send(self, opcode, payload=b""):
+    @staticmethod
+    def _framed(opcode, payload=b""):
         """A client frame: always masked (RFC 6455 §5.3)."""
         mask = os.urandom(4)
         n = len(payload)
@@ -196,12 +215,16 @@ class WebSocket:
         else:
             head += bytes([0x80 | 127]) + struct.pack("!Q", n)
         body = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+        return head + mask + body
+
+    def send(self, opcode, payload=b""):
+        data = self._framed(opcode, payload)
         with self._send_lock:
-            self.sock.sendall(head + mask + body)
+            self.sock.sendall(data)
 
     def frame(self):
         """(opcode, payload) of the next whole message; pings answered on the way."""
-        parts, first = [], None
+        parts, first, size = [], None, 0
         while True:
             b0, b1 = self._read(2)  # a timeout here: just quiet, the caller pings
             try:
@@ -209,6 +232,8 @@ class WebSocket:
             except TimeoutError:  # in the middle of a frame: the connection is gone
                 raise StreamError("stalled mid-frame") from None
             if opcode == 0x9:  # ping
+                if len(data) > 125:  # RFC 6455 §5.5
+                    raise StreamError("ping too big")
                 self.send(0xA, data)
                 continue
             if opcode in (0xA, 0x8):  # pong, close
@@ -216,6 +241,9 @@ class WebSocket:
             if first is None:
                 first = opcode
             parts.append(data)
+            size += len(data) + 64  # (an empty piece takes room too)
+            if size > (self.most or FRAME_MOST) + 64:
+                raise StreamError("message too big")
             if fin:
                 return first, b"".join(parts)
 
@@ -226,7 +254,7 @@ class WebSocket:
             n = struct.unpack("!H", self._read(2))[0]
         elif n == 127:
             n = struct.unpack("!Q", self._read(8))[0]
-        if n > 16 * 1024 * 1024:
+        if n > (self.most or FRAME_MOST):
             raise StreamError("frame too big")
         mask = self._read(4) if b1 & 0x80 else None
         data = self._read(n)
@@ -235,8 +263,18 @@ class WebSocket:
         return opcode, data, fin
 
     def close(self):
+        """Closed politely when nothing is being sent; never waiting for the other side:
+        one that reads nothing would hold it for as long as its buffers are full."""
+        if self._send_lock.acquire(timeout=0.2):
+            try:
+                self.sock.settimeout(1)
+                self.sock.sendall(self._framed(0x8, struct.pack("!H", 1000)))
+            except (OSError, ValueError):
+                pass
+            finally:
+                self._send_lock.release()
         try:
-            self.send(0x8, struct.pack("!H", 1000))
+            self.sock.shutdown(socket.SHUT_RDWR)  # wakes a thread still sending or reading
         except OSError:
             pass
         try:

@@ -2573,7 +2573,8 @@ send_in_background = false
 scheduled_to_draft = false
 
 # "Drafts" in the ≡ menu: every kept draft — new posts (the editor's "New draft" sets one
-# aside and starts a clean one), replies, quotes — to open or delete.
+# aside and starts a clean one), replies, quotes — to open or delete. false: only while
+# something is set aside there (it could be reached nowhere else).
 drafts_place = true
 
 # Whether the server understands Markdown: "auto" (ask the server), "on", "off".
@@ -3038,6 +3039,13 @@ server_inline_images = true
 # Relays always asked, wss://… — a login adds the ones it names, your account's own
 # relays (NIP-65) are asked as well.
 relays = []
+
+# Relays of yours that are gone for good (wss://…). Your follows, lists and profile are
+# changed only when the relays that keep them have answered: published from "nothing
+# found", they would replace the real ones. A relay that is no more never answers, and
+# nothing can be changed: named here, it is no longer waited for. Mind that what only it
+# kept is then lost.
+gone_relays = []
 
 # Every event's signature checked (BIP-340): a relay can't pass off someone else's post.
 # false — only the event's id is checked (faster on a slow computer).

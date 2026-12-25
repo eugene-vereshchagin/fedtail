@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass
 
 from ...i18n import _
-from ...model import real
+from ...model import VISIBILITIES, real
 from ...model.text import norm_handle
 from .actions import VIS_KEY
 from .compose import reply_prefix
@@ -39,6 +39,20 @@ def reply_start(view, post):
                  _("dock_reply", name=post.author.username), post.author, len(head))
 
 
+def kept_visibility(view, post, now):
+    """Who sees the words already in the line (now: its visibility), taken along to answer
+    this post: as chosen, but no wider than the post (post.reply_never_wider) — the start
+    a reply gets (reply_start) doesn't touch words typed before it."""
+    if post is None or not (view.cfg.get("post") or {}).get("reply_never_wider", True):
+        return now
+    from .compose import DEFAULT_VIS, visibility_args
+    order = VISIBILITIES.index
+    theirs = post.visibility if post.visibility in VISIBILITIES else DEFAULT_VIS
+    mine = visibility_args(now)[0]  # a circle: as followers
+    mine = mine if mine in VISIBILITIES else DEFAULT_VIS
+    return now if order(mine) >= order(theirs) else theirs
+
+
 def private_start(account):
     """A private message to someone: "@them ", direct."""
     return Start("@" + account.handle + " ", "direct",
@@ -52,13 +66,41 @@ def about_line(about, visibility):
     return f"{about} · {_('dock_seen_by', who=vis)}"
 
 
-def command(text, prefill, cfg):
+def command(text, prefill, cfg, view=None):
     """The text, when it is a command for the command line (ui.dock_commands) — one
-    line, not just what was put in; "@user …" stays a post (a reply begins with it)."""
+    line, not just what was put in; "@user …" stays a post (a reply begins with it), and
+    so does "#cats …" with no such post (post.plain_posts): the line's own then, seen by
+    whom the line says."""
     text = text.strip()
     if not cfg["ui"].get("dock_commands", True) or "\n" in text or text == prefill.strip():
         return None
-    return text if COMMAND.match(text) else None
+    if not COMMAND.match(text):
+        return None
+    if view is not None and cfg["post"].get("plain_posts"):
+        from .commands import parse
+        c = parse(text)
+        if c.kind == "reply" and view.by_alias(c.alias) is None:
+            return None
+    return text
+
+
+def editor_visibility(view, target, visibility, typed, text, prefill):
+    """The full editor opened from the line: who sees it — the line's choice, but with no
+    words of the line's (typed) a draft the editor brought back (text) keeps its own:
+    None."""
+    from .compose import draft_key, draft_visibility
+    if not typed and (view.get_draft(draft_key(view, target)) or
+                      text.strip() not in ("", prefill.strip())):
+        return None
+    return draft_visibility(view, visibility)[0]
+
+
+def line_visibility(view, was, now, target, text):
+    """The server's own default (post.default_visibility = "server") may come after the
+    line was made: was — what it started with, now — what it says. An empty line, for a
+    new post, nobody chose for: takes it."""
+    return view.reply_visibility(None) if was == now and target is None \
+        and not text.strip() else now
 
 
 def faces_mode(cfg, shape):
@@ -163,7 +205,7 @@ def line_more(view, cfg, reply_to=None, media=0, sensitive=False, account=None):
         out.append(More("poll", _("poll_add")))      # a poll or pictures, as the server takes
     if post.get("schedule", True):
         out.append(More("schedule", _("schedule")))
-    if post.get("drafts_place", True):
+    if view.drafts_shown():
         out.append(More("drafts", _("drafts_title")))
     if post.get("preview", True):
         out.append(More("preview", _("preview")))
@@ -203,9 +245,49 @@ def line_draft(view, target):
     words…), the line neither shows it nor writes over it."""
     if not (view.cfg.get("post") or {}).get("drafts_autosave", True):
         return None
-    from .compose import draft_key
+    from .compose import draft_key, draft_visibility
     d = view.get_draft(draft_key(view, target))
-    return d if isinstance(d, dict) and d.get(LINE) else None
+    if not isinstance(d, dict) or not d.get(LINE):
+        return None
+    if d.get("visibility"):
+        vis, gone = draft_visibility(view, d["visibility"])
+        d = dict(d, visibility=vis, circle_gone=gone)  # (gone: the line says so)
+    return d
+
+
+def line_put_by(view, target, text, cw="", visibility="", language=None):
+    """The line is about to begin something else ("Write privately", "Mention") over words
+    typed: a reply's wait under their post, a new post's in Drafts (as those that can't
+    wait under their post: drafts off, the editor's own draft there). → their key."""
+    from .compose import snapshot
+    if target is not None:
+        key = line_keep(view, target, True, text, cw, visibility, language)
+        if key:
+            return key
+    line_keep(view, target, False)
+    return view.set_aside(data=snapshot(text, cw, visibility, [], language, False, None))
+
+
+def line_failed(view, target, err, same, rival=False):
+    """What the line sent didn't go out. same: it still holds those words, for the same
+    post — their draft is its own again, unless an editor is open on that key (rival);
+    else they wait in Drafts. → (the line's draft key or None, was it left in Drafts)."""
+    from .compose import draft_key
+    at = getattr(err, "draft_key", "")
+    if not at:
+        return None, False
+    if rival or not same:
+        return None, True
+    key = draft_key(view, target)
+    now = view.take_back(at, key)
+    return (now if now == key else None), now != key
+
+
+def line_drop(view, key):
+    """The line's own draft under this key goes: its words went on to another post."""
+    d = view.get_draft(key) if key else None
+    if isinstance(d, dict) and d.get(LINE):
+        view.delete_draft(key)
 
 
 def line_keep(view, target, typed, text="", cw="", visibility="", language=None):

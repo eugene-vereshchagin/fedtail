@@ -13,6 +13,39 @@ import re
 
 # ---- a status ------------------------------------------------------------------------
 
+def scheduled(st):
+    """A post waiting for its time → (what an editor holds of it: text, cw, visibility,
+    language, sensitive, poll; the post it answers; the one it quotes; how many pictures)."""
+    p = st.get("params") or {}
+    poll = p.get("poll") if isinstance(p.get("poll"), dict) else None
+    reply, quote = p.get("in_reply_to_id"), p.get("quoted_status_id")
+    return ({"text": str(p.get("text") or ""), "cw": str(p.get("spoiler_text") or ""),
+             "visibility": p.get("visibility") or "", "language": p.get("language") or None,
+             "sensitive": bool(p.get("sensitive")),
+             "poll": poll and {"options": [str(o) for o in poll.get("options") or ()],
+                               "expires_in": int(poll.get("expires_in") or 86400),
+                               "multiple": bool(poll.get("multiple"))}},
+            str(reply) if reply else None, str(quote) if quote else None,
+            len(st.get("media_attachments") or p.get("media_ids") or ()))
+
+
+def poll_again(st):
+    """A post's poll as an editor takes it — options, how long it ran, one or several;
+    None without one."""
+    p = st.get("poll")
+    if not isinstance(p, dict) or not p.get("options"):
+        return None
+    from datetime import datetime
+    try:
+        made, ends = (datetime.fromisoformat(str(t).replace("Z", "+00:00")).timestamp()
+                      for t in (st.get("created_at"), p.get("expires_at")))
+        lasts = max(300, round(ends - made))
+    except ValueError:  # one without an end
+        lasts = 86400
+    return {"options": [str(o.get("title") or "") for o in p["options"] if isinstance(o, dict)],
+            "expires_in": lasts, "multiple": bool(p.get("multiple"))}
+
+
 def boosted(st):
     """The post this one boosts (the whole object), or None — it is a post itself."""
     return st.get("reblog")

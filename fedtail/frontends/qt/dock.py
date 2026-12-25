@@ -49,7 +49,7 @@ class InputDock(QWidget):
         self._prefill = ""      # the mentions put in for it (still untouched: replaced)
         self._about = _("dock_new")  # what it says it will do, above the line
         # (before the text is made: its first change already says who will see it)
-        self.visibility = win.ctx.view.reply_visibility(None)
+        self.visibility = self._vis_first = win.ctx.view.reply_visibility(None)
         v = QVBoxLayout(self)
         v.setContentsMargins(6, 4, 6, 6)
         v.setSpacing(4)
@@ -171,6 +171,10 @@ class InputDock(QWidget):
                     glyph=_("dock_attach_word") + n)
         self.lang_btn.setText((self.language or _("dock_lang_default")) + " ▾")
         icons.dress(self.send_btn, "send", t, words=_("dock_send"))
+        now = split.line_visibility(self.win.ctx.view, self._vis_first, self.visibility,
+                                    self.target, self.text.toPlainText())
+        if now != self.visibility:  # the server has said what its default is
+            self.visibility = self._vis_first = now
         self._show_visibility()
         if self.format_bar is not None:
             self.format_bar.setVisible(self._formatting())
@@ -261,15 +265,21 @@ class InputDock(QWidget):
         # the words go to the editor, which keeps its own draft: the line's goes first
         self._keeper.stop()
         self._draft_key = split.line_keep(self.win.ctx.view, self.target, False)
+        if text.strip() and text.strip() != self._prefill.strip():
+            self.win.make_room(rules.draft_key(self.win.ctx.view, self.target), line=False)
         dlg = Compose(self.win, reply_to=self.target,
                       attach=[p for p, _d in self.media], text=text)
         if text.strip() and text.strip() != self._prefill.strip():
             dlg.text.setPlainText(text)  # (over what a kept draft of this reply held)
+        vis = split.editor_visibility(
+            self.win.ctx.view, self.target, self.visibility,
+            bool(text.strip()) and text.strip() != self._prefill.strip(),
+            dlg.text.toPlainText(), self._prefill)
         if self.cw_btn.isChecked() and self.cw.text().strip():
             dlg.cw_btn.setChecked(True)
             dlg.cw.setText(self.cw.text())
-        i = dlg.vis.findData(self.visibility)
-        if i >= 0:
+        i = dlg.vis.findData(vis)
+        if vis and i >= 0:
             dlg.vis.setCurrentIndex(i)
         if self.language:
             dlg.set_language(self.language)
@@ -278,6 +288,9 @@ class InputDock(QWidget):
         if self.account is not None and dlg.from_box is not None:
             dlg.from_box.setCurrentIndex(max(0, dlg.from_box.findData(self.account)))
         dlg.show()
+        if text.strip() and text.strip() != self._prefill.strip():
+            dlg.initial = None  # the reader's words, not a start of the editor's own:
+            dlg.save_draft()    # closed at once, they are kept
         self.editor = dlg  # (the one the line last handed its words to)
         self.media, self.sensitive = [], False
         self.text.clear()
@@ -351,6 +364,8 @@ class InputDock(QWidget):
         if d.get("cw"):
             self.cw_btn.setChecked(True)
             self.cw.setText(d["cw"])
+        if d.get("circle_gone"):
+            self.win.statusBar().showMessage(_("draft_circle_gone"), 6000)
         if d.get("visibility"):
             self.visibility = d["visibility"]
             self._show_visibility()
@@ -374,8 +389,47 @@ class InputDock(QWidget):
             c.setPosition(markup.utf16(self._prefill, at))
         self.text.setTextCursor(c)
 
+    def _put_by(self):
+        """Words typed, and something else about to begin in the line: they are kept."""
+        warning = self.cw.text().strip() if self.cw_btn.isChecked() else ""
+        if getattr(self, "_sending", False) and self.text.toPlainText() == self._on_way:
+            # being sent: the core has them under the draft's key; with no draft (autosave
+            # off) they are kept till the post is out
+            if not self._draft_key:
+                self._put_while = split.line_put_by(
+                    self.win.ctx.view, self.target, self._on_way, warning,
+                    self.visibility)
+        elif self._typed():
+            self._keeper.stop()
+            if split.line_put_by(self.win.ctx.view, self.target, self.text.toPlainText(),
+                                 warning, self.visibility, self.language):
+                self.win.statusBar().showMessage(_("draft_shelved"), 6000)
+        self._draft_key = None
+
+    def cw_clear(self):
+        self.cw.clear()
+        self.cw_btn.setChecked(split.line_warning_shown(self.win.cfg))
+
+    def holds(self, key):
+        """Has the line words of the reader's under this draft's key — not the ones on
+        their way (the core has those)?"""
+        if getattr(self, "_sending", False) and self.text.toPlainText() == self._on_way:
+            return False
+        return self._typed() and rules.draft_key(self.win.ctx.view, self.target) == key
+
+    def make_room(self, key):
+        """An editor takes the draft of this key: the line's words for the same post go to
+        Drafts, the line starts clean (the same words in both would go out twice)."""
+        if not self.holds(key):
+            return
+        self._put_by()
+        post, self.target = self.target, None
+        self.cw_clear()
+        self.set_target(post, fresh=True, restore=False)
+
     def write_to(self, account, focus=True):
         """A private message to someone (a person in the roster): "@them ", direct."""
+        self._put_by()
         self.target = None
         self.set_target(None, fresh=True, restore=False)
         start = split.private_start(account)
@@ -391,6 +445,7 @@ class InputDock(QWidget):
 
     def start_with(self, text):
         """A new post beginning with these words ("Mention" on a profile)."""
+        self._put_by()
         self.target = None
         self.set_target(None, fresh=True, restore=False)
         self.text.setPlainText(text)
@@ -404,7 +459,7 @@ class InputDock(QWidget):
         # kept for the post they were for would come back there as a second copy
         if getattr(self, "_draft_key", None) and (self._typed() if fresh is None
                                                   else not fresh):
-            split.line_keep(self.win.ctx.view, self.target, False)
+            split.line_drop(self.win.ctx.view, self._draft_key)
             self._draft_key = None
         self.target = post
         view = self.win.ctx.view
@@ -419,6 +474,9 @@ class InputDock(QWidget):
             self._show_visibility()
             if restore:  # (not for words put in from outside: a mention, a talk)
                 self._restore_draft(post)
+        else:  # my words go along: seen by no more than the post answered
+            self.visibility = split.kept_visibility(view, post, self.visibility)
+            self._show_visibility()
         self.show_whom(start.whom)
         self._about = start.about
         self._say()
@@ -437,22 +495,25 @@ class InputDock(QWidget):
     def _say(self):
         """Above the line, in words: where this goes and who will see it — "in the
         thread: a reply to andy · seen by: followers"."""
-        self.about.setText(split.about_line(self._about, self.visibility))
+        self.about.setText(split.about_line(
+            self._about, rules.visibility_args(self.visibility)[0]))
 
     def set_visibility(self, vis):
-        self.visibility = vis
+        self.visibility, self._vis_first = vis, None  # (chosen: no default comes over it)
         self._say()
         self._show_visibility()
 
     def _show_visibility(self):
         from . import icons
-        vis = self.visibility
+        # a circle (a draft of GTK's line, which offers them) looks as "followers"
+        vis = rules.visibility_args(self.visibility)[0]
         # the picture is "private" for followers-only (actions.vis_picture): with the
         # model's word the default visibility had no picture until another was picked
         icons.dress(self.vis_btn, vis_picture(vis), self.win.theme, words="▾",
                     glyph=_("vis_btn_" + VIS_KEY.get(vis, vis)) + " ▾")
+        circle = dict(rules.circle_choices(self.win.ctx.view)).get(self.visibility)
         self.vis_btn.setToolTip(f"{_('web_visibility')}: "
-                                f"{_('vis_' + VIS_KEY.get(vis, vis))}")
+                                f"{circle or _('vis_' + VIS_KEY.get(vis, vis))}")
 
     def _cw_toggled(self, on):
         self.cw.setVisible(on)
@@ -463,7 +524,8 @@ class InputDock(QWidget):
         """The text, when it is a Point-style command (ui.dock_commands): "#a3f",
         "#a3f text", "! #a3f", "S #a3f", "?" — one line; "@user …" stays a post here
         (a reply begins with it)."""
-        return split.command(self.text.toPlainText(), self._prefill, self.win.cfg)
+        return split.command(self.text.toPlainText(), self._prefill, self.win.cfg,
+                             self.win.ctx.view)
 
     def put_alias(self, alias):
         """A click on a post's #abc: "#abc " at the start, the cursor at the end."""
@@ -577,12 +639,14 @@ class InputDock(QWidget):
         target = self.target
         warning = self.cw.text().strip() if self.cw_btn.isChecked() else ""
         self.send_btn.setEnabled(False)
-        self._sending = True
+        self._sending, self._on_way, self._put_while = True, text, None
         had = list(self.media)
         log.info("dock: %s", "reply to " + target.id if target else "new post")
 
         def sent(st):
             self._sending = False
+            if self._put_while:
+                self.win.ctx.view.delete_draft(self._put_while)
             # words typed (or another post picked) while this one was on its way stay:
             # a slow server's answer wiped the next message being written (24.11)
             fresh = self.text.toPlainText() != text or self.target is not target
@@ -608,8 +672,16 @@ class InputDock(QWidget):
 
         def failed(err):
             self._sending = False
+            same = self.text.toPlainText() == text and self.target is target
+            key, left = split.line_failed(
+                self.win.ctx.view, target, err, same, bool(self.win.editors(
+                    rules.draft_key(self.win.ctx.view, target))))
+            if same:
+                self._draft_key = key
             self._count()
             self.win.error(err)
+            if left or self._put_while:
+                self.win.statusBar().showMessage(_("draft_shelved"), 6000)
 
         kw = {"language": self.language} if self.language else {}
         self._keeper.stop()
@@ -626,8 +698,9 @@ class InputDock(QWidget):
                 kw["sensitive"] = True
         if self.account is not None:  # "From": another account of the window
             kw["account"] = self.account
-        self.win.bridge.call(self.win.ctx.view.post(text, self.visibility, target, warning,
-                                                    **kw), ok=sent, fail=failed)
+        vis, vis_kw = rules.visibility_args(self.visibility)  # a circle: its id
+        self.win.bridge.call(self.win.ctx.view.post(text, vis, target, warning, **kw, **vis_kw),
+                             ok=sent, fail=failed)
 
 
 def faces_mode(win):
@@ -1179,7 +1252,7 @@ class MessageTabs(QWidget):
                         text = f"{text} ({n})"
                 if self.tabText(i) != text:
                     self.setTabText(i, text)
-                    self.setTabToolTip(i, text)
+                    self.setTabToolTip(i, plain_tip(text))
                 if icon is not None:
                     self.setTabIcon(i, icon)
             front = tabs.currentWidget()

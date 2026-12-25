@@ -438,6 +438,407 @@ class WritingTest(unittest.TestCase):
         api.login_with(nsec(who) + " " + RELAY)
         return api
 
+    def test_a_stranger_s_messages_spoil_no_talks(self):
+        """Any depth of junk in one, thousands of another's from the year 9999: my talks
+        stay, and can be kept."""
+        from unittest import mock
+
+        from fedtail.protocols.nostr import dm
+        pool, _ev = world()
+        api = self.logged_in(pool)
+        me, now = pubkey(ALICE), int(time.time())
+
+        def rum(who, n, at, to=me, **more):
+            return dict({"id": f"{n:064x}", "pubkey": who, "created_at": at, "kind": 14,
+                         "tags": [["p", to]], "content": "hi"}, **more)
+        got = dm.kept(rum(pubkey(MALLORY), 1, now + 10**8, x=[[]]))
+        self.assertNotIn("x", got)
+        self.assertLess(got["created_at"], now + 60)
+        api._dm_load()
+        with mock.patch.object(api, "DM_KEEP", 30):
+            for who, to, first, count, at in (
+                    (pubkey(MALLORY), me, 1000, 100, now), (pubkey(BOB), me, 1, 5, now - 900),
+                    (me, pubkey(BOB), 10, 5, now - 800)):
+                for n in range(first, first + count):
+                    api._dms[f"{n:064x}"] = rum(who, n, at, to)
+            api._dm_save()
+        kept = [int(i, 16) for i in api._dms]
+        self.assertEqual(len(kept), 30)
+        self.assertEqual(sorted(n for n in kept if n < 1000), [*range(1, 6), *range(10, 15)])
+        self.assertEqual(len(api._dm_groups()), 2)
+
+    def far_list(self):
+        """Alice's follow list, and it alone, on a relay only her kind 10002 names."""
+        pool, _ev = world()
+        far = "wss://far.test"
+        pool.note(ALICE, "", T0, [["r", far]], kind=events.RELAYS)
+        pool.note(ALICE, "", T0, [["p", pubkey(n)] for n in (BOB, CAROL, MALLORY)],
+                  kind=events.CONTACTS, relays=[far])
+        return pool, far
+
+    def follows_out(self, pool):
+        return [[t[1] for t in e["tags"]] for e in pool.published
+                if e["kind"] == events.CONTACTS]
+
+    def test_a_follow_list_is_not_made_anew_when_the_relays_failed(self):
+        """The question where my relays are failed once, and for an hour I had none: the
+        settings' relay had no list of mine, and one of one person was published."""
+        from unittest import mock
+
+        from fedtail.protocols.nostr import relay
+        pool, far = self.far_list()
+        api, new = self.logged_in(pool), pubkey(77)
+        api._relay_lists_done = True
+        pool.published.clear()
+        with mock.patch.object(pool, "query", side_effect=relay.StreamError("no net")):
+            api._relays_of([api.me_key, new])
+            with self.assertRaises(ApiError):
+                api.follow(new)
+        self.assertEqual(self.follows_out(pool), [])
+        api.follow(new)
+        self.assertEqual(self.follows_out(pool)[-1],
+                         [pubkey(BOB), pubkey(CAROL), pubkey(MALLORY), new])
+        # where the list is said nothing: another relay's "none" isn't the answer
+        pool, far = self.far_list()
+        api = self.logged_in(pool)
+        api._relay_lists_done = True
+        pool.published.clear()
+        pool.silent.add(far)
+        with self.assertRaises(ApiError):
+            api.follow(new)
+        self.assertEqual(self.follows_out(pool), [])
+
+    def settled(self, pool, *relays, **cfg):
+        api = self.logged_in(pool)
+        api.cfg.update(relays=list(relays), **cfg)
+        pool.published.clear()
+        return api
+
+    def test_none_said_by_some_is_not_none(self):
+        """My list of relays is on one that is silent, my follows on a third: "none" of
+        the one that answered published a follow list of one and a relay list over mine."""
+        b1, b2, far = "wss://b1.test", "wss://b2.test", "wss://far.test"
+        for silent in ({b1, far}, {b1}, {far}):
+            for outbox in (True, False):
+                pool, _ev = world()
+                pool.on.clear()
+                pool.note(ALICE, "", T0, [["r", far]], kind=events.RELAYS, relays=[b1, far])
+                pool.note(ALICE, "", T0, [["p", pubkey(BOB)]], kind=events.CONTACTS,
+                          relays=[far])
+                pool.silent = set(silent)
+                api = self.settled(pool, b1, b2, outbox=outbox)
+                with self.assertRaises(ApiError) as e:
+                    api.follow(pubkey(CAROL))
+                self.assertIn(min(silent), str(e.exception))
+                api.post_status("hello", visibility="public")
+                self.assertEqual([e["kind"] for e in pool.published
+                                  if e["kind"] != events.NOTE], [])
+                pool.silent.clear()  # back: at once, not in an hour
+                api.follow(pubkey(CAROL))
+                self.assertEqual(self.follows_out(pool)[-1], [pubkey(BOB), pubkey(CAROL)])
+
+    def test_a_relay_gone_for_good_is_named_by_the_reader(self):
+        b1, b2, dead = "wss://b1.test", "wss://b2.test", "wss://dead.test"
+        pool, _ev = world()
+        pool.on.clear()
+        pool.note(ALICE, "", T0, [["r", dead]], kind=events.RELAYS, relays=[b1])
+        pool.note(ALICE, "", T0, [["p", pubkey(BOB)]], kind=events.CONTACTS, relays=[b1])
+        pool.silent = {dead}
+        api = self.settled(pool, b1, b2)
+        with self.assertRaises(ApiError) as e:
+            api.follow(pubkey(CAROL))
+        self.assertIn("nostr.gone_relays", str(e.exception))
+        self.assertIn(dead, str(e.exception))
+        api.cfg["gone_relays"] = [dead + "/"]
+        api.follow(pubkey(CAROL))
+        self.assertEqual(self.follows_out(pool)[-1], [pubkey(BOB), pubkey(CAROL)])
+        api.bookmark(pool.note(BOB, "x", T0, relays=[b1])["id"])
+
+    def test_a_silent_relay_is_waited_for_once(self):
+        from unittest import mock
+        b1, b2 = "wss://b1.test", "wss://b2.test"
+        pool, _ev = world()
+        pool.on.clear()
+        pool.note(ALICE, "", T0, [["p", pubkey(BOB)]], kind=events.CONTACTS, relays=[b1])
+        pool.note(ALICE, "", T0, [["r", b1]], kind=events.RELAYS, relays=[b1])
+        pool.silent = {b2}
+        api, waits, real = self.settled(pool, b1, b2), [], pool.query
+
+        def query(filters, relays, **k):
+            if k.get("patient") and b2 in relays:
+                waits.append(filters)
+            return real(filters, relays, **k)
+        with mock.patch.object(pool, "query", query):
+            api.follow(pubkey(CAROL))
+            self.assertEqual(len(waits), 1)
+
+    def test_everyone_s_relays_are_asked(self):
+        pool, _ev = world()
+        api = self.logged_in(pool)
+        people = [f"{n:064x}" for n in range(1, 700)] + [pubkey(BOB)]
+        pool.note(BOB, "", T0, [["r", "wss://bob.test"]], kind=events.RELAYS)
+        api._relay_lists.clear()
+        self.assertEqual(api._relays_of(people)[pubkey(BOB)][0], ["wss://bob.test"])
+
+    def wrapped(self, text, n=BOB):
+        from fedtail.protocols.nostr import dm, keystore, signer
+        keystore.backend().put(signer._account(pubkey(n)), secret(n))
+        _rum, wraps = dm.gift_wraps(pubkey(n), signer.LocalSigner(pubkey(n)), text,
+                                    [pubkey(ALICE)])
+        return next(w for pk, w in wraps if pk == pubkey(ALICE))
+
+    def test_a_message_come_while_one_is_sent(self):
+        from unittest import mock
+        pool, _ev = world()
+        api, real = self.logged_in(pool), pool.query
+        pool.put(self.wrapped("important"))
+
+        def query(filters, relays, **k):
+            got = real(filters, relays, **k)
+            if any(1059 in f.get("kinds", ()) for f in filters):
+                api._dm_add([{"id": "5" * 64, "pubkey": api.me_key, "created_at": T0,
+                              "kind": 14, "tags": [["p", pubkey(BOB)]], "content": "sent"}])
+            return got
+        with mock.patch.object(pool, "query", query):
+            api._fetch_dms(fresh=True)
+        self.assertEqual({r["content"] for r in api._dm_load().values()},
+                         {"important", "sent"})
+
+    def test_a_flood_of_wraps_hides_no_message(self):
+        from unittest import mock
+        pool, _ev = world()
+        api, now = self.logged_in(pool), int(time.time())
+        pool.put(self.wrapped("from bob"))
+        for i in range(25):  # (three of one second at a page's end)
+            pool.put(events.make(secret(MALLORY), 1059, f"junk {i}", [["p", api.me_key]],
+                                 created_at=now + 900 - i // 3))
+        with mock.patch.multiple(api, DM_PAGE=10, DM_SHORT=3):
+            api._fetch_dms(fresh=True)
+        self.assertEqual([r["content"] for r in api._dm_load().values()], ["from bob"])
+
+    def flooded(self, junk, **sizes):
+        """An account whose relay gives 7 events at most, whatever is asked; its messages
+        from Bob under `junk` strangers' wraps."""
+        from unittest import mock
+        pool, _ev = world()
+        api, now, real = self.logged_in(pool), int(time.time()), pool.query
+        pool.put(self.wrapped("from bob"))
+        for i in range(junk):
+            pool.put(events.make(secret(MALLORY), 1059, f"junk {i}", [["p", api.me_key]],
+                                 created_at=now + 900 - i))
+        asked = []
+
+        def query(filters, relays, **k):
+            if any("#p" in f and 1059 in f["kinds"] for f in filters):
+                asked.append(filters)
+                filters = [dict(f, limit=min(7, f["limit"])) for f in filters]
+            return real(filters, relays, **k)
+        for p in (mock.patch.object(pool, "query", query),
+                  mock.patch.multiple(api, DM_SHORT=3, **sizes)):
+            p.start()
+            self.addCleanup(p.stop)
+        return api, asked
+
+    def words(self, api):
+        return [r["content"] for r in api._dm_load().values()]
+
+    def test_a_relay_s_own_limit_ends_no_reading(self):
+        api, _asked = self.flooded(20)
+        api._fetch_dms(fresh=True)
+        self.assertEqual(self.words(api), ["from bob"])
+
+    def test_a_greater_flood_is_read_further_each_time(self):
+        api, asked = self.flooded(50)
+        for _n in range(3):
+            asked.clear()
+            api._fetch_dms(fresh=True)
+            self.assertLessEqual(len(asked), api.DM_PAGES * len(set(api._base_relays())))
+        self.assertEqual(self.words(api), ["from bob"])
+        for _n in range(3):
+            api._fetch_dms(fresh=True)
+        self.assertTrue(all(p["since"] for p in api._dm_places.values()))
+
+    def test_the_signer_away_loses_no_place(self):
+        from unittest import mock
+
+        from fedtail.protocols.nostr import dm
+        api, _asked = self.flooded(20)
+        away = dm.DmError("away")
+        away.away = True
+        with mock.patch.object(dm, "unwrap", side_effect=away):
+            api._fetch_dms(fresh=True)
+        self.assertEqual((self.words(api), api._dm_places), ([], {}))
+        api._fetch_dms(fresh=True)
+        self.assertEqual(self.words(api), ["from bob"])
+
+    def test_wraps_of_no_use_end_no_reading(self):
+        """Expired ones (NIP-40) and those of the future fill a relay's page as well."""
+        pool, _ev = world()
+        api, now = self.logged_in(pool), int(time.time())
+        pool.put(self.wrapped("from bob"))
+        for i in range(30):
+            pool.put(events.make(secret(MALLORY), 1059, f"junk {i}",
+                                 [["p", api.me_key], ["expiration", str(now - 5)]],
+                                 created_at=now - i))
+            pool.put(events.make(secret(MALLORY), 1059, f"junk {i}", [["p", api.me_key]],
+                                 created_at=now + 90000 + i))
+        from unittest import mock
+        with mock.patch.multiple(api, DM_PAGE=10, DM_SHORT=10):
+            api._fetch_dms(fresh=True)
+        self.assertEqual(self.words(api), ["from bob"])
+
+    def test_a_slow_relay_s_messages_come_the_next_time(self):
+        from unittest import mock
+        a, b = "wss://a.test", "wss://b.test"
+        pool, _ev = world()
+        api, real, go = self.settled(pool, a, b), pool.query, threading.Event()
+        pool.put(self.wrapped("from bob"), b)
+
+        def query(filters, relays, **k):
+            if relays == [b]:
+                go.wait(20)
+            return real(filters, relays, **k)
+        with mock.patch.object(pool, "query", query), \
+                mock.patch.object(api, "DM_WAIT_S", 0.2):
+            start = time.monotonic()
+            api._fetch_dms(fresh=True)
+            api._fetch_dms(fresh=True)  # still read: neither asked again nor waited for
+            self.assertLess(time.monotonic() - start, 2)
+            self.assertEqual(self.words(api), [])
+            go.set()
+            _wait(lambda: not api._dm_reading)
+            api._fetch_dms()  # at once, not after DM_TTL
+            self.assertEqual(self.words(api), ["from bob"])
+
+    def test_a_page_too_great_for_a_relay_is_made_smaller(self):
+        from unittest import mock
+        api, _asked = self.flooded(40)
+        real = api.pool.query
+
+        def query(filters, relays, answered=None, **k):
+            if any("#p" in f for f in filters) and filters[0]["limit"] > 7:
+                filters = [dict(f, limit=5) for f in filters]
+                answered = None  # cut by the time: no EOSE
+            return real(filters, relays, answered=answered, **k)
+        with mock.patch.object(api.pool, "query", query), \
+                mock.patch.multiple(api, DM_PAGE=50):
+            for _n in range(8):
+                api._fetch_dms(fresh=True)
+        self.assertEqual(self.words(api), ["from bob"])
+
+    def test_the_relay_that_knows_my_relays_is_silent(self):
+        a, b = "wss://a.test", "wss://b.test"
+        for tag in ((), ("read",)):
+            pool, _ev = world()
+            pool.on.clear()
+            pool.note(ALICE, "", T0, [["r", a, *tag], ["r", b, *tag]], kind=events.RELAYS,
+                      relays=[a, b] if tag else [b])
+            pool.note(ALICE, "", T0 - 9, [["p", pubkey(BOB)]], kind=events.CONTACTS, relays=[a])
+            pool.note(ALICE, "", T0, [["p", pubkey(BOB)], ["p", pubkey(MALLORY)]],
+                      kind=events.CONTACTS, relays=[b])
+            pool.silent = {b}
+            api = self.settled(pool, a, b)
+            with self.assertRaises(ApiError) as e:
+                api.follow(pubkey(CAROL))
+            self.assertIn(b, str(e.exception))
+            self.assertEqual(pool.published, [])
+            pool.silent.clear()
+            api.follow(pubkey(CAROL))
+            self.assertEqual(self.follows_out(pool)[-1],
+                             [pubkey(BOB), pubkey(MALLORY), pubkey(CAROL)])
+
+    def test_one_of_my_relays_silent(self):
+        """A says "none", or an old version; B, where the list is, says nothing. Once all
+        of them have been read, one silent is no hindrance."""
+        a, b = "wss://a.test", "wss://b.test"
+        for old in (False, True):
+            pool, _ev = world()
+            pool.on.clear()
+            pool.note(ALICE, "", T0, [["r", a], ["r", b]], kind=events.RELAYS, relays=[a, b])
+            pool.note(ALICE, "", T0, [["p", pubkey(BOB)], ["p", pubkey(MALLORY)]],
+                      kind=events.CONTACTS, relays=[b])
+            if old:
+                pool.note(ALICE, "", T0 - 9, [["p", pubkey(BOB)]], kind=events.CONTACTS,
+                          relays=[a])
+            note = pool.note(BOB, "x", T0, relays=[a])["id"]
+            pool.silent = {b}
+            api = self.settled(pool, a)
+            for change in (lambda api=api: api.follow(pubkey(CAROL)),
+                           lambda api=api, note=note: api.bookmark(note)):
+                with self.assertRaises(ApiError) as e:
+                    change()
+                self.assertIn(b, str(e.exception))
+            self.assertEqual([e for e in pool.published if e["kind"] != events.NOTE], [])
+            pool.silent.clear()
+            api.follow(pubkey(CAROL))
+            pool.silent = {b}  # known by now, and A has the newest too
+            api.follow(pubkey(BOB), False)
+            self.assertEqual(self.follows_out(pool)[-1], [pubkey(MALLORY), pubkey(CAROL)])
+
+    def test_strangers_take_no_room_of_my_talks(self):
+        from unittest import mock
+        pool, _ev = world()
+        api, me, now = self.logged_in(pool), pubkey(ALICE), int(time.time())
+
+        def rum(n, who, to, at):
+            return {"id": f"{n:064x}", "pubkey": who, "created_at": at, "kind": 14,
+                    "tags": [["p", to]], "content": "hi"}
+        with mock.patch.object(api, "DM_KEEP", 30):
+            api._dm_add([rum(n, *((me, pubkey(BOB)) if n % 2 else (pubkey(BOB), me)), now - 99)
+                         for n in range(30)])
+            api._dm_add([rum(n, pubkey(MALLORY), me, now) for n in range(100, 200)])
+        kept = [int(i, 16) for i in api._dms]
+        self.assertEqual((sum(n < 30 for n in kept), sum(n >= 100 for n in kept)), (30, 10))
+
+    def test_a_failure_forgets_no_name(self):
+        from unittest import mock
+
+        from fedtail.protocols.nostr import api as api_mod
+        from fedtail.protocols.nostr import relay
+        pool, _ev = world()
+        api, bob = client(pool), pubkey(BOB)
+        self.assertEqual(api._profiles_of([bob])[bob]["name"], "bob")
+        api._profiles[bob] = (0, api._profiles[bob][1])  # an hour later
+        with mock.patch.object(pool, "query", side_effect=relay.StreamError("no net")):
+            self.assertEqual(api._profiles_of([bob])[bob]["name"], "bob")
+        self.assertLess(api._profiles[bob][0], time.time() - api_mod.PROFILE_TTL + 90)
+
+    def test_two_quick_changes_of_one_list(self):
+        """Read at the same time, published one after the other: the first was lost."""
+        from unittest import mock
+        pool, ev = world()
+        api = self.logged_in(pool)
+        ids = [e["id"] for es in pool.on.values() for e in es if e["kind"] == 1
+               and events.valid(e)][:2]
+        for i in ids:
+            api.status(i)
+        real = pool.query
+
+        def slow(*a, **k):
+            got = real(*a, **k)
+            time.sleep(0.05)
+            return got
+        with mock.patch.object(pool, "query", slow):
+            for change in (api.bookmark, None):
+                todo = [(api.bookmark, i) for i in ids] if change else \
+                    [(api.follow, pubkey(n)) for n in (BOB, CAROL)]
+                ts = [threading.Thread(target=f, args=(x,)) for f, x in todo]
+                for t in ts:
+                    t.start()
+                for t in ts:
+                    t.join(20)
+        self.assertEqual({r for _k, r in api._bookmark_refs()}, set(ids))
+        self.assertEqual(set(self.follows_out(pool)[-1]), {pubkey(BOB), pubkey(CAROL)})
+
+    def test_my_deleted_profile_stays_deleted(self):
+        pool, _ev = world()
+        api = self.logged_in(pool)
+        me, now = pubkey(ALICE), int(time.time())
+        api._kept_put("0:", events.make(secret(ALICE), 0, "{}", created_at=now - 9), True)
+        self.assertTrue(api._kept_mine(0))
+        api._tomb_mine(events.make(secret(ALICE), 5, "", [["a", f"0:{me}:"]], created_at=now))
+        self.assertIsNone(api._kept_mine(0))
+
     def test_nip44_and_chacha20(self):
         from fedtail.protocols.nostr import nip44
         key, nonce = bytes(range(32)), bytes.fromhex("000000000000004a00000000")
@@ -2106,6 +2507,407 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(server.closed[0], server.reqs[0])  # its subscription closed
         with self.assertRaises(relay.StreamError):
             pool.query([{"kinds": [1]}], ["ws://127.0.0.1:9"])  # nobody there
+
+    def test_a_checked_id_vouches_for_no_other_words(self):
+        """The check is of what the event holds, not of the id it claims: a repost may
+        carry anyone's words under the id of a real post seen before."""
+        from fedtail.protocols.nostr import relay
+        good = events.make(secret(ALICE), 1, "hello", created_at=T0)
+        forged = dict(good, content="forged")
+        stolen = dict(good, pubkey=events.make(secret(BOB), 1, "x")["pubkey"])
+        badly_signed = dict(good, sig="0" * 128)
+        for first in (good, forged, stolen, badly_signed):  # whichever came first
+            pool = relay.Pool()
+            pool.ok(first)
+            self.assertTrue(pool.ok(good))
+            for ev in (forged, stolen, badly_signed):
+                self.assertFalse(pool.ok(ev))
+
+    def test_words_no_utf8_holds_are_no_event(self):
+        from fedtail.protocols.nostr import relay
+        good = events.make(secret(ALICE), 1, "hello", created_at=T0)
+        self.assertFalse(relay.Pool().ok(dict(good, content="\ud800")))
+        self.assertFalse(events.valid(dict(good, tags=[["t", "\ud800"]])))
+
+    def test_a_forged_event_hides_no_real_one(self):
+        """A relay's fake under a real post's id, come first: the real one still shows."""
+        from fedtail.protocols.nostr import relay
+        good = events.make(secret(ALICE), 1, "hello", created_at=T0)
+        for fake in (dict(good, content="forged"), dict(good, sig="0" * 128)):
+            server = _TinyRelay([fake, good, good])
+            self.addCleanup(server.close)
+            pool = relay.Pool(timeout=5)
+            self.addCleanup(pool.close)
+            got = pool.query([{"kinds": [1]}], [server.url])
+            self.assertEqual([e["content"] for e in got], ["hello"])
+
+    def test_a_flood_of_bad_signatures_hides_nothing(self):
+        """One relay sends the real event under thousands of made-up signatures; another,
+        slower, sends it as it is."""
+        from fedtail.protocols.nostr import relay
+        good = events.make(secret(ALICE), 1, "hello", created_at=T0)
+        flood = _TinyRelay([dict(good, sig=f"{i:0128x}") for i in range(300)])
+        honest = _TinyRelay([good])
+        pool = relay.Pool(timeout=5)
+        for x in (flood, honest, pool):
+            self.addCleanup(x.close)
+        t = time.monotonic()
+        got = pool.query([{"kinds": [1]}], [flood.url, honest.url], limit=50)
+        self.assertEqual([e["content"] for e in got], ["hello"])
+        self.assertLess(len(pool._checked), 10)  # (each check is slow)
+        self.assertLess(time.monotonic() - t, 4)
+
+    def test_absurd_events_are_no_events(self):
+        """Signed by their author all right: what no date, no reader can take."""
+        sk = secret(ALICE)
+        for ev in (events.make(sk, 1, "x", created_at=10**12),
+                   events.make(sk, 1, "x", created_at=-1),
+                   events.make(sk, 1, "x", created_at=10**30), events.make(sk, 10**6, "x")):
+            self.assertFalse(events.valid(ev))
+        deep = "[" * 200000
+        self.assertEqual(events.reposted(events.make(sk, 6, deep)), (None, None))
+        self.assertEqual(events.profile(events.make(sk, 0, deep)), {})
+        inner = dict(events.make(secret(BOB), 1, "hi"), _relay={"x": 1})
+        got, rid = events.reposted(events.make(sk, 6, json.dumps(inner)))
+        self.assertEqual((got["content"], rid), ("hi", inner["id"]))
+        self.assertNotIn("_relay", got)  # our own word: never a stranger's
+
+    def test_a_relay_answers_only_what_was_asked(self):
+        """Someone else's list, signed by them all right, isn't mine; a watch takes
+        neither that nor one event twice."""
+        from fedtail.protocols.nostr import relay
+        mine = events.make(secret(ALICE), 3, "", [["p", pubkey(BOB)]], created_at=T0)
+        theirs = events.make(secret(MALLORY), 3, "", [["p", pubkey(MALLORY)]],
+                             created_at=T0 + 9)
+        ask = [{"kinds": [3], "authors": [pubkey(ALICE)]}]
+        for watched in (False, True):
+            server = _TinyRelay([theirs, mine, mine])
+            pool, got = relay.Pool(timeout=5), []
+            for x in (server, pool):
+                self.addCleanup(x.close)
+            if watched:
+                w = pool.watch(ask, [server.url], got.append).start()
+                self.addCleanup(w.stop)
+                _wait(lambda got=got: got)
+                time.sleep(0.2)
+            else:
+                got = pool.query(ask, [server.url])
+            self.assertEqual([e["id"] for e in got], [mine["id"]])
+        ev = events.make(secret(ALICE), 1, "x", [["p", "b"], ["t", "a"]], created_at=T0)
+        for flt, yes in (({"#p": ["b"], "#t": ["a", "z"]}, True), ({"#p": ["c"]}, False),
+                         ({"since": T0 + 1}, False), ({"until": T0 - 1}, False),
+                         ({"ids": [ev["id"]]}, True), ({"search": "y", "kinds": [1]}, True),
+                         ({}, True)):
+            self.assertEqual(events.matches(ev, [flt]), yes, flt)
+
+    def test_a_relay_that_closes_at_once_is_asked_again(self):
+        from fedtail.protocols.nostr import relay
+        pool = relay.Pool()
+        w = pool.watch([{"kinds": [1]}], ["wss://x.test"], lambda _e: None)
+
+        class Shut:
+            subs: dict = {}
+
+            def send(self, msg):
+                if held:  # all it had was said: what comes from now on is missed
+                    self.subs[msg[1]](["EOSE", msg[1]])
+                self.subs[msg[1]](["CLOSED", msg[1], "no"])
+        pool.relay = lambda _u: Shut()
+        for held in (False, True):
+            w._subscribe("wss://x.test")
+            self.assertEqual((w.active, list(w.lost)), ({}, ["wss://x.test"] * held))
+
+    def test_a_dead_or_slow_relay_holds_no_watch(self):
+        """Its connection was waited for by stop() — and by the relays after it."""
+        from fedtail.protocols.mastodon.stream import WebSocket
+        from fedtail.protocols.nostr import relay
+        good = events.make(secret(ALICE), 1, "hello", created_at=T0)
+        server, go = _TinyRelay([good]), threading.Event()
+
+        def opener(url):
+            if url == server.url:
+                return WebSocket(url, {}, timeout=30)
+            go.wait(20)
+            raise OSError("dead")
+        pool, got = relay.Pool(opener), []
+        for x in (go.set, pool.close, server.close):
+            self.addCleanup(x)
+        w = pool.watch([{"kinds": [1]}], ["ws://dead.test", server.url], got.append).start()
+        _wait(lambda: got)
+        self.assertEqual(len(got), 1)
+        t = time.monotonic()
+        w.stop()
+        self.assertLess(time.monotonic() - t, 0.5)
+        _wait(lambda: server.closed)
+
+    def test_no_more_than_asked_is_looked_at(self):
+        from fedtail.protocols.nostr import relay
+        evs = [events.make(secret(BOB), 1, f"n {i}", created_at=T0 + i) for i in range(30)]
+        server, pool = _TinyRelay(evs), relay.Pool(timeout=5)
+        self.addCleanup(server.close)
+        self.addCleanup(pool.close)
+        self.assertEqual(len(pool.query([{"kinds": [1], "limit": 10}], [server.url])), 10)
+
+    def test_what_a_relay_says_of_itself_has_an_end(self):
+        import http.server
+
+        from fedtail.protocols.nostr import relay
+        sent = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                try:
+                    if self.path == "/good":
+                        self.wfile.write(b'{"supported_nips": [1, 50]}')
+                        return
+                    while self.path == "/endless":
+                        sent.append(self.wfile.write(b" " * 65536))
+                    for _i in range(100):  # /slow
+                        self.wfile.write(b" ")
+                        time.sleep(0.1)
+                except OSError:
+                    pass
+
+            def log_message(self, *_a):
+                pass
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        srv.daemon_threads = True
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        url = f"ws://127.0.0.1:{srv.server_address[1]}"
+        self.assertEqual(relay.info(url + "/good", timeout=5), {"supported_nips": [1, 50]})
+        self.assertEqual(relay.info(url + "/endless", timeout=5), {})
+        self.assertLess(sum(sent), 32 * 1024 * 1024)
+        t = time.monotonic()
+        self.assertEqual(relay.info(url + "/slow", timeout=1), {})
+        self.assertLess(time.monotonic() - t, 3)
+
+    def raw_answer(self, *pieces, pause=0.0, end=True):
+        """A server that sends these bytes as they are (the last again and again, if no
+        end) → its address, [bytes sent]."""
+        srv, sent = socket.create_server(("127.0.0.1", 0)), []
+        self.addCleanup(srv.close)
+
+        def go():
+            try:
+                c, _a = srv.accept()
+                c.recv(4096)
+                for p in pieces:
+                    c.sendall(p)
+                    sent.append(len(p))
+                while not end:
+                    c.sendall(pieces[-1])
+                    sent.append(len(pieces[-1]))
+                    time.sleep(pause)
+                c.close()
+            except OSError:
+                pass
+        threading.Thread(target=go, daemon=True).start()
+        return f"ws://127.0.0.1:{srv.getsockname()[1]}", sent
+
+    def test_whatever_has_no_end_is_cut(self):
+        from fedtail.protocols.nostr import relay
+        ok = b"HTTP/1.1 200 OK\r\n"
+        for pieces, pause in (((ok, b"X"), 0.02), ((ok + b"\r\n", b" "), 0.02),
+                              ((ok + b"Transfer-Encoding: chunked\r\n\r\n1;", b"x" * 65536), 0)):
+            url, sent = self.raw_answer(*pieces, pause=pause, end=False)
+            t = time.monotonic()
+            self.assertEqual(relay.info(url, timeout=1), {})
+            self.assertLess(time.monotonic() - t, 2)
+            self.assertLess(sum(sent), 16 * 1024 * 1024)
+        url, _s = self.raw_answer(ok + b"Transfer-Encoding: chunked\r\n\r\n5\r\n{\"a\":"
+                                  b"\r\n", b"2;x\r\n1}\r\n0\r\n\r\n")
+        self.assertEqual(relay.info(url), {"a": 1})
+        url, _s = self.raw_answer(ok + b"Content-Length: 7\r\n\r\n{\"a\"", b":1}")
+        self.assertEqual(relay.info(url), {"a": 1})
+        url, _s = self.raw_answer(b"HTTP/1.1 103 Early\r\nLink: x\r\n\r\n" + ok +
+                                  b"\r\n{\"a\":1}")
+        self.assertEqual(relay.info(url), {"a": 1})
+        to, _s = self.raw_answer(ok + b"\r\n{\"a\":2}")
+        url, _s = self.raw_answer(b"HTTP/1.1 301 Moved\r\nLocation: " +
+                                  to.replace("ws:", "http:").encode() + b"/\r\n\r\n")
+        self.assertEqual(relay.info(url), {"a": 2})
+        for where in (b"http://localhost:1/", b"file:///etc/passwd", b""):
+            url, _s = self.raw_answer(b"HTTP/1.1 302 Found\r\nLocation: " + where +
+                                      b"\r\n\r\n")
+            self.assertEqual(relay.info(url, timeout=1), {})
+        url, _s = self.raw_answer(b"HTTP/1.1 404 No\r\n\r\n{\"a\":1}")
+        self.assertEqual(relay.info(url), {})
+
+    def test_a_relay_that_reads_nothing_holds_no_answer(self):
+        from fedtail.protocols.nostr import relay
+        r = relay.Relay("wss://x.test")
+        go = threading.Event()
+        self.addCleanup(go.set)
+
+        class Ws:
+            def send(self, *_a):
+                go.wait(20)
+        r.ws = Ws()
+        t = time.monotonic()
+        r.hang_up("s")
+        self.assertLess(time.monotonic() - t, 0.5)
+
+    def test_only_what_is_signed_is_taken(self):
+        """A relay's own fields beside an event's went on, into my reposts even; one of
+        empty tags by the million weighed nothing; one of the year 9999 stopped a lane."""
+        from fedtail.protocols.nostr import relay
+        now = int(time.time())
+        good = events.make(secret(ALICE), 1, "hello", created_at=now)
+        far = events.make(secret(ALICE), 1, "far", created_at=now + 10**6)
+        mine = events.make(secret(BOB), 3, "my clock is wrong", created_at=now + 10**6)
+        note = events.make(secret(BOB), 1, "it stops my lane too", created_at=now + 10**6)
+        profile = events.make(secret(ALICE), 0, "{}", created_at=now + 10**6)
+        evs = [dict(good, note="forged", _mine=True), far, mine, note, profile]
+        want = {good["id"], mine["id"], profile["id"]}
+        for watched in (False, True):
+            server, pool, got = _TinyRelay(evs), relay.Pool(timeout=5), []
+            pool.me = lambda: pubkey(BOB)
+            for x in (server, pool):
+                self.addCleanup(x.close)
+            if watched:
+                w = pool.watch([{"kinds": [0, 1, 3]}], [server.url], got.append).start()
+                self.addCleanup(w.stop)
+                _wait(lambda got=got: len(got) > 2)
+            else:
+                got = pool.query([{"kinds": [0, 1, 3]}], [server.url])
+            self.assertEqual({e["id"] for e in got}, want)
+            self.assertEqual({k for e in got for k in e}, {*events.FIELDS, "_relay"})
+        self.assertGreater(events.weight(dict(good, tags=[[]] * 10**6)), relay.ANSWER_MOST)
+
+    def test_the_socket_s_own_limits(self):
+        from unittest import mock
+
+        from fedtail.protocols.mastodon import stream
+        ws = stream.WebSocket.__new__(stream.WebSocket)
+        ws._read = lambda n: bytes([0x89, 126]) if n == 2 and not ws.__dict__.update(
+            _read=lambda n: b"\x01\x00" if n == 2 else b"x" * n) else b""
+        with self.assertRaisesRegex(stream.StreamError, "ping"):
+            ws.frame()
+        ws._read = lambda _n: bytes([0x01, 0]) if _n == 2 else b""  # empty pieces, no end
+        with mock.patch.object(stream, "FRAME_MOST", 5000), \
+                self.assertRaisesRegex(stream.StreamError, "too big"):
+            ws.frame()
+        a, b = socket.socketpair()
+        self.addCleanup(a.close)
+        self.addCleanup(b.close)
+        ws.sock, ws.buf = a, b""
+
+        def drip():
+            try:
+                while True:
+                    b.sendall(b"x")
+                    time.sleep(0.05)
+            except OSError:
+                pass
+        threading.Thread(target=drip, daemon=True).start()
+        t = time.monotonic()
+        with mock.patch.object(stream, "HANDSHAKE_S", 0.5), \
+                self.assertRaises((stream.StreamError, TimeoutError)):
+            ws._read_until(b"\r\n\r\n")
+        self.assertLess(time.monotonic() - t, 2)
+        ws._send_lock = threading.Lock()
+        with ws._send_lock:  # another thread is stuck sending
+            t = time.monotonic()
+            ws.close()
+        self.assertLess(time.monotonic() - t, 1)
+
+    def test_the_last_date_there_is(self):
+        import os
+
+        from fedtail.frontends import palette
+        old = os.environ.get("TZ")
+        self.addCleanup(time.tzset)
+        self.addCleanup(lambda: os.environ.update(TZ=old) if old else os.environ.pop("TZ"))
+        os.environ["TZ"] = "Pacific/Kiritimati"  # 14 hours ahead
+        time.tzset()
+        ev = events.make(secret(ALICE), events.POLL, "?", [["option", "a", "A"],
+                         ["endsAt", str(events.LAST_TIME)]], created_at=events.LAST_TIME)
+        st = events.status(ev, events.account(ev["pubkey"], {}))
+        for when in (st["created_at"], events.poll_dict(ev)["expires_at"]):
+            self.assertTrue(palette.date({"date": "{day} {yyyy}"}, when))
+        self.assertFalse(events.well_formed(dict(ev, created_at=events.LAST_TIME + 1)))
+
+    def test_badges_of_odd_addresses(self):
+        ok = f"30009:{pubkey(BOB)}:d"
+        tags = [["a", "30009:x"], ["e", "1"], ["a", ok], ["e", "2"], ["a", "30009:y:z"],
+                ["e", "3"]]
+        self.assertEqual(events.badge_refs({"tags": tags}), [(ok, "2")])
+
+    def test_bad_signatures_end_the_looking(self):
+        from unittest import mock
+
+        from fedtail.protocols.nostr import relay
+        fakes = [dict(events.make(secret(BOB), 1, str(i), created_at=T0), sig="0" * 128)
+                 for i in range(60)]
+        good = events.make(secret(ALICE), 1, "hello", created_at=T0)
+        flood, honest = _TinyRelay(fakes), _TinyRelay([good])
+        pool, real, n = relay.Pool(timeout=5), relay.Pool.ok, []
+        for x in (flood, honest, pool):
+            self.addCleanup(x.close)
+        with mock.patch.object(relay.Pool, "ok", lambda s, e: n.append(1) or real(s, e)):
+            got = pool.query([{"kinds": [1]}], [flood.url, honest.url])
+        self.assertEqual([e["content"] for e in got], ["hello"])
+        self.assertLessEqual(len(n), relay.BAD_MOST + 1)
+
+    def test_a_message_in_endless_pieces(self):
+        from unittest import mock
+
+        from fedtail.protocols.mastodon import stream
+        cls = next(c for c in vars(stream).values() if isinstance(c, type)
+                   and "frame" in vars(c))
+        ws = cls.__new__(cls)
+        ws._read = lambda n: bytes([0x01, 100]) if n == 2 else b"x" * n
+        with mock.patch.object(stream, "FRAME_MOST", 5000), \
+                self.assertRaises(stream.StreamError):
+            ws.frame()
+
+    def test_numbers_no_reader_takes(self):
+        from fedtail.protocols.nostr import dm, zaps
+        sk = secret(ALICE)
+        for n in ("\u00b2", "9" * 30, "9" * 5000, "-1", "x"):
+            for kind, tags in (
+                    (events.POLL, [["option", "a", "A"], ["endsAt", n]]),
+                    (1, [["imeta", "url https://x.test/a.png", f"dim {n}x{n}"]]),
+                    (events.ARTICLE, [["d", "a"], ["title", "T"], ["published_at", n]]),
+                    (events.LIVE, [["d", "a"], ["starts", n]]),
+                    (events.HIGHLIGHT, [["a", f"{n}:{pubkey(BOB)}:d"]]),
+                    (events.CALENDAR[-1], [["d", "a"], ["start", n], ["end", n]])):
+                ev = events.make(sk, kind, "https://x.test/a.png", tags, created_at=T0)
+                st = events.status(ev, events.account(ev["pubkey"], {}))
+                self.assertTrue(st["id"], (kind, n[:9]))
+                if kind == events.POLL:
+                    self.assertIsNone(events.poll_dict(ev)["expires_at"])
+            self.assertIsNone(zaps.invoice_sats(f"lnbc{n}n1qqq"))
+        self.assertEqual([zaps.invoice_sats(f"lnbc{x}1pjunk") for x in
+                          ("21u", "100n", "1m", "9n", "20000p")], [2100, 10, 100000, 0, 2])
+        self.assertIsNone(events.last_day("0001-01-01"))
+        name = events.profile(events.make(sk, 0, '{"name": "a\\ud800b"}'))["name"]
+        self.assertEqual(name, "ab")
+        rum = {"id": "0" * 64, "pubkey": pubkey(BOB), "created_at": T0, "kind": 14,
+               "tags": [], "content": "hi"}
+        self.assertTrue(dm.readable(rum))
+        for bad in ({"content": "\ud800"}, {"created_at": 10**30}, {"created_at": -1},
+                    {"tags": [5]}, {"tags": [["p", 5]]}, {"content": None}):
+            self.assertFalse(dm.readable(dict(rum, **bad)), bad)
+
+    def test_an_odd_frame_ends_no_reading(self):
+        from fedtail.protocols.nostr import relay
+        frames = [(1, b'["EVENT",[],{}]'), (1, b"[" * 200000), (1, b'["EOSE","s"]'), (8, b"")]
+
+        class Ws:
+            def frame(self):
+                return frames.pop(0)
+
+            def close(self):
+                pass
+        r, got = relay.Relay("wss://x.test"), []
+        r.subs["s"] = got.append
+        r._read(Ws())
+        self.assertEqual(got[0], ["EOSE", "s"])
 
     def test_a_silent_relay_holds_no_question(self):
         from fedtail.protocols.nostr import relay

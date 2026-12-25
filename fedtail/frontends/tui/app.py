@@ -42,7 +42,7 @@ from ..common.commands import History, line_always
 from ..common.lane import redraw_wait
 from ..common.strip import nearest_staying
 from ..richtext import openable
-from . import keymap, pictures, termcaps, themes
+from . import keymap, no_commands, pictures, termcaps, themes
 from .footer import footer
 from .keymap import named
 from .model import (
@@ -54,6 +54,7 @@ from .model import (
 )
 
 log = logging.getLogger(__name__)
+no_commands()  # whatever a post holds, the terminal takes none of it for a command
 
 
 def one_fill_at_a_time(fill):
@@ -574,7 +575,8 @@ class Ui:
                 if fail is None:
                     app.in_ui(app.show_error, str(exc))
                 else:
-                    app.in_ui(guarded, fail, str(exc))
+                    from ..common.results import Said
+                    app.in_ui(guarded, fail, Said.of(exc))
             elif ok:
                 app.in_ui(guarded, ok, f.result())
         fut.add_done_callback(done)
@@ -1381,7 +1383,7 @@ class FedtailApp(App, PostsMixin):
         thread that came back while the app was closing waited forever (and with it the
         core's shutdown, which waits for its threads)."""
         if threading.get_ident() == self._ui_thread:
-            self.call_next(fn, *args)
+            self.call_next(self._while_running, fn, args)
             return
         loop = self._ui_loop
         if loop is None or loop.is_closed() or not getattr(self, "is_running", True):
@@ -1395,7 +1397,11 @@ class FedtailApp(App, PostsMixin):
 
     def _run_in_ui(self, fn, args):
         if getattr(self, "is_running", True):
-            self.call_next(fn, *args)
+            self.call_next(self._while_running, fn, args)
+
+    def _while_running(self, fn, args):
+        """fn's turn came: nothing is left to draw on in an app closed meanwhile."""
+        return fn(*args) if getattr(self, "is_running", True) else None
 
     def _main(self, selector, kind=None):
         """A widget of the main screen, whatever screen is on top now: core events come

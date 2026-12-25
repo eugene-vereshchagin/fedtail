@@ -18,6 +18,22 @@ log = logging.getLogger(__name__)
 CLICKS_ONLY = "\x1b[?1003l\x1b[?1002h"
 
 
+def no_commands():
+    """Every text drawn goes without the terminal's control characters: Rich and Textual
+    take out five of them, an escape in a post's or a name's words reached the terminal.
+    (Their own tables, one place for every widget; tests watch that they are there.)"""
+    import rich.control
+    import textual.content
+
+    from ...model.text import _NOT_PRINTED
+    for lib in (rich.control, textual.content):
+        table = getattr(lib, "_CONTROL_STRIP_TRANSLATE", None)
+        if isinstance(table, dict):
+            table.update(_NOT_PRINTED)
+        else:
+            log.warning("%s: control characters can't be taken out", lib.__name__)
+
+
 def mouse_mode(cfg):
     """tui.mouse: "all", "clicks" or "off"."""
     mode = ((cfg or {}).get("tui") or {}).get("mouse", "all")

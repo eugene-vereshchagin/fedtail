@@ -40,6 +40,7 @@ import sys
 import tarfile
 import threading
 import time
+import tomllib
 import traceback
 from datetime import datetime
 from pathlib import Path
@@ -534,13 +535,39 @@ def system_lines(cfg=None, public=False):
     return lines
 
 
+# the command line as a log may hold it: these words and these options' values, nothing else
+# (a sync key, a password, a post's text are arguments too; a new command's are hidden the
+# same way till it is thought about)
+COMMAND_WORDS = ("lanes", "show", "tail", "post", "read", "sync", "open")
+_SAFE_FLAGS = ("--debug", "--check", "--replace", "--bug-report", "--keys", "--profiles",
+               "--update-config", "--rebuild-config", "--lanes-to-config", "--install-desktop")
+_SAFE_VALUES = ("--ui", "--layout", "--theme", "--profile", "-p")
+
+
+def safe_args(argv):
+    """The arguments fedtail was started with, for a log: "sync …", "--ui tv …"."""
+    out, rest = [], list(argv)
+    while rest:
+        a = rest.pop(0)
+        if a in COMMAND_WORDS:
+            out += [a] + ["…"] * bool(rest)
+            break
+        if a in _SAFE_VALUES and rest:
+            out += [a, rest.pop(0)]
+        elif a in _SAFE_FLAGS or a.partition("=")[0] in _SAFE_VALUES:
+            out.append(a)
+        elif out[-1:] != ["…"]:
+            out.append("…")
+    return " ".join(out)
+
+
 def session_header(profile, extra=None):
     from . import version
     info = version.info()
     lines = {
         "fedtail": info["version"], "commit": info["commit"], "date": info["date"],
         "python": platform.python_version(), "platform": platform.platform(),
-        "pid": os.getpid(), "profile": profile, "argv": " ".join(sys.argv[1:]),
+        "pid": os.getpid(), "profile": profile, "argv": safe_args(sys.argv[1:]),
         "desktop": os.environ.get("XDG_CURRENT_DESKTOP", ""),
         "session": os.environ.get("XDG_SESSION_TYPE", ""),
     }
@@ -1325,16 +1352,17 @@ def _toolkits():
 
 # options whose value is a secret: never in a log or a report as it is (redact)
 SECRET_OPTIONS = {"translate_key"}
-_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/@\s\"']+@")
-_SECRET_LINE = re.compile(r"(?m)^(\s*(?:" + "|".join(sorted(SECRET_OPTIONS)) +
-                          r")\s*=\s*)(\"[^\"\n]*\"|'[^'\n]*')")
+_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s\"']+@")  # to the last @ of it
+_SECRET_LINE = re.compile(r"(?m)^([\s#]*(?:" + "|".join(sorted(SECRET_OPTIONS)) +
+                          r")\s*=\s*)(\"(?!\"\")[^\"\n]*\"|'(?!'')[^'\n]*')")
 
 
 def redact(value):
     """A value as a log or a report may hold it: a URL's user and password ("socks5h://
-    me:pw@host" — net.proxy, a WebDAV address) taken out, whatever the option."""
+    me:pw@host" — net.proxy, a WebDAV address) taken out, whatever the option, and what
+    its query says (a feed's "?token=…")."""
     if isinstance(value, str):
-        return _USERINFO.sub(r"\1***@", value)
+        return hide_queries(_USERINFO.sub(r"\1***@", value))
     if isinstance(value, list):
         return [redact(v) for v in value]
     if isinstance(value, dict):
@@ -1345,10 +1373,23 @@ def redact(value):
 
 def redact_config(text):
     """config.toml's text for a log or a report: the secret options' values (an API key)
-    and every URL's user and password replaced by ***, the rest as it is."""
+    and every URL's user, password and query replaced, the rest as it is. TOML has many
+    ways to write a key and a string: what comes out is read again, and if a secret is
+    left in it (or it can't be read at all), the text isn't given — the options are."""
+    try:
+        was = tomllib.loads(text)
+    except (tomllib.TOMLDecodeError, RecursionError) as e:
+        return f"# not shown: it can't be read as TOML ({e})\n"
     text = _SECRET_LINE.sub(lambda m: m.group(1) + ('"***"' if len(m.group(2)) > 2
                                                      else m.group(2)), text)
-    return _USERINFO.sub(r"\1***@", text)
+    text = redact(text)
+    want = json.dumps(redact(was), ensure_ascii=False, default=str, indent=1)
+    try:
+        if json.dumps(tomllib.loads(text), ensure_ascii=False, default=str, indent=1) == want:
+            return text
+    except (tomllib.TOMLDecodeError, RecursionError):
+        pass
+    return "# as fedtail reads it (its text has a secret in it)\n" + want + "\n"
 
 
 SETS_TABLES = ("sets", "words", "sections", "renamed", "about", "switches")  # core/presets.TABLES

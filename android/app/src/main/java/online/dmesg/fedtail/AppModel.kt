@@ -26,6 +26,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -1563,6 +1565,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     .let { it is Place.Page && it.name == "help" }) {
                 helpAhead = helpAhead + left  // a help page left for the one before it
             }
+            // nothing is kept (post.drafts_autosave off): words typed are asked about first
+            if (left is Place.Compose && asksToLeave()) {
+                discard()
+                return true
+            }
             if (left is Place.Compose) saveDraft()  // whatever happens next, the text is safe
             places = places.dropLast(1)
             if (left is Place.Page && left !in places) pages.remove(left)
@@ -1666,34 +1673,163 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Which editor this is: another number once it is cleared (opened, closed, sent). What
+     *  comes late — a file copied, a quote — goes to its own editor or nowhere. */
     private var composeTurn = 0
+    private var sendingTurn = -1
+    /** What is known of one editor's draft; another editor — another one of these. */
+    private class Drafting {
+        var kept = ""       // what was given to be kept (draftMark): nothing more to write
+        var opened = ""     // the editor as it was opened (typedMark): nothing to ask about
+        var heard = false   // the draft that was there is shown, or set aside: ours to write
+        var dropped = false // thrown away: nothing late brings it back
+        var sent = false    // on its way: send() keeps the words if it fails
+    }
+    private var drafting = Drafting()
+    // what could not be kept (snap null: dropped), its editor closed already: tried again
+    // (keepUnsaved)
+    private class Unsaved(val ed: Drafting?, val key: String, val snap: JSONObject?)
+    private val unsaved = mutableListOf<Unsaved>()
 
-    fun compose(replyTo: PostItem?) {
+    /** The last words of an editor stand for those before them. */
+    private fun tryLater(ed: Drafting?, key: String, snap: JSONObject?) {
+        if (ed != null) unsaved.removeAll { it.ed === ed }
+        unsaved.add(Unsaved(ed, key, snap))
+    }
+    // the editor's calls about drafts, one after another in the order they were made: each
+    // runs in a thread of its own, and an older save came over a newer one
+    private val draftTurn = Mutex()
+    private var composeInvite = false  // "Call into the thread…": a draft of its own
+
+    /** Is the editor on screen the one being sent (another may be open meanwhile)? The core
+     *  has its words then: nothing is kept over them, nothing typed. */
+    fun sendingThis() = sending && sendingTurn == composeTurn
+
+
+    /** parentId: the post answered, when it is on no screen (a redraft of an answer). */
+    fun compose(replyTo: PostItem?, parentId: String = "", quote: String = "",
+                edit: String = "", invite: Boolean = false, start: String? = null) {
+        leaveEditor { openEditor(replyTo, parentId, quote, edit, invite, start) }
+    }
+
+    /** The editor on screen or under a place over it (Drafts). */
+    private fun composing() = places.lastOrNull { it is Place.Compose } as? Place.Compose
+
+    /** Another editor is asked for while one is open (a card beside it on a tablet, Drafts
+     *  over it): its words are kept first, or — nothing is kept (post.drafts_autosave off) —
+     *  asked about. taken: the key the core has put another draft under already; words of
+     *  this very key go to Drafts, under a name of their own. */
+    private fun leaveEditor(taken: String? = null, go: () -> Unit) {
+        if (composing() == null) { go(); return }
+        if (sendingThis() || discarded) {  // (the core has its words)
+            closeEditor()
+            go()
+            return
+        }
+        if (taken == draftKey()) {
+            if (draftMark() != drafting.kept || asksToLeave()) toDrafts(taken, snapshot())
+        } else if (asksToLeave()) {
+            val app = getApplication<Application>()
+            asking = Asking.Confirm(app.getString(R.string.discard_q), {
+                if (composing() != null) { dropDraft(); closeEditor() }
+                go()
+            }, app.getString(R.string.discard))
+            return
+        } else saveDraft()
+        closeEditor()
+        go()
+    }
+
+    /** Words whose editor is gone, or its place taken: into Drafts, over nothing. */
+    private fun toDrafts(key: String, snap: JSONObject) {
+        viewModelScope.launch {
+            draftTurn.withLock {
+                val failed = Core.failed(Core.draftAside(key, snap)) ?: return@withLock
+                message = failed
+                tryLater(null, key, snap)
+            }
+        }
+    }
+
+    /** What could not be kept before, now (in the drafts' turn). */
+    private suspend fun keepUnsaved() {
+        while (unsaved.isNotEmpty()) {
+            val u = unsaved.first()
+            val got = if (u.snap == null) Core.draftDrop(u.key) else Core.draftAside(u.key, u.snap)
+            if (Core.failed(got) != null) return
+            unsaved.remove(u)
+        }
+    }
+
+    /** Thrown away: its draft too — unless the core never said what stands there: that one
+     *  nobody has seen. */
+    private fun dropDraft() {
+        val key = draftKey()
+        val ed = drafting
+        ed.dropped = true
+        viewModelScope.launch {
+            draftTurn.withLock {
+                if (ed.heard) Core.failed(Core.draftDrop(key))?.let {
+                    message = it
+                    tryLater(ed, key, null)
+                }
+            }
+        }
+    }
+
+    private fun closeEditor() {
+        places = places.filterNot { it is Place.Compose }
+        clearEditor()
+    }
+
+    private fun openEditor(replyTo: PostItem?, parentId: String = "", quote: String = "",
+                           edit: String = "", invite: Boolean = false, start: String? = null) {
         clearEditor()
         replyToId = null
         loadEditorFacts()
         composeText = replyTo?.let { if (it.handle.isNotBlank()) "@${it.handle} " else "" } ?: ""
+        if (start != null) composeText = start
+        composeInvite = invite
         // the draft kept for it (here, or from another device), or the reply's mentions
-        val opened = composeText
         val turn = ++composeTurn  // (a late answer for the editor opened before: not ours)
+        val ed = drafting
         viewModelScope.launch {
-            val d = Core.draftStart(replyTo?.sid ?: "")
-            if (turn != composeTurn) return@launch
-            if (Core.failed(d) != null || editId != null || quoteId != null) return@launch
+            val d = draftTurn.withLock {
+                keepUnsaved()
+                Core.draftStart(replyTo?.sid ?: parentId, quote, edit, invite)
+            }
+            if (turn != composeTurn || composing() == null || Core.failed(d) != null) return@launch
+            val restored = d.optBoolean("restored")
+            // typed sooner than this came: the draft that was there goes aside, not over it
+            // (saveDraft does it, at its first writing), and nothing here is put over them
+            val typed = typedMark() != ed.opened
+            if (!restored || !typed) ed.heard = true
+            if (edit.isNotBlank()) {  // a correction: its words come back, the rest is the post's
+                if (!restored || typed) return@launch
+                composeText = str(d, "text")
+                composeCw = str(d, "cw")
+                composeCwOn = composeCw.isNotBlank() || cwAtStart()
+                composeHint = str(d, "hint")
+                editorOpened()
+                return@launch
+            }
             // all accounts in one: "From" starts at the account that got the post replied to
             if (composeFrom == null && !d.isNull("account")) composeFrom = str(d, "account")
-            if (place !is Place.Compose || (composeText != opened && composeText != str(d, "text")))
-                return@launch // typed meanwhile (a draft opened from Drafts is what came)
+            // who sees a reply: the core's word (post.reply_never_wider), whatever was typed
+            // meanwhile; shown chosen — none lit looked like nothing was decided (31.10)
+            // — but not the draft's own, when other words are there: the core decides then
+            if (composeVisibility == null && !(typed && restored))
+                str(d, "visibility").takeIf { it.isNotBlank() }?.let { composeVisibility = it }
+            if (typed) return@launch
             // (blank is an answer too: post.reply_mentions = "none" starts a reply with nobody)
-            composeText = str(d, "text")
-            composeCursor = if (d.isNull("cursor")) -1 else d.optInt("cursor", -1)
-            // who sees a reply: the core's word (post.reply_never_wider), shown chosen —
-            // none lit looked like nothing was decided (31.10)
-            if (composeVisibility == null) str(d, "visibility").takeIf { it.isNotBlank() }
-                ?.let { composeVisibility = it }
-            if (!d.optBoolean("restored")) return@launch
+            // — but words the editor was opened with ("@them " to write to) stay
+            if (start == null || restored) {
+                composeText = str(d, "text")
+                composeCursor = if (d.isNull("cursor")) -1 else d.optInt("cursor", -1)
+            }
+            editorOpened()
+            if (!restored) return@launch
             str(d, "cw").takeIf { it.isNotBlank() }?.let { composeCw = it; composeCwOn = true }
-            str(d, "visibility").takeIf { it.isNotBlank() }?.let { composeVisibility = it }
             if (!d.isNull("language")) composeLang = str(d, "language")
             composePictures = str(d, "pictures")
             composePicturesLabel = str(d, "pictures_label")
@@ -1706,8 +1842,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 pollOn = true
             }
             composeHint = str(d, "hint")
+            editorOpened()
         }
-        composeVisibility = if (replyTo == null) defaultVisibility else null
+        // the core says, a draft's own first; till then nothing is sent as chosen ("")
+        composeVisibility = null
+        editorOpened()
         places = places + Place.Compose(replyTo)
     }
 
@@ -1718,7 +1857,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun send(altOk: Boolean = false, langOk: Boolean = false) {
         val p = place as? Place.Compose ?: return
         if (!canSend() || sending || uploading > 0) return
+        val turn = composeTurn
+        sendingTurn = turn
         sending = true
+        val key = draftKey()
+        val words = snapshot()
+        val ed = drafting
+        ed.sent = true
+        // left meanwhile (Back, another editor): its words aren't on any screen
+        fun left() = turn != composeTurn || composing() !== p
         viewModelScope.launch {
             val body = JSONObject().put("text", composeText)
             if (composeCwOn && composeCw.isNotBlank()) body.put("cw", composeCw)
@@ -1735,6 +1882,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 if (composeLang.isNotBlank()) body.put("lang", composeLang)
                 if (composePictures.isNotBlank()) body.put("pictures", composePictures)
                 quoteId?.let { body.put("quote", it) }
+                if (composeInvite) body.put("invite", true)
                 val media = attachments.filter { it.token.isNotBlank() }
                 if (media.isNotEmpty()) {
                     body.put("media", JSONArray(media.map { a ->
@@ -1753,9 +1901,39 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 composeFrom?.let { body.put("account", it) }
                 if (composeWhen.isNotBlank()) body.put("scheduled_at", composeWhen.replace("T", " "))
             }
+            // a save on its way first: after the post it would come back; and a draft nobody
+            // has seen yet aside: the core keeps these words under its name
+            val unseen = draftTurn.withLock {
+                val failed = if (ed.heard) null else Core.failed(Core.draftAside(key))
+                if (failed == null) ed.heard = true
+                failed
+            }
+            if (unseen != null) {  // it would be written over: not sent
+                sending = false
+                ed.sent = false
+                message = unseen
+                if (left() && !ed.dropped) toDrafts(key, words)
+                return@launch
+            }
             val got = Core.post(body)
             sending = false
-            Core.failed(got)?.let { message = it; return@launch }
+            ed.sent = false
+            Core.failed(got)?.let {
+                message = it
+                val at = str(got, "draft")
+                // its editor still stands: the draft is that editor's again. Left, and the
+                // core may never have had it (kept already: it stays as it is): into Drafts
+                if (at.isNotBlank()) { if (!left()) draftTurn.withLock { Core.draftBack(at) } }
+                else if (left() && !ed.dropped) toDrafts(key, words)
+                return@launch
+            }
+            if (left() && (got.has("ask_alt") || got.has("ask_lang"))) {  // nobody to ask
+                if (!ed.dropped) {
+                    message = getApplication<Application>().getString(R.string.draft_shelved)
+                    toDrafts(key, words)
+                }
+                return@launch
+            }
             got.optJSONObject("ask_alt")?.let { a ->
                 asking = Asking.Confirm(str(a, "text"), { send(altOk = true) }, str(a, "title"),
                     str(a, "send"), str(a, "describe"))
@@ -1770,8 +1948,6 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             str(got, "message").takeIf { it.isNotBlank() }?.let { message = it }
-            val sentKey = draftKey()
-            launch { Core.draftDrop(sentKey) }  // sent: its draft goes, here and elsewhere
             if (got.optBoolean("edited")) {
                 message = getApplication<Application>().getString(R.string.edited_done)
             }
@@ -2260,8 +2436,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** A place's button with its form's values; what it says to do then — done (handle()). */
     fun pageAct(b: PlaceButton, values: JSONObject?, confirmed: Boolean = false, answer: String? = null) {
+        // Drafts → Open: the core puts the draft in the open editor's place, or opens the
+        // thread it answers — that editor is left first (kept, or asked about)
+        val drafts = b.act.firstOrNull() == "drafts"
+        if (drafts && b.act.getOrNull(1) == "open" && composing() != null) {
+            leaveEditor { pageAct(b, values, confirmed, answer) }
+            return
+        }
         once("page:${b.act}:$confirmed:$answer") {
-            val got = Core.placeAct(b.act, confirmed, values, answer)
+            val got = if (drafts) draftTurn.withLock { Core.placeAct(b.act, confirmed, values, answer) }
+                      else Core.placeAct(b.act, confirmed, values, answer)
             handle(got) { c, _, a -> pageAct(b, values, c || confirmed, a ?: answer) }
             loadHub()
         }
@@ -2443,10 +2627,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** The draft's name, as the core's (common/compose.draft_key). */
     fun draftKey(): String {
-        val p = place as? Place.Compose
+        val p = composing()
         return when {
             editId != null -> "edit:$editId"
             quoteId != null -> "quote:$quoteId"
+            composeInvite -> "invite:${p?.replyTo?.sid ?: replyToId ?: ""}"
             p?.replyTo != null -> "reply:${p.replyTo.sid}"
             replyToId != null -> "reply:$replyToId"
             else -> "new"
@@ -2455,38 +2640,93 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     private fun snapshot() = JSONObject().put("text", composeText)
         .put("cw", if (composeCwOn) composeCw else "")
-        .put("visibility", composeVisibility ?: defaultVisibility)
+        .put("visibility", composeVisibility ?: "")  // "": the core decides (a reply)
         .put("language", composeLang.ifBlank { JSONObject.NULL })
         .put("pictures", composePictures)
         .put("sensitive", composeSensitive)
         .put("poll", if (pollOn) JSONObject().put("options", JSONArray(pollOptions))
             .put("expires_in", pollExpires).put("multiple", pollMultiple) else JSONObject.NULL)
 
-    /** Kept as it is now (post.drafts_autosave), or gone when emptied. */
+    /** The editor's state, to tell whether anything was changed in it (a correction's
+     *  language is nobody's word: it comes with the settings). */
+    private fun draftMark() = snapshot().also { if (editId != null) it.remove("language") }.toString()
+
+    /** The words typed before the names a reply starts with are left out, as the windows do. */
+    private fun editorHolds() = composeText.replace(Regex("^(\\s*@\\S+)+"), "").isNotBlank() ||
+        (composeCwOn && composeCw.isNotBlank()) || composeTitle.isNotBlank() ||
+        attachments.isNotEmpty() || (pollOn && pollOptions.any { it.isNotBlank() })
+
+    /** What the reader made of the editor — the title and the pictures too, which no draft
+     *  of the phone's keeps. */
+    private fun typedMark() = listOf(composeText, if (composeCwOn) composeCw else "",
+        composeTitle, if (pollOn) pollOptions else null, attachments).toString()
+
+    /** The editor is as it was opened now: nothing to keep, nothing to ask about. */
+    private fun editorOpened() {
+        drafting.kept = draftMark()
+        drafting.opened = typedMark()
+    }
+
+    /** Nothing is kept (post.drafts_autosave off) and something was typed since it opened? */
+    private fun asksToLeave() = editorFacts?.optBoolean("autosave", true) != true &&
+        !sendingThis() && !discarded && typedMark() != drafting.opened && editorHolds()
+
+    /** Kept as it is now (post.drafts_autosave), or gone when emptied; nothing changed —
+     *  nothing written: a draft kept for this post isn't written over by its opening. */
     fun saveDraft() {
-        if (place !is Place.Compose || discarded) return
+        if (composing() == null || discarded || sendingThis()) return
+        val mark = draftMark()
+        val ed = drafting
+        if (mark == ed.kept) return
+        ed.kept = mark
         val key = draftKey()
         val snap = snapshot()
         viewModelScope.launch {
-            val got = Core.draftSave(key, snap)
-            if (Core.failed(got) == null) composeHint = str(got, "hint")
+            draftTurn.withLock {
+                keepUnsaved()
+                var failed: String? = null
+                if (!ed.heard) {  // typed before the core said what is there: that goes aside
+                    failed = Core.failed(Core.draftAside(key))
+                    if (failed == null) ed.heard = true
+                }
+                val got = if (failed == null) Core.draftSave(key, snap) else null
+                failed = failed ?: got?.let { Core.failed(it) }
+                if (failed != null) {
+                    message = failed
+                    if (ed === drafting && composing() != null) ed.kept = ""  // tried again
+                    else if (!ed.dropped && !ed.sent) tryLater(ed, key, snap)
+                } else if (ed === drafting) composeHint = str(got!!, "hint")
+            }
         }
     }
 
     /** "New draft" (a new post only): kept as it is, set aside in Drafts by the core, the
      *  editor clean. */
     fun shelveDraft() {
-        if (place !is Place.Compose) return
+        if (place !is Place.Compose || sendingThis()) return
         val key = draftKey()
         val snap = snapshot()
+        val turn = composeTurn
+        val ed = drafting
         discarded = true  // nothing empty is saved over while it is cleared
         viewModelScope.launch {
-            Core.draftSave(key, snap)
-            val got = Core.draftShelve(key)
+            val got = draftTurn.withLock {
+                val aside = if (ed.heard) null else Core.draftAside(key)  // one not seen yet
+                if (aside != null && Core.failed(aside) != null) aside else Core.draftShelve(key, snap)
+            }
+            if (turn != composeTurn || composing() == null) {  // left, or another editor there
+                if (Core.failed(got) != null && !ed.dropped) toDrafts(key, snap)
+                return@launch
+            }
             val failed = Core.failed(got)
             if (failed != null) { message = failed; discarded = false; return@launch }
+            if (got.isNull("key") && composeText.isNotBlank()) {  // not kept: not cleared
+                discarded = false
+                return@launch
+            }
             clearEditor()
             composeVisibility = defaultVisibility
+            editorOpened()
             composeHint = if (got.isNull("key")) ""
                 else getApplication<Application>().getString(R.string.draft_shelved)
             countDrafts()
@@ -2523,11 +2763,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 app.getString(R.string.discard))
             return
         }
-        val key = draftKey()
-        discarded = true
-        viewModelScope.launch { Core.draftDrop(key) }
-        places = places.dropLast(1)
-        clearEditor()
+        if (composing() == null) return
+        dropDraft()
+        closeEditor()
     }
 
     /** The post as it will read: the core's preview (Qt's), to send from there. */
@@ -2549,6 +2787,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun clearEditor() {
+        composeTurn += 1
+        drafting = Drafting()
         composeText = ""
         composeCursor = -1
         composeCw = ""
@@ -2579,7 +2819,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             val got = Core.editor()
             if (Core.failed(got) == null) {
                 editorFacts = got
+                val same = draftMark() == drafting.kept
                 if (composeLang.isBlank()) composeLang = got.optString("language")
+                if (same) drafting.kept = draftMark()  // the settings' language, not a word typed
                 if (composeText.isBlank() && composeCw.isBlank()) composeCwOn = cwAtStart()
             }
         }
@@ -2711,14 +2953,25 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** The editor as a link asked: my post to correct, a quote, a reply, a redraft. */
     private fun composeFrom(c: JSONObject) {
+        val to = str(c, "reply_to")
+        leaveEditor(taken = when {
+            str(c, "edit").isNotBlank() -> "edit:${str(c, "edit")}"
+            str(c, "quote").isNotBlank() -> "quote:${str(c, "quote")}"
+            to.isNotBlank() -> if (c.optBoolean("invite")) "invite:$to" else "reply:$to"
+            else -> "new"
+        }) { fillEditor(c) }
+    }
+
+    private fun fillEditor(c: JSONObject) {
         val parentId = str(c, "reply_to")
         val parent = if (parentId.isBlank()) null else (posts + threadPosts)
             .firstOrNull { it.sid == parentId || it.id == parentId }
-        compose(parent)
+        val text = str(c, "text").takeIf { it.isNotBlank() }
+        openEditor(parent, parentId, str(c, "quote"), str(c, "edit"), c.optBoolean("invite"), text)
         if (parent == null && parentId.isNotBlank()) replyToId = parentId
-        str(c, "text").takeIf { it.isNotBlank() }?.let { composeText = it }
         str(c, "cw").takeIf { it.isNotBlank() }?.let { composeCw = it; composeCwOn = true }
-        str(c, "visibility").takeIf { it.isNotBlank() }?.let {
+        // (a draft's own comes with it: a circle has no other name here)
+        if (!c.optBoolean("draft")) str(c, "visibility").takeIf { it.isNotBlank() }?.let {
             composeVisibility = if (it == "private") "followers" else it
         }
         str(c, "lang").takeIf { it.isNotBlank() }?.let { composeLang = it }
@@ -2733,6 +2986,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                         f.optDouble(0).toFloat() to f.optDouble(1).toFloat() })
             }
         }
+        editorOpened()
     }
 
     /** A reply whose parent isn't on screen (a redraft): only its id. */
@@ -2772,13 +3026,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             message = app.getString(R.string.media_full, maxMedia())
             return
         }
+        val turn = composeTurn
         uris.take(room).forEach { uri ->
             uploading += 1
             viewModelScope.launch {
-                handOver(uri)?.let { (token, kind) ->
-                    attachments = attachments + Attachment(token, token, kind, preview = uri.toString())
+                try {
+                    val got = handOver(uri)
+                    if (got != null && turn == composeTurn) {
+                        val (token, kind) = got
+                        attachments = attachments + Attachment(token, token, kind, preview = uri.toString())
+                    }
+                } finally {
+                    uploading -= 1
                 }
-                uploading -= 1
             }
         }
     }
@@ -2789,11 +3049,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** ⋯ → reply with a quote: the post's words, each line after "> ". */
-    fun quoteReply(p: PostItem) {
-        compose(p)
+    fun quoteReply(p: PostItem) = leaveEditor { quoteInto(p) }
+
+    private fun quoteInto(p: PostItem) {
+        openEditor(p)
+        val turn = composeTurn
         // post.quote_prefix, the leading @mentions left out — the windows' quote
         viewModelScope.launch {
             val got = Core.quoteLines(p.text.trim())
+            if (turn != composeTurn) return@launch
             val quoted = if (Core.failed(got) == null) got.optString("text")
                          else p.text.trim().lines().joinToString("\n") { "> $it" } + "\n\n"
             composeCursor = -1

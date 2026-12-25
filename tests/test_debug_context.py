@@ -64,6 +64,32 @@ class SecretsTest(unittest.TestCase):
         self.assertEqual(diag.redact({"translate_key": "x", "l": ["ftp://a:b@h"]}),
                          {"translate_key": "***", "l": ["ftp://***@h"]})
 
+    def test_every_way_toml_has_to_write_it(self):
+        for line in ('feed.translate_key = "SECRET"', 'feed = { translate_key = "SECRET" }',
+                     '[feed]\n"translate_key" = "SECRET"', '[feed]\ntranslate_key = """SECRET"""',
+                     "[feed]\ntranslate_key = '''\nSECRET'''", '#translate_key = "SECRET"',
+                     '[net]\nproxy = "http://me:p@SECRET@h.example:1"',
+                     '[net]\nproxy = "http:\\u002f/me:SECRET@h.example:1"',
+                     '[[x]]\nsource = "rss:https://h.example/f.atom?token=SECRET"',
+                     '[feed]\ntranslate_key = "SECRET'):
+            got = diag.redact_config("# mine\n" + line + "\n")
+            self.assertNotIn("SECRET", got, line)
+            self.assertTrue(got.strip(), line)
+
+    def test_the_command_line(self):
+        from fedtail.frontends import cli
+        self.assertEqual(diag.COMMAND_WORDS, (*cli.COMMANDS, "open"))
+        for args, want in ((["sync", "join", "SECRET"], "sync …"),
+                           (["--debug", "post", "SECRET words"], "--debug post …"),
+                           (["--ui", "tv", "-p=work", "--theme=dark"],
+                            "--ui tv -p=work --theme=dark"),
+                           (["--sync-key=SECRET", "SECRET", "tail"], "… tail"), ([], "")):
+            self.assertEqual(diag.safe_args(args), want)
+            with mock.patch("sys.argv", ["fedtail", *args]), \
+                    self.assertLogs("fedtail.diag", "INFO") as logs:
+                diag.session_header("t")
+            self.assertNotIn("SECRET", logs.output[0])
+
     def test_not_in_the_log_nor_the_report(self):
         import tarfile
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:

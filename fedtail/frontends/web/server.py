@@ -1,8 +1,9 @@
 """The web interface's server: the page, and a small JSON API over the Core.
 
 Standard library only (http.server). Who may use it: whoever has the key — a
-random secret kept in the profile's data folder and printed as a link at start;
-the link puts it into a cookie (HttpOnly, SameSite=Strict). Every POST also needs
+random secret kept in the profile's data folder; a one-time link printed at start
+logs a browser in with a pass (a cookie: HttpOnly, SameSite=Strict) that the key signs
+and that ends on its day whoever holds it (make_pass). Every POST also needs
 the X-Fedtail header, which a form on another site can't send. The page loads
 scripts from here only (Content-Security-Policy); server HTML is cleaned here,
 before it reaches the page. The key never goes into the log.
@@ -238,9 +239,36 @@ def login_days(wcfg, host):
     """How many days the cookie of a login lives: web.login_days on this computer only,
     no more than web.lan_login_days when the page listens on a network."""
     days = max(1, int(wcfg.get("login_days", 400)))
-    if is_loopback(host) or behind_port_map():
+    if only_here(host):
         return days
     return min(days, max(1, int(wcfg.get("lan_login_days", 1))))
+
+
+def only_here(host):
+    """Does the page answer this computer alone (nobody on a network hears its cookies)?"""
+    return is_loopback(host) or behind_port_map()
+
+
+def make_pass(key, days, now=None):
+    """What a browser's cookie holds: "<its last second>.<random>.<signature>". The key
+    itself isn't in it: heard on a network, it would open the page for ever. Another
+    web.key, and every pass is out."""
+    said = f"{int(time.time() if now is None else now) + days * 86400}.{secrets.token_hex(8)}"
+    return f"{said}.{_signed(key, said)}"
+
+
+def _signed(key, said):
+    return hmac.new(key.encode(), b"fedtail web pass " + said.encode(), "sha256").hexdigest()
+
+
+def pass_ok(key, value, days, now=None):
+    """Is it a pass of this key, not over — nor longer than one given today (the page
+    listens on a network since, web.lan_login_days made less)?"""
+    said, _sep, signature = str(value).rpartition(".")
+    if not hmac.compare_digest(signature.encode(), _signed(key, said).encode()):
+        return False
+    left = int(said.partition(".")[0]) - (time.time() if now is None else now)
+    return 0 < left <= days * 86400
 
 
 def web_clean(html, link_chars=40, markup=False):
@@ -669,11 +697,20 @@ class _WebHost:
             c = {"reply_to": reply_to.id, "invite": bool(invite)}
             if invite:
                 c["text"] = "@"
+        elif text:
+            self._make_room()
         self.out["compose"] = c
+
+    def _make_room(self):
+        """The page's editor is about to begin with other words: the new post's draft is
+        set aside in Drafts (the page keeps its own over it otherwise)."""
+        if self.view.set_aside("new"):
+            self.out["message"] = _("draft_shelved")
 
     def write_to(self, account):
         """A private message to them (a profile's button): "@them ", direct — the page's
         editor and the phone's (it takes the page's answer)."""
+        self._make_room()
         self.out["compose"] = {"text": "@" + account.handle + " ", "visibility": "direct"}
 
     answer = None
@@ -699,10 +736,22 @@ class _WebHost:
             self.out["ask"] = {"title": str(title), "question": str(question), "text": text}
 
     def redrafted(self, d):
+        from ..common.compose import redraft_kept
+        parent = self.view.by_id(d.reply_to) if d.reply_to else None
+        redraft_kept(self.view, d, parent)
         self.out["compose"] = {"text": d.text, "cw": d.warning, "visibility": d.visibility,
-                               "lang": d.language, "reply_to": d.reply_to}
+                               "lang": d.language, "reply_to": d.reply_to,
+                               "draft": True}  # the editor takes the draft: a poll too
+        if parent is not None:  # not among the page's cards maybe: a reply all the same
+            self.out["compose"]["parent"] = post_json(self.view, parent)
         if d.media:
             self.out["message"] = _("redraft_media", n=d.media)
+
+
+def _draft_of(e):
+    """A failed post's draft (Core.send_ends), for the editor it is still in."""
+    at = getattr(e, "draft_key", "")
+    return {"draft": at} if at else {}
 
 
 class Web:
@@ -1411,6 +1460,8 @@ class Web:
                 # (post.autosave_ms): as the windows' editors
                 "schedule": bool(self.core.cfg["post"].get("schedule", True)),
                 "autosave_ms": cc.autosave_ms(self.core.cfg),
+                # off: closing over words typed asks first
+                "autosave": bool(self.core.cfg["post"].get("drafts_autosave", True)),
                 # the warning's field from the start, a picture's focus point: as the
                 # windows' editors (post.cw_field, post.focus_point)
                 "cw_field": bool(self.core.cfg["post"].get("cw_field", False)),
@@ -2417,15 +2468,14 @@ class Web:
         restored, hint}. Pictures aren't kept in a phone's or a page's draft."""
         from ..common import compose as cc
         core = self.core
-        parent = self._post_by_id(reply_to) if reply_to else None
-        quoted = self._post_by_id(quote) if quote else None
-        mine = self._post_by_id(edit) if edit else None
-        key = cc.draft_key(core, parent, quoted, mine, bool(invite))
+        key, parent = self._draft_of(reply_to, quote, edit, invite)
         st = cc.start(core, key, parent, invite=bool(invite))
         # all accounts in one: the one it goes from — the account that got the post
         # replied to (core.post_accounts), "" the main one; the editor's "From" starts there
         accounts, first = core.post_accounts(parent)
         return {"key": key, "text": st.text, "cw": st.cw, "visibility": st.visibility,
+                # a circle's words: one made since the page was opened isn't in its list
+                "visibility_label": dict(cc.circle_choices(core)).get(st.visibility, ""),
                 "language": st.language, "sensitive": st.sensitive, "poll": st.poll,
                 "cursor": None if st.cursor is None else utf16(st.text, st.cursor),
                 "pictures": st.pictures,
@@ -2437,18 +2487,33 @@ class Web:
                 **self._drafts_waiting(key),
                 "account": first if len(accounts) > 1 else None}
 
-    def draft_save(self, key, snap):
-        """The editor as it is now, kept under key (or gone, emptied) — post.drafts_autosave
-        as in the windows. → {saved: bool, hint}."""
+    def _draft_of(self, reply_to="", quote="", edit="", invite=False):
+        """(the key of the draft of an editor opened for these, the post replied to)."""
+        from ..common import compose as cc
+        parent = self._post_by_id(reply_to) if reply_to else None
+        quoted = self._post_by_id(quote) if quote else None
+        mine = self._post_by_id(edit) if edit else None
+        return cc.draft_key(self.core, parent, quoted, mine, bool(invite)), parent
+
+    @staticmethod
+    def _editor(key, snap):
+        """(the key, the snapshot) of the page's or the phone's editor; ValueError."""
         from ..common import compose as cc
         key = str(key or "")
         if not re.fullmatch(r"(new|reply:|quote:|edit:|invite:)[\w.~-]{0,100}", key):
             raise ValueError("key")
-        snap = cc.snapshot(str(snap.get("text") or ""), str(snap.get("cw") or ""),
-                           str(snap.get("visibility") or cc.DEFAULT_VIS), [],
-                           snap.get("language"), bool(snap.get("sensitive")),
-                           snap.get("poll") if isinstance(snap.get("poll"), dict) else None,
-                           str(snap.get("pictures") or ""))
+        return key, cc.snapshot(
+            str(snap.get("text") or ""), str(snap.get("cw") or ""),
+            str(snap.get("visibility") or ""), [],  # "": not known yet
+            snap.get("language"), bool(snap.get("sensitive")),
+            snap.get("poll") if isinstance(snap.get("poll"), dict) else None,
+            str(snap.get("pictures") or ""))
+
+    def draft_save(self, key, snap):
+        """The editor as it is now, kept under key (or gone, emptied) — post.drafts_autosave
+        as in the windows. → {saved: bool, hint}."""
+        from ..common import compose as cc
+        key, snap = self._editor(key, snap)
         what = cc.keep(snap, None, bool(self.core.get_draft(key)))
         if what == "delete":
             self.core.delete_draft(key)
@@ -2458,17 +2523,46 @@ class Web:
         return {"saved": bool(self.core.cfg["post"]["drafts_autosave"]),
                 "hint": _("draft_saved") if self.core.cfg["post"]["drafts_autosave"] else ""}
 
-    def draft_shelve(self, key):
-        """"New draft": what is kept under key is set aside (core.shelve_draft), the editor
-        starts clean. → {"key": the set-aside draft's, or None when nothing was kept}."""
+    def draft_shelve(self, key, snap=None):
+        """"New draft": what the editor holds (snap; None: what is kept under key) is set
+        aside (core.shelve_draft), the editor starts clean. → {"key": the set-aside
+        draft's, or None when nothing was kept}."""
         key = str(key or "")
-        return {"key": self.core.shelve_draft(key) if self.core.shelvable(key) else None,
+        if isinstance(snap, dict):
+            key, snap = self._editor(key, snap)
+        return {"key": self.core.shelve_draft(key, snap) if self.core.shelvable(key) else None,
                 **self._drafts_waiting(key)}
+
+    def draft_aside(self, key, snap=None, of=None):
+        """The draft kept for this post came when other words were in its editor already
+        (typed sooner than the answer): it waits in Drafts, not written over. snap: an
+        editor's words instead, its place taken by another draft already, or the editor
+        gone: they stay where they are when they are kept there. of: what the editor was
+        opened for (draft_start's), where no key was heard. → {key, at: where it was}."""
+        if not key and isinstance(of, dict):
+            key = self._draft_of(*(str(of.get(k) or "") for k in ("reply_to", "quote", "edit")),
+                                 invite=bool(of.get("invite")))[0]
+        given = bool(snap)
+        key, snap = self._editor(key, snap or {})
+        if given and not (snap.get("text") or snap.get("cw") or snap.get("poll")):
+            new = None
+        else:
+            new = self.core.keep_aside(key, snap) if given else self.core.set_aside(key)
+        return {"key": new, "at": key, **self._drafts_waiting(key)}
 
     def _drafts_waiting(self, key):
         """The editor's "Drafts (N)": how many wait besides this one (the core's count)."""
         n = self.core.drafts_waiting(key)
         return {"drafts_waiting": n, "drafts_label": "🗂 " + _("drafts_waiting", n=n)}
+
+    def draft_back(self, at):
+        """The post that failed to go is still in its editor: its draft (at: "draft" in
+        the error's answer) is that editor's again. Closed meanwhile — nobody asks: it
+        waits in Drafts."""
+        at = str(at or "")
+        if not at.startswith("new:") or not self.core.get_draft(at):
+            return {"key": None}
+        return {"key": self.core.take_back(at)}
 
     def draft_drop(self, key):
         """Sent, or discarded after the question: the draft goes (here and elsewhere)."""
@@ -2626,8 +2720,12 @@ class Web:
         if body.get("edit"):  # my post corrected (the ⋯ menu's Edit)
             mine = self._post_by_id(body["edit"])
             changed = self._media_changes(mine, body.get("media_edit"))
-            p = (core.edit(mine, text, cw, media=changed) if changed else
-                 core.edit(mine, text, cw)).result()
+            # kept till it is out, whatever post.drafts_autosave says, as a post is: its
+            # editor may be closed by the time the server refuses it
+            core.save_draft(f"edit:{mine.id}", {**(core.get_draft(f"edit:{mine.id}") or {}),
+                                                "text": text, "cw": cw}, keep=True)
+            p = core.edit(mine, text, cw, draft_key=f"edit:{mine.id}",
+                          **({"media": changed} if changed else {})).result()
             return {"id": p.id if p else None, "url": p.url if p else "", "edited": True}
         parent = self._post_by_id(body["reply_to"]) if body.get("reply_to") else None
         vis = body.get("visibility") or core.reply_visibility(parent)
@@ -2637,6 +2735,7 @@ class Web:
         circle_choice = str(vis).startswith(_cc.CIRCLE)
         if vis not in ("public", "unlisted", "followers", "direct") and not circle_choice:
             raise ValueError(vis)
+        chosen = vis  # (the draft's word: a circle stays the circle there)
         vis, circle_kw = _cc.visibility_args(vis)
         title = str(body.get("title") or "").strip()
         if title:
@@ -2683,10 +2782,14 @@ class Web:
         quote = str(body["quote"]) if body.get("quote") else None
         away = core.cfg["post"].get("send_in_background") and not when
         # the editor's draft (the core's, kept as it was typed): gone once the post is out
-        key = core.draft_key(parent.id if parent else None, quote)
-        if away:  # kept here till it's out: a failure loses nothing typed
-            core.save_draft(key, {"text": text, "cw": cw, "visibility": vis,
-                                  **({"language": lang} if lang else {})}, keep=True)
+        key = f"invite:{parent.id}" if parent and body.get("invite") else \
+            core.draft_key(parent.id if parent else None, quote)
+        polled = body["poll"] if isinstance(body.get("poll"), dict) and not media else None
+        # kept here till it's out: a failure loses nothing typed, the editor closed or not
+        core.save_draft(key, dict(core.get_draft(key) or {}, text=text, cw=cw,
+                                  visibility=chosen, poll=polled,
+                                  sensitive=bool(body.get("sensitive")),
+                                  **({"language": lang} if lang else {})), keep=True)
         from ..common.compose import fit_media
         given = media
         media = fit_media(media, core.cfg, core.caps, self.uploads_dir(),  # too big: smaller
@@ -2713,8 +2816,10 @@ class Web:
             fut.add_done_callback(tidy)
             return {"id": None, "url": "", "background": True,
                     "message": _("sent_background")}
-        p = fut.result()
-        tidy(fut)
+        try:
+            p = fut.result()
+        finally:
+            tidy(fut)
         if when:
             return {"id": None, "url": "", "scheduled": True,
                     "message": _("scheduled_msg", when=when.replace("T", " ")[:16])}
@@ -2906,6 +3011,7 @@ WORDS = ("direct_badge", "direct_badge_tip", "mark_one_read", "gif_click_play",
          "emoji_tab_server", "emoji_search", "emoji_none", "emoji_server_none",
          "emoji_settings", "emoji_settings_tip",
          "draft_shelve", "draft_shelve_tip", "draft_shelved", "drafts_waiting_tip",
+         "draft_circle_gone",
          # columns: lanes side by side (ui.layout = "columns", ❯)
          "columns", "columns_tip", "full_width_tip", "column_left", "column_right", "column_close",
          # ≡ as a window: its groups, as the windows' submenus
@@ -2973,9 +3079,19 @@ class Handler(BaseHTTPRequestHandler):
         names = (self._cookie(), COOKIE)  # (the plain name: pages logged in before)
         for part in raw.split(";"):
             name, _sep, value = part.strip().partition("=")
-            if name in names and hmac.compare_digest(value.encode(), self.web.key.encode()):
+            if name in names and (pass_ok(self.web.key, value, self._days())
+                                  or self._key_itself(value)):
                 return True
         return False
+
+    def _days(self):
+        return login_days(self.web.core.cfg["web"], self.server.server_address[0])
+
+    def _key_itself(self, value):
+        """The key in a cookie or a link, as it once was — on this computer only: it has no
+        last day, and on a network anybody may have heard it."""
+        return only_here(self.server.server_address[0]) and \
+            hmac.compare_digest(value.encode(), self.web.key.encode())
 
     def _send(self, status, body, ctype="application/json; charset=utf-8", extra=()):
         data = body if isinstance(body, bytes) else body.encode("utf-8")
@@ -3037,11 +3153,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/" and ("k" in q or "t" in q):
             # t: a one-time link (what fedtail prints and opens); k: the key itself,
             # for links people kept from before — both end in the cookie and "/"
-            if self.web.use_link(q["t"]) if "t" in q else \
-                    hmac.compare_digest(q["k"].encode(), self.web.key.encode()):
-                days = login_days(self.web.core.cfg["web"], self.server.server_address[0])
-                cookie = f"{self._cookie()}={self.web.key}; HttpOnly; SameSite=Strict; Path=/; " \
-                         f"Max-Age={days * 24 * 3600}"
+            if self.web.use_link(q["t"]) if "t" in q else self._key_itself(q["k"]):
+                days = self._days()
+                cookie = f"{self._cookie()}={make_pass(self.web.key, days)}; HttpOnly; " \
+                         f"SameSite=Strict; Path=/; Max-Age={days * 24 * 3600}"
                 self._send(HTTPStatus.SEE_OTHER, b"", "text/plain",
                            extra=(("Set-Cookie", cookie), ("Location", "/")))
             else:
@@ -3171,10 +3286,16 @@ class Handler(BaseHTTPRequestHandler):
             "/api/act": lambda: web.act(body.get("action"), str(body.get("id"))),
             "/api/client_error": lambda: web.client_error(body),
             # what a reply starts with — who sees it, its warning (common/compose.start)
-            "/api/draft_start": lambda: web.draft_start(str(body.get("reply_to") or "")),
+            "/api/draft_start": lambda: web.draft_start(
+                str(body.get("reply_to") or ""), str(body.get("quote") or ""),
+                str(body.get("edit") or ""),
+                invite=bool(body.get("invite"))),
+            "/api/draft_aside": lambda: web.draft_aside(body.get("key"), body.get("snap"),
+                                                          body.get("of")),
             "/api/draft_save": lambda: web.draft_save(body.get("key"), body.get("snap") or {}),
+            "/api/draft_back": lambda: web.draft_back(body.get("at")),
             "/api/draft_drop": lambda: web.draft_drop(body.get("key")),
-            "/api/draft_shelve": lambda: web.draft_shelve(body.get("key")),
+            "/api/draft_shelve": lambda: web.draft_shelve(body.get("key"), body.get("snap")),
             "/api/vote": lambda: web.vote(str(body.get("id")), body.get("choices")),
             "/api/poll_refresh": lambda: web.poll_refresh(str(body.get("id"))),
             "/api/refresh": web.refresh,
@@ -3240,7 +3361,7 @@ class Handler(BaseHTTPRequestHandler):
             except GONE:
                 return self._gone()
             except (KeyError, ValueError) as e:
-                body = {"error": f"{e.__class__.__name__}: {e}"}
+                body = {"error": f"{e.__class__.__name__}: {e}", **_draft_of(e)}
                 status = HTTPStatus.BAD_REQUEST
             except Exception as e:  # noqa: BLE001 — the page says what failed
                 # the kind of failure only: a request's error text carries its whole
@@ -3249,7 +3370,7 @@ class Handler(BaseHTTPRequestHandler):
                 code = getattr(e, "status", None)
                 log.warning("web %s: %s%s", urlsplit(self.path).path, e.__class__.__name__,
                             f" {code}" if isinstance(code, int) else "")
-                body, status = {"error": _api_error(e)}, HTTPStatus.BAD_GATEWAY
+                body, status = {"error": _api_error(e), **_draft_of(e)}, HTTPStatus.BAD_GATEWAY
         try:
             return self._json(body, status)
         except GONE:

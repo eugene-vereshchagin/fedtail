@@ -579,6 +579,8 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
         delay(model.autosaveMs())  // post.autosave_ms, as the windows wait
         model.saveDraft()
     }
+    // another place over it (Drafts): what the timer hasn't kept yet is kept now
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.saveDraft() } }
     val context = androidx.compose.ui.platform.LocalContext.current
     PlaceScaffold(title, model, snack, actions = {
         // post.editor_parts "more": the ⋯'s own entries (discard) go with it
@@ -805,6 +807,7 @@ private fun ComposePlace(model: AppModel, place: Place.Compose, snack: SnackbarH
             }
             val textField: @Composable (Modifier) -> Unit = { mod ->
             OutlinedTextField(value = field, onValueChange = { field = it; model.composeText = it.text },
+                readOnly = model.sendingThis(),  // what was typed now would go with the editor
                 modifier = mod.heightIn(min = 160.dp).bringIntoViewRequester(bring)
                     .onSizeChanged { fieldSize = it }
                     .onFocusChanged { focused = it.isFocused; typing = it.isFocused },

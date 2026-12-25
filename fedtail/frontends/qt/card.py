@@ -977,7 +977,7 @@ class PostRow(QWidget):
         if mark is not None:
             ol = QLabel("· " + mark.text)
             ol.setObjectName("meta")
-            ol.setToolTip(mark.tip)
+            ol.setToolTip(plain_tip(mark.tip))
             line.addWidget(ol)
         where = place_bit(p, self.ctx.cfg)  # where it was written (GtS++): the map
         if where is not None:
@@ -986,7 +986,7 @@ class PostRow(QWidget):
                 words = (f'<a href="{esc(where.link)}" style="text-decoration:none;'
                          f'color:{self.theme.css("muted")}">{words}</a>')
             pl = self._label("· " + words, "meta", wrap=False)
-            pl.setToolTip(where.tip)
+            pl.setToolTip(plain_tip(where.tip))
             line.addWidget(pl)
         if p.edited:
             line.addWidget(self._edited_mark(p))

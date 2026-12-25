@@ -80,6 +80,14 @@ def gift_wraps(sender, signer, text, receivers, reply_to=None, now=None):
     return rum, out
 
 
+def readable(rum):
+    """Has a message the fields of an event (it has no signature), of the right types and
+    in their ranges? What a stranger wrapped is checked by nobody else, and one kept
+    unreadable would shut every talk."""
+    return isinstance(rum, dict) and events.well_formed(
+        dict(rum, sig="0" * 128, id="0" * 64)) and events.sayable(rum)
+
+
 def unwrap(wrapped, signer, check_sig=True):
     """A wrap for me → the rumor inside (with its seal's author checked: the rumor says
     the same pubkey the seal is signed by). DmError when it isn't so."""
@@ -93,18 +101,25 @@ def unwrap(wrapped, signer, check_sig=True):
         rum = json.loads(signer.nip44_decrypt(sealed["pubkey"], sealed["content"]))
     except SignerAway as e:
         raise DmLater(f"can't open now: {e}") from None
-    except (ValueError, TypeError, SignerError) as e:
+    except (ValueError, TypeError, RecursionError, SignerError) as e:
         raise DmError(f"can't open: {e}") from None
     if not isinstance(rum, dict) or rum.get("pubkey") != sealed["pubkey"]:
         raise DmError("the rumor's author isn't the seal's")
-    if rum.get("kind") != CHAT or not isinstance(rum.get("tags"), list) or \
-            not isinstance(rum.get("content"), str) or \
-            not isinstance(rum.get("created_at"), int):
+    if rum.get("kind") != CHAT or not readable(rum):
         raise DmError("not a message")
     want = events.event_id(rum)
     if rum.get("id") not in (None, want):
         raise DmError("the rumor's id isn't its hash")
-    return dict(rum, id=want)
+    # its own fields only (the rest is a stranger's, of any size and depth); a date of the
+    # future is now: it would stand above every talk for ever
+    return dict(kept(rum), id=want)
+
+
+def kept(rum, now=None):
+    """A message as it is kept: the fields it has, dated no later than now."""
+    now = int(time.time() if now is None else now)
+    return dict({k: rum[k] for k in ("id", "pubkey", "kind", "tags", "content") if k in rum},
+                created_at=min(rum["created_at"], now))
 
 
 def legacy(ev, me, signer):
@@ -119,7 +134,7 @@ def legacy(ev, me, signer):
         text = signer.nip04_decrypt(other, ev["content"])
     except SignerAway as e:
         raise DmLater(f"can't open now: {e}") from None
-    except (ValueError, TypeError, SignerError) as e:
+    except (ValueError, TypeError, RecursionError, SignerError) as e:
         raise DmError(f"can't open: {e}") from None
     return {"id": ev["id"], "pubkey": ev["pubkey"], "created_at": ev["created_at"],
             "kind": LEGACY, "tags": [t for t in ev.get("tags") or () if t[:1] == ["p"]] or

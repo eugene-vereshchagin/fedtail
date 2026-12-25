@@ -7,7 +7,7 @@ from fedtail import i18n
 from fedtail.frontends.common.cardtext import origin_bit
 from fedtail.model import real
 
-from .fakes import BOB, FakeApi, FakeFriendicaApi
+from .fakes import BOB, FakeApi, FakeFriendicaApi, status
 from .test_friendica import friendica_status
 from .test_gtk_smoke import HAVE_GTK, _GtkBase, _walk, pump
 
@@ -71,6 +71,26 @@ class GtkFriendicaTest(_GtkBase):
         dlg.send()
         self.assertTrue(pump(lambda: self.world.friendica_posts, 5))
         self.assertEqual(self.world.friendica_posts[-1], ("Заголовок", "7"))
+
+    def test_a_draft_to_a_circle_comes_back_to_it(self):
+        self.core.save_draft("new", {"text": "в круг", "visibility": "circle:7"}, keep=True)
+        self.assertEqual(self.win.compose().visibility(), "circle:7")
+
+    def test_a_draft_to_a_circle_that_is_gone(self):
+        self.core.save_draft("new", {"text": "в круг", "visibility": "circle:9"}, keep=True)
+        self.assertEqual(self.win.compose().visibility(), "direct")
+
+    def test_the_line_goes_no_wider_than_the_post_answered(self):
+        from fedtail.frontends.gtk.split import InputDock
+        self.world.add(status("021", BOB, minute=21, text="личное", vis="direct"),
+                       home=True)
+        self.core.poll_once()
+        dock = InputDock(self.win)
+        dock.set_visibility("public")
+        dock._set_text("уже набрано")
+        dock.set_target(self.win.view.by_id("021"))
+        self.assertEqual(dock._text(), "уже набрано")
+        self.assertEqual(dock.visibility, "direct")
 
 
 @unittest.skipUnless(HAVE_GTK, "no GTK 4 or no display")

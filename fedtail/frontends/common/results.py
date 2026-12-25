@@ -16,6 +16,20 @@ log = logging.getLogger(__name__)
 EXPECTED = (requests.RequestException, ServerError, TimeoutError, ConnectionError)
 
 
+class Said(str):
+    """A failure's words, with what the core told besides: draft_key — where the failed
+    post's draft waits (Core.send_ends), maybe_sent — it may be out all the same."""
+    draft_key = ""
+    maybe_sent = False
+
+    @classmethod
+    def of(cls, exc):
+        said = cls(exc)
+        said.draft_key = getattr(exc, "draft_key", "")
+        said.maybe_sent = bool(getattr(exc, "maybe_sent", False))
+        return said
+
+
 def handle(future, ok, fail, on_error=None, gone=lambda _e: False):
     """future is done: ok(result), or fail(message) (on_error(message) when no fail
     was given). gone(exc): the handler's widget was already gone — nothing to say."""
@@ -31,7 +45,7 @@ def handle(future, ok, fail, on_error=None, gone=lambda _e: False):
                 log.warning("call failed: %s", exc, exc_info=exc)
             handler = fail or on_error
             if handler:
-                handler(str(exc))
+                handler(Said.of(exc))
         elif ok:
             ok(future.result())
     except Exception as e:  # noqa: BLE001 — a bug in a handler: shown

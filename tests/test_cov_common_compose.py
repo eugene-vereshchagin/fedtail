@@ -56,6 +56,48 @@ class ComposeTest(unittest.TestCase):
         self.assertEqual(d.visibility, "followers")  # an old draft's word
         self.assertIsNone(d.language)
 
+    def test_a_circle_s_draft_stays_with_the_circle(self):
+        """A draft to a circle never comes back wider: the circle while it is there, else
+        the narrowest, and said so."""
+        v = View(draft={"text": "x", "visibility": "circle:7"})
+        v.supports = lambda cap: cap == "circle_visibility"
+        v.circles = [types.SimpleNamespace(ref=types.SimpleNamespace(id="7"), title="Friends")]
+        s = compose.start(v, "k")
+        self.assertEqual((s.visibility, s.hint), ("circle:7", "draft_restored"))
+        v.circles = []
+        s = compose.start(v, "k")
+        self.assertEqual((s.visibility, s.hint, s.restored),
+                         ("direct", "draft_circle_gone", True))
+        v.supports = lambda cap: False  # another server, without circles
+        self.assertEqual(compose.start(v, "k").visibility, "direct")
+
+    def test_the_line_s_draft_to_a_circle(self):
+        from fedtail.frontends.common import split
+        v = View(draft={"text": "x", "visibility": "circle:7", split.LINE: True})
+        v.supports = lambda cap: cap == "circle_visibility"
+        v.circles = [types.SimpleNamespace(ref=types.SimpleNamespace(id="7"), title="Friends")]
+        self.assertEqual(split.line_draft(v, None)["visibility"], "circle:7")
+        v.circles = []
+        self.assertEqual(split.line_draft(v, None)["visibility"], "direct")
+
+    def test_words_taken_to_another_post_go_no_wider_than_it(self):
+        """The input line: words typed, then "Reply" on a private post — never wider than
+        the post answered (post.reply_never_wider)."""
+        from fedtail.frontends.common import split
+        post = lambda vis: types.SimpleNamespace(visibility=vis)  # noqa: E731
+        v = View(reply_never_wider=True)
+        for now, parent, want in (("public", "direct", "direct"),
+                                  ("public", "followers", "followers"),
+                                  ("followers", "public", "followers"),
+                                  ("public", "public", "public"),
+                                  ("circle:7", "followers", "circle:7"),
+                                  ("circle:7", "direct", "direct"),
+                                  ("public", "strange", "followers")):
+            self.assertEqual(split.kept_visibility(v, post(parent), now), want, (now, parent))
+        self.assertEqual(split.kept_visibility(v, None, "direct"), "direct")
+        v = View(reply_never_wider=False)
+        self.assertEqual(split.kept_visibility(v, post("direct"), "public"), "public")
+
     def test_a_reply_s_warning_copied_or_not(self):
         """post.reply_warning: the post's CW carried into the reply ("copy", as
         Mastodon) or not ("none": a talk stayed under its first post's topic)."""

@@ -84,7 +84,7 @@ class PlacesTest(FreeBase):
         row = places.page("scheduled").rows[0]
         self.assertEqual([b.act[1] for b in row.buttons], ["edit", "cancel"])
         out = places.act("scheduled", "edit", row.key)
-        self.assertEqual(out.compose, {"text": "later, please"})
+        self.assertEqual(out.compose, {"text": "later, please", "draft": True})
         self.assertEqual(w.scheduled, [])  # off the schedule
 
     def test_drafts(self):
@@ -100,7 +100,8 @@ class PlacesTest(FreeBase):
         core.save_draft("reply:002", {"text": "an answer"})
         page = places.page("drafts")
         self.assertEqual([r.key for r in page.rows], ["reply:002", "new"])
-        self.assertEqual(places.act("drafts", "open", "new").compose, {"text": "a new one"})
+        self.assertEqual(places.act("drafts", "open", "new").compose,
+                         {"text": "a new one", "draft": True})
         self.assertEqual(places.act("drafts", "open", "reply:002").open, {"thread": "002"})
         self.assertTrue(places.act("drafts", "delete", "new").confirm)
         places.act("drafts", "delete", "new", confirmed=True)
@@ -122,7 +123,7 @@ class PlacesTest(FreeBase):
         time.sleep(0.01)
         core.save_draft("new", {"text": "second", "cw": "", "media": []})
         out = places.act("drafts", "open", first)
-        self.assertEqual(out.compose, {"text": "first"})
+        self.assertEqual(out.compose, {"text": "first", "draft": True})
         self.assertEqual(core.get_draft("new")["text"], "first")
         kept = {k: d["text"] for k, d, _u in core.drafts()}
         self.assertEqual(sorted(kept.values()), ["first", "second"])
@@ -355,7 +356,8 @@ class WebWritingTest(TmpDir):
                 time.sleep(0.02)
             else:
                 self.fail("no failure said")
-        self.assertEqual((webs.core.get_draft("new") or {}).get("text"), "not lost")
+        # in Drafts under a name of its own: the page may be writing the next post under "new"
+        self.assertEqual([d["text"] for _k, d, _u in webs.core.drafts()], ["not lost"])
 
 
 if __name__ == "__main__":

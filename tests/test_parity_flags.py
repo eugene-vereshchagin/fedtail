@@ -209,6 +209,8 @@ EDITOR_PAIRS = {"qt": ("qt/compose.py", "qt/dock.py"),
 # read for the line by a shared function it calls (the function's name must be there)
 LINE_THROUGH = {"post.resize_images": "fit_media"}
 LINE_EXEMPT = {
+    "post.drafts_place": "asked through the core (Core.drafts_shown): the line's ⋯ offers "
+                         "Drafts by it",
     "ui.compose": "where the full editor stands (a window, a panel): not the line's",
     "ui.compose_size": "the full editor's own size",
     "post.camelcase_hint": "the hint under the editor's text; the line has no room for it",

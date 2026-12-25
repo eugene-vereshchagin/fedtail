@@ -10,6 +10,21 @@ from ..common.commands import Commands, Failed, History, preview
 from .gi_setup import Gtk, Pango, tip
 
 
+def shown(win, result, msg=""):
+    """What a command that worked gave, on the window: a thread, a profile, a question
+    before deleting, else its words (the command line's and the input line's)."""
+    if isinstance(result, tuple):
+        what, x = result
+        if what == "thread":
+            win.open_thread(x)
+        elif what == "profile":
+            win.open_account(x.id)
+        elif what == "delete":
+            win.on_link(f"fedtail:delete/{x.id}")
+    else:
+        win.status(result if isinstance(result, str) else (msg or _("sent")))
+
+
 class CommandLine(Gtk.Box):
     def __init__(self, win):
         super().__init__(spacing=8)
@@ -69,16 +84,7 @@ class CommandLine(Gtk.Box):
                 self._hint(result)  # the line stays, to mend
                 return
             self.entry.set_text("")
-            if isinstance(result, tuple):
-                what, x = result
-                if what == "thread":
-                    self.win.open_thread(x)
-                elif what == "profile":
-                    self.win.open_account(x.id)
-                elif what == "delete":
-                    self.win.on_link(f"fedtail:delete/{x.id}")
-            else:
-                self.win.status(result if isinstance(result, str) else (msg or _("sent")))
+            shown(self.win, result, msg)
 
         def fail(e):
             self.entry.set_sensitive(True)

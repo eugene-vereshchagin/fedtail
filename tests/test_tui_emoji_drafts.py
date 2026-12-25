@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 from fedtail import i18n
 
@@ -121,6 +122,115 @@ class TuiEmojiDraftsTest(Base):
             editor = await self.open_editor(pilot, app)
             self.assertEqual(len(editor.query("#c-shelve")), 0)
             self.assertEqual(len(editor.query("#c-emoji")), 1)
+
+    async def test_left_while_it_goes(self):
+        """Esc before the server answered: no copy of a post that is out stays a draft;
+        one that failed waits in Drafts."""
+        import threading
+        from unittest import mock
+
+        from fedtail.core.proto import Error
+
+        from .fakes import FakeApi
+        core, w = self.make()
+        app, real = self.app_of(core), FakeApi.post_status
+        async with app.run_test(size=(120, 40)) as pilot:
+            for fails in (False, True):
+                editor, go = await self.open_editor(pilot, app), threading.Event()
+
+                def slow(api, *a, _go=go, _fails=fails, **k):
+                    _go.wait(5)
+                    if _fails:
+                        raise Error(422, "no")
+                    return real(api, *a, **k)
+                editor.query_one("#c-text").text = f"words {fails}"
+                with mock.patch.object(FakeApi, "post_status", slow):
+                    editor.action_send()
+                    editor.action_leave()
+                    await self.wait(pilot, lambda e=editor: app.screen is not e)
+                    go.set()
+                    await self.wait(pilot, lambda: not core._flying)
+                self.assertEqual([d["text"] for _k, d, _u in core.drafts()],
+                                 ["words True"] if fails else [])
+
+    async def test_a_failed_one_is_its_editor_s_again(self):
+        from unittest import mock
+
+        from fedtail.core.proto import Error
+
+        from .fakes import FakeApi
+        core, w = self.make()
+        app = self.app_of(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            editor = await self.open_editor(pilot, app)
+            field = editor.query_one("#c-text")
+            field.text = "refused once"
+            with mock.patch.object(FakeApi, "post_status", side_effect=Error(422, "no")):
+                editor.action_send()
+                self.assertTrue(field.read_only)
+                await self.wait(pilot, lambda: not editor.sending)
+            self.assertFalse(field.read_only)
+            self.assertEqual([k for k, _d, _u in core.drafts()], ["new"])  # not a copy aside
+            editor.action_send()
+            await self.wait(pilot, lambda: w.posted and not core._flying)
+        self.assertEqual(core.drafts(), [])
+
+    async def test_no_autosave_asks_before_words_go(self):
+        from fedtail.frontends.tui.screens import ConfirmScreen
+        core, w = self.make()
+        core.cfg["post"].update(drafts_autosave=False)
+        app = self.app_of(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            editor = await self.open_editor(pilot, app)
+            editor.query_one("#c-text").text = "dear words"
+            editor.action_leave()
+            await self.wait(pilot, lambda: isinstance(app.screen, ConfirmScreen))
+            app.screen.dismiss(False)
+            await self.wait(pilot, lambda: app.screen is editor)
+            self.assertEqual(editor.query_one("#c-text").text, "dear words")
+            editor.shelve()
+            self.assertEqual([d["text"] for _k, d, _u in core.drafts()], ["dear words"])
+
+    async def test_a_draft_not_touched_is_left_as_it_is(self):
+        core, w = self.make()
+        core.cfg["post"].update(drafts_autosave=False)
+        core.save_draft("new", {"text": "the only copy"}, keep=True)
+        app = self.app_of(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            editor = await self.open_editor(pilot, app)
+            self.assertEqual(editor.query_one("#c-text").text, "the only copy")
+            editor.action_leave()
+            await self.wait(pilot, lambda: app.screen is not editor)
+            self.assertEqual(len(app.screen_stack), 1)  # nothing asked
+        self.assertEqual(core.get_draft("new")["text"], "the only copy")
+
+    async def test_erased_and_typed_again_is_kept(self):
+        core, w = self.make()
+        for between in ("", "other words"):
+            core.save_draft("new", {"text": "the only copy"}, keep=True)
+            app = self.app_of(core)
+            async with app.run_test(size=(120, 40)) as pilot:
+                editor = await self.open_editor(pilot, app)
+                ta = editor.query_one("#c-text")
+                ta.text = between
+                editor._autosave_now()
+                ta.text = "the only copy"
+                editor.action_leave()
+                await self.wait(pilot, lambda a=app, e=editor: a.screen is not e)
+            self.assertEqual((core.get_draft("new") or {}).get("text"), "the only copy")
+
+    async def test_a_draft_opened_is_not_written_anew(self):
+        core, w = self.make()
+        core.save_draft("new", {"text": "mine", "mark": 1}, keep=True)
+        app = self.app_of(core)
+        with mock.patch.object(core, "save_draft", wraps=core.save_draft) as saved:
+            async with app.run_test(size=(120, 40)) as pilot:
+                editor = await self.open_editor(pilot, app)
+                editor._autosave_now()
+                editor.action_leave()
+                await self.wait(pilot, lambda: app.screen is not editor)
+            saved.assert_not_called()
+        self.assertEqual(core.get_draft("new"), {"text": "mine", "mark": 1})
 
     async def test_drafts_open_brings_the_set_aside_one(self):
         from textual.widgets import TextArea

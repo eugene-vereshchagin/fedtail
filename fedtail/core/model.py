@@ -167,10 +167,12 @@ def send_key(me_id, text, reply_to, visibility, spoiler, more=""):
 _WORD = re.compile(r"\w{3,}")
 
 
-def looks_sent(status, text, reply_to, since, slack_s=120):
+def looks_sent(status, text, reply_to, since, slack_s=120, media=None, cw=None):
     """Is this (one of my latest posts) the one I just tried to send: the same parent,
     made since then (give or take the clocks), with the words of the text? The server
-    turns markdown and mentions into HTML, so words are compared, not the text."""
+    turns markdown and mentions into HTML, so words are compared, not the text; a short
+    text word for word. media, cw: how many pictures it had, its warning (None: not
+    compared). In doubt it isn't: a post taken for another is lost with its draft."""
     from datetime import datetime
     st = status or {}
     if raw.boosted(st) or (raw.reply_to(st) or None) != (reply_to or None):
@@ -181,9 +183,26 @@ def looks_sent(status, text, reply_to, since, slack_s=120):
         return False
     if made.timestamp() < since - slack_s:
         return False
-    fold = lambda s: (s or "").casefold().replace("ё", "е")  # noqa: E731
+    if media is not None and len(raw.media(st)) != media:
+        return False
+
+    def fold(s):
+        return (s or "").casefold().replace("ё", "е")
+
+    def bare(s):  # without names and links: the server writes those its own way
+        return re.sub(r"(@\S+|https?://\S+|\b[\w.-]+\.\w+/\S*)", " ", s)
+    if cw is not None and fold(raw.warning(st)).split() != fold(cw).split():
+        return False
     hay = fold(html_to_text(st.get("content", "")))
-    words = [w for w in _WORD.findall(fold(re.sub(r"(@\S+|https?://\S+)", " ", text)))]
-    if not words:
-        return fold(text).strip() in hay or not hay.strip()
-    return sum(w in hay for w in words) >= max(1, round(len(words) * 0.8))
+    links = re.findall(r"https?://([^\s)\]>]+)", fold(text))
+    if any(x[:20] not in hay for x in links):
+        return False
+    mine, theirs = (re.findall(r"\w+", bare(x)) for x in (fold(text), hay))
+    if len(mine) < 4:
+        if mine or theirs:
+            return mine == theirs
+        return "".join(bare(fold(text)).split()) == "".join(bare(hay).split())  # emoji alone
+
+    def share(a, b):
+        return sum(w in b for w in a) / max(1, len(a))
+    return share(mine, set(theirs)) >= 0.8 and share(theirs, set(mine)) >= 0.8

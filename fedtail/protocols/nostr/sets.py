@@ -9,6 +9,7 @@ public tags, as most clients write them); reading takes both.
 
 A mixin of NostrApi (api.py): it uses its _ask, _publish, signer, the relays."""
 
+import functools
 import json
 import logging
 import re
@@ -25,6 +26,17 @@ MUTES, BOOKMARKS, FOLLOW_SET = 10000, 10003, events.FOLLOW_SET
 PINS, INTERESTS, BOOKMARK_SET = 10001, 10015, 30003
 WORDS_FILTER = "nostr-mutes"  # the one filter my mute list's words and tags make
 SETS_TTL = 300  # my lists asked again after so long
+
+
+def in_turn(change):
+    """A change of a replaceable event of mine (a list, the follow list): read, changed,
+    published — one at a time. Two at once were built on the same version, and the second
+    published took the first one's change back."""
+    @functools.wraps(change)
+    def alone(self, *a, **k):
+        with self._turn():
+            return change(self, *a, **k)
+    return alone
 
 
 class SetsMixin:
@@ -53,7 +65,7 @@ class SetsMixin:
             text = s.nip04_decrypt(self.me_key, content) if "?iv=" in content else \
                 s.nip44_decrypt(self.me_key, content)
             tags = json.loads(text)
-        except (signer_mod.SignerError, ValueError, TypeError) as e:
+        except (signer_mod.SignerError, ValueError, TypeError, RecursionError) as e:
             log.info("nostr: a private list not read: %s", e)
             return None
         return [list(map(str, t)) for t in tags if isinstance(t, list) and t] \
@@ -83,7 +95,7 @@ class SetsMixin:
         newest = {}
         for e in evs:
             d = events.tag_value(e, "d") or "" if kind >= 30000 else ""
-            if e["kind"] == kind and (d not in newest or
+            if e["kind"] == kind and e["pubkey"] == self.me_key and (d not in newest or
                                       e["created_at"] > newest[d]["created_at"]):
                 newest[d] = e
         if strict:
@@ -136,6 +148,7 @@ class SetsMixin:
         public, priv, _ev = self._set_entries(kind, d)
         return public + (priv or [])
 
+    @in_turn
     def _toggle(self, kind, d, tag, on, head=None, shown=False):
         """One entry (a tag) into my list or out of it — out of both parts; in, to the
         private part (nostr.private_lists) or the public one (shown: always — pins are
@@ -246,7 +259,8 @@ class SetsMixin:
             elif k == "a":
                 kind, _s, rest = r.partition(":")
                 author, _s, d = rest.partition(":")
-                got = self._addressed(int(kind), author, d) if kind.isdigit() and \
+                got = self._addressed(int(kind), author, d) if \
+                    events.number(kind, 65535) is not None and \
                     events._HEX.match(author) else None
                 if got is not None:
                     evs.append(got)
@@ -285,6 +299,7 @@ class SetsMixin:
         self._write_set(FOLLOW_SET, d, [], [], None, [["title", title]])
         return {"id": d, "title": title, "replies_policy": "list", "exclusive": False}
 
+    @in_turn
     def update_list(self, list_id, title, exclusive=False, replies_policy=None):
         d = self._list_or_404(list_id)
         public, priv, ev = self._set_entries(FOLLOW_SET, d, strict=True)
@@ -294,6 +309,7 @@ class SetsMixin:
         self._write_set(FOLLOW_SET, d, public, priv, ev, [["title", title]])
         return {"id": d, "title": title, "replies_policy": "list", "exclusive": False}
 
+    @in_turn
     def delete_list(self, list_id):
         d = self._list_or_404(list_id)
         ev = self._my_sets(FOLLOW_SET)[d][0]
@@ -479,6 +495,7 @@ class SetsMixin:
         self._write_set(BOOKMARK_SET, d, [], [], None, [["title", name]])
         return {"id": d, "name": name, "emoji": None}
 
+    @in_turn
     def delete_bookmark_folder(self, fid):
         d = str(fid)
         got = self._my_sets(BOOKMARK_SET).get(d)

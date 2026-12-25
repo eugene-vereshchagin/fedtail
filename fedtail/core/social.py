@@ -598,9 +598,9 @@ class SocialMixin(CoreState):
         (default visibility for post.default_visibility = "server", and the like)."""
         try:
             self.server_prefs = self._api("preferences", self.api.preferences) or {}
+            self.store.kv_set("server_prefs", self.server_prefs)  # the next start's, at once
         except Exception as e:  # noqa: BLE001 — a nicety: never in the way of connecting
-            log.debug("preferences: %s", e)
-            self.server_prefs = {}
+            log.debug("preferences: %s", e)  # (those heard last stay)
         return self.server_prefs
 
     def react(self, status, name, on=True):

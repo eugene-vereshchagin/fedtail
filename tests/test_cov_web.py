@@ -113,6 +113,18 @@ class Host:
     def __init__(self, found=None, fail=False):
         self.found, self.fail = found, fail
 
+    def by_id(self, _id):
+        return None
+
+    def set_aside(self, _key="new"):  # no draft in the way
+        return None
+
+    def draft_key(self, *_a):
+        return "new"
+
+    def take_draft(self, kept, key="new"):
+        return key
+
     def resolve(self, url):
         from concurrent.futures import Future
         f = Future()
@@ -220,7 +232,7 @@ class WebHostTest(TmpDir):
         h.ask_text("t", "q", got.append, text="x")
         self.assertEqual(h.out["ask"], {"title": "t", "question": "q", "text": "x"})
         d = mock.Mock(text="t", warning="", visibility="public", language="", reply_to=None,
-                      media=2)
+                      media=2, kept="new:1")
         h.redrafted(d)
         self.assertEqual(h.out["compose"]["text"], "t")
         self.assertEqual(h.out["message"], i18n._("redraft_media", n=2))

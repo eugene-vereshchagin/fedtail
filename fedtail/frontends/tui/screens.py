@@ -941,7 +941,8 @@ class ComposeScreen(Screen):
             circles = cc.circle_choices(core) if self.edit is None else []  # Friendica's
             pick_vis = Select([(_(VIS_WORD[v]), v) for v in VISIBILITIES]
                               + [(label, v) for v, label in circles],
-                              value=vis if vis in VISIBILITIES else "followers",
+                              value=vis if vis in (*VISIBILITIES, *(v for v, _l in circles))
+                              else "direct" if cc.is_circle(vis) else "followers",
                               allow_blank=False, id="c-vis")
             pick_vis.display = self.parts["visibility"]  # (left out: still holds the value)
             yield pick_vis
@@ -1038,8 +1039,10 @@ class ComposeScreen(Screen):
     def shelve(self):
         """"New draft": what is typed is kept (as Esc would), set aside in Drafts by the
         core, and the editor starts clean."""
+        if self.sending:  # (the core has it: there's nothing here to keep)
+            return
         core = self.app.core
-        core.save_draft(self.key, self._snapshot())
+        core.save_draft(self.key, self._snapshot(), keep=True)
         if not core.shelve_draft(self.key):
             return
         self.query_one("#c-text", TextArea).load_text("")
@@ -1177,11 +1180,15 @@ class ComposeScreen(Screen):
         from ..common import compose as cc
         core = self.app.core
         snap = self._snapshot()
+        if snap == self.initial:  # (opened, not touched: not written anew)
+            return
         what = cc.keep(snap, self.initial, bool(core.get_draft(self.key)))
         if what == "save":
             core.save_draft(self.key, snap)
+            self.initial = snap  # this is what is kept now
         elif what == "delete":
             core.delete_draft(self.key)
+            self.initial = {}  # the same words typed anew are new: no draft has them
 
     # ---- completing #tags, @names, :emoji: (as the windows: common/compose.py) ----------
     def _token(self):
@@ -1596,12 +1603,16 @@ class ComposeScreen(Screen):
             self._ask_lang(said, lang or core.cfg["post"].get("language"))
             return
         self.sending = True
+        # before it goes, whatever the autosave did: the core takes the draft along
+        core.save_draft(self.key, self._snapshot(), keep=True)
+        self.query_one("#c-text", TextArea).read_only = True
         try:
             fut = self._send_future(core, cc, text, cw, vis, lang)
         except Exception as e:  # noqa: BLE001 — a file gone since it was attached, a picture
             # that can't be read: said, and Send works again (it stayed dead, the draft
             # no longer kept, 24.11)
             self.sending = False
+            self.query_one("#c-text", TextArea).read_only = False
             self.app.show_error(_("send_failed_text", err=f"{type(e).__name__}: {e}"))
             return
         self._sent_soon(core, fut)
@@ -1631,13 +1642,19 @@ class ComposeScreen(Screen):
                                if self.accounts else {}))
         return fut
 
+    def _away(self, core):
+        """post.send_in_background: the editor goes at once, nobody waits in it."""
+        return self.edit is None and bool(core.cfg["post"].get("send_in_background"))
+
     def _sent_soon(self, core, fut):
-        away = self.edit is None and core.cfg["post"].get("send_in_background")
+        from ..common import compose as cc
+        away = self._away(core)
         app = self.app
 
         def ok(_p):
             self.sending = False
-            core.delete_draft(self.key)
+            if self.edit is not None:  # (a post's draft is the core's to drop)
+                core.delete_draft(self.key)
             app.notify(_("edited_msg") if self.edit is not None else _("sent"))
             if not away and self.is_attached:  # (left with Esc meanwhile: gone already)
                 self.dismiss(True)
@@ -1648,9 +1665,11 @@ class ComposeScreen(Screen):
             if away:  # the editor is gone: what was typed waits as a draft
                 app.show_error(_("sent_background_failed", err=err))
                 return
+            if self.is_attached:
+                self.key = cc.failed_key(core, self.key, err, False)
+                self.query_one("#c-text", TextArea).read_only = False
             app.show_error(_("send_failed_text", err=err))
         if away:  # post.send_in_background: out of the way at once, the draft kept
-            core.save_draft(self.key, self._snapshot(), keep=True)
             app.notify(_("sent_background"))
             self.dismiss(True)
         app.later(fut, ok=ok, fail=fail)
@@ -1692,9 +1711,20 @@ class ComposeScreen(Screen):
 
     def action_leave(self):
         from ..common import compose as cc
+        if self.sending:  # the core has it: nothing to keep, nothing to drop
+            self.dismiss(False)
+            return
         snap = self._snapshot()
-        what = cc.keep(snap, self.initial, bool(self.start and self.start.restored))
         core = self.app.core
+        what = cc.keep(snap, self.initial, bool(core.get_draft(self.key)))
+        if snap == self.initial:  # (a draft opened and not touched stays as it is)
+            self.dismiss(False)
+            return
+        if what == "save" and not core.cfg["post"]["drafts_autosave"]:
+            # nothing is kept: asked first, as the windows do
+            self.app.push_screen(ConfirmScreen(_("discard_q_title"), _("discard_q")),
+                                 self._discard)
+            return
         if what == "save":
             core.save_draft(self.key, snap)
             self.app.notify(_("draft_saved"))

@@ -1414,6 +1414,28 @@ class TuiFriendicaTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             await pilot.pause(0.3)
             self.assertEqual(w2.dislike_calls, [])
 
+    async def test_a_draft_to_a_circle_comes_back_to_it(self):
+        from textual.widgets import Select
+
+        from fedtail.frontends.tui.app import FedtailApp, LaneItem
+        from fedtail.frontends.tui.screens import ComposeScreen
+        core, w = self.make()
+        w.lists = {"7": {"id": "7", "title": "Friends", "exclusive": False, "members": set()}}
+        self.friendica_post(w)
+        app = FedtailApp(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            core.poll_once()
+            await self.wait(pilot, lambda: any(isinstance(i, LaneItem)
+                                               for i in app.query_one("#lanes").children))
+            for circle, want in (("circle:7", "circle:7"), ("circle:9", "direct")):
+                core.save_draft("reply:001", {"text": "x", "visibility": circle}, keep=True)
+                app.query_one("#posts").focus()
+                await pilot.press("w")
+                await self.wait(pilot, lambda: isinstance(app.screen, ComposeScreen))
+                self.assertEqual(app.screen.query_one("#c-vis", Select).value, want)
+                await pilot.press("escape")
+                await self.wait(pilot, lambda: not isinstance(app.screen, ComposeScreen))
+
     async def test_the_editor_sends_a_title_and_a_circle(self):
         from textual.widgets import Input, Select, TextArea
 

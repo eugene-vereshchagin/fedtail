@@ -20,6 +20,7 @@ from .events import Events
 from .model import real
 from .proto import raw
 from .threads import Node
+from .writing import told_later
 
 log = logging.getLogger(__name__)
 
@@ -603,28 +604,72 @@ class MergedCore:
         core, _tag, own = self.own(status)
         return core.reply_visibility(own)
 
+    @told_later
     def post(self, text, visibility, reply_to=None, *a, account=None, **kw):
         """account: "" — the main one, a tag — another (the editor's "From"); None — the
         account that got the post replied to (the main one for a new post). From another
         account than that, the post replied to (and a quote) is looked up on its server
         first; the draft, kept by this window's main account, goes once it's out."""
         core, tag, rid = self.split(reply_to) if reply_to else (self.primary, None, None)
-        if account is None or (account or None) == tag:
-            return self._wrapped(tag, core.post(text, visibility, rid, *a, **kw))
-        new_tag = account or None
+        same = account is None or (account or None) == tag
+        if same and tag is None:
+            kw = self._own_circle(kw, None)
+            return core.post(text, visibility, rid, *a, **kw)
+        new_tag = tag if same else account or None
+        kw = self._own_circle(kw, new_tag)
         target = self.primary if new_tag is None else self.others[new_tag]
         draft = kw.pop("draft_key", None)
+
+        def rest_to(sid, left):  # the parts not sent, in this window's terms
+            vis = str(left.get("visibility") or "")
+            if vis.startswith("circle:"):
+                left = dict(left, visibility="circle:" + str(self._p(new_tag, vis[7:])))
+            self.primary.save_draft(self.primary.draft_key(self._p(new_tag, sid)), left,
+                                    keep=True)
+        kw["rest_to"] = rest_to
+        if same:
+            fut = target.post(text, visibility, rid, *a, **kw)
+            flight = self.primary.send_begins(draft)
+            fut.add_done_callback(lambda f: self.primary.send_ends(
+                flight, f if f.cancelled() else f.exception()))
+            return self._wrapped(tag, fut)
         quote = kw.pop("quote", None)
+        flight = self.primary.send_begins(draft)
 
         def job():
-            there = self._lookup(reply_to, target, self.handle(new_tag)) if reply_to else None
-            q = self._lookup(quote, target, self.handle(new_tag)) if quote else None
-            st = target.post(text, visibility, there["id"] if there else None, *a,
-                             quote=q["id"] if q else None, **kw).result()
-            if draft:
-                self.primary.store.delete_draft(draft)
+            try:
+                there = self._lookup(reply_to, target, self.handle(new_tag)) \
+                    if reply_to else None
+                q = self._lookup(quote, target, self.handle(new_tag)) if quote else None
+                st = target.post(text, visibility, there["id"] if there else None, *a,
+                                 quote=q["id"] if q else None, **kw).result()
+            except BaseException as e:
+                self.primary.send_ends(flight, e)
+                raise
+            self.primary.send_ends(flight)
             return self.wrap(new_tag, st)
         return self.primary.bg.submit(job)
+
+    @told_later
+    def redraft(self, status):
+        """Another account's post: refused with words, nothing touched — the editor would
+        send it anew from the main one."""
+        _core, tag, own = self.own(status)
+        if tag is not None:
+            from ..i18n import _
+            raise ValueError(_("redraft_other_account", acct=self.handle(tag)))
+        return self.primary.redraft(own)
+
+    def _own_circle(self, kw, tag):
+        """kw with the circle's id as its own server knows it; ValueError when it is
+        another account's: the same number there is another circle, other people."""
+        if not kw.get("circle"):
+            return kw
+        _core, owner, cid = self.split(str(kw["circle"]))
+        if owner != tag:
+            from ..i18n import _
+            raise ValueError(_("circle_other_account", acct=self.handle(owner)))
+        return dict(kw, circle=cid)
 
     def _lookup(self, status, target, who):
         """The post (an id or a dict in window terms) as target's server has it: by its

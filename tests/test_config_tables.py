@@ -65,5 +65,74 @@ class TablesTest(unittest.TestCase):
             self.assertEqual(tomllib.loads(f.read_text("utf-8"))["lanes"]["custom"], new)
 
 
+
+class NamesTest(unittest.TestCase):
+    """Tables whose names TOML wants in quotes, or with a "-": a lane's words."""
+    TEXT = ('[lanes]\npreset = "fedtail"\n\n[[lanes.custom]]\nname = "друзья"\nany = [\n'
+            '  { author = "me" },\n]\n\n# my words\n[lanes.words."друзья"]\ntitle = "Свои"\n\n'
+            '[ lanes . words . my-lane ]  # mine\ntitle = "My"\n\n[ui]  # the window\n'
+            'theme = "paper"\n')
+
+    def test_a_lane_changed_leaves_the_words(self):
+        import tempfile
+        path = Path(tempfile.mkdtemp()) / "config.toml"
+        path.write_text(self.TEXT, "utf-8")
+        for custom in ([{"name": "друзья", "any": [{"author": "followed"}]}], []):
+            config_edit.save(path, {("lanes", "custom"): custom})
+            got = tomllib.loads(path.read_text("utf-8"))
+            self.assertEqual(got["lanes"]["words"],
+                             {"друзья": {"title": "Свои"}, "my-lane": {"title": "My"}})
+            self.assertEqual(got["ui"], {"theme": "paper"})
+            self.assertIn("# my words", path.read_text("utf-8"))
+
+    def test_nothing_else_may_change(self):
+        """Whatever the writer didn't understand: said, the file as it was."""
+        new = config_edit.apply(self.TEXT, {("ui", "theme"): "dark"})
+        config_edit.check(new, {("ui", "theme"): "dark"}, self.TEXT)
+        with self.assertRaises(config_edit.SaveError):
+            config_edit.check(new.replace('title = "My"', ""), {("ui", "theme"): "dark"},
+                              self.TEXT)
+
+    def test_a_lane_s_own_tables_go_with_it(self):
+        text = ('[lanes]\npreset = "fedtail"\n\n[[lanes.custom]]\nname = "x"\n\n'
+                '[[lanes.custom.any]]\nauthor = "me"\n\n[[lanes.custom]]\nname = "y"\n'
+                '[[lanes.custom.any]]\nhas = "image"\n\n# the window\n[ui]\ntheme = "paper"\n')
+        for custom in ([{"name": "x", "any": [{"author": "followed"}]}], []):
+            change = {("lanes", "custom"): custom}
+            new = config_edit.apply(text, change)
+            config_edit.check(new, change, text)
+            self.assertIn("# the window", new)
+
+    def test_marks_that_end_no_line_and_no_number(self):
+        from fedtail.core import config, config_update
+        text = ('# a note\u2028goes on\u0085so\n[ui]\ntheme = "paper"\n\n[mine]\nx = nan\n'
+                'y = [1, nan]\n')
+        change = {("ui", "theme"): "dark", ("post", "quote_prefix"): "\x7f> "}
+        new = config_edit.apply(text, change)
+        config_edit.check(new, change, text)
+        self.assertIn("# a note\u2028goes on\u0085so\n", new)
+        for how in (config_update.rebuild, config_update.update):
+            got = tomllib.loads(how(new, config.example_text("en")))
+            self.assertEqual(config.validate(got)[0]["ui"]["theme"], "dark")
+
+    def test_a_set_of_a_name_in_quotes(self):
+        lanes = [{"name": "x", "any": [{"author": "me"}]}]
+        change = {("lanes", "sets.мой набор"): lanes}
+        new = config_edit.apply(self.TEXT, change)
+        config_edit.check(new, change, self.TEXT)
+        self.assertEqual(tomllib.loads(new)["lanes"]["sets"], {"мой набор": lanes})
+
+    def test_rebuilt_and_brought_up_to_date(self):
+        from fedtail.core import config, config_update
+        example = config.example_text("en")
+        words = tomllib.loads(self.TEXT)["lanes"]["words"]
+        for how in (config_update.rebuild, config_update.update):
+            got = tomllib.loads(how(self.TEXT, example))
+            self.assertEqual(got["lanes"]["words"], words, how)
+            self.assertEqual(config.validate(got)[0]["ui"]["theme"], "paper")
+        self.assertEqual(tomllib.loads("x = " + config_update._toml({"a б": {"c-d": 1}})),
+                         {"x": {"a б": {"c-d": 1}}})
+
+
 if __name__ == "__main__":
     unittest.main()

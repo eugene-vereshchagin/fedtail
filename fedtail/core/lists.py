@@ -49,12 +49,15 @@ class ListsMixin(CoreState):
             got = self._api("circles", self.api.circles)
         except NotSupported:
             self.circles = []
+            self.store.kv_set("circles", [])
             return
         except ApiError as e:
             log.info("circles: %s", e)
             return
         self.circles = [{"id": str(x["id"]), "title": str(x.get("title") or "")}
                         for x in got or () if isinstance(x, dict) and x.get("id")]
+        # known at the next start before the server answers: a draft to one stood without it
+        self.store.kv_set("circles", self.circles)
 
     def _refresh_bookmark_folders(self):
         """My bookmark folders (Pleroma, Akkoma, GtS++; post.bookmark_folders): where

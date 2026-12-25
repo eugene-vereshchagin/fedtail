@@ -17,8 +17,11 @@ import re
 from . import events
 
 ZAP = "⚡"
-_BOLT11 = re.compile(r"^ln(?:bc|tb|bcrt|tbs|sb)(\d+)([munp]?)1[02-9ac-hj-np-z]+$")
-_SATS_PER = {"": 100_000_000, "m": 100_000, "u": 100, "n": 0.1, "p": 0.0001}
+_BOLT11 = re.compile(r"^ln(?:bc|tb|bcrt|tbs|sb)([0-9]{1,18})([munp]?)1[02-9ac-hj-np-z]+$")
+# sats in one of each: (times, over)
+_SATS_PER = {"": (100_000_000, 1), "m": (100_000, 1), "u": (100, 1), "n": (1, 10),
+             "p": (1, 10_000)}
+_ALL_SATS = 21_000_000 * 100_000_000  # there is no more
 
 
 def invoice_sats(bolt11):
@@ -26,7 +29,9 @@ def invoice_sats(bolt11):
     m = _BOLT11.match(str(bolt11 or "").strip().lower())
     if not m:
         return None
-    return int(int(m.group(1)) * _SATS_PER[m.group(2)])
+    times, over = _SATS_PER[m.group(2)]
+    sats = int(m.group(1)) * times // over
+    return sats if sats <= _ALL_SATS else None
 
 
 def receipt(ev, check_sig=True):
@@ -42,17 +47,15 @@ def receipt(ev, check_sig=True):
     sats = invoice_sats(events.tag_value(ev, "bolt11"))
     if not target or not events._HEX.match(target) or not sats or not whom:
         return None
-    try:
-        req = json.loads(events.tag_value(ev, "description") or "")
-    except ValueError:
-        return None
+    req = events.loads(events.tag_value(ev, "description"))
     if not isinstance(req, dict) or req.get("kind") != events.ZAP_REQUEST \
             or not events.valid(req, check_sig):
         return None
     if events.tag_value(req, "p") != whom or events.tag_value(req, "e") not in (None, target):
         return None
     amount = events.tag_value(req, "amount")
-    if amount is not None and (not str(amount).isdigit() or int(amount) // 1000 != sats):
+    if amount is not None and (not re.fullmatch(r"[0-9]{1,20}", str(amount)) or
+                               int(amount) // 1000 != sats):
         return None
     return {"e": target, "p": whom, "sats": sats, "sender": req["pubkey"]}
 

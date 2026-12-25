@@ -19,6 +19,7 @@ from textual.widget import Widget
 from textual.widgets import ListItem, ListView, Static
 
 from ...i18n import _
+from ...model.text import printable
 from ..common import chrome as look
 from ..tui.keymap import named
 
@@ -131,7 +132,7 @@ class TitleBar(Widget):
         left = lines["left"] + lines["line"] + (CLOSE if win and win.closable else "")
         number = f" {win.number} " if win and win.number else ""
         right = number + lines["line"] + lines["right"]
-        title = f" {win.title} " if win and win.title else ""
+        title = f" {printable(win.title)} " if win and win.title else ""
         room = width - len(left) - len(right)
         if len(title) > room - 2:
             title = title[:max(0, room - 3)] + ("… " if room > 4 else "")

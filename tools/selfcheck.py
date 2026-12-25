@@ -238,7 +238,8 @@ def _mask(markup):
 # login and database): gone after a run, and by --clean after a run that was killed
 TEMP_PREFIXES = ("fedtail-tour-", "fedtail-web-", "fedtail-tui-", "fedtail-bench-",
                  "fedtail-qtbench-", "fedtail-gallery-", "fedtail-shots-",
-                 "fedtail-gtk-shots-")
+                 "fedtail-gtk-shots-", "fedtail-tabs-", "fedtail-behaviour-",
+                 "fedtail-membench-", "fedtail-cross-", "fedtail-windows-")
 
 
 def clean_temp(since=None):

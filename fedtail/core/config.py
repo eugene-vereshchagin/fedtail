@@ -445,6 +445,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     },
     "nostr": {  # a Nostr account (protocols/nostr): no server, fedtail asks relays itself
         "relays": [],              # relays always asked (wss://…); a login adds those it names
+        "gone_relays": [],         # my relays that are no more: not waited for
         "verify": True,            # every event's signature checked (BIP-340)
         "web_checks": True,        # names (NIP-05), zaps (NIP-57): only as their sites confirm
         "outbox": True,            # followed people's own write relays asked too (NIP-65)
@@ -911,10 +912,10 @@ FILE_LAYOUT = (
     ("servers", _keys("servers", "dislike_button dislike_count post_title circles antennas "
                                  "thread_follow event_answers delivery_report "
                                  "own_notifications server_inline_images")),
-    ("nostr", _keys("nostr", "relays verify web_checks outbox max_relays timeout_seconds "
-                    "mentions_from search_relays counts keyring media_servers private_lists "
-                    "relay_auth community_unapproved zaps zap_sats zap_amounts dm_legacy pow "
-                    "publish_relays")),
+    ("nostr", _keys("nostr", "relays gone_relays verify web_checks outbox max_relays "
+                    "timeout_seconds mentions_from search_relays counts keyring media_servers "
+                    "private_lists relay_auth community_unapproved zaps zap_sats zap_amounts "
+                    "dm_legacy pow publish_relays")),
     ("storage", _keys("storage", "max_mb keep_per_lane keep_activity gc_hours grace_hours")),
     ("debug", _keys("debug", "level mode log_dir log_mb keep_mb stats_minutes trim_memory "
                              "watchdog_seconds stall_ms slow_request_seconds rss_warn_mb "

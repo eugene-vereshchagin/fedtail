@@ -19,6 +19,8 @@ import shutil
 import sys
 from dataclasses import dataclass
 
+from ...model.text import printable
+
 SIXEL_TERMS = ("foot", "mlterm", "contour", "yaft", "wezterm")
 SIXEL_PROGRAMS = ("WezTerm", "iTerm.app", "vscode", "mintty", "contour", "BlackBox")
 
@@ -148,7 +150,7 @@ def notifier(caps, which=None):
 
 def osc(code, title, body):
     """The escape sequence that asks the terminal for a notification."""
-    clean = lambda s: "".join(c for c in str(s) if c >= " " and c not in "\x7f;")  # noqa: E731
+    clean = lambda s: "".join(c for c in printable(s) if c >= " " and c != ";")  # noqa: E731
     title, body = clean(title)[:120], clean(body)[:400]
     if code == "99":  # kitty: the title, then the body, the same id
         return f"\x1b]99;i=1:d=0;{title}\x1b\\\x1b]99;i=1:p=body;{body}\x1b\\"

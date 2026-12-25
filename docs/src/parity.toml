@@ -1271,8 +1271,8 @@ tui = "partly"
 web = "partly"
 name.ru = "Friendica: дизлайк, заголовок, круг"
 name.en = "Friendica: dislike, title, circle"
-note.ru = "Везде, кроме строки быстрого ввода (Qt, GTK: одна строка, поля заголовка и круга нет — они в полном редакторе из ⋯), и черновика: заголовок и круг в нём не хранятся (круг при восстановлении становится «для подписчиков»). В терминале кнопок под постом нет: дизлайк — клавиша `z` и счётчик внизу карточки, «кто дизлайкнул» — ⋯ → Ещё. На странице «кто дизлайкнул» — только из меню ⋯ (правого клика по кнопке там нет)."
-note.en = "Everywhere except the quick input line (Qt, GTK: one line, no title or circle field — they are in the full editor from ⋯) and the draft: the title and the circle aren't kept in it (a circle comes back as “followers”). The terminal has no buttons under a post: a dislike is the `z` key and the count at the card's foot, “who disliked” — ⋯ → More. On the page “who disliked” is in the ⋯ menu only (no right click on the button there)."
+note.ru = "Везде, кроме строки быстрого ввода (Qt, GTK: одна строка, поля заголовка и круга нет — они в полном редакторе из ⋯), и черновика: заголовок в нём не хранится. В терминале кнопок под постом нет: дизлайк — клавиша `z` и счётчик внизу карточки, «кто дизлайкнул» — ⋯ → Ещё. На странице «кто дизлайкнул» — только из меню ⋯ (правого клика по кнопке там нет)."
+note.en = "Everywhere except the quick input line (Qt, GTK: one line, no title or circle field — they are in the full editor from ⋯) and the draft: the title isn't kept in it. The terminal has no buttons under a post: a dislike is the `z` key and the count at the card's foot, “who disliked” — ⋯ → More. On the page “who disliked” is in the ⋯ menu only (no right click on the button there)."
 
 # ---- a lane's head and a thread's, interface by interface ------------------------------------
 # The same check (tools/parity.py LANE_PARTS, THREAD_PARTS) for what stands over a lane —

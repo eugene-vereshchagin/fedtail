@@ -3273,8 +3273,10 @@ class GtkSplitTest(_GtkBase):
         self.assertTrue(pump(lambda: len(self.world.posted) > before, 5))
         self.assertEqual(self.world.posted[-1][2], "011")
         # a command goes to the command line, a post doesn't
-        dock._set_text("#zz9 привет")
+        dock._set_text(f"#{win.view.short_ids([win.view.by_id('011')])['011']} привет")
         self.assertIsNotNone(dock.command())
+        dock._set_text("#zz9 привет")  # no such post: words with a hashtag
+        self.assertIsNone(dock.command())
         dock._set_text("@bob привет")
         self.assertIsNone(dock.command())
         # a private talk: its tab, written to privately

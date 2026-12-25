@@ -142,7 +142,7 @@ class MainMenu:
         first.append_submenu(_("tender_menu"), tender)
         if cfg["post"].get("schedule", True):
             _item(first, _("scheduled_title") + "…", "scheduled")
-        if cfg["post"].get("drafts_place"):
+        if self.win.view.drafts_shown():
             _item(first, _("drafts_title") + "…", "drafts")
         _item(first, _("slow_title") + "…", "slow")
         if cfg["feed"].get("stats"):

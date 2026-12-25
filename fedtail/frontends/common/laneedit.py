@@ -13,6 +13,7 @@ A condition is typed as one line, the keys with their words:
 
     author: me, followed; kind: post            (a comma: any of them)
     text: grúzia + tbilisi, georgia             (a "+": all of them in one group)
+    text: "C++", "a, b"                         (a word with those signs: in quotes)
 
 A set's lane changed here becomes one's own ([[lanes.custom]] of its name, in its
 place); "Back to the set's" takes that away again.
@@ -21,6 +22,7 @@ place); "Back to the set's" takes that away again.
 from __future__ import annotations
 
 import copy
+import re
 import tomllib
 
 from ...core import atoms, config, config_edit, custom, presets
@@ -57,13 +59,13 @@ def cond_line(cond):
         elif k == "text":
             groups = [[v]] if isinstance(v, str) else [[g] if isinstance(g, str) else g
                                                         for g in v]
-            words = ", ".join(" + ".join(map(str, g)) for g in groups)
+            words = ", ".join(" + ".join(map(quoted, g)) for g in groups)
         elif isinstance(v, bool):
             words = "true" if v else "false"
         elif isinstance(v, (list, tuple)):
-            words = ", ".join(map(str, v))
+            words = ", ".join(map(quoted, v))
         else:
-            words = str(v)
+            words = quoted(v)
         parts.append(f"{k}: {words}")
     return "; ".join(parts) or EVERYTHING
 
@@ -119,7 +121,7 @@ def part_value(key, ticked, typed):
         got = parse_line("text: " + typed) if str(typed or "").strip() else {}
         return got.get("text") or None
     words = [str(w) for w in ticked or () if str(w).strip()]
-    words += [w.strip() for w in str(typed or "").split(",") if w.strip()]
+    words += _words(str(typed or ""))
     words = list(dict.fromkeys(words))
     if not words:
         return None
@@ -156,9 +158,8 @@ def parse_line(line):
             raise ValueError(_("le_bad_key", word=key, keys=", ".join(sorted(KEYS))))
         words = words.strip()
         if key == "text":
-            groups = [[w.strip() for w in g.split("+") if w.strip()]
-                      for g in words.split(",") if g.strip()]
-            out[key] = groups
+            out[key] = [_words(g, "+") for g in _split(words, ",", brackets=False)
+                        if g.strip()]
         elif key in _BOOLS:
             out[key] = words.lower() in ("true", "yes", "1", "да")
         elif key in _INTS:
@@ -167,31 +168,71 @@ def parse_line(line):
             except ValueError:
                 raise ValueError(_("le_bad_part", part=part)) from None
         else:
-            items = [w.strip() for w in words.split(",") if w.strip()]
+            items = _words(words)
             if not items:
                 raise ValueError(_("le_bad_part", part=part))
             out[key] = items[0] if len(items) == 1 else items
     return out
 
 
-def _split(line, sep):
-    """`line` split at `sep` outside […]."""
+# a word in quotes: the line's own signs inside it are only words ("" is a quote)
+_QUOTED = re.compile(r'"(?:[^"]|"")+"(?=\s*(?:[,+;\]]|\Z))')
+_SIGNS = re.compile(r'[,+;\[\]"]|^\s|\s\Z')
+
+
+def quoted(word):
+    """A word for a condition's line: in quotes when it has the line's own signs."""
+    word = str(word)
+    return '"' + word.replace('"', '""') + '"' if _SIGNS.search(word) else word
+
+
+def _word_of(typed):
+    """One typed word → what it says (its quotes gone); "" — nothing."""
+    typed = typed.strip()
+    return typed[1:-1].replace('""', '"') if _QUOTED.fullmatch(typed) else typed
+
+
+def _pieces(line, keyed=True):
+    """The line sign by sign, a word in quotes as one piece. Quotes open only where a word
+    begins — after the key (keyed: the line has them), a comma, a "+", a bracket;
+    elsewhere they are plain signs."""
+    i, begins, part = 0, True, ""
+    while i < len(line):
+        m = _QUOTED.match(line, i) if begins else None
+        piece = m.group() if m else line[i]
+        i += len(piece)
+        if piece in (";", "["):
+            part = ""
+        begins = not m and (piece in ",+;[" or begins and piece.isspace() or
+                            keyed and piece == ":" and part.strip().isidentifier())
+        if piece not in (";", "["):
+            part += piece
+        yield piece
+
+
+def _split(line, sep, brackets=True):
+    """`line` split at `sep` outside quotes and (brackets) outside […]."""
     out, depth, cur = [], 0, []
-    for ch in line:
-        depth += (ch == "[") - (ch == "]")
-        if ch == sep and depth == 0:
+    for piece in _pieces(line, brackets):
+        depth += (piece == "[") - (piece == "]") if brackets else 0
+        if piece == sep and depth == 0:
             out.append("".join(cur))
             cur = []
         else:
-            cur.append(ch)
+            cur.append(piece)
     out.append("".join(cur))
     return out
+
+
+def _words(typed, sep=","):
+    """Words with `sep` between them, each as it says; empty ones left out."""
+    return [w for w in map(_word_of, _split(typed, sep, brackets=False)) if w.strip()]
 
 
 def _groups(words):
     """"[a: x; b: y] [c: z]" → ["a: x; b: y", "c: z"]; None when the brackets don't pair."""
     out, depth, cur = [], 0, []
-    for ch in words.strip():
+    for ch in _pieces(words.strip()):
         if ch == "[":
             depth += 1
             if depth == 1:

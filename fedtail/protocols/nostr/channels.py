@@ -20,13 +20,13 @@ kind 1111) under anything but a note, a group's tag (``h``) and relay, a chat's 
 
 A mixin of NostrApi (api.py)."""
 
-import json
 import logging
 import re
 from typing import TYPE_CHECKING, Any
 
 from ..mastodon.api import ApiError
 from . import bech32, events
+from .sets import in_turn
 
 log = logging.getLogger(__name__)
 
@@ -244,10 +244,8 @@ class ChannelsMixin:
             cid = ev["id"] if ev["kind"] == events.CHAT_CREATE else events.tag_value(ev, "e")
             if cid not in made or ev["pubkey"] != made[cid]["pubkey"]:
                 continue  # a chat is renamed by its maker only
-            try:
-                name = (json.loads(ev.get("content") or "") or {}).get("name")
-            except (ValueError, AttributeError):
-                name = None
+            about = events.loads(ev.get("content"))
+            name = about.get("name") if isinstance(about, dict) else None
             if name:
                 out[cid] = str(name)
         return out
@@ -311,6 +309,7 @@ class ChannelsMixin:
                 return None
         return None
 
+    @in_turn
     def delete_list(self, list_id):
         """A list deleted — a place's: left (out of my communities / groups / chats)."""
         name = str(list_id)
@@ -411,9 +410,5 @@ class ChannelsMixin:
 
 def _inner(approval):
     """The post an approval carries in its content (NIP-72), as JSON; None."""
-    import json
-    try:
-        ev = json.loads(approval.get("content") or "")
-    except ValueError:
-        return None
+    ev = events.loads(approval.get("content"))
     return ev if isinstance(ev, dict) and isinstance(ev.get("id"), str) else None

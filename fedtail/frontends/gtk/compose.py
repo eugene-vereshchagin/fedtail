@@ -44,7 +44,11 @@ class ComposeWindow(Gtk.Box):
         self.invite = bool(invite and self.reply_to)
         self.key = rules.draft_key(self.view, self.reply_to, self.quote, self.edit,
                                    self.invite)
+        if not edit and self.cfg["ui"].get("compose", "inline") != "inline" and any(
+                not c.on_way for c in win.editors(self.key)):
+            self.key = self.view.free_draft(self.key)  # two windows never write one draft
         self.sent = False
+        self.on_way = False  # being sent now
         self.closed = False
         self._kept = {}            # a draft's pictures and poll: kept as they were
         self._autosave = 0
@@ -87,7 +91,7 @@ class ComposeWindow(Gtk.Box):
             x = Gtk.Button(label="✕")
             x.add_css_class("flat")
             tip(x, _("close_tip") + " (Esc)")
-            x.connect("clicked", lambda _b: self.close())
+            x.connect("clicked", lambda _b: self.ask_close())
             head.append(x)
             if editorparts.part_on(self.cfg, "title"):  # post.editor_parts: else no strip
                 inner.append(head)
@@ -300,7 +304,7 @@ class ComposeWindow(Gtk.Box):
                                lambda: self.win.open_place("drafts"))
         menu.append(Gtk.Separator())
         self.discard_btn = item(_("discard"), "", self.discard)
-        self.close_btn = item(_("close") + " (Esc)", _("close_tip"), self.close)
+        self.close_btn = item(_("close") + " (Esc)", _("close_tip"), self.ask_close)
         if editorparts.part_on(self.cfg, "more"):
             row.append(self.more_btn)
         self._drafts_count()
@@ -378,6 +382,7 @@ class ComposeWindow(Gtk.Box):
         its text kept as a draft), or into a window of its own."""
         win = self.win
         self._focus_was = win.get_focus()  # given back on closing
+        win.composers = [c for c in getattr(win, "composers", ()) if not c.closed] + [self]
         if self.inline:
             old = getattr(win, "composer", None)
             if old is not None and not old.closed:
@@ -400,7 +405,7 @@ class ComposeWindow(Gtk.Box):
             self.host.set_default_size(620, 420)
             self.host.add_css_class("fedtail")
             self.host.set_child(self)
-            self.host.connect("close-request", lambda _w: (self._closing(), False)[1])
+            self.host.connect("close-request", lambda _w: self._host_closed())
             self.host.present()
         self.text.grab_focus()
         GLib.idle_add(self._cursor_to_end)
@@ -480,6 +485,22 @@ class ComposeWindow(Gtk.Box):
     def _centre(self):
         rules.panel_centred(self.view)
         self._place()
+
+    def ask_close(self):
+        """The reader closes it (✕, Esc): with post.drafts_autosave off nothing is kept, so
+        words typed are asked about first, as Qt does."""
+        if self.closed or self.sent or not self.send_btn.get_sensitive() or \
+                self.cfg["post"]["drafts_autosave"] or self._snapshot() == self.initial:
+            self.close()
+            return
+        self.discard()
+
+    def _host_closed(self):
+        """Its own window closed by its X."""
+        if not self.closed:
+            self._closing()
+            self.closed = True
+        return False
 
     def close(self):
         """Close; whatever was typed waits as a draft."""
@@ -652,10 +673,11 @@ class ComposeWindow(Gtk.Box):
 
     def reload(self):
         """The editor shows what the store holds now under its key (Drafts → Open moved a
-        set-aside draft there): what was typed is dropped, not saved over it."""
+        set-aside draft there): what was typed is set aside, not saved over it."""
         if self._autosave:
             GLib.source_remove(self._autosave)
             self._autosave = 0
+        rules.spare(self.view, self.key, self._snapshot())
         self._clear()
         self._load("")
         self._cursor_to_end()
@@ -663,13 +685,15 @@ class ComposeWindow(Gtk.Box):
     def shelve(self):
         """"New draft": this text kept now, set aside in Drafts under a name of its own,
         and the editor made clean (so its autosave keeps nothing empty)."""
-        if self.sent or self.edit or not self.view.shelvable(self.key):
+        if self.sent or self.on_way or self.edit or not self.view.shelvable(self.key):
             return
         if self._autosave:
             GLib.source_remove(self._autosave)
             self._autosave = 0
-        self.save_draft()
+        self.save_draft(keep=True)
         new = self.view.shelve_draft(self.key)
+        if not new and self.buffer.props.text.strip():
+            return  # (not kept: not cleared either)
         self._clear()
         self.initial = self._snapshot()
         self._say(_("draft_shelved") if new else "")
@@ -851,6 +875,9 @@ class ComposeWindow(Gtk.Box):
             self.vis.set_selected(VISIBILITIES.index(vis))
             return
         known = [v for v, _l in self._circles]
+        if rules.is_circle(vis) and vis not in known:  # gone: the narrowest
+            self.vis.set_selected(len(VISIBILITIES) - 1)
+            return
         self.vis.set_selected(len(VISIBILITIES) + known.index(vis) if vis in known else 2)
 
     def _toggle_cw(self, on):
@@ -1261,16 +1288,23 @@ class ComposeWindow(Gtk.Box):
         self.save_draft()
         return GLib.SOURCE_REMOVE
 
-    def save_draft(self):
-        if self.sent:
+    def save_draft(self, keep=False):
+        """keep: whatever post.drafts_autosave says (it is being sent, or closed)."""
+        if self.sent or self.on_way:  # (the core has it: the key is anybody's meanwhile)
             return
         snap = self._snapshot()
-        what = rules.keep(snap, self.initial, bool(self.view.get_draft(self.key)))
+        kept = bool(self.view.get_draft(self.key))
+        if snap == self.initial and (kept or not keep):
+            return  # opened, not touched: not written anew
+        what = rules.keep(snap, self.initial, kept)
         if what == "delete":
             self.view.delete_draft(self.key)
+            self.initial = {}  # the same words typed anew are new: no draft has them
         elif what == "save":
-            self.view.save_draft(self.key, snap)
-            self._say(_("draft_saved"))
+            self.view.save_draft(self.key, snap, keep=keep)
+            if keep or self.cfg["post"]["drafts_autosave"]:
+                self.initial = snap  # this is what is kept now
+                self._say(_("draft_saved"))
 
     def _count(self):
         # the server's limit — of the account it goes from (all accounts in one, 08.11)
@@ -1343,7 +1377,7 @@ class ComposeWindow(Gtk.Box):
 
     def _key(self, _ctl, keyval, _code, state):
         if keyval == Gdk.KEY_Escape:
-            self.close()
+            self.ask_close()
             return True
         return False
 
@@ -1368,9 +1402,11 @@ class ComposeWindow(Gtk.Box):
         if said:  # post.lang_check: the text reads as another language
             self._ask_lang(said, scheduled_at)
             return
-        self.save_draft()  # whatever happens next, the text is safe
+        self.save_draft(keep=True)  # whatever happens next, the text is safe
         log.info("send: %s, reply to %s, %s, %d chars", "edit" if self.edit else "post",
                  self.reply_to.id if self.reply_to else "-", self.visibility(), len(text))
+        self.on_way = True
+        self.text.set_editable(False)  # what was typed now would go with the editor
         self.send_btn.set_sensitive(False)
         self.send_btn.set_label(_("sending"))
         cw = self.cw.get_text().strip() if self.cw.get_visible() else ""
@@ -1443,8 +1479,7 @@ class ComposeWindow(Gtk.Box):
         self._asking = dlg
 
     def _sent(self, st):
-        self.sent = True
-        self.view.delete_draft(self.key)
+        self.sent = True  # (its draft is the core's to drop)
         if isinstance(st, Scheduled):
             self.win.status(_("scheduled_msg", when=self.win.theme.date(st.at) if st.at else ""))
         else:
@@ -1458,6 +1493,13 @@ class ComposeWindow(Gtk.Box):
         self.close()
 
     def _failed(self, err):
+        self.on_way = False
+        self.key = rules.failed_key(self.view, self.key, err, any(
+            c is not self for c in self.win.editors(self.key)))
+        self.text.set_editable(True)
+        if self.closed:  # closed while it was on its way: the text waits as a draft
+            self.win.status(_("send_failed_text", err=err))
+            return
         self.send_btn.set_sensitive(True)
         self.send_btn.set_label(_("send"))
         away = not (self.host or self).get_visible()
@@ -1472,7 +1514,7 @@ class ComposeWindow(Gtk.Box):
         if self._autosave:
             GLib.source_remove(self._autosave)
             self._autosave = 0
-        self.save_draft()  # never lost: it waits as a draft
+        self.save_draft(keep=True)  # never lost: it waits as a draft
         return False
 
     # ---- discard, later, preview ---------------------------------------------------------

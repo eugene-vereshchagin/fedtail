@@ -12,6 +12,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
+    from PySide6.QtCore import Qt
     from PySide6.QtGui import QTextCursor
     from PySide6.QtWidgets import QApplication
     HAVE_QT = True
@@ -2198,6 +2199,7 @@ class QtSmokeTest(unittest.TestCase):
         self.pump(until=lambda: self.core.me is not None)
         self.core.poll_once()
         dlg = self.win.report(self.core.store.get_status("011"))
+        self.assertEqual(dlg.quote.textFormat(), Qt.TextFormat.PlainText)
         dlg.findChild(QPlainTextEdit).setPlainText("реклама")
         combo = dlg.findChild(QComboBox)
         combo.setCurrentIndex(combo.findData("spam"))
@@ -5543,6 +5545,33 @@ class QtSmokeTest(unittest.TestCase):
             win.hide()
             win.deleteLater()
             win.roster.deleteLater()
+
+    def test_someone_s_words_in_a_tooltip_are_no_html(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from fedtail.frontends.qt import roster
+        bad = '<img src="//host/share/x.png">'
+        row = SimpleNamespace(title=bad, _ft_pinned=False)
+        with mock.patch.object(self.win.tabs, "indexOf", return_value=0), \
+                mock.patch.object(self.win.tabs, "setTabText"), \
+                mock.patch.object(self.win.tabs, "setTabToolTip") as tip:
+            self.win.retitle(row)
+        said = [tip.call_args[0][1]]
+        with mock.patch.object(roster.rules, "lines", return_value=("x", bad, "")), \
+                mock.patch.object(roster.rules, "tip", return_value=bad):
+            for cls in vars(roster).values():
+                if isinstance(cls, type) and "_tip" in vars(cls):
+                    seen = mock.Mock()
+                    cls._tip(seen, None)
+                    said.append(seen.setToolTip.call_args[0][0])
+                    seen = mock.MagicMock(faces=False)
+                    with mock.patch.object(roster.rules, "face_url", return_value=""):
+                        cls.update_item(seen, mock.Mock(unread=0, title="t"))
+                    said.append(seen.line.setToolTip.call_args[0][0])
+        self.assertEqual(len(said), 3)
+        for x in said:
+            self.assertIn("&lt;img", x)
 
     def test_split_layout_roster(self):
         """ui.layout = "split": the lanes in a roster window of their own, the main window

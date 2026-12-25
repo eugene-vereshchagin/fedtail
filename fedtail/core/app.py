@@ -280,6 +280,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         if wanted(cfg):
             from .sync import Sync
             self.sync = Sync(self)
+        self.drafts_home()
         self._note_lane_rules()  # the lanes changed in the file since: they go out
         from .derived import Derived
         self.derived = Derived(self)  # who stopped following me (activity.unfollows)
@@ -292,14 +293,16 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         self.caps = self._remembered_caps()
         self._silence_seen = {}  # status id -> muted thread's root or None (_mention_entry)
         self._conv_of = {}        # last status id -> (conversation id, unread on the server)
-        self.server_prefs = {}    # what I set on the server's web side (its preferences)
+        # what I set on the server's web side (its preferences), as last heard
+        self.server_prefs = self.store.kv_get("server_prefs", {}) or {}
         self.translation_languages = None  # {source: [targets]} its translator can do
         self._browse_extra = {}  # browse source → (posts kept beyond browse_keep, pages asked)
         self.browse_empty = set()  # browse sources (local, federated) the server gave nothing
         self.sources = {}
         self.lists = []           # [{"id", "title", "exclusive"}] from the server
         self.list_members = {}    # list id -> {account ids}
-        self.circles = []         # [{"id", "title"}]: GtS++'s own circles (lists.py)
+        # [{"id", "title"}]: GtS++'s own circles (lists.py), as last heard
+        self.circles = self.store.kv_get("circles", []) or []
         self.bookmark_folders = []  # [{"id", "name", "emoji"}]: bookmark folders
         self._lists_version = 0
         self._lists_checked = None  # monotonic time of the last check; None: never

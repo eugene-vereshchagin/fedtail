@@ -385,7 +385,7 @@ def post(raw, profile="", _depth=0, software=None):
     created_at = raw.get("created_at")
     sort = sort_key(created_at, raw.get("id"))
     vis_raw = _str(raw.get("visibility"))
-    visibility = VISIBILITY.get(vis_raw, "public")
+    visibility = visibility_in(vis_raw)
     if isinstance(raw.get("reblog"), dict) and raw["reblog"].get("id"):
         inner = post(raw["reblog"], profile, _depth, software)
         return Share(ref=_ref(profile, raw.get("id")), by=account(raw.get("account"), profile),
@@ -550,12 +550,17 @@ VISIBILITY_OUT = {"public": "public", "unlisted": "unlisted", "followers": "priv
 
 
 def visibility_out(v):
-    """Our visibility as the API names it; the API's own names pass as they are."""
-    return VISIBILITY_OUT.get(v, v if v in VISIBILITY else "public")
+    """Our visibility as the API names it; the API's own names pass as they are.
+    One nobody knows never goes out as public."""
+    return VISIBILITY_OUT.get(v, v if v in VISIBILITY else "private")
 
 
 def visibility_in(v):
-    return VISIBILITY.get(v, v if v in VISIBILITY_OUT else "public")
+    """The API's visibility as ours; one we don't know (Akkoma's "list") is not public:
+    an answer to it must not be."""
+    if not v:
+        return "public"
+    return VISIBILITY.get(v, v if v in VISIBILITY_OUT else "followers")
 
 
 # ---- the way back: the model → the server's shape, for what the core takes -------------

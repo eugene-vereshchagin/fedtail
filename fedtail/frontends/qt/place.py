@@ -40,6 +40,7 @@ class PlaceDialog(QDialog):
         self.win = win
         self.view = win.ctx.view
         self.places = Places(self.view)
+        self.places.editors_open = True
         self.name, self.arg, self.tab, self.cursor = name, arg, tab, ""
         self.page = None
         self.fields = {}  # name -> (kind, widget(s))
@@ -340,8 +341,12 @@ class PlaceDialog(QDialog):
         if out.message:
             self.say(out.message)
             self.win.statusBar().showMessage(_plain(out.message), 8000)
+        if out.draft:
+            self.win.make_room(out.draft[1])
+            self.view.take_draft(*out.draft)
         if out.compose:
-            self.win.compose(text=str(out.compose.get("text") or ""))
+            self.win.compose(text=str(out.compose.get("text") or ""),
+                             draft=bool(out.compose.get("draft")))
         o = out.open or {}
         if o.get("thread"):
             self.win.open_thread(o["thread"])

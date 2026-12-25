@@ -124,6 +124,8 @@ fedtail/
     config.py        DEFAULTS, validation (types, choices, minimums)
     config_update.py --update-config: adds missing options; refreshes our
                      explanations above existing ones; drops commented-out options that are gone
+    toml_keys.py     TOML's names for the two above: a table's header in quotes or with
+                     a "-", a key written back
     config_defaults.py a default changed since the file was written: an option still at
                      the old one takes the new one at a start, once (CHANGED)
     replies.py       ActivityPub reading without my token: a post's replies collection,

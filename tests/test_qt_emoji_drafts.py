@@ -155,7 +155,7 @@ class QtEmojiDraftsTest(unittest.TestCase):
         dlg.text.setPlainText("old text")
         self.core.store.save_draft("new", {"text": "from drafts", "cw": "",
                                            "visibility": "public", "media": []})
-        self.win.compose(text="from drafts")
+        self.win.compose(text="from drafts", draft=True)
         self.assertEqual(dlg.text.toPlainText(), "from drafts")
         dlg.save_draft()
         self.assertEqual(self.core.get_draft("new")["text"], "from drafts")

@@ -465,11 +465,12 @@ class InputDock(Gtk.Box):
         self.media = []         # [(path, description)]
         self.lang_code = None   # None: post.language
         view = win.view
-        self.visibility = "public"
+        self.visibility = "followers"
         try:
             self.visibility = view.reply_visibility(None)
         except Exception:  # noqa: BLE001 — not connected yet
             pass
+        self._vis_first = self.visibility
         bar = Gtk.Box(spacing=2)
         self.vis_btn = Gtk.MenuButton()
         tip(self.vis_btn, _("web_visibility"))
@@ -636,6 +637,8 @@ class InputDock(Gtk.Box):
         if d.get("cw"):
             self.cw_btn.set_active(True)
             self.cw.set_text(d["cw"])
+        if d.get("circle_gone"):
+            self.win.status(_("draft_circle_gone"))
         if d.get("visibility"):
             self.set_visibility(d["visibility"])
         if d.get("language"):
@@ -666,8 +669,49 @@ class InputDock(Gtk.Box):
         self.set_target(post, fresh=not self._typed())
         self.text.grab_focus()
 
+    def _put_by(self):
+        """Words typed, and something else about to begin in the line: they are kept."""
+        warning = self.cw.get_text().strip() if self.cw_btn.get_active() else ""
+        if getattr(self, "_sending", False) and self._text() == self._on_way:
+            # being sent: the core has them under the draft's key; with no draft (autosave
+            # off) they are kept till the post is out
+            if not self._draft_key:
+                self._put_while = split.line_put_by(
+                    self.win.view, self.target, self._on_way, warning,
+                    self.visibility)
+        elif self._typed():
+            if self._keeper:
+                GLib.source_remove(self._keeper)
+                self._keeper = 0
+            if split.line_put_by(self.win.view, self.target, self._text(), warning,
+                                 self.visibility, self.lang_code):
+                self.win.status(_("draft_shelved"))
+        self._draft_key = None
+
+    def cw_clear(self):
+        self.cw.set_text("")
+        self.cw_btn.set_active(split.line_warning_shown(self.win.cfg))
+
+    def holds(self, key):
+        """Has the line words of the reader's under this draft's key — not the ones on
+        their way (the core has those)?"""
+        if getattr(self, "_sending", False) and self._text() == self._on_way:
+            return False
+        return self._typed() and rules.draft_key(self.win.view, self.target) == key
+
+    def make_room(self, key):
+        """An editor takes the draft of this key: the line's words for the same post go to
+        Drafts, the line starts clean (the same words in both would go out twice)."""
+        if not self.holds(key):
+            return
+        self._put_by()
+        post, self.target = self.target, None
+        self.cw_clear()
+        self.set_target(post, fresh=True, restore=False)
+
     def write_to(self, account, focus=True):
         """A private message to someone: "@them ", direct."""
+        self._put_by()
         self.target = None
         self.set_target(None, fresh=True, restore=False)
         start = split.private_start(account)
@@ -681,6 +725,7 @@ class InputDock(Gtk.Box):
             self.text.grab_focus()
 
     def start_with(self, text):
+        self._put_by()
         self.target = None
         self.set_target(None, fresh=True, restore=False)
         self._set_text(text)
@@ -693,7 +738,7 @@ class InputDock(Gtk.Box):
         # kept for the post they were for would come back there as a second copy
         if getattr(self, "_draft_key", None) and (self._typed() if fresh is None
                                                   else not fresh):
-            split.line_keep(self.win.view, self.target, False)
+            split.line_drop(self.win.view, self._draft_key)
             self._draft_key = None
         self.target = post
         if fresh is None:
@@ -706,6 +751,9 @@ class InputDock(Gtk.Box):
             self._show_visibility()
             if restore:  # (not for words put in from outside: a mention, a talk)
                 self._restore_draft(post)
+        else:  # my words go along: seen by no more than the post answered
+            self.visibility = split.kept_visibility(self.win.view, post, self.visibility)
+            self._show_visibility()
         self.show_whom(start.whom)
         self._about = start.about
         self._say()
@@ -733,7 +781,7 @@ class InputDock(Gtk.Box):
             self._about, rules.visibility_args(self.visibility)[0]))
 
     def set_visibility(self, vis):
-        self.visibility = vis
+        self.visibility, self._vis_first = vis, None  # (chosen: no default comes over it)
         self._say()
         self._show_visibility()
 
@@ -754,6 +802,10 @@ class InputDock(Gtk.Box):
         icons.dress(self.attach_btn, "attach", t, words=n.strip(),
                     glyph=_("dock_attach_word") + n)
         icons.dress(self.send_btn, "send", t, words=_("dock_send"))
+        now = split.line_visibility(self.win.view, self._vis_first, self.visibility,
+                                    self.target, self._text())
+        if now != self.visibility:  # the server has said what its default is
+            self.visibility = self._vis_first = now
         self._show_visibility()
         if self.format_bar is not None:
             self.format_bar.set_visible(self._formatting())
@@ -859,16 +911,21 @@ class InputDock(Gtk.Box):
             GLib.source_remove(self._keeper)
             self._keeper = 0
         self._draft_key = split.line_keep(win.view, self.target, False)
+        typed = text.strip() and text.strip() != self._prefill.strip()
+        if typed:
+            win.make_room(rules.draft_key(win.view, self.target), line=False)
         panel = win.compose_panel(reply_to=self.target)
         if panel is None:
             return None
-        typed = text.strip() and text.strip() != self._prefill.strip()
         warning = self.cw.get_text().strip() if self.cw_btn.get_active() else ""
+        vis = split.editor_visibility(win.view, self.target, self.visibility, bool(typed),
+                                      panel.buffer.props.text, self._prefill)
         if typed or warning:
             panel.fill(text if typed else panel.buffer.props.text, warning,
-                       self.visibility, self.lang_code)
+                       vis, self.lang_code)
         else:
-            panel._set_vis(self.visibility)
+            if vis:
+                panel._set_vis(vis)
             if self.lang_code:
                 panel._set_language(self.lang_code)
         if self.media:
@@ -912,7 +969,7 @@ class InputDock(Gtk.Box):
         dlg.open_multiple(self.get_root(), None, done)
 
     def command(self):
-        return split.command(self._text(), self._prefill, self.win.cfg)
+        return split.command(self._text(), self._prefill, self.win.cfg, self.win.view)
 
     def _count(self):
         cmd = self.command()
@@ -982,20 +1039,46 @@ class InputDock(Gtk.Box):
         return False
 
     # ---- sending -------------------------------------------------------------------------
+    def _run(self, cmd):
+        """A command: the line stays till it is done — a failure leaves it to mend."""
+        from ..common.commands import Commands, Failed
+        from .cmdline import shown
+        win = self.win
+        if getattr(self, "_running", False):
+            return
+        typed = self._text()
+
+        def done():
+            if self._text() == typed:  # (nothing else typed meanwhile)
+                self._set_text("")
+                self._prefill = ""
+                self.follow(win.tabs.get_nth_page(win.tabs.get_current_page()))
+
+        def ok(result):
+            self._running = False
+            if isinstance(result, Failed):
+                win.status(str(result))
+                return
+            done()
+            shown(win, result, msg)
+
+        def fail(err):
+            self._running = False
+            win.status(_("send_failed_text", err=err))
+        fut, msg = Commands(win.view).run(cmd, reply_to=None, unknown_as_post=True)
+        if fut is None:
+            win.status(msg or _("cmd_unknown"))
+            if cmd.strip() in ("?", "HELP", "help"):
+                done()
+            return
+        self._running = True
+        win.call(fut, ok, fail)
+
     def send(self):
         win = self.win
         cmd = self.command()
         if cmd is not None:  # run by the command line, as typed there
-            from ..common.commands import Commands
-            fut, msg = Commands(win.view).run(cmd, reply_to=None, unknown_as_post=True)
-            if msg:
-                win.status(msg)
-            if fut is not None:
-                win.call(fut, lambda r: r and win.status(str(r)) if isinstance(r, str)
-                         else None)
-            self._set_text("")
-            self._prefill = ""
-            self.follow(win.tabs.get_nth_page(win.tabs.get_current_page()))
+            self._run(cmd)
             return
         text = self._text()
         if not text.strip() or not self.send_btn.get_sensitive() or \
@@ -1028,11 +1111,13 @@ class InputDock(Gtk.Box):
         if self.account is not None:  # "From": another account of the window
             kw["account"] = self.account
 
-        self._sending = True
+        self._sending, self._on_way, self._put_while = True, text, None
         had = list(self.media)
 
         def sent(st):
             self._sending = False
+            if self._put_while:
+                win.view.delete_draft(self._put_while)
             # words typed (or another post picked) while this one was on its way stay:
             # a slow server's answer wiped the next message being written (24.11)
             fresh = self._text() != text or self.target is not target
@@ -1055,8 +1140,16 @@ class InputDock(Gtk.Box):
 
         def failed(err):
             self._sending = False
+            same = self._text() == text and self.target is target
+            key, left = split.line_failed(
+                win.view, target, err, same, bool(win.editors(
+                    rules.draft_key(win.view, target))))
+            if same:
+                self._draft_key = key
             self._count()
             win.error(err)
+            if left or self._put_while:
+                win.status(_("draft_shelved"))
         vis, vis_kw = rules.visibility_args(self.visibility)  # a circle: its id
         win.call(win.view.post(text, vis, target, warning, **kw, **vis_kw), sent, failed)
 

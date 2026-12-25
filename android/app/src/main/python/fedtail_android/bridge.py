@@ -71,7 +71,9 @@ def _answer(fn):
     except Exception as e:  # noqa: BLE001 — the screen says what broke
         import logging
         logging.getLogger("fedtail.android").exception("bridge")
-        return json.dumps({"error": f"{e.__class__.__name__}: {e}"}, ensure_ascii=False)
+        at = getattr(e, "draft_key", "")  # a post that failed: where its draft waits
+        return json.dumps({"error": f"{e.__class__.__name__}: {e}",
+                           **({"draft": at} if at else {})}, ensure_ascii=False)
 
 
 # ---- the stage ------------------------------------------------------------------------
@@ -931,6 +933,12 @@ def draft_drop(key):
     return _answer(lambda: _s["web"].draft_drop(key))
 
 
+def draft_back(at):
+    """The post that failed to go is still in its editor: its draft (at) is that editor's
+    again (Web.draft_back)."""
+    return _answer(lambda: _s["web"].draft_back(at))
+
+
 def draft_shelvable(key):
     """Does the editor of this draft offer "New draft"? (Core.shelvable, and the
     Drafts place on, post.drafts_place) → {"shelvable": bool}."""
@@ -951,10 +959,17 @@ def drafts_waiting(key):
     return _answer(go)
 
 
-def draft_shelve(key):
-    """"New draft": the draft set aside in Drafts (Core.shelve_draft) → {"key": the
-    new key or None when there was nothing to keep}."""
-    return _answer(lambda: {"key": _core().shelve_draft(key)})
+def draft_shelve(key, snap_json=""):
+    """"New draft": what the editor holds set aside in Drafts (Web.draft_shelve) →
+    {"key": the new key or None when there was nothing to keep}."""
+    return _answer(lambda: _s["web"].draft_shelve(
+        key, json.loads(snap_json) if snap_json else None))
+
+
+def draft_aside(key, snap_json=None):
+    """The draft kept came when other words were in the editor (Web.draft_aside)."""
+    return _answer(lambda: _s["web"].draft_aside(
+        key, json.loads(snap_json) if snap_json else None))
 
 
 def preview(body_json):

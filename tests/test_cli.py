@@ -48,6 +48,19 @@ class CliTest(TmpDir):
         self.assertRegex(got, r"#[0-9a-z]+ ")
         self.assertNotIn("\033[", got)  # not a terminal: no colour
 
+    def test_a_post_gives_the_terminal_no_commands(self):
+        bad = "\x1b]52;c;QQ==\x07 \x9b2J \x7f"
+        core, w = self.make()
+        st = status("001", dict(BOB, acct="bob" + bad), minute=1, text="hello " + bad)
+        w.add(st, home=True)
+        st = status("002", BOB, minute=2, text="under")
+        st["spoiler_text"] = "careful " + bad
+        w.add(st, home=True)
+        got = self.run_cli(core, "show", "home")
+        self.assertIn("hello ", got)
+        self.assertIn("careful ", got)
+        self.assertNotRegex(got, "[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
     def test_show_n_unread_and_mark_read(self):
         core, w = self.make()
         for i in range(1, 4):

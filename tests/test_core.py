@@ -3213,6 +3213,7 @@ class CoreTest(TmpDir):
         with self.assertRaises(MaybeSent) as e:
             core.post("совсем другое", "private", draft_key="new").result()
         self.assertTrue(e.exception.maybe_sent)
+        self.assertEqual(core.take_back(e.exception.draft_key, "new"), "new")
         self.assertIsNotNone(core.get_draft("new"))
         # a retry carries the same Idempotency-Key as the try before would have
         core.post("совсем другое", "private", draft_key="new").result()

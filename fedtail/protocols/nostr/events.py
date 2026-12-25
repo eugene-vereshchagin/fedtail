@@ -56,8 +56,11 @@ SHOWN = NOTES + (REPOST, GENERIC_REPOST)
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".heic", ".jxl")
 VIDEO_EXT = (".mp4", ".webm", ".mov", ".m4v", ".mkv", ".ogv")
 AUDIO_EXT = (".mp3", ".ogg", ".oga", ".opus", ".m4a", ".flac", ".wav")
-_HEX = re.compile(r"^[0-9a-f]{64}$")
-_SIG = re.compile(r"^[0-9a-f]{128}$")
+_HEX = re.compile(r"[0-9a-f]{64}\Z")
+_SIG = re.compile(r"[0-9a-f]{128}\Z")
+
+
+FIELDS = ("id", "pubkey", "created_at", "kind", "tags", "content", "sig")  # NIP-01
 
 
 def event_id(ev):
@@ -67,21 +70,105 @@ def event_id(ev):
     return hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
+LAST_TIME = 253402300799 - 2 * 86400  # the year 9999's end, in any time zone: no date
+#                                      can be made past it
+AHEAD_S = 3600  # an event dated further ahead isn't taken: a lane goes on from its newest
+#                 post, and one of the year 9000 would be the last it ever showed
+
+
+def loads(text):
+    """JSON out of an event (anyone's words) → what it holds; None when it isn't JSON, or
+    is nested deeper than anything honest."""
+    try:
+        return json.loads(text or "")
+    except (ValueError, TypeError, RecursionError):
+        return None
+
+
+def number(text, most=LAST_TIME):
+    """A tag's number (a time, unless most says otherwise); None when it isn't one, or is
+    past what it can be: str.isdigit() takes "²", int() any length."""
+    if not re.fullmatch(r"[0-9]{1,15}", str(text or "")):
+        return None
+    n = int(text)
+    return n if n <= most else None
+
+
+def matches(ev, filters):
+    """Does a well-formed event answer one of these filters (NIP-01)? A relay is a
+    stranger: its answer may hold what nobody asked for, signed by its author all right —
+    someone else's list for mine. "search" is the relay's to judge."""
+    def one(f):
+        for k, field in (("ids", "id"), ("authors", "pubkey"), ("kinds", "kind")):
+            if k in f and ev[field] not in f[k]:
+                return False
+        if ev["created_at"] < (f.get("since") or 0) or \
+                ("until" in f and ev["created_at"] > f["until"]):
+            return False
+        return all(any(len(t) > 1 and t[0] == k[1:] and t[1] in v for t in ev["tags"])
+                   for k, v in f.items() if k.startswith("#"))
+    return any(one(f) for f in filters)
+
+
+def kept_kind(kind):
+    """The replaceable kinds of mine kept (api._keep_mine): the profile, the follow list,
+    the lists (NIP-51, 1xxxx) and the sets (3000x) — not articles and the like."""
+    return kind in (PROFILE, CONTACTS) or 10000 <= kind < 20000 or 30000 <= kind < 30100
+
+
+def ahead(ev, now=None):
+    """Is it dated further ahead than a clock can be wrong? Not asked of what replaces
+    itself (a profile, a list): there a wrong clock's is still the version there is."""
+    kind = ev["kind"]
+    return ev["created_at"] > (time.time() if now is None else now) + AHEAD_S and \
+        kind not in (PROFILE, CONTACTS) and not 10000 <= kind < 20000
+
+
+def bare(ev):
+    """The event's own fields, nothing a relay (or a repost) put beside them: those no
+    hash and no signature covers."""
+    return {k: ev[k] for k in FIELDS}
+
+
+def weight(ev):
+    """About how much memory an event takes: its words, and every tag however empty."""
+    return 500 + len(ev["content"]) + sum(
+        64 + sum(56 + len(x) for x in t) for t in ev["tags"])
+
+
+def _number(x, most):
+    return isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= most
+
+
 def well_formed(ev):
-    """Has the fields an event must, of the right types."""
+    """Has the fields an event must, of the right types and in their ranges."""
     return isinstance(ev, dict) and isinstance(ev.get("id"), str) and \
         bool(_HEX.match(ev["id"])) and isinstance(ev.get("pubkey"), str) and \
-        bool(_HEX.match(ev["pubkey"])) and isinstance(ev.get("created_at"), int) and \
-        isinstance(ev.get("kind"), int) and isinstance(ev.get("tags"), list) and \
+        bool(_HEX.match(ev["pubkey"])) and _number(ev.get("created_at"), LAST_TIME) and \
+        _number(ev.get("kind"), 65535) and isinstance(ev.get("tags"), list) and \
         all(isinstance(t, list) and all(isinstance(x, str) for x in t) for t in ev["tags"]) \
         and isinstance(ev.get("content"), str) and isinstance(ev.get("sig"), str) and \
         bool(_SIG.match(ev["sig"]))
 
 
+def sayable(ev):
+    """Can its words be written at all: a lone surrogate ("\\ud800" in the JSON) is in no
+    UTF-8, so in no hash and no file."""
+    try:
+        return bool(event_id(ev))
+    except UnicodeEncodeError:
+        return False
+
+
+def id_ok(ev):
+    """Well formed, and its id is its contents' hash (the signature isn't looked at)."""
+    return well_formed(ev) and sayable(ev) and event_id(ev) == ev["id"]
+
+
 def valid(ev, check_sig=True):
     """The event is what it says: its id is its contents' hash, and (check_sig) signed by
     its author (BIP-340)."""
-    if not well_formed(ev) or event_id(ev) != ev["id"]:
+    if not id_ok(ev):
         return False
     if not check_sig:
         return True
@@ -213,12 +300,9 @@ def reposted(ev):
     """(the reposted event as given inside, its id) of a repost (kind 6, 16)."""
     inner = None
     if ev.get("content"):
-        try:
-            got = json.loads(ev["content"])
-            if isinstance(got, dict) and well_formed(got):
-                inner = got
-        except ValueError:
-            pass
+        got = loads(ev["content"])
+        if well_formed(got):  # its own fields only: "_relay" and the like are our words
+            inner = {k: got[k] for k in FIELDS}
     rid = None
     for t in tags_of(ev, "e"):
         if len(t) > 1 and _HEX.match(t[1]):
@@ -260,7 +344,7 @@ def calendar_of(ev):
     def when(v):
         if day:
             return v if re.match(r"^\d{4}-\d{2}-\d{2}$", v) else None
-        return int(v) if v.isdigit() else None
+        return number(v)
     places = [str(t[1]) for t in tags_of(ev, "location") if len(t) > 1 and t[1]]
     return {"title": (tag_value(ev, "title") or tag_value(ev, "name") or "").strip(),
             "start": when(start), "end": when(end), "all_day": day,
@@ -295,7 +379,7 @@ def last_day(end):
     from datetime import date, timedelta
     try:
         return (date.fromisoformat(end) - timedelta(days=1)).isoformat()
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -366,13 +450,11 @@ def norm_relay(url):
 def profile(ev):
     """A kind 0's content: {name, display_name, about, picture, banner, nip05, lud16,
     website, bot} (strings, bot a bool); {} if it isn't JSON."""
-    try:
-        got = json.loads(ev.get("content") or "")
-    except ValueError:
-        return {}
+    got = loads(ev.get("content"))
     if not isinstance(got, dict):
         return {}
-    out: dict = {k: str(got.get(k) or "")[:2000] for k in
+    # (a lone surrogate — half of a character — no UTF-8 holds: it goes)
+    out: dict = {k: str(got.get(k) or "")[:2000].encode("utf-8", "ignore").decode() for k in
            ("name", "display_name", "displayName", "about", "picture", "banner", "nip05",
             "lud16", "website")}
     out["display_name"] = out["display_name"] or out.pop("displayName", "")
@@ -423,7 +505,7 @@ def badge_refs(ev):
     out, tags = [], [t for t in ev.get("tags") or () if t[:1] in (["a"], ["e"])]
     for a, e in zip(tags, tags[1:], strict=False):
         if a[0] == "a" and e[0] == "e" and len(a) > 1 and len(e) > 1 and \
-                str(a[1]).startswith(f"{BADGE_DEFINITION}:"):
+                re.match(rf"{BADGE_DEFINITION}:[0-9a-f]{{64}}:", str(a[1])):
             out.append((a[1], e[1]))
     return out
 
@@ -538,7 +620,7 @@ def poll_of(ev):
     opts = [(str(t[1]), str(t[2])) for t in tags_of(ev, "option") if len(t) > 2 and t[1]]
     ends = tag_value(ev, "endsAt")
     return {"options": opts, "multiple": tag_value(ev, "polltype") == "multiplechoice",
-            "ends": int(ends) if ends and str(ends).isdigit() else None}
+            "ends": number(ends)}
 
 
 def poll_answers(ev):
@@ -696,7 +778,7 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
         if title:
             base["friendica"]["title"] = title  # the dialect's title (adapter.py)
         published = tag_value(ev, "published_at")  # its first version's time: this one
-        if published and str(published).isdigit() and int(published) < ts - 60:
+        if published and (number(published) or ts) < ts - 60:
             base["edited_at"] = iso(ts)  # is an edit (the lanes keep the event's time)
     else:
         text = ev.get("content") or ""
@@ -734,7 +816,7 @@ def status(ev, author, name_of=lambda _p: None, reblog=None, quote=None, relays=
         dim = info.get("dim") or ""
         if "x" in dim:
             w, _s, h = dim.partition("x")
-            if w.isdigit() and h.isdigit():
+            if number(w, 10**6) and number(h, 10**6):
                 att["meta"] = {"original": {"width": int(w), "height": int(h)}}
         media.append(att)
     root, parent = thread_refs(ev)
@@ -813,8 +895,8 @@ def kind_text(ev, relays=()):
         return content, media
     if kind == LIVE:  # NIP-53: is it on, what about, where to watch
         state = LIVE_STATUS.get(tag_value(ev, "status") or "", "")
-        starts = tag_value(ev, "starts")
-        when = iso(int(starts))[:16].replace("T", " ") if starts and starts.isdigit() else ""
+        starts = number(tag_value(ev, "starts"))
+        when = iso(starts)[:16].replace("T", " ") if starts else ""
         head = " ".join(x for x in (state, when) if x)
         summary = (tag_value(ev, "summary") or content).strip()
         watch = tag_value(ev, "streaming") or tag_value(ev, "recording") or ""
@@ -858,7 +940,7 @@ def highlight_source(ev, relays=()):
         return (marked or pages)[0][1]
     for t in tags_of(ev, "a"):
         parts = str(t[1] if len(t) > 1 else "").split(":", 2)
-        if len(parts) == 3 and parts[0].isdigit() and _HEX.match(parts[1]):
+        if len(parts) == 3 and number(parts[0], 65535) is not None and _HEX.match(parts[1]):
             return "nostr:" + bech32.naddr(int(parts[0]), parts[1], parts[2],
                                            list(relays)[:1])
     for t in tags_of(ev, "e"):

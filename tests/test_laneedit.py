@@ -19,10 +19,24 @@ class LineTest(unittest.TestCase):
                      {"likes": ">10", "age": "<1d"},
                      {"author": "followed", "any": [{"has": "image"},
                                                     {"kind": "reply", "me": "mention"}]},
-                     {"any": [{"text": [["a", "b"], ["c"]]}, {}]}):
+                     {"any": [{"text": [["a", "b"], ["c"]]}, {}]},
+                     # words with the line's own signs in them (they were cut to pieces)
+                     {"text": [["C++"]]}, {"text": [["a{1,3}"]], "text_regex": True},
+                     {"text": [["a;b", "[x"], ['"so"', " pad "], ["]"]], "kind": "post"},
+                     {"any": [{"text": [["a]; b: ["]]}, {"has": "image"}]},
+                     {"author": ["a,b", "c"]}):
             self.assertEqual(laneedit.parse_line(laneedit.cond_line(cond)), cond)
         self.assertEqual(laneedit.cond_line({"author": "me", "switch": "mine", "shown": False}),
                          "author: me")
+
+    def test_lines_without_quotes_read_as_ever(self):
+        for line, want in (("text: a + b, c", [["a", "b"], ["c"]]),
+                           ('text: say "x, y', [['say "x'], ["y"]]),
+                           ('text: "open, y', [['"open'], ["y"]]),
+                           ('text: url:"b, c"', [['url:"b'], ['c"']]),
+                           ('text: "a + b", "c""d"', [["a + b"], ['c"d']])):
+            self.assertEqual(laneedit.parse_line(line)["text"], want, line)
+        self.assertEqual(laneedit.part_value("author", [], '"a,b", c'), ["a,b", "c"])
 
     def test_mistakes_said(self):
         i18n.setup("en")
@@ -164,6 +178,18 @@ class PlaceTest(FreeBase):
         values.update({"title": "Pictures", "icon": "list"})
         out = self.places.act("lane", "save", "pics", values)
         self.assertFalse(out.error, out.error)
+        # its line not touched, only the switch: the words stay to the letter
+        def words():
+            cond = tomllib.loads(self.core.paths.config_file.read_text("utf-8"))
+            return cond["lanes"]["custom"][0]["any"][0]
+        self.places.act("condpart", "save", "pics|any|0|text", {"typed": '"C++", "a;b"'})
+        self.assertEqual(words()["text"], [["C++"], ["a;b"]])
+        page = self.places.page("cond", "pics|any|0")
+        values = {f.name: f.value for f in page.form}
+        out = self.places.act("cond", "save", "pics|any|0", dict(values, switch="own"))
+        self.assertFalse(out.error, out.error)
+        self.assertEqual((words()["text"], words()["switch"]), ([["C++"], ["a;b"]], "own"))
+        self.places.act("cond", "save", "pics|any|0", dict(values, line="author: me"))
         # the first condition: "author: me" → "has: image, video", ticked, with a switch
         out = self.places.act("lane", "cond", "pics|any|0")
         self.assertEqual(out.open, {"page": "cond", "arg": "pics|any|0"})

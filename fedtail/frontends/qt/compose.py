@@ -206,17 +206,21 @@ class Compose(QDialog):
         self.invite = bool(invite and self.reply_to)
         self.key = rules.draft_key(self.core, self.reply_to, self.quote, self.edit,
                                    self.invite)
+        if not edit and win.cfg["ui"]["compose"] != "inline" and any(
+                not c.on_way for c in win.editors(self.key)):
+            self.key = self.core.free_draft(self.key)  # two windows never write one draft
         self.start_text = text  # "@someone " from a profile's Mention button
         # the window finds an open reply here to put a quote into (quote_reply)
         alive = []
         for c in getattr(win, "open_composes", []):
             try:
-                if c.isVisible():
+                if c.isVisible() or c.on_way:  # (sent and put away: a failure shows it)
                     alive.append(c)
             except RuntimeError:  # closed and gone
                 pass
         win.open_composes = alive + [self]
         self.sent = False
+        self.on_way = False  # being sent now
         title = _("compose_edit") if edit else _("compose_invite") if self.invite else \
             _("compose_reply") if reply_to else _("compose_quote") if quote else _("compose_new")
         self.setWindowTitle(title)
@@ -791,8 +795,8 @@ class Compose(QDialog):
             self.poll_multiple.setChecked(bool(st.poll.get("multiple")))
         if st.hint:
             self.hint.setText(_(st.hint))
-        vis = st.visibility
-        self.vis.setCurrentIndex(VISIBILITIES.index(vis) if vis in VISIBILITIES else 2)
+        at = self.vis.findData(st.visibility)  # (a circle too; one not here: the narrowest)
+        self.vis.setCurrentIndex(at if at >= 0 else len(VISIBILITIES) - 1)
         self.initial = self._snapshot()
 
     def _shelvable(self):
@@ -816,6 +820,7 @@ class Compose(QDialog):
         """Show again what the store holds under this editor's key (a draft moved into
         "new" by Drafts → Open), without saving what stood here over it."""
         self._autosave.stop()
+        rules.spare(self.core, self.key, self._snapshot())
         self.start_text = text
         self._clear_state()
         self._load()
@@ -828,9 +833,13 @@ class Compose(QDialog):
 
     def shelve(self):
         """"New draft": keep this one in Drafts and start with a clean editor."""
+        if self.on_way or self.sent:  # (the core has it: there's nothing here to keep)
+            return
         self._autosave.stop()
-        self.save_draft()
+        self.save_draft(keep=True)
         new = self.core.shelve_draft(self.key)
+        if not new and self.text.toPlainText().strip():
+            return  # (not kept: not cleared either)
         self._clear_state()
         self.initial = self._snapshot()
         self._autosave.stop()
@@ -976,17 +985,31 @@ class Compose(QDialog):
     def _put_tag(self, label):
         self.completion.put(label)
 
-    def save_draft(self):
-        if self.sent:
+    def put_by(self):
+        """Closed to make room for another post under the same draft: the text kept."""
+        if self.on_way:
+            return  # the core has it, under a name of its own
+        self.save_draft(keep=True)
+        self._leave()
+
+    def save_draft(self, keep=False):
+        """keep: whatever post.drafts_autosave says (it is being sent, or put by)."""
+        if self.sent or self.on_way:  # (the core has it: the key is anybody's meanwhile)
             return
         snap = self._snapshot()
-        what = rules.keep(snap, self.initial, bool(self.core.get_draft(self.key)))
+        kept = bool(self.core.get_draft(self.key))
+        if snap == self.initial and (kept or not keep):
+            return  # opened, not touched: not written anew
+        what = rules.keep(snap, self.initial, kept)
         if what == "skip":
             return
         if what == "delete":
             self.core.delete_draft(self.key)
+            self.initial = {}  # the same words typed anew are new: no draft has them
             return
-        self.core.save_draft(self.key, snap)
+        self.core.save_draft(self.key, snap, keep=keep)
+        if keep or self.core.cfg["post"]["drafts_autosave"]:
+            self.initial = snap  # this is what is kept now
         if self.core.cfg["post"]["drafts_autosave"]:
             self.hint.setText(_("draft_saved"))
 
@@ -1421,10 +1444,13 @@ class Compose(QDialog):
         if said:  # post.lang_check: the text reads as another language
             self._ask_lang(said, scheduled_at)
             return
-        self.save_draft()  # whatever happens next, the text is safe
+        self.save_draft(keep=True)  # whatever happens next, the text is safe
         log.info("send: %s, reply to %s, %s, language %s, %d chars, %d pictures",
                  "edit" if self.edit else "post", self.reply_to.id if self.reply_to else "-",
                  self.vis.currentData(), self._language() or "-", len(text), len(media))
+        self._autosave.stop()
+        self.on_way = True
+        self.text.setReadOnly(True)  # what was typed now would go with the editor
         self.send_btn.setEnabled(False)
         self.send_btn.setText(_("sending"))
         if self.edit:
@@ -1492,8 +1518,7 @@ class Compose(QDialog):
     def _sent(self, st):
         self.sent = True
         try:
-            self.core.delete_draft(self.key)
-            if isinstance(st, Scheduled):
+            if isinstance(st, Scheduled):  # (its draft is the core's to drop)
                 self.win.statusBar().showMessage(
                     _("scheduled_msg", when=self.win.theme.date(st.at) if st.at else ""), 8000)
                 return
@@ -1508,6 +1533,10 @@ class Compose(QDialog):
         self._leave()
 
     def _failed(self, err):
+        self.on_way = False
+        self.key = rules.failed_key(self.core, self.key, err, any(
+            c is not self for c in self.win.editors(self.key)))
+        self.text.setReadOnly(False)
         self.send_btn.setEnabled(True)
         self.send_btn.setText(_("send"))
         away = self.isHidden()
@@ -1529,7 +1558,11 @@ class Compose(QDialog):
                 if QMessageBox.question(self, _("discard_q_title"), _("discard_q")) \
                         != QMessageBox.StandardButton.Yes:
                     return
-        # still sending? fine: the core drops the draft once the post is out
+                self.core.delete_draft(self.key)  # (kept when a send failed)
+        elif not self.sent:  # still sending: out of sight, not gone — a failure brings it back
+            self.hide()
+            self.win.statusBar().showMessage(_("sent_background"), 4000)
+            return
         self._leave()
 
     # ---- the inline panel: over the lanes, in the middle, following the window ------

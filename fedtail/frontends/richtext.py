@@ -7,10 +7,6 @@ from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 
-_INVISIBLE = re.compile(r'<span class="invisible">.*?</span>', re.S)
-_ELLIPSIS = re.compile(r'<span class="ellipsis">(.*?)</span>', re.S)
-_IMG = re.compile(r'<img[^>]*?alt="([^"]*)"[^>]*>|<img[^>]*>', re.S)
-_SCRIPTY = re.compile(r"<(script|style|iframe)[^>]*>.*?</\1>", re.S | re.I)
 _TAG = re.compile(r"(<[^>]*>)")
 _LONG_WORD = re.compile(r"\S{28,}")
 LINK_TEXT = 40   # feed.link_chars' default: a bare URL longer than this is shortened
@@ -153,6 +149,7 @@ class _Sanitizer(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=False)
         self.out, self.skip = [], 0
+        self.span = None  # a server's shortened address: (its span's class, where it began)
 
     def handle_starttag(self, tag, attrs):
         if tag in DROP_WITH_CONTENT:
@@ -160,6 +157,13 @@ class _Sanitizer(HTMLParser):
             return
         if self.skip:
             return
+        if tag == "img":  # custom emoji → :shortcode:
+            self.out.append(esc(dict(attrs).get("alt")))
+            return
+        if tag == "span" and self.span is None:
+            kind = dict(attrs).get("class")
+            if kind in ("invisible", "ellipsis"):
+                self.span = kind, len(self.out)
         if tag in AS_PARAGRAPH:  # a heading or a box: text of its own, the plain way
             self.out.append("<p>")
             return
@@ -183,6 +187,8 @@ class _Sanitizer(HTMLParser):
             return
         if tag in VOID_TAGS or tag in AS_BREAK:
             self.out.append("<br>")
+        elif tag == "img":
+            self.handle_starttag(tag, attrs)
 
     def handle_endtag(self, tag):
         if tag in DROP_WITH_CONTENT:
@@ -190,6 +196,12 @@ class _Sanitizer(HTMLParser):
             return
         if self.skip:
             return
+        if tag == "span" and self.span is not None:
+            (kind, at), self.span = self.span, None
+            if kind == "invisible":
+                del self.out[at:]
+                return
+            self.out.append("…")
         if tag in AS_PARAGRAPH:
             self.out.append("</p>")
         elif tag in ALLOWED_TAGS and tag not in VOID_TAGS:
@@ -220,8 +232,10 @@ def sanitize(h):
 _BLANK = r"(?:\s|<br>|<p>(?:\s|<br>)*</p>)"
 _LEAD = re.compile(rf"^{_BLANK}+")
 _LEAD_IN_P = re.compile(r"^(<p>)(?:\s|<br>)+")
-_TAIL = re.compile(rf"{_BLANK}+$")
-_TAIL_IN_P = re.compile(r"(?:\s|<br>)+(</p>)$")
+# (the end is read backwards: looked for from the front, every place in a long row of
+# spaces is a beginning of it — a post of 20,000 held everything for seconds)
+_TAIL = re.compile(r"(?:\s|>rb<|>p/<(?:\s|>rb<)*>p<)+")
+_TAIL_IN_P = re.compile(r"(>p/<)(?:\s|>rb<)+")
 
 
 def trim_blank(h):
@@ -232,7 +246,12 @@ def trim_blank(h):
     while True:
         was = h
         h = _LEAD_IN_P.sub(r"\1", _LEAD.sub("", h))
-        h = _TAIL_IN_P.sub(r"\1", _TAIL.sub("", h))
+        back = h[::-1]
+        if m := _TAIL.match(back):
+            back = back[m.end():]
+        if m := _TAIL_IN_P.match(back):
+            back = m.group(1) + back[m.end():]
+        h = back[::-1]
         if h == was:
             return h
 
@@ -281,9 +300,9 @@ def _outside_raw(h, sub):
 
 
 _CODE_SPAN = re.compile(r"`([^`\n]+)`")
-_BOLD = re.compile(r"(?<![*\w])\*\*(?=\S)(.+?)(?<=\S)\*\*(?![*\w])")
+_BOLD = re.compile(r"(?<![*\w])\*\*(?=\S)(.{1,500}?)(?<=\S)\*\*(?![*\w])")
 _ITALIC = re.compile(r"(?<![*\w])\*(?=[^\s*])([^*]+?)(?<=[^\s*])\*(?![*\w])")
-_P = re.compile(r"<p>(.*?)</p>", re.S)
+_P = re.compile(r"<p>((?:(?!<p>).)*?)</p>", re.S)
 _BR = re.compile(r"<br\s*/?>", re.I)
 _BULLET = re.compile(r"^\s*[-*•]\s+(?=\S)")
 _NUMBER = re.compile(r"^\s*\d{1,3}[.)]\s+(?=\S)")
@@ -378,11 +397,7 @@ def clean(content, link_color=None, markup=False, link_chars=LINK_TEXT):
     """markup: Markdown typed as text drawn (feed.text_markup: text_markup);
     link_chars: a bare URL's text cut at so many characters (feed.link_chars, 0 —
     whole)."""
-    h = _SCRIPTY.sub("", content or "")
-    h = _INVISIBLE.sub("", h)
-    h = _ELLIPSIS.sub(r"\1…", h)
-    h = _IMG.sub(lambda m: esc(m.group(1) or ""), h)  # custom emoji → :shortcode:
-    h = sanitize(h)
+    h = sanitize(content)
     if markup:
         h = text_markup(h)
     h = _fit_text(h, link_chars)

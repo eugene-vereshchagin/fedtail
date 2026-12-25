@@ -6,6 +6,7 @@
 
 const $ = (s) => document.querySelector(s);
 const state = {
+  dropped: new Set(),  // editors (state.turn) whose words were thrown away
   me: null, words: {}, lane: null, lanes: [], posts: [], cursor: -1, version: -1,
   soundSeq: -1, played: [], noteSeq: -1, shown: [],
   replyTo: null, readQueue: new Set(), side: null, older: false, busy: false,
@@ -26,7 +27,11 @@ async function api(path, body) {
     body: JSON.stringify(body) };
   const r = await fetch(path, opts);
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || String(r.status));
+  if (!r.ok) {
+    const err = new Error(data.error || String(r.status));
+    err.draft = data.draft;  // a post that failed: where its draft waits
+    throw err;
+  }
   return data;
 }
 
@@ -913,10 +918,16 @@ async function actAs(p, c) {
 
 function composeFrom(c, p) {  // the editor as the link asked: edit, quote, invite, redraft
   const parent = c.reply_to ? (state.posts.find((x) => x.sid === c.reply_to || x.id === c.reply_to)
-                               || (p && p.sid === c.reply_to ? p : null)) : null;
-  compose(parent);
+                               || (p && p.sid === c.reply_to ? p : null)
+                               || c.parent || null) : null;
+  // the core has put another draft in the open editor's place (Drafts → Open, "write to")
+  const key = c.edit ? "edit:" + c.edit : c.quote ? "quote:" + c.quote
+    : c.reply_to ? (c.invite ? "invite:" : "reply:") + c.reply_to : "new";
+  if ($("#compose").open && state.draftKey === key && state.sending !== state.turn) setAside();
+  if (compose(parent) === false) return;  // the one open stays, as its reader said
   state.edit = c.edit || null;
   state.quote = c.quote || null;
+  state.invite = !!c.invite;
   if (c.edit || c.quote) state.shelvable = false;
   if (c.edit) {  // an edit changes words: pictures and who sees it stay (as the windows say)
     $("#compose-title").textContent = w("edit");
@@ -936,11 +947,135 @@ function composeFrom(c, p) {  // the editor as the link asked: edit, quote, invi
     line.hidden = false;
     line.textContent = "❝ " + (c.quote_of || "");
   }
-  if (c.text !== undefined) $("#text").value = c.text;
+  // (a draft kept under "new": the core's answer to compose() brings it whole)
+  if (c.text !== undefined && !c.draft) $("#text").value = c.text;
   if (c.cw) { $("#cw").value = c.cw; showCw(true); }
-  if (c.visibility) $("#vis").value = c.visibility === "private" ? "followers" : c.visibility;
+  if (c.visibility && !c.draft) setVis(c.visibility === "private" ? "followers" : c.visibility);
   if (c.lang) { $("#lang").value = c.lang; spellLang(); }
+  state.opened = editorMark();
+  if (c.edit || c.quote || c.invite) ownDraft(c, parent);
   counter();
+}
+
+// a correction's, a quote's and a call's own draft (a reply's and a new post's: compose): shown, or — words
+// typed sooner than it came — set aside, never written over
+function ownDraft(c, parent) {
+  const turn = state.turn;
+  draftCall("/api/draft_start", { edit: c.edit || "", quote: c.quote || "", invite: !!c.invite,
+                            reply_to: c.invite && parent ? parent.sid : "" }).then((st) => {
+    if (state.turn !== turn) return;
+    state.draftKey = st.key;
+    const typed = editorMark() !== state.opened;
+    // (the reader's own pick stays; a draft set aside takes its own along)
+    if (st.visibility && !c.edit && state.visPicked !== turn && !(typed && st.restored) &&
+        (st.restored || state.visUnknown)) setVis(st.visibility, st.visibility_label);
+    if (!st.restored) return;
+    if (!typed) startFrom(st);
+    else draftAside(st.key);
+  }).catch(() => {}).then(() => { if (state.turn === turn) keepTyped(); });
+}
+
+// the draft kept came when other words were typed already: it goes to Drafts, and nothing
+// is saved under its name before that (flushDraft waits)
+function draftAside(key) {
+  const turn = state.turn;
+  return draftCall("/api/draft_aside", { key }).catch((e) => {
+    state.asideFailed = turn;  // still there: this editor saves nothing over it
+    if (state.turn === turn) state.draftKey = null;
+    toast(e.message);
+    return null;
+  });
+}
+
+// the open editor's words to Drafts, under a name of their own: its place is taken
+function setAside() {
+  if (editorMark() !== state.opened) toDrafts(draftWords());
+  state.opened = editorMark();
+  clearTimeout(state.draftTimer);
+  state.draftTimer = 0;
+}
+
+// the calls about drafts, one after another in the order they were made: a save on its way
+// was overtaken by the sending, the discarding, the next editor's question
+let draftQueue = Promise.resolve();
+function draftCall(path, body, unless) {
+  const got = draftQueue.then(keepUnsaved).then(() => (unless && unless() ? null : api(path, body)));
+  draftQueue = got.catch(() => null);
+  return got;
+}
+
+// the words of the open editor and whose they are: of — for the core to name their draft,
+// where it hasn't yet
+function draftWords() {
+  return { key: state.draftKey || "", snap: draftSnap(),
+           of: { edit: state.edit || "", quote: state.quote || "", invite: !!state.invite,
+                 reply_to: state.replyTo ? state.replyTo.sid : "" } };
+}
+
+// words whose editor is gone, or its place taken: into Drafts, over nothing → were they kept
+function toDrafts(words) {
+  return draftCall("/api/draft_aside", words).then(() => true, (e) => {
+    toast(e.message);
+    tryLater("/api/draft_aside", words);
+    return false;
+  });
+}
+
+// an editor closed, its saves failing one after another: the last one's words go
+const late = new Map();  // {state.turn: words}
+function keepLate(turn, words) {
+  const waits = late.has(turn);
+  late.set(turn, words);
+  if (waits) return;
+  draftQueue.then(() => {
+    const last = late.get(turn);
+    late.delete(turn);
+    toDrafts(last);
+  });
+}
+
+// what could not be kept (or dropped), its editor closed already: tried again before any
+// other call about drafts, and by itself
+const unsaved = [], UNSAVED_MS = 10000;
+let unsavedTimer = 0;
+async function keepUnsaved() {
+  while (unsaved.length) {
+    try { await api(...unsaved[0]); }
+    catch (e) { keepLater(); return; }
+    unsaved.shift();
+  }
+}
+
+function tryLater(path, body) {
+  unsaved.push([path, body]);
+  keepLater();
+}
+
+function keepLater() {
+  clearTimeout(unsavedTimer);
+  unsavedTimer = setTimeout(() => { draftQueue = draftQueue.then(keepUnsaved); }, UNSAVED_MS);
+}
+
+// typed before the core said the draft's name: nobody's timer waits to keep it yet
+function keepTyped() {
+  if (state.draftKey && editorMark() !== state.opened) saveDraftSoon();
+}
+
+// what the reader made of the editor: compared with how it was opened (state.opened)
+function editorMark() {
+  return JSON.stringify([$("#text").value, $("#cw").hidden ? "" : $("#cw").value,
+    $("#title").hidden ? "" : $("#title").value,
+    state.poll && !state.media.length ? state.poll.options : null,
+    state.media.map((m) => [m.token, m.alt, m.focus || null, m.cover ? m.cover.token : null]),
+    (state.editMedia || []).map((m) => [m.alt, m.focus || null])]);
+}
+
+// is there anything in it to lose: more than the names a reply starts with
+function editorHolds() {
+  return !!($("#text").value.replace(/^(\s*@\S+)+/, "").trim() ||
+    (!$("#cw").hidden && $("#cw").value.trim()) || (!$("#title").hidden && $("#title").value.trim()) ||
+    state.media.length || (state.editMedia || []).length ||
+    (state.poll && state.poll.options.some((o) => String(o).trim())));
 }
 
 function paintRead(ids) {  // marked read on the server ("read up to here"): shown so
@@ -1222,7 +1357,8 @@ function insertQuote(text, whole) {
 }
 
 function quoteReply(p) {  // ⋯ → reply with quote: the whole post, or into the open reply
-  if (!($("#compose").open && state.replyTo && state.replyTo.sid === p.sid)) compose(p);
+  if (!($("#compose").open && state.replyTo && state.replyTo.sid === p.sid) &&
+      compose(p) === false) return;
   const t = $("#text");
   t.selectionStart = t.selectionEnd = t.value.length;
   insertQuote(plainOf(p), true);
@@ -1934,8 +2070,8 @@ function loadingBox(text) {
 const SWING_MS = 2610;
 
 function swing(busy) {
-  if (state.busy === busy) return;
-  state.busy = busy;
+  if (state.swinging === busy) return;  // (not state.busy: that is a post on its way)
+  state.swinging = busy;
   clearTimeout(state.swingStop);
   if (busy) {
     if (!state.swingSrc) {  // a new swing from its first frame (a fresh address restarts it)
@@ -3046,8 +3182,10 @@ async function placeAct(act, values, confirmed, answer) {
   // place — hand it the page's own new-post text first, so that isn't lost
   if (act[0] === "drafts" && act[1] === "open") await flushDraft();
   try {
-    r = await api("/api/place", { act, values: values || {}, confirmed: !!confirmed,
-                                  answer: answer === undefined ? null : answer });
+    // (in the drafts' turn: a save on its way would come over the draft just opened)
+    r = await (act[0] === "drafts" ? draftCall : api)("/api/place", {
+      act, values: values || {}, confirmed: !!confirmed,
+      answer: answer === undefined ? null : answer });
   } catch (e) { toast(e.message); return; }
   if (r.confirm) { if (window.confirm(r.confirm)) await placeAct(act, values, true, answer); return; }
   if (r.ask) {
@@ -3097,12 +3235,33 @@ async function act(action, p) {
 }
 
 // ---- writing ------------------------------------------------------------------------------
+// who sees the post, in the chooser. A circle made since the page was opened isn't in its
+// list: added, with the core's words for it (label) — or, with none, the narrowest, said:
+// an empty chooser would send with the default, maybe public
+function setVis(v, label) {
+  const s = $("#vis");
+  state.visUnknown = false;
+  s.value = v;
+  if (s.selectedIndex < 0 && label) {
+    s.add(new Option(label, v));
+    s.value = v;
+  }
+  if (s.selectedIndex < 0) {
+    s.value = "direct";
+    toast(w("draft_circle_gone"));
+  }
+}
+
 // the editor's draft is the core's (post.drafts_autosave, post.autosave_ms), as the
 // windows and the phone keep it: the whole editor, a moment after the typing stops — the
 // page kept the text alone in the browser, whatever the settings said (21.11)
+// who sees it, as the server is told: "" while a reply's isn't known yet (draft_start on
+// its way, or it failed) — the core decides then; the chooser's own was maybe public
+const visNow = () => (state.visUnknown ? "" : $("#vis").value);
+
 function draftSnap() {
   return { text: $("#text").value, cw: $("#cw").hidden ? "" : $("#cw").value,
-           visibility: $("#vis").value, language: $("#lang").value || null,
+           visibility: visNow(), language: $("#lang").value || null,
            sensitive: state.sensitive, pictures: picsChoice(),
            poll: state.poll && !state.media.length ? {
              options: state.poll.options, expires_in: state.poll.expires_in,
@@ -3112,7 +3271,7 @@ function draftSnap() {
 function saveDraftSoon() {
   clearTimeout(state.draftTimer);
   state.draftTimer = 0;
-  if (!state.draftKey) return;
+  if (!state.draftKey || state.sending === state.turn) return;  // (sent: the core has it)
   const ms = ((state.me && state.me.editor) || {}).autosave_ms || 700;
   state.draftTimer = setTimeout(flushDraft, ms);
 }
@@ -3122,8 +3281,22 @@ async function flushDraft() {  // what waits to be kept, kept now (Esc, Drafts �
   clearTimeout(state.draftTimer);
   state.draftTimer = 0;
   if (!state.draftKey) return;
-  try { await api("/api/draft_save", { key: state.draftKey, snap: draftSnap() }); }
-  catch (e) { /* kept next time */ }
+  const turn = state.turn, words = draftWords();  // (now: another editor's after a wait)
+  let failed = null;
+  try {
+    if (await draftCall("/api/draft_save", { key: words.key, snap: words.snap },
+                        () => state.asideFailed === turn)) {
+      if (state.saveFailed === turn) state.saveFailed = 0;
+      return;
+    }
+  } catch (e) { failed = e; }
+  if (state.dropped.has(turn)) return;
+  if (state.sending === turn) return;  // on its way: send() keeps them if it fails
+  if (state.turn !== turn) { keepLate(turn, words); return; }  // closed: nobody else has them
+  state.saveFailed = turn;  // closing asks now (closeCompose); tried again
+  if (!failed) return;
+  hint(failed.message, true);  // (a toast is under the editor)
+  if (!state.draftTimer) state.draftTimer = setTimeout(flushDraft, UNSAVED_MS);
 }
 
 function startFrom(st) {  // the core's start: the draft kept, or a reply's names
@@ -3132,21 +3305,28 @@ function startFrom(st) {  // the core's start: the draft kept, or a reply's name
   if (st.text !== undefined && typeof st.cursor === "number")
     $("#text").setSelectionRange(st.cursor, st.cursor);
   if (st.cw) { $("#cw").value = st.cw; showCw(true); }
+  else if (st.restored) { $("#cw").value = ""; showCw(cwAtStart(), true); }  // taken off: stays off
   if (st.language) { $("#lang").value = st.language; spellLang(); }
   setPics(st.pictures || "", st.pictures_label);
   state.sensitive = !!st.sensitive;
   if (st.poll) { state.poll = st.poll; drawPoll(); }
   if (st.hint) hint(st.hint);
+  state.opened = editorMark();
   counter(true);
 }
 
-function compose(replyTo) {
+function compose(replyTo) {  // → false: the editor open already stays
   const d = $("#compose");
+  if (d.open && !closeCompose()) return false;  // its words kept, or asked about
   clearTimeout(state.draftTimer);
   state.draftTimer = 0;
   state.draftKey = null;
   state.replyTo = replyTo || null;
+  state.turn = (state.turn || 0) + 1;  // this editor: an answer to the one before isn't its
+  state.visUnknown = false;
+  $("#text").readOnly = false;
   state.edit = state.quote = null;
+  state.invite = false;
   state.media = [];
   state.editMedia = [];
   state.poll = null;
@@ -3161,7 +3341,7 @@ function compose(replyTo) {
   spellLang();
   setPics("");
   fillFrom(replyTo);
-  const t = $("#text");
+  const t = $("#text"), turn = state.turn;
   let at = null;  // where the cursor starts: the end, but a reply's copy (cc) stands after it
   $("#compose-title").textContent = replyTo ? w("reply") : w("web_new_post");
   const line = $("#reply-line");
@@ -3174,40 +3354,49 @@ function compose(replyTo) {
     if (replyTo.html) line.append(el("div", "whole", plainOf(replyTo)));
     t.value = replyTo.reply_prefix || "";
     at = typeof replyTo.reply_cursor === "number" ? replyTo.reply_cursor : t.value.length;
-    const opened = t.value;
     // who sees it and its warning: the core's (post.reply_never_wider, reply_warning),
     // as the windows and the phone start a reply — not a rule of the page's own
     $("#vis").value = state.me.visibility;
-    const first = $("#vis").value;
+    state.visUnknown = true;  // till the core says, or the reader picks
     $("#cw").value = "";
     showCw(cwAtStart(), true);
-    api("/api/draft_start", { reply_to: replyTo.sid }).then((st) => {
-      if (state.replyTo !== replyTo || state.edit || state.quote) return;  // another
-      state.draftKey = st.key;                                             // editor meanwhile
-      // the reader's own pick while it was asked stays theirs
-      if (st.visibility && $("#vis").value === first) $("#vis").value = st.visibility;
-      if (t.value === opened) startFrom(st);
+    draftCall("/api/draft_start", { reply_to: replyTo.sid }).then((st) => {
+      // another editor meanwhile
+      if (state.turn !== turn || state.edit || state.quote || state.invite) return;
+      state.draftKey = st.key;
+      const typed = editorMark() !== state.opened;
+      // the reader's own pick while it was asked stays theirs; a draft set aside takes its
+      // own along (the core decides then, as for any not picked)
+      if (st.visibility && state.visPicked !== turn && !(typed && st.restored)) setVis(st.visibility, st.visibility_label);
+      if (!typed) startFrom(st);
+      else if (st.restored) draftAside(st.key);
       else if (!$("#cw").value && st.cw) { $("#cw").value = st.cw; showCw(true); }
       showDrafts(st);
+      keepTyped();
     }).catch(() => {});
   } else {
     t.value = "";
     $("#vis").value = state.me.visibility;
     // "New draft": the core says whether this editor may (a new post's, Drafts on)
-    api("/api/draft_start", {}).then((st) => {
-      if (state.replyTo || state.edit || state.quote) return;
+    draftCall("/api/draft_start", {}).then((st) => {
+      if (state.turn !== turn || state.edit || state.quote || state.invite) return;
       state.draftKey = st.key;
-      if (!t.value) {
-        if (st.visibility) $("#vis").value = st.visibility;
+      const typed = editorMark() !== state.opened;
+      if (!typed && !t.value) {
+        if (st.visibility && state.visPicked !== turn) setVis(st.visibility, st.visibility_label);
         startFrom(st);
+      } else if (st.restored) {  // typed before the answer: the draft kept isn't written over
+        draftAside(st.key).then((r) => { if (r) showDrafts(r); });
       }
       state.shelvable = !!st.shelvable;
       showDrafts(st);
+      keepTyped();
     }).catch(() => {});
   }
   state.shelvable = false;
   showDrafts({});
   if (!replyTo) { $("#cw").value = ""; showCw(cwAtStart(), true); }
+  state.opened = editorMark();
   $("#quote-sel").hidden = !(replyTo && replyTo.html && state.me.quote_prefix);
   $("#vis").disabled = false;  // an edit before locked these (composeFrom)
   $("#attach").title = w("attach");
@@ -3236,7 +3425,7 @@ function composeMore() {
   const items = [];
   if (state.shelvable) items.push([w("draft_shelve"), shelveDraft, w("draft_shelve_tip"),
                                    "draft-shelve"]);
-  if (state.drafts) items.push([state.drafts.label, () => { closeCompose(); openPlace("drafts"); },
+  if (state.drafts) items.push([state.drafts.label, () => { if (closeCompose()) openPlace("drafts"); },
                                 w("drafts_waiting_tip"), "drafts-open"]);
   if (items.length) items.push("-");
   items.push([w("discard"), discard, null, "discard"]);
@@ -3246,16 +3435,21 @@ function composeMore() {
 
 // "New draft": the draft kept (as the page keeps it), set aside by the core, the editor clean
 async function shelveDraft() {
-  const text = $("#text").value;
+  if (state.sending === state.turn) return;  // (the core has it: nothing here to keep)
+  const turn = state.turn, words = draftWords();
+  $("#text").readOnly = true;  // what was typed now would be cleared unkept
   try {
-    await api("/api/draft_save", { key: "new", snap: {
-      text, cw: $("#cw").hidden ? "" : $("#cw").value, visibility: $("#vis").value,
-      language: $("#lang").value || null, sensitive: state.sensitive,
-      poll: state.poll && !state.media.length ? {
-        options: state.poll.options, expires_in: state.poll.expires_in,
-        multiple: state.poll.multiple } : null } });
-    showDrafts(await api("/api/draft_shelve", { key: "new" }));
-  } catch (e) { toast(e.message); return; }
+    const r = await draftCall("/api/draft_shelve", { key: "new", snap: words.snap });
+    if (state.turn !== turn) return;  // another editor stands there now
+    showDrafts(r);
+    if (!r.key && $("#text").value.trim()) return;  // (not kept: not cleared either)
+  } catch (e) {
+    if (state.turn === turn) hint(e.message, true);
+    else if (!state.dropped.has(turn)) toDrafts(words);
+    return;
+  } finally {
+    if (state.turn === turn) $("#text").readOnly = false;
+  }
   clearTimeout(state.checkTimer);
   clearTimeout(state.draftTimer);
   state.draftTimer = 0;
@@ -3268,6 +3462,7 @@ async function shelveDraft() {
   drawAttached();
   drawPoll();
   counter();
+  state.opened = editorMark();
   hint(w("draft_shelved"));
   $("#text").focus();
 }
@@ -3476,31 +3671,58 @@ async function checkText() {
 }
 
 function closeCompose() {
+  const facts = (state.me && state.me.editor) || {};
+  // nothing is kept (post.drafts_autosave off, the core gave the draft no name or could not
+  // be reached): what
+  // was typed — a warning, a picture too, not only names put in — is asked about first
+  if ((facts.autosave === false || !state.draftKey || state.saveFailed === state.turn) &&
+      $("#compose").open &&
+      state.sending !== state.turn && editorMark() !== state.opened && editorHolds()) {
+    if (!window.confirm(w("discard_q"))) return false;
+    dropDraft();
+  }
   flushDraft();  // Esc or ×: what was typed is kept now, not lost to the timer
+  state.turn = (state.turn || 0) + 1;  // closed: what comes late is no editor's
   $("#compose").close();
   state.replyTo = state.edit = state.quote = null;
   $("#posts").focus();
+  return true;
+}
+
+function dropKept(key, turn) {
+  draftCall("/api/draft_drop", { key }, () => state.asideFailed === turn)
+    .catch((e) => { toast(e.message); tryLater("/api/draft_drop", { key }); });
 }
 
 // "Discard": the text and its draft gone, after a question (as the windows ask)
-function discard() {
-  if ($("#text").value.trim() && !window.confirm(w("discard_q"))) return;
+function dropDraft() {  // thrown away: the draft too (none known yet — none shown: it stays)
   clearTimeout(state.draftTimer);
   state.draftTimer = 0;
-  if (state.draftKey) api("/api/draft_drop", { key: state.draftKey }).catch(() => {});
+  const turn = state.turn;
+  state.dropped.add(turn);  // nothing late brings it back
+  if (state.draftKey)
+    dropKept(state.draftKey, turn);
+}
+
+function discard() {
+  if ($("#text").value.trim() && !window.confirm(w("discard_q"))) return;
+  dropDraft();
   $("#text").value = "";
   $("#title").value = "";
+  $("#cw").value = "";
   state.media = [];
   state.poll = null;
+  state.opened = editorMark();  // asked already
   closeCompose();
 }
 
 function postBody(extra) {
   return Object.assign({
     text: $("#text").value.trim(), reply_to: state.replyTo ? state.replyTo.sid : null,
-    visibility: $("#vis").value, cw: $("#cw").hidden ? "" : $("#cw").value,
+    visibility: visNow(), cw: $("#cw").hidden ? "" : $("#cw").value,
     title: $("#title").hidden ? "" : $("#title").value,
-    lang: $("#lang").value, edit: state.edit, quote: state.quote, pictures: picsChoice(),
+    lang: $("#lang").value, edit: state.edit, quote: state.quote,
+    invite: state.invite, pictures: picsChoice(),
     media: state.media.map((m) => ({ token: m.token, alt: m.alt, focus: m.focus || null,
                                      cover: m.cover ? m.cover.token : null })),
     media_edit: state.edit ? (state.editMedia || []).map((m) => ({
@@ -3517,12 +3739,27 @@ async function send(e, extra) {
   if (e) e.preventDefault();
   const body = postBody(extra);
   if (!body.text || state.busy) return;
+  const words = draftWords();
   clearTimeout(state.draftTimer);  // the core drops the draft once it is out
   state.draftTimer = 0;
   state.busy = true;
   $("#send").disabled = true;
+  $("#text").readOnly = true;  // what was typed now would go with the editor
+  const turn = state.sending = state.turn, open = () => state.turn === turn && $("#compose").open;
   try {
+    // a save on its way first: after the post it would come back; and a draft found there
+    // meanwhile is set aside first: the core keeps these words under its name
+    for (let q = null; q !== draftQueue;) { q = draftQueue; await q; }
+    if (state.turn === turn && state.draftKey) words.key = state.draftKey;
+    if (!words.key) {  // it never said what is kept there: aside, unseen as it is, or not sent
+      words.key = (await draftCall("/api/draft_aside", { of: words.of })).at;
+      if (state.turn === turn) state.draftKey = words.key;
+    }
     const r = await api("/api/post", body);
+    if ((r.ask_alt || r.ask_lang) && !open()) {  // left meanwhile: nobody to ask, not sent
+      if (!state.dropped.has(turn) && await toDrafts(words)) toast(w("draft_shelved"));
+      return;
+    }
     if (r.ask_alt) {  // a picture without a description: ask first (post.alt_reminder)
       state.busy = false;
       if (window.confirm(r.ask_alt.text + "\n\n" + r.ask_alt.send + "?")) {
@@ -3546,15 +3783,31 @@ async function send(e, extra) {
       if (window.confirm(r.ask_lang.send + "?")) return await send(null, more);
       return;
     }
-    $("#text").value = "";
     toast(r.message || w("sent"));
-    closeCompose();
+    if (open()) {  // closed meanwhile, another begun: that one stays
+      $("#text").value = "";
+      clearTimeout(state.draftTimer);  // (a warning left in it is no draft)
+      state.draftTimer = 0;
+      closeCompose();
+    }
     // the thread open beside: drawn again with my answer (or my edit) in it — it showed
     // only after opening the thread anew (29.10)
     const th = state.thread;
     if (th && state.side === th.token) openThread(th.id, th.at, r.id || undefined, false, true);
-  } catch (err) { toast(err.message); }
-  finally { state.busy = false; $("#send").disabled = false; }
+  } catch (err) {
+    toast(err.message);
+    // still in its editor: the draft is the editor's again
+    if (open() && err.draft) await draftCall("/api/draft_back", { at: err.draft }).catch(() => {});
+    // left meanwhile, and the core may never have had it (kept already: it stays as it is)
+    else if (!open() && !err.draft && !state.dropped.has(turn)) await toDrafts(words);
+    if (open()) hint(err.message, true);  // (a toast is under the editor)
+  } finally {
+    state.busy = false;
+    $("#send").disabled = false;
+    state.sending = 0;
+    if (state.turn === turn) $("#text").readOnly = false;
+    if (open() && $("#text").value.trim()) saveDraftSoon();  // (a warning typed meanwhile)
+  }
 }
 
 // "Preview": the post as it will read, Markdown or plain, a chain in its parts
@@ -4623,6 +4876,14 @@ async function start() {
     if (box && !box.hidden && !box.contains(e.target) && e.target !== $("#text")) completeHide();
   });
   $("#cw").addEventListener("input", counter);
+  $("#vis").addEventListener("change", () => {
+    state.visUnknown = false;
+    state.visPicked = state.turn;  // the reader's own: no late answer changes it
+  });
+  window.addEventListener("beforeunload", (e) => {
+    if (unsaved.length || ($("#compose").open && state.saveFailed === state.turn &&
+                           editorMark() !== state.opened && editorHolds())) e.preventDefault();
+  });
   $("#vis").addEventListener("change", counter);  // made private: whom it adds (checkText)
   $("#from").addEventListener("change", counter);  // another account: its server's limit
   $("#cw").placeholder = w("cw_placeholder");
@@ -4639,7 +4900,7 @@ async function start() {
   $("#emoji-settings").textContent = w("emoji_settings");
   $("#emoji-settings").title = w("emoji_settings_tip");
   $("#emoji-settings").onclick = () => {
-    $("#emoji-dlg").close(); closeCompose(); openPlace("settings", "emoji");
+    $("#emoji-dlg").close(); if (closeCompose()) openPlace("settings", "emoji");
   };
   $("#emoji-pick").onclick = openEmoji;
   $("#emoji-search").addEventListener("input", () => {

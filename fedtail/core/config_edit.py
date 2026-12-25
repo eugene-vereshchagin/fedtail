@@ -21,15 +21,17 @@ step (a crash halfway leaves the old one).
 
 from __future__ import annotations
 
+import copy
 import functools
-import json
 import os
 import re
 import tomllib
 
+from . import toml_keys
+
 # `[ui]`, and a sub-table — `[[lanes.custom]]`, `[lanes.x]` — as a section of its own
 # ("lanes.custom"): a section's options end where its sub-tables begin
-_HEADER = re.compile(r"^\s*\[\[?([A-Za-z0-9_]+(?:\.[A-Za-z0-9_.]+)?)\]\]?\s*(#.*)?$")
+_HEADER = toml_keys.Headers()
 
 
 class _Unset:
@@ -49,7 +51,7 @@ def toml_value(v):
     if isinstance(v, float):
         return repr(v)
     if isinstance(v, str):
-        return json.dumps(v, ensure_ascii=False)  # TOML basic strings escape as JSON does
+        return toml_keys.string(v)  # TOML basic strings escape as JSON does
     if isinstance(v, (list, tuple)):
         return "[" + ", ".join(toml_value(x) for x in v) + "]"
     raise TypeError(f"can't write {type(v).__name__} to the config")
@@ -142,7 +144,7 @@ def _doc_of(section, key, example_text):
 
 def set_value(text, section, key, value, example_text=""):
     """The text with section.key set to value (see the module's docstring)."""
-    lines = text.splitlines()
+    lines = toml_keys.lines(text)
     line = f"{key} = {toml_value(value)}"
     found = _find(lines, section, key)
     if found is not None:
@@ -170,7 +172,7 @@ def set_value(text, section, key, value, example_text=""):
 def unset(text, section, key, default=None):
     """The text with section.key commented out — the program's default from then on.
     `default` (when given) is written in the commented line, as the reference has it."""
-    lines = text.splitlines()
+    lines = toml_keys.lines(text)
     found = _find(lines, section, key)
     if found is None or found[2]:
         return text if text.endswith("\n") else text + "\n"
@@ -187,7 +189,7 @@ def _read_only(text):
     """(lines, _sections) of a file's text, made once for many questions: the settings
     window asks is_set of every option (443) and split the whole file each time — 0.4 s
     frozen on opening it (16.12)."""
-    lines = tuple(text.splitlines())
+    lines = tuple(toml_keys.lines(text))
     return lines, _sections(lines)
 
 
@@ -206,7 +208,7 @@ def _drop(text, section, key):
     """The line (and its value's lines) of section.key gone — an option written in its
     new place leaves the older one (its explanation above stays, `--rebuild-config`
     tidies the whole file)."""
-    lines = text.splitlines()
+    lines = toml_keys.lines(text)
     found = _find(lines, section, key)
     if found is None:
         return text
@@ -226,14 +228,19 @@ def set_tables(text, section, key, tables):
     commented out (TOML won't have both)."""
     from .config_update import _is_comment, _lane_table, _toml
     lines = text.rstrip("\n").split("\n") if text.strip() else []
-    name = f"{section}.{key}"
+    # (a set's name may want quotes: lanes.sets."мой набор")
+    name = f"{section}.{SET}{toml_keys.key(key[len(SET):])}" if key.startswith(SET) else \
+        f"{section}.{key}"
     out, at, i = [], None, 0
     while i < len(lines):
         m = _HEADER.match(lines[i])
         if m and lines[i].lstrip().startswith("[[") and m.group(1) == name:
             at = len(out) if at is None else at
             j = i + 1
-            while j < len(lines) and not _HEADER.match(lines[j]):
+            while j < len(lines):  # to the next header, its own tables' ones apart:
+                h = _HEADER.match(lines[j])  # [[lanes.custom.any]] is part of the lane
+                if h and not h.group(1).startswith(name + "."):
+                    break
                 j += 1
             # what stands just above the next header (its comments, blank lines) is its
             k = j
@@ -257,7 +264,8 @@ def set_tables(text, section, key, tables):
         if key == "custom" or key.startswith(SET):  # a lane: its keys in a readable order
             block += [f"[[{name}]]"] + _lane_table(t)[1:] + [""]
         else:
-            block += [f"[[{name}]]"] + [f"{k} = {_toml(v)}" for k, v in t.items()] + [""]
+            block += [f"[[{name}]]"] + [f"{toml_keys.key(k)} = {_toml(v)}"
+                                     for k, v in t.items()] + [""]
     if at is None and key.startswith(SET) and block:
         # a new set: after the last set the file has (before whatever follows it, with
         # the comments above that), not at the far end of the file
@@ -311,9 +319,36 @@ class SaveError(Exception):
     pass
 
 
-def check(new_text, changes):
+def _others(table, changes):
+    """The file's table without what the changes are about, wherever it stands."""
+    from . import config
+    table = copy.deepcopy(table)
+    for named, key in changes:
+        for section, k in ((named, key), config.file_place(named, key),
+                           *config.older_places(named, key)):
+            at = table.get(section)
+            if named == "lanes" and key.startswith(SET):
+                at, k = (at or {}).get("sets"), key[len(SET):]
+            if isinstance(at, dict):
+                at.pop(k, None)
+    if table.get("lanes", {}).get("sets") == {}:
+        del table["lanes"]["sets"]
+    return {k: _comparable(v) for k, v in table.items() if v != {}}
+
+
+def _comparable(v):
+    """nan is nan here: as itself it is never equal, and no change could be saved."""
+    if isinstance(v, dict):
+        return {k: _comparable(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_comparable(x) for x in v]
+    return "nan" if isinstance(v, float) and v != v else v  # noqa: PLR0124
+
+
+def check(new_text, changes, old_text=None):
     """(config, warnings) of the new text; SaveError if it doesn't read, doesn't pass
-    validate, or doesn't say what was asked."""
+    validate, or doesn't say what was asked — or (old_text, the file before) says
+    anything else otherwise than it did."""
     from . import config
     try:
         user = tomllib.loads(new_text)
@@ -334,6 +369,16 @@ def check(new_text, changes):
             want = [] if want is UNSET else want
         if got != want and not (value is UNSET and got is UNSET):
             raise SaveError(f"{section}.{key}: wrote {want!r}, reads back {got!r}")
+    if old_text is not None:
+        try:
+            before = _others(tomllib.loads(old_text), changes)
+        except tomllib.TOMLDecodeError:
+            before = None  # broken before: nothing to compare with
+        after = _others(user, changes)
+        if before is not None and after != before:
+            lost = sorted(k for k in {*before, *after} if before.get(k) != after.get(k))
+            raise SaveError(f"other settings would change too ({', '.join(lost)}): "
+                            "the file is left as it was")
     try:
         return config.validate(user)
     except config.ConfigError as e:
@@ -361,7 +406,7 @@ def save(path, changes, example_text=None):
     if example_text is None:
         example_text = config.example_text(config.language_of(old))
     new = apply(old, changes, example_text)
-    result = check(new, changes)
+    result = check(new, changes, old)
     if new == old:
         return result
     _write(path, old, new)
@@ -401,6 +446,15 @@ def bring_up_to_date(path):
     new = config_update.update(old, config.example_text(config.language_of(old)), report)
     if new == old:
         return {}
+    same_settings(old, new, report)
+    _write(path, old, new, always_backup=True)
+    return report
+
+
+def same_settings(old, new, report):
+    """SaveError unless the file rewritten whole (config_update.update, rebuild) reads as
+    the same config; report: what the rewriting said of itself."""
+    from . import config
     try:
         before = config.validate(tomllib.loads(old))[0]
     except (tomllib.TOMLDecodeError, config.ConfigError) as e:
@@ -416,8 +470,6 @@ def bring_up_to_date(path):
             cfg.get(sec, {}).pop(key, None)
     if after != before:
         raise SaveError("the file would read otherwise after the update: left as it is")
-    _write(path, old, new, always_backup=True)
-    return report
 
 
 def _write(path, old, new, always_backup=False):

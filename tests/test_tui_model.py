@@ -27,6 +27,22 @@ class TuiModelTest(TmpDir):
         super().setUp()
         i18n.setup("en")
 
+    def test_a_post_gives_the_terminal_no_commands(self):
+        from rich.text import Text
+        from textual.content import Content
+
+        from fedtail.frontends.tui import app, termcaps
+        bad = "a\x1b[2J\x1b]0;x\x07\x9b2J\x9c\x7fb\tc\nd"
+        core, _w = self.make()
+        st = status("002", dict(BOB, display_name="Bob" + bad), minute=2, text=bad)
+        drawn = app.render(model.show_post(View(core), to_post(st))).plain
+        text = Text("x")
+        text.append(bad)
+        for said in (drawn, text.plain, Text(bad).plain, Content(bad).plain,
+                     termcaps.osc("777", bad, bad)[2:-2]):
+            self.assertNotRegex(said, "[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+        self.assertIn("\tc\nd", text.plain)
+
     def test_counters_follow_post_buttons_and_post_counts(self):
         """ui.post_counts off: no numbers in the terminal's foot, only my marks (★ liked,
         ♻ boosted), and no line when there is none; ui.post_buttons leaves a word's

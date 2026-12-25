@@ -157,7 +157,10 @@ class TuiHost:
         self.app.read_up_to(sid)
 
     # ---- the editor ------------------------------------------------------------------
-    def compose(self, reply_to=None, invite=False, edit=None, quote=None, text=None):
+    def compose(self, reply_to=None, invite=False, edit=None, quote=None, text=None,
+                draft=False):
+        """draft: the text is the draft kept under "new" (Drafts → Open), not words to
+        begin a post with — those set aside what is kept there."""
         from .screens import ComposeScreen
         if edit is not None:  # the text as typed, from the server
             def got(src):
@@ -166,19 +169,27 @@ class TuiHost:
                                                    visibility=real(edit).visibility))
             self.app.later(self.view.source(edit), ok=got)
             return
+        if text and not (draft or invite or reply_to or quote):
+            self._make_room()
         self.app.push_screen(ComposeScreen(reply_to=reply_to, invite=invite, quote=quote,
                                            text=text))
+
+    def _make_room(self):
+        if self.view.set_aside("new"):
+            self.status(_("draft_shelved"))
 
     def write_to(self, account):
         """A private message to them (a profile's button): "@them ", direct."""
         from .screens import ComposeScreen
+        self._make_room()
         self.app.push_screen(ComposeScreen(text="@" + account.handle + " ",
                                            visibility="direct"))
 
     def redrafted(self, d):
+        from ..common.compose import redraft_kept
         from .screens import ComposeScreen
         parent = self.view.by_id(d.reply_to) if d.reply_to else None
-        self.app.push_screen(ComposeScreen(reply_to=parent, text=d.text, warning=d.warning,
-                                           visibility=d.visibility, language=d.language))
+        redraft_kept(self.view, d, parent)
+        self.app.push_screen(ComposeScreen(reply_to=parent))
         if d.media:
             self.status(_("redraft_media", n=d.media))

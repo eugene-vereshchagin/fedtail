@@ -303,6 +303,55 @@ class MergedRoutingTest(TmpDir):
         self.assertEqual(m.vote(st, [1]).result(timeout=T)["id"], "work~502")
         self.assertEqual(m.refresh_poll(st).result(timeout=T)["id"], "work~502")
 
+    def test_a_circle_is_its_own_account_s(self):
+        from unittest import mock
+        m, got = self.m, []
+        with mock.patch.object(type(m.primary), "post",
+                               lambda _c, *a, **k: got.append(k.get("circle")) or mock.Mock()):
+            for circle, account in (("5", "work"), ("work~5", "")):
+                with self.assertRaises(ValueError):
+                    m.post("to friends", "private", account=account,
+                           circle=circle).result(timeout=T)
+            m.post("to friends", "private", account="", circle="5")
+            m.post("to friends", "private", reply_to="work~500", circle="work~5")
+        self.assertEqual(got, ["5", "5"])  # each server hears its own id
+
+    def test_another_account_s_post_is_not_redrafted_from_here(self):
+        m = self.m
+        st = m.store.get_status("work~500")
+        with self.assertRaises(ValueError):
+            m.redraft(st).result(timeout=T)
+        self.assertIsNotNone(m.store.get_status("work~500"))
+        self.assertEqual(m.drafts(), [])
+
+    def test_the_rest_of_a_circle_s_chain_keeps_its_circle(self):
+        from unittest import mock
+        m, given = self.m, []
+        other = m.others["work"]
+        with mock.patch.object(type(other), "post", lambda _c, *a, **k: given.append(k) or
+                               mock.Mock()):
+            m.post("one", "private", reply_to="work~500", circle="work~5")
+        given[0]["rest_to"]("900", {"text": "two", "visibility": "circle:5"})
+        self.assertEqual(m.get_draft("reply:work~900")["visibility"], "circle:work~5")
+
+    def test_a_chain_cut_short_on_another_account(self):
+        """Its rest is a draft of this window — under the post's id here."""
+        from unittest import mock
+        m, real, calls = self.m, FakeApi.post_status, []
+
+        def flaky(api, text, *a, **k):
+            calls.append(text)
+            if len(calls) == 2:
+                raise OSError("tls")
+            return real(api, text, *a, **k)
+        m.primary.save_draft("new", {"text": "all of it"}, keep=True)
+        with mock.patch.object(FakeApi, "post_status", flaky):
+            st = m.post("one\n---\ntwo", "public", account="work", draft_key="new").result(
+                timeout=T)
+        self.assertEqual({k: d["text"] for k, d, _u in m.drafts()},
+                         {f"reply:{st['id']}": "two"})
+        self.assertTrue(st["id"].startswith("work~"))
+
     def test_reply_from_another_account_looks_the_post_up(self):
         m = self.m
         theirs = m.store.get_status("work~500")

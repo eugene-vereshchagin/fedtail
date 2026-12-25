@@ -304,9 +304,9 @@ class ComposeTest(Base):
     def test_other_servers_say_no(self):
         core, w = self.make(api_class=FakeApi)
         with self.assertRaises(NotSupported):
-            core.post("body", "public", title="T")
+            core.post("body", "public", title="T").result()
         with self.assertRaises(NotSupported):
-            core.post("body", "public", circle="7")
+            core.post("body", "public", circle="7").result()
         self.assertEqual(w.posted, [])
 
 

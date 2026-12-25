@@ -6,11 +6,20 @@ import re
 from urllib.parse import quote
 
 _H2T_BR = re.compile(r"<br\s*/?>", re.I)
-_H2T_PARA = re.compile(r"</p>\s*<p[^>]*>", re.I)
+# (a tag ends before the next "<": looked for past it, a row of "<" was gone through anew
+# from each of them)
+_H2T_PARA = re.compile(r"</p>\s*<p[^<>]*>", re.I)
 # other blocks (a quote, a list) are lines of their own too — not glued to the next
-_H2T_BLOCK = re.compile(r"</?(p|blockquote|li|ul|ol|div|pre|h[1-6])\b[^>]*>", re.I)
-_H2T_TAG = re.compile(r"<[^>]+>")
+_H2T_BLOCK = re.compile(r"</?(p|blockquote|li|ul|ol|div|pre|h[1-6])\b[^<>]*>", re.I)
+_H2T_TAG = re.compile(r"<[^<>]+>")
 _SPACE = re.compile(r"\s+")
+_NOT_PRINTED = {c: None for c in (*range(32), *range(127, 160)) if chr(c) not in "\t\n"}
+
+
+def printable(text):
+    """Someone's words for a terminal: without the characters it takes for commands (an
+    escape sequence in a post renames the window, writes into the clipboard)."""
+    return str(text or "").translate(_NOT_PRINTED)
 
 
 def html_to_text(h):

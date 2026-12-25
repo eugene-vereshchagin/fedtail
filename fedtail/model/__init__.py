@@ -488,6 +488,7 @@ class Redraft:
     language: str = ""
     reply_to: str | None = None    # id of the post it answered
     media: int = 0
+    kept: str = ""                 # the draft holding all this already (core.take_draft)
 
 
 @dataclass(frozen=True, slots=True)

@@ -26,7 +26,7 @@ from ..core import config
 from ..core.view import View
 from ..i18n import _
 from ..model import Share, real
-from ..model.text import html_to_text
+from ..model.text import html_to_text, printable
 
 COMMANDS = ("lanes", "show", "tail", "post", "read", "sync")
 
@@ -65,9 +65,9 @@ def print_post(out, core, entry, alias, unread=False):
     p = real(entry)
     head = [out.c("id", f"#{alias}") if alias else "",
             out.c("dim", _when(p.created)),
-            out.c("who", "@" + (p.author.handle or "?"))]
+            out.c("who", "@" + (printable(p.author.handle) or "?"))]
     if isinstance(entry, Share):
-        head.append(out.c("dim", "♻ @" + (entry.by.handle or "?")))
+        head.append(out.c("dim", "♻ @" + (printable(entry.by.handle) or "?")))
     if p.reply_to:
         head.append(out.c("dim", "↳"))
     if p.visibility == "direct":
@@ -77,9 +77,9 @@ def print_post(out, core, entry, alias, unread=False):
     out.line(" ".join(h for h in head if h))
     body = []
     if p.warning:
-        body.append(out.c("warn", "⚠ " + p.warning))
+        body.append(out.c("warn", "⚠ " + printable(p.warning)))
     if not p.warning or config.expand_cw(core.cfg):
-        for para in html_to_text(p.text).split("\n"):
+        for para in printable(html_to_text(p.text)).split("\n"):
             body += textwrap.wrap(para, max(20, out.width - 4)) or [""]
     if p.media:
         body.append(out.c("dim", _("cli_media", n=len(p.media))))
@@ -114,7 +114,7 @@ def _lane_name(core, name):
 def cmd_lanes(core, out, _args):
     from .common import sidebar
     for name in core.lane_by_name:
-        title = core.lane_title(name)
+        title = printable(core.lane_title(name))
         n = sidebar.count(core, name)  # the windows' number: a lane of events counts too
         count = out.c("new", str(n)) if n else out.c("dim", "0")
         out.line(f"{name:<24} {title:<28} {count}")

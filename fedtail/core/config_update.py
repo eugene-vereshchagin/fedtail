@@ -20,29 +20,21 @@ person changes there, core/config_edit.py). Instead:
 """
 
 import difflib
-import json
 import re
 
+from . import toml_keys
 
-class _Headers:
-    """A section's header: `[ui]` (or `#[ui]`), and a sub-table of one — `[[lanes.custom]]`,
-    `[lanes.x]`, never commented — as a section of its own, "lanes.custom": the keys under
-    it are that table's, and a section's own options go before it, never after."""
-    _plain = re.compile(r"^\s*#?\s*\[([A-Za-z0-9_]+)\]\s*$")
-    _sub = re.compile(r"^\s*\[\[?([A-Za-z0-9_]+\.[A-Za-z0-9_.]+)\]\]?\s*(?:#.*)?$")
-
-    def match(self, line):
-        return self._plain.match(line) or self._sub.match(line)
-
-
-_HEADER = _Headers()
+# a section's header: `[ui]` (or `#[ui]`), and a sub-table of one — `[[lanes.custom]]`,
+# `[lanes.x]`, never commented — as a section of its own, "lanes.custom": the keys under it
+# are that table's, and a section's own options go before it, never after
+_HEADER = toml_keys.Headers(commented=True)
 _OPTION = re.compile(r"^\s*#?\s*([A-Za-z0-9_]+)\s*=")
 
 
 def parse_example(text):
     """{section: [(key, [lines: comments + the option line])]} in file order."""
     out, section, pending = {}, None, []
-    for line in text.splitlines():
+    for line in toml_keys.lines(text):
         m = _HEADER.match(line)
         if m:
             section, pending = m.group(1), []
@@ -64,7 +56,7 @@ def parse_example(text):
 def mentioned(text):
     """{section: {keys}} the user's file mentions, commented out or not."""
     out, section = {}, None
-    for line in text.splitlines():
+    for line in toml_keys.lines(text):
         m = _HEADER.match(line)
         if m:
             section = m.group(1)
@@ -92,14 +84,13 @@ def _has(have, sec, key):
 # [lanes.sections.<section>], [lanes.renamed]) are not options: tables read whole. What
 # follows adds, refreshes and rebuilds options a line at a time — so the sets are cut out
 # first and put back in one piece: the file's own when it has any, else the reference's.
-_SETS = re.compile(r"^\s*\[\[?lanes\.(?:sets|words|sections|renamed|about|switches)"
-                   r"(?:\.[A-Za-z0-9_.]+)?\]\]?")
+_SETS = re.compile(r"lanes\.(?:sets|words|sections|renamed|about|switches)(?:\.|\Z)")
 
 
 def cut_sets(text):
     """(the text without the sets' tables, their lines): each such table with the
     comments above it."""
-    lines = text.splitlines()
+    lines = toml_keys.lines(text)
     heads = [i for i, x in enumerate(lines) if _HEADER.match(x)]
     starts = []
     for n, h in enumerate(heads):
@@ -111,7 +102,7 @@ def cut_sets(text):
     rest, sets = lines[:starts[0]] if starts else list(lines), []
     for n, h in enumerate(heads):
         part = lines[starts[n]:starts[n + 1] if n + 1 < len(heads) else len(lines)]
-        (sets if _SETS.match(lines[h]) else rest).extend(part)
+        (sets if _SETS.match(_HEADER.match(lines[h]).group(1)) else rest).extend(part)
     while sets and not sets[-1].strip():
         sets.pop()
     while sets and not sets[0].strip():
@@ -124,7 +115,7 @@ def with_sets(text, sets):
     [lists]) — before whatever section follows them — or at the end."""
     if not sets:
         return text
-    lines = text.splitlines()
+    lines = toml_keys.lines(text)
     plain = [(i, _HEADER.match(x).group(1)) for i, x in enumerate(lines)
              if _HEADER.match(x) and not x.lstrip().startswith("#")
              and "." not in _HEADER.match(x).group(1)]
@@ -177,7 +168,7 @@ RENAMED = {
 def renamed(user_text, report=None):
     """Options set under an older name, set under the new one (their value put the new
     way); one already set under the new name wins and the old line goes."""
-    lines, section, done = user_text.splitlines(), None, []
+    lines, section, done = toml_keys.lines(user_text), None, []
     have = mentioned(user_text)
     out = []
     for line in lines:
@@ -215,7 +206,7 @@ def moved(user_text, example_text="", report=None):
     for (inner, key), tables in MOVED_TABLES.items():
         new = file_place(inner, key)[0]
         for old in tables:
-            lines = user_text.splitlines()
+            lines = toml_keys.lines(user_text)
             found = config_edit._find(lines, old, key)  # noqa: SLF001 — the same module family
             if found is None or found[2]:
                 continue  # not there, or only commented out (refresh drops it)
@@ -231,7 +222,7 @@ def moved(user_text, example_text="", report=None):
                 start = first
             del lines[start:last + 1]
             user_text = "\n".join(lines) + ("\n" if user_text.endswith("\n") else "")
-            here = config_edit._find(user_text.splitlines(), new, key)  # noqa: SLF001
+            here = config_edit._find(toml_keys.lines(user_text), new, key)  # noqa: SLF001
             if here is None or here[2]:
                 user_text = config_edit.set_value(user_text, new, key, value, example_text)
             done.append(f"{old}.{key} → {new}.{key}")
@@ -245,10 +236,10 @@ def refresh(user_text, example_text, report=None):
     version doesn't know dropped (with their explanation). Values untouched."""
     example = parse_example(example_text)
     docs = {sec: {key: block[:-1] for key, block in opts} for sec, opts in example.items()}
-    head_end = next((i for i, x in enumerate(example_text.splitlines()) if _HEADER.match(x)),
+    head_end = next((i for i, x in enumerate(toml_keys.lines(example_text)) if _HEADER.match(x)),
                     0)
-    fresh_head = example_text.splitlines()[:head_end]
-    lines = user_text.splitlines()
+    fresh_head = toml_keys.lines(example_text)[:head_end]
+    lines = toml_keys.lines(user_text)
     out, section, refreshed, dropped = [], None, [], []
     first = next((i for i, x in enumerate(lines) if _HEADER.match(x)), len(lines))
     if lines[:first] != fresh_head and _ours([x for x in lines[:first] if x.strip()],
@@ -320,7 +311,7 @@ def _set_blocks(lines):
     return out or [(None, list(lines))]
 
 
-_SET_LANE = re.compile(r"^\[\[lanes\.sets\.([A-Za-z0-9_]+)\]\]")
+_SET_LANE = re.compile(r"^\[\[lanes\.sets\.([A-Za-z0-9_-]+)\]\]")
 
 
 def _lane_of(header, block):
@@ -372,7 +363,7 @@ def _update(user_text, example_text, rep):
     user_text = refresh(user_text, example_text, rep)
     have = mentioned(user_text)
     example = parse_example(example_text)
-    lines = user_text.splitlines()
+    lines = toml_keys.lines(user_text)
 
     # where each section of the user's file ends (insert point)
     ends, current = {}, None
@@ -433,14 +424,15 @@ def _toml(value):
     if isinstance(value, (int, float)):
         return repr(value)
     if isinstance(value, str):
-        return json.dumps(value, ensure_ascii=False)
+        return toml_keys.string(value)
     if isinstance(value, list):
         return "[" + ", ".join(_toml(x) for x in value) + "]"
     if isinstance(value, dict):
         if not value:
             return "{}"
-        return "{ " + ", ".join(f"{k} = {_toml(v)}" for k, v in value.items()) + " }"
-    return json.dumps(str(value), ensure_ascii=False)
+        return "{ " + ", ".join(f"{toml_keys.key(k)} = {_toml(v)}"
+                                for k, v in value.items()) + " }"
+    return toml_keys.string(str(value))
 
 
 def _language(example_text):
@@ -472,7 +464,7 @@ def _rebuild(user_text, example_text, report=None):
     inner, _older, _unknown = from_file(tomllib.loads(user_text))
     user = to_file(inner)
     out, section, ends, kept, tables = [], None, {}, [], []
-    for line in example_text.splitlines():
+    for line in toml_keys.lines(example_text):
         m = _HEADER.match(line)
         if m and not line.lstrip().startswith("#"):
             section = m.group(1)
@@ -507,7 +499,7 @@ def _rebuild(user_text, example_text, report=None):
         note = "# не из этой версии — оставлено как было:" \
             if _language(example_text) == "ru" else "# not of this version — kept as it was:"
         lines = [note] + \
-            [f"{k} = {_toml(v)}" for k, v in rest]
+            [f"{toml_keys.key(k)} = {_toml(v)}" for k, v in rest]
         extra += [f"{sec}.{k}" for k, _ in rest]
         if sec in ends:
             inserts[ends[sec]] = lines
@@ -517,7 +509,8 @@ def _rebuild(user_text, example_text, report=None):
         out[at:at] = inserts[at]
     for name, items in tables:
         for item in items:
-            out += ["", f"[[{name}]]"] + [f"{k} = {_toml(v)}" for k, v in item.items()]
+            out += ["", f"[[{name}]]"] + [f"{toml_keys.key(k)} = {_toml(v)}"
+                                          for k, v in item.items()]
     if report is not None:
         report["kept"], report["extra"] = kept, extra
     return "\n".join(out) + "\n"
@@ -535,9 +528,9 @@ def _lane_table(table):
     for k in keys:
         v = table[k]
         if k in ("any", "none") and isinstance(v, list) and len(v) > 1:
-            out += [f"{k} = ["] + [f"  {_toml(x)}," for x in v] + ["]"]
+            out += [f"{toml_keys.key(k)} = ["] + [f"  {_toml(x)}," for x in v] + ["]"]
         else:
-            out.append(f"{k} = {_toml(v)}")
+            out.append(f"{toml_keys.key(k)} = {_toml(v)}")
     return out
 
 

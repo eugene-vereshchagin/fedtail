@@ -2445,8 +2445,10 @@ class MainWindow(Gtk.ApplicationWindow):
         self._asking = dlg  # (tests answer it)
         return dlg
 
-    def compose(self, reply_to=None, invite=False, edit=None, quote=None, text=""):
-        if self.dock is not None and not (invite or edit or quote) and \
+    def compose(self, reply_to=None, invite=False, edit=None, quote=None, text="", draft=False):
+        """draft: the text is the draft kept under "new" (Drafts → Open) — shown whole, in
+        the full editor; else words to begin a post with."""
+        if self.dock is not None and not (invite or edit or quote or draft) and \
                 self.view.me is not None and not (text and reply_to):
             # the split layout: a reply or a new post goes into the input line
             self.present()
@@ -2459,7 +2461,26 @@ class MainWindow(Gtk.ApplicationWindow):
             else:
                 self.dock.text.grab_focus()
             return None
-        return self.compose_panel(reply_to, invite, edit, quote, text)
+        if text and not (draft or reply_to or invite or edit or quote):
+            self.make_room("new")
+        return self.compose_panel(reply_to, invite, edit, quote, text, draft)
+
+    def editors(self, key):
+        """The editors open on the draft of this key (post.compose = "window": several)."""
+        return [c for c in getattr(self, "composers", ())
+                if not c.closed and not c.sent and not c.edit and c.key == key]
+
+    def make_room(self, key, line=True):
+        """An editor is about to begin with words of its own under this key: one open there
+        closes, its text and the draft kept are set aside in Drafts — the input line's too
+        (line: unless they are what the editor begins with)."""
+        if line and self.dock is not None:
+            self.dock.make_room(key)
+        for c in self.editors(key):
+            if not c.on_way:  # (one being sent: the core has its draft)
+                c.close()
+        if self.view.set_aside(key):
+            self.status(_("draft_shelved"))
 
     def quote_reply(self, st, text, whole=False):
         """Reply quoting `text` (post.quote_prefix): into the reply to this post that is
@@ -2473,18 +2494,23 @@ class MainWindow(Gtk.ApplicationWindow):
                 not c.edit and not c.invite:
             c.insert_quote(text, whole)
             return c
-        panel = self.compose_panel(reply_to=st)
+        if self.dock is not None and self.dock.holds(self.view.draft_key(st.id)):
+            panel = self.dock.to_editor()  # begun in the line: its words come along
+        else:
+            panel = self.compose_panel(reply_to=st)
         if panel is not None:
             panel.insert_quote(text, whole, at_end=True)
         return panel
 
-    def compose_panel(self, reply_to=None, invite=False, edit=None, quote=None, text=""):
+    def compose_panel(self, reply_to=None, invite=False, edit=None, quote=None, text="",
+                      draft=False):
         """The full editor, whatever the layout."""
         from .compose import ComposeWindow
         if self.view.me is None:
             return None
         old = self.composer
-        if text and old is not None and not old.closed and old.key == "new" \
+        if draft and old is not None and not old.closed and not old.on_way and \
+                old.key == "new" \
                 and not (reply_to or invite or edit or quote) \
                 and self.cfg["ui"].get("compose", "inline") == "inline":
             # Drafts → Open: the draft now stored under "new" shown in the open editor,
@@ -2500,9 +2526,10 @@ class MainWindow(Gtk.ApplicationWindow):
     def redrafted(self, d):
         """The deleted post back in the editor, as it was typed (d: a Redraft)."""
         parent = self.view.by_id(d.reply_to) if d.reply_to else None
-        win = self.compose(reply_to=parent)
-        if win is not None:
-            win.fill(d.text, d.warning, d.visibility, d.language)
+        from ..common import compose as rules
+        self.make_room(rules.draft_key(self.view, parent))
+        rules.redraft_kept(self.view, d, parent)
+        self.compose_panel(reply_to=parent)  # (never the input line: it has its own words)
         if d.media:
             self.status(_("redraft_media", n=d.media))
 

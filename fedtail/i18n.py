@@ -1186,7 +1186,8 @@ _STRINGS = {
         "lt_boosts": "«>10», «<=3» или «5» (не меньше)",
         "lt_replies": "«>10», «<=3» или «5» (не меньше)",
         "lt_age": "«<1d», «>2d», «<6h»",
-        "lt_text": "Через запятую — любое из; «+» — все вместе: грузия + тбилиси, georgia",
+        "lt_text": "Через запятую — любое из; «+» — все вместе: грузия + тбилиси, georgia; "
+                   "слово со знаками , + ; — в кавычках: \"C++\"",
         "lt_apart": "Имя ленты: пока она видна, такого здесь нет",
         "lt_until": "Дата: 2026-12-31",
         "lt_author": "Ещё: @ник@сервер, domain:x.org",
@@ -1207,6 +1208,19 @@ _STRINGS = {
         "boost_time": "продвинуто {when}",
         "send": "Отправить (Ctrl+Enter)", "sending": "Отправляю…",
         "draft_restored": "Восстановлен черновик.", "draft_saved": "Черновик сохранён.",
+        "chain_rest_kept": "Остальное — в черновике: ответ на последнюю вышедшую часть.",
+        "scheduled_gone": "Этого поста в расписании уже нет: возможно, он вышел. "
+                          "Текст отложен в «Черновики».",
+        "redraft_other_account": "Пост от {acct}: удалить его и переписать можно, "
+                                 "только переключившись на {acct}. Пост не тронут.",
+        "circle_other_account": "Этот круг — у {acct}. Выберите, кому виден пост, заново "
+                                "или отправьте от {acct}.",
+        "scheduled_has_media": "В этом посте картинки: с сервера их не вернуть. "
+                               "Он остался в расписании.",
+        "scheduled_draft_kept": "Снято с расписания. Черновик ждёт здесь: нажмите «Ответить» "
+                                "или «Цитировать».",
+        "draft_circle_gone": "Восстановлен черновик. Круга, для которого он был, больше нет: "
+                             "пост увидят только упомянутые.",
         "discard_q_title": "Выкинуть?", "discard_q": "Выкинуть этот текст насовсем?",
         "no_alt": "без подписи", "media_limit": "Сервер разрешает не больше {n} вложений.",
         "filetype_refused": "Сервер не принимает такие файлы: {names} (он принимает: "
@@ -3372,7 +3386,8 @@ _STRINGS = {
         "lt_boosts": "“>10”, “<=3” or “5” (at least)",
         "lt_replies": "“>10”, “<=3” or “5” (at least)",
         "lt_age": "“<1d”, “>2d”, “<6h”",
-        "lt_text": "Comma — any of them; “+” — all together: georgia + tbilisi, sakartvelo",
+        "lt_text": "Comma — any of them; “+” — all together: georgia + tbilisi, sakartvelo; "
+                   "a word with , + ; in it — in quotes: \"C++\"",
         "lt_apart": "A lane's name: while it shows, such posts aren't here",
         "lt_until": "A date: 2026-12-31",
         "lt_author": "More: @nick@host, domain:x.org",
@@ -3393,6 +3408,18 @@ _STRINGS = {
         "boost_time": "boosted {when}",
         "send": "Send (Ctrl+Enter)", "sending": "Sending…",
         "draft_restored": "Draft restored.", "draft_saved": "Draft saved.",
+        "chain_rest_kept": "The rest is kept as a draft: a reply to the last part sent.",
+        "scheduled_gone": "This post isn't scheduled any more: it may be out. "
+                          "Its text is set aside in Drafts.",
+        "redraft_other_account": "This post is from {acct}: switch to {acct} to delete "
+                                 "and redraft it. The post is untouched.",
+        "circle_other_account": "That circle belongs to {acct}. Pick who sees the post again, "
+                                "or send it from {acct}.",
+        "scheduled_has_media": "This post has pictures: they can't come back from the server. "
+                               "It stays scheduled.",
+        "scheduled_draft_kept": "Off the schedule. The draft waits here: press Reply or Quote.",
+        "draft_circle_gone": "Draft restored. The circle it was for is gone: only those "
+                             "mentioned will see the post.",
         "discard_q_title": "Discard?", "discard_q": "Throw this text away for good?",
         "no_alt": "no description", "media_limit": "The server allows at most {n} attachments.",
         "filetype_refused": "The server doesn't take such files: {names} (it takes: {kinds})."

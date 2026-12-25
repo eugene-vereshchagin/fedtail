@@ -244,7 +244,15 @@ def main(argv=None):
     new_options = config_update.missing(user_text, example)
     if args.rebuild_config:
         report = {}
-        new_text = config_update.rebuild(user_text, example, report)
+        import tomllib
+
+        from .core import config_edit
+        try:
+            new_text = config_update.rebuild(user_text, example, report)
+            config_edit.same_settings(user_text, new_text, report)
+        except (config_edit.SaveError, tomllib.TOMLDecodeError) as e:
+            print(f"fedtail: {where.config_file} left as it is: {e}", file=sys.stderr)
+            return 1
         where.config_file.with_name(where.config_file.name + ".bak").write_text(user_text,
                                                                                  "utf-8")
         _write_whole(where.config_file, new_text)
@@ -261,11 +269,19 @@ def main(argv=None):
         return _keys(cfg)
     if args.lanes_to_config:
         report = {}
+        import tomllib
         new_text = config_update.lanes_to_config(user_text, report)
         if new_text == user_text:
             print(f"fedtail: every lane of the set \"{report['preset']}\" is in "
                   f"{where.config_file} already.")
             return 0
+        from .core import config_edit
+        try:
+            config_edit.check(new_text, {("lanes", "custom"): tomllib.loads(new_text)
+                                         ["lanes"]["custom"]}, user_text)
+        except (config_edit.SaveError, tomllib.TOMLDecodeError) as e:
+            print(f"fedtail: {where.config_file} left as it is: {e}", file=sys.stderr)
+            return 1
         where.config_file.with_name(where.config_file.name + ".bak").write_text(user_text,
                                                                                  "utf-8")
         _write_whole(where.config_file, new_text)

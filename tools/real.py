@@ -6,13 +6,15 @@ server, the network as it is, your lanes, your database's thousands of posts.
 
 What is used is a copy: the profile's config.toml, auth.json and state.db (copied by
 SQLite's backup, safe while fedtail runs) go into the tool's temporary folder; your own
-files are only read. And the server is only asked, never told: every request but GET
-is stopped before it goes out (no post, like, follow, mark read, upload — the tool's
-clicks on them end in "read-only"). The token stays on this machine; the screenshots
-and logs show your real feed, so look at them before sending them anywhere."""
+files are only read; the copy goes when the tool ends. And the server is only asked, never
+told: every request but GET is stopped before it goes out (no post, like, follow, mark
+read, upload — the tool's clicks on them end in "read-only"). The token stays on this
+machine; the screenshots and logs show your real feed, so look at them before sending them
+anywhere."""
 
 from __future__ import annotations
 
+import atexit
 import shutil
 import sqlite3
 import sys
@@ -43,6 +45,7 @@ def snapshot(tmp, argv=None):
     if not src.auth_file.exists():
         raise SystemExit(f"--real: no login in {src.data_dir} (profile {src.profile})")
     dst = Path(tmp) / "real"
+    atexit.register(shutil.rmtree, dst, ignore_errors=True)  # a login, the whole database
     (dst / "data").mkdir(parents=True, exist_ok=True)
     if src.config_file.exists():
         shutil.copy2(src.config_file, dst / "config.toml")

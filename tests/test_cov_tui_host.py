@@ -193,14 +193,14 @@ class TuiHostTest(Base):
             app.pop_screen()
             await pilot.pause(0.05)
             d = mock.Mock(reply_to="002", text="again", warning="cw", visibility="public",
-                          language="en", media=2)
+                          language="en", media=2, kept="")
             host.redrafted(d)
             await self.wait(pilot, lambda: isinstance(app.screen, ComposeScreen))
             self.assertEqual(app.screen.reply_to.id, "002")
             self.assertIn(i18n._("redraft_media", n=2), self.notes)
             app.pop_screen()
             d = mock.Mock(reply_to=None, text="fresh", warning="", visibility="public",
-                          language="", media=0)
+                          language="", media=0, kept="")
             host.redrafted(d)
             await self.wait(pilot, lambda: isinstance(app.screen, ComposeScreen))
             self.assertIsNone(app.screen.reply_to)
