@@ -122,7 +122,7 @@ PLACES = {
     "silence": "silence_title", "lists": "lists_header", "search": "search_title",
     "tags": "followed_tags",
     "scheduled": "scheduled_title", "drafts": "drafts_title", "stats": "stats_title",
-    "new_event": "event_new_title",
+    "new_event": "event_new_title", "circles": "circles_title",
     "sync": "sync_title", "sync_key": "sync_key_title",
     "trends": "trends_title",
     "suggestions": "suggestions_title", "directory": "directory_title",
@@ -144,7 +144,7 @@ PLACES = {
     "lane": "le_title", "cond": "le_cond_parts", "condpart": "le_cond_parts",
     "why": "why_here", "around": "around_post", "raw": "raw_json",
 }
-MENU = ("search", "lists", "collections", "tags", "silence", "filtered", "new_event",
+MENU = ("search", "lists", "circles", "collections", "tags", "silence", "filtered", "new_event",
         "scheduled", "drafts",
         "slow", "stats", "trends", "suggestions", "directory", "remote", "server", "probe",
         "announcements", "profile_edit", "accounts", "sync",
@@ -227,6 +227,8 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
             if n == "trends" and not sup("trends"):
                 continue
             if n == "collections" and not sup("collections"):
+                continue
+            if n == "circles" and not self.circles_shown():
                 continue
             if n == "new_event" and not sup("make_events"):
                 continue
@@ -487,7 +489,84 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
         self.view.move_list(list_id, int(step))
         return Out(refresh=True)
 
+    # ---- circles and antennas (GtS++): made, named, filled, deleted ----------------------
+    def circles_shown(self):
+        """Has the server circles or antennas of its own to make (the ≡ menus' item)?"""
+        return bool(self._circles_on() or self._antennas_on())
+
+    def _circles_on(self):
+        return bool(self.view.supports("circles") and self.view.supports("make_circles"))
+
+    def _antennas_on(self):
+        return bool(self.view.supports("antennas") and
+                    (self.view.cfg.get("servers") or {}).get("antennas", True))
+
+    def _p_circles(self, _arg, tab, _cur):
+        """Circles: whom a post may go to alone. Antennas: posts by words and people, each
+        a lane. Their people — the lists' page of people."""
+        tabs = []
+        if self._circles_on():
+            tabs.append(("circles", _("circles_tab")))
+        if self._antennas_on():
+            tabs.append(("antennas", _("antennas_tab")))
+        tab = tab if tab in dict(tabs) else (tabs[0][0] if tabs else "circles")
+        page = Page("circles", _("circles_title"), tab=tab, tabs=tuple(tabs), empty="—",
+                    hint=_("antennas_hint") if tab == "antennas" else _("circles_hint"))
+        if tab == "antennas":
+            rows = [(x.id, x.title) for x in self.view.antennas]
+        else:
+            rows = [("circle:" + x.id, x.title) for x in self.view.circles]
+        for lid, title in rows:
+            page.rows.append(Row("item", title, key=lid, buttons=(
+                self._btn(_("list_people"), "lists", "people", lid),
+                *((self._btn(_("antenna_words"), "circles", "words", lid,
+                             tip=_("antenna_words_tip")),) if tab == "antennas" else ()),
+                self._btn(_("list_rename"), "lists", "rename", lid),
+                self._btn(_("circle_delete"), "circles", "delete", lid))))
+        page.form = (Field("title", _("circle_name")),)
+        if tab == "antennas":
+            page.form += (Field("words", _("antenna_words"), tip=_("antenna_words_tip")),)
+        page.submit = self._btn(_("antenna_new") if tab == "antennas" else _("circle_new"),
+                                "circles", "new", tab, primary=True)
+        return page
+
+    @staticmethod
+    def _words(text):
+        return [w for w in (x.strip() for x in str(text or "").split(",")) if w]
+
+    def _a_circles_new(self, tab, values, _c, _ans):
+        title = str(values.get("title") or "").strip()
+        if not title:
+            return Out(error=_("circle_name"))
+        if tab == "antennas":
+            words = self._words(values.get("words"))
+            if not words:
+                return Out(error=_("antenna_no_words"))
+            _wait(self.view.create_antenna(title, words))
+        else:
+            _wait(self.view.create_circle(title))
+        return Out(refresh=True, message=_("circle_made", title=title))
+
+    def _a_circles_words(self, list_id, _v, _c, answer):
+        if answer is None:
+            return Out(ask=(_("antenna_words"), _("antenna_words_tip"),
+                            ", ".join(_wait(self.view.antenna_words(list_id)))))
+        words = self._words(answer)
+        _wait(self.view.antenna_words(list_id, words))
+        return Out(refresh=True, message=", ".join(words))
+
+    def _a_circles_delete(self, list_id, _v, confirmed, _ans):
+        x = self._list(list_id)
+        if not confirmed:
+            return Out(confirm=_("circle_delete_q", title=x.title))
+        _wait(self.view.delete_list(list_id))
+        return Out(refresh=True)
+
     def _list(self, list_id):
+        if list_id.startswith("circle:"):
+            for x in self.view.circles:
+                if "circle:" + x.id == list_id:
+                    return x
         for x in self.view.lists:
             if x.id == list_id:
                 return x
@@ -568,6 +647,17 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
                                  buttons=(self._btn(_("list_take_out") if on else
                                                     _("add_to_list"), "list_of",
                                                     "toggle", f"{x.id} {acc_id} {int(on)}"),)))
+        if self._circles_on() and v.circles:
+            inside = _wait(v.circles_of(acc_id))  # None: not the main account's person
+            if inside is not None:
+                page.rows.append(Row("heading", _("circles_tab")))
+            for x in v.circles if inside is not None else ():
+                on = x.id in inside
+                page.rows.append(Row(
+                    "item", ("☑ " if on else "☐ ") + x.title, key="circle:" + x.id,
+                    buttons=(self._btn(_("list_take_out") if on else _("circle_put_in"),
+                                       "list_of", "toggle",
+                                       f"circle:{x.id} {acc_id} {int(on)}"),)))
         page.form = (Field("title", _("list_name_q")),)
         page.submit = self._btn(_("list_new"), "list_of", "new", acc_id, primary=True)
         return page
@@ -1359,7 +1449,9 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
 
     # ---- a calendar event of mine (capability "make_events": Nostr's NIP-52) ----------
     def _p_new_event(self, _arg, _tab, _cur):
-        page = Page("new_event", _("event_new_title"), hint=_("event_new_hint"))
+        nostr = getattr(self.view.caps, "software", "") == "nostr"
+        page = Page("new_event", _("event_new_title"),
+                    hint=_("event_new_hint") if nostr else _("event_new_hint_server"))
         page.form = (Field("title", _("event_f_title"), ""),
                      Field("start", _("event_f_start"), "", tip=_("event_f_start_tip")),
                      Field("end", _("event_f_end"), "", tip=_("event_f_end_tip")),

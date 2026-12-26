@@ -52,6 +52,12 @@
   mobile data for the first seconds; the next video in the viewer plays instead of the one
   before; a vote shows at once wherever the post is drawn; checking in the background works on
   Android 11 and older.
+- **GtS++: circles, antennas and events are made here** — ≡ → "Circles and antennas": new,
+  renamed, the people in them, an antenna's words, deleted; "Add to list" on a person has the
+  circles too. ≡ → "New event" works on GtS++ as on Nostr (the place goes into the text: the
+  server has no field for it). An event's post says when it is, over its text.
+- **Fixed: the same words sent to another circle, under another title or as another event** a
+  moment later gave back the first post instead of a new one.
 - **Fixed: on Friendica Home stood empty** — the server puts everyone you follow into a circle,
   and a list's people leave Home (`lists.hide_members`). Its circles take nobody out now.
 - **Fixed: on Friendica putting someone into a list, or out, said it failed** while it was done.

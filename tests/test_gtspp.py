@@ -182,6 +182,103 @@ class AntennaTest(Base):
         self.assertNotIn("antenna:a1", [x["id"] for x in core.lists])
 
 
+class CirclesPlaceTest(Base):
+    """≡ → Circles and antennas: made, filled, renamed, deleted."""
+
+    def test_the_page(self):
+        from fedtail.frontends.common.places import Places
+        core, w = self.make()
+        w.circles, w.antennas = [], {}
+        st = status("1", BOB, "hi")
+        w.statuses[st["id"]] = st
+        places = Places(self.view(core))
+        self.assertIn("circles", [n for n, _w in places.menu()])
+        self.assertIn("new_event", [n for n, _w in places.menu()])
+        self.assertTrue(places.act("circles", "new", "circles", {"title": " "}).error)
+        out = places.act("circles", "new", "circles", {"title": "Close"})
+        self.assertFalse(out.error)
+        row = places.page("circles").rows[0]
+        self.assertEqual((row.title, row.key), ("Close", "circle:c1"))
+        self.assertFalse(places.act("list_of", "toggle", f"circle:c1 {fakes.BOB['id']} 0").error)
+        page = places.page("list_of", fakes.BOB["id"])
+        self.assertIn("☑ Close", [r.title for r in page.rows])
+        people = places.page("list_people", "circle:c1")
+        self.assertEqual([r.key for r in people.rows], [fakes.BOB["id"]])
+        places.act("lists", "rename", "circle:c1", answer="Closer")
+        self.assertEqual(places.page("circles").rows[0].title, "Closer")
+        self.assertIn("Closer", places.act("circles", "delete", "circle:c1").confirm)
+        places.act("circles", "delete", "circle:c1", confirmed=True)
+        self.assertEqual(places.page("circles").rows, [])
+        # antennas
+        self.assertTrue(places.act("circles", "new", "antennas", {"title": "T"}).error)
+        out = places.act("circles", "new", "antennas", {"title": "T", "words": "linux, , bsd"})
+        self.assertFalse(out.error, out.error)
+        row = places.page("circles", tab="antennas").rows[0]
+        self.assertEqual(w.antennas["a1"]["keywords"], ["linux", "bsd"])
+        ask = places.act("circles", "words", row.key).ask
+        self.assertEqual(ask[2], "linux, bsd")
+        places.act("circles", "words", row.key, answer="tux")
+        self.assertEqual(w.antennas["a1"]["keywords"], ["tux"])
+
+    def test_an_event_from_the_form_and_its_time_over_the_text(self):
+        from fedtail.frontends.common.places import Places
+        core, w = self.make()
+        view = self.view(core)
+        out = Places(view).act("new_event", "make", "", {
+            "title": "Party", "start": "2026-12-24", "end": "2026-12-26", "place": "Here",
+            "location": "Here", "text": "come"})
+        self.assertFalse(out.error, out.error)
+        st = max(w.statuses.values(), key=lambda s: str(s["created_at"]))
+        text = adapter.post(st).text
+        self.assertTrue(text.startswith("<p>🗓 2026-12-24 – 2026-12-26</p>"), text)
+        self.assertIn("📍 Here", text)
+
+    def test_when_an_event_is(self):
+        def said(**ev):
+            return adapter.post({"id": "1", "content": "x", "account": {"id": "1"},
+                                   "gtspp_event": ev}).text
+        day = {"all_day": True}
+        # its author's midnight (+4, −8) or UTC's: the same day
+        for a, b in (("2026-12-23T20:00:00.000Z", "2026-12-24T19:59:00.000Z"),
+                     ("2026-12-24T08:00:00Z", "2026-12-25T07:59:00Z"),
+                     ("2026-12-24T00:00:00Z", None)):
+            self.assertEqual(said(start_time=a, end_time=b, **day), "<p>🗓 2026-12-24</p>x")
+        self.assertRegex(said(start_time="2026-12-24T10:00:00Z",
+                              end_time="2026-12-24T10:30:00Z"),
+                         r"^<p>🗓 2026-12-2\d \d\d:\d\d – \d\d:\d\d</p>x$")
+        for bad in ("", None, 5, "soon", "<b>", "9999-12-31T23:59:59Z", "0001-01-01T00:00:00Z"):
+            self.assertNotIn("<b>", said(start_time=bad, end_time=bad))
+            said(start_time=bad, end_time=bad, **day)
+
+    def test_the_same_words_to_another_circle_are_another_post(self):
+        from fedtail.core.writing import _post_print
+        prints = {_post_print((), False, None, x) for x in (
+            {}, {"circle": "1"}, {"circle": "2"}, {"title": "T"}, {"event": {"start": 1}},
+            {"event": {"start": 2}})}
+        self.assertEqual(len(prints), 6)
+
+    def test_a_window_of_several_accounts(self):
+        from fedtail.core.merged import SEP, MergedCore
+        from fedtail.frontends.common.places import Places
+        core, w = self.make()
+        w.circles, w.antennas = [], {}
+        st = status("1", BOB, "hi")
+        w.statuses[st["id"]] = st
+        both = MergedCore(core, {"two": core})
+        places = Places(self.view(both))
+        self.assertFalse(places.act("circles", "new", "circles", {"title": "Close"}).error)
+        mine, theirs = (places.page("list_of", who) for who in (
+            BOB["id"], f"two{SEP}{BOB['id']}"))
+        self.assertIn("☐ Close", [r.title for r in mine.rows])
+        self.assertNotIn("☐ Close", [r.title for r in theirs.rows])
+
+    def test_not_on_other_servers(self):
+        from fedtail.frontends.common.places import Places
+        core, _w = self.make(api_class=FakeApi)
+        names = [n for n, _w in Places(self.view(core)).menu()]
+        self.assertFalse({"circles", "new_event"} & set(names))
+
+
 class EventTest(Base):
     def event_post(self, w):
         st = status("70", EVE, vis="public", text="Meetup on Friday")
@@ -461,6 +558,38 @@ class ClientTest(unittest.TestCase):
         a, s = self.make(Resp(body={}))
         a.update_list("antenna:A", "📡 Tech news", False)
         self.assertEqual(self.sent(s)[2]["data"], {"title": "Tech news"})
+
+    def test_circles_and_antennas_made(self):
+        a, s = self.make(Resp(body={"id": "C", "title": "Close"}), *[Resp(body={})] * 5)
+        self.assertEqual(a.create_circle("Close")["id"], "circle:C")
+        self.assertEqual(self.sent(s)[:2], ("POST", "/api/v1/circles"))
+        for call, want in (((a.list_add, "circle:C", "2"), ("POST", "/C/accounts")),
+                           ((a.list_remove, "circle:C", "2"), ("DELETE", "/C/accounts")),
+                           ((a.update_list, "circle:C", "New", False), ("PUT", "/C")),
+                           ((a.list_accounts, "circle:C"), ("GET", "/C/accounts")),
+                           ((a.delete_list, "circle:C"), ("DELETE", "/C"))):
+            call[0](*call[1:])
+            self.assertEqual(self.sent(s)[:2], (want[0], "/api/v1/circles" + want[1]))
+        a, s = self.make(Resp(body={"id": "A"}), Resp(body={"keywords": ["x", "y"]}))
+        self.assertEqual(a.create_antenna("Tech", ["x"])["id"], "antenna:A")
+        self.assertEqual(self.sent(s)[2]["data"], {"title": "Tech", "keywords[]": ["x"]})
+        self.assertEqual(a.antenna_words("antenna:A", ["x", "y"]), ["x", "y"])
+        self.assertEqual(self.sent(s)[:2], ("PUT", "/api/v1/antennas/A"))
+
+    def test_an_event_of_mine(self):
+        from fedtail.core.writing import event_times
+        a, s = self.make(Resp(body={"id": "9"}), Resp(body={"id": "9"}))
+        a.post_status("come", "public", title="T", event=dict(
+            event_times("2026-12-24 19:00", "21:00"), location="Here"))
+        body = self.sent(s)[2]["json"]
+        self.assertEqual((body["title"], "location" in body["gtspp_event"]), ("T", False))
+        times = [body["gtspp_event"][k] for k in ("start_time", "end_time")]
+        self.assertRegex(times[0], r"^2026-12-2\dT\d\d:00:00Z$")
+        self.assertLess(times[0], times[1])
+        a.post_status("day", "public", title="T", event=event_times("2026-12-24", "2026-12-25"))
+        self.assertEqual(self.sent(s)[2]["json"]["gtspp_event"], {
+            "start_time": "2026-12-24T00:00:00Z", "end_time": "2026-12-25T23:59:00Z",
+            "all_day": True})
 
     def test_no_antennas_asked_once(self):
         from fedtail.protocols.mastodon.api import ApiError

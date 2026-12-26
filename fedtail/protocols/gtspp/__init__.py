@@ -19,6 +19,7 @@ The core picks this client once the server says it is GtS++ (docs/en/dev/protoco
 "GtS++")."""
 
 from dataclasses import replace
+from datetime import UTC, datetime
 
 from ..friendica import DislikeRoutes
 from ..mastodon import api as mastodon_api
@@ -28,6 +29,7 @@ from ..mastodon import raw
 PROTO = "gtspp"
 SOFTWARE = "gtspp"
 ANTENNA = raw.ANTENNA  # ours: an antenna among the lists, by its id
+CIRCLE = "circle:"  # ours: a circle where a list's id is asked (its people, its name)
 ANTENNA_MARK = "📡 "  # ours: its title among the lists
 NO_SUCH = (403, 404, 405, 410, 422, 501)
 # an answer to an event → its route (and "maybe" its flag)
@@ -41,6 +43,30 @@ def antenna_id(list_id):
     return s[len(ANTENNA):] if s.startswith(ANTENNA) else None
 
 
+def circle_id(list_id):
+    """The circle's own id when this list id names one ("circle:<id>"), else None."""
+    s = str(list_id or "")
+    return s[len(CIRCLE):] if s.startswith(CIRCLE) else None
+
+
+def _utc(unix):
+    return datetime.fromtimestamp(unix, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def event_body(event):
+    """core.writing.event_times()'s event as GtS++ takes it (gtspp_event). A day's event:
+    its dates by UTC, the last day to its end, so that no reader's clock moves them. It
+    has no field for a place (the lab, 26.12): that is in the text."""
+    start, end = event["start"], event.get("end")
+    if event.get("all_day"):
+        return {"start_time": f"{start}T00:00:00Z", "end_time": f"{end or start}T23:59:00Z",
+                "all_day": True}
+    out = {"start_time": _utc(start)}
+    if end is not None:
+        out["end_time"] = _utc(end)
+    return out
+
+
 class GtsppApi(DislikeRoutes):
     """The Mastodon client plus GtS++'s routes."""
 
@@ -49,12 +75,15 @@ class GtsppApi(DislikeRoutes):
         self.no_antennas = False  # the server said it has none (404): not asked again
 
     # ---- writing: a title, a circle --------------------------------------------------
-    def post_status(self, *args, title="", circle=None, **kw):
+    def post_status(self, *args, title="", circle=None, event=None, **kw):
         """As the Mastodon client's, with the post's title (an Article: `title`) and a
-        circle to send it to (`visibility=circle`, `circle_id`)."""
+        circle to send it to (`visibility=circle`, `circle_id`); event: the post is an
+        event of mine (core.writing.event_times)."""
         extra = dict(kw.get("body_extra") or {})
         if title:
             extra["title"] = title
+        if event:
+            extra["gtspp_event"] = event_body(event)
         if circle:
             extra.update(visibility="circle", circle_id=str(circle))
         if extra:
@@ -64,6 +93,28 @@ class GtsppApi(DislikeRoutes):
     def circles(self):
         """My circles: [{id, title}]."""
         return self.get("/api/v1/circles") or []
+
+    def create_circle(self, title):
+        """→ {id: "circle:<id>", title}: its people are put in as a list's."""
+        got = self.post("/api/v1/circles", data={"title": title}) or {}
+        return dict(got, id=CIRCLE + str(got["id"]))
+
+    def create_antenna(self, title, words=()):
+        """→ {id: "antenna:<id>", title}: catches posts with any of these words, and of
+        the people put into it."""
+        data = {"title": title}
+        if words:
+            data["keywords[]"] = list(words)
+        got = self.post("/api/v1/antennas", data=data) or {}
+        self.no_antennas = False
+        return dict(got, id=ANTENNA + str(got["id"]))
+
+    def antenna_words(self, list_id, words=None):
+        """An antenna's words; given — set anew."""
+        path = f"/api/v1/antennas/{mastodon_api.seg(antenna_id(list_id))}"
+        got = (self.get(path) if words is None else
+               self.put(path, data={"keywords[]": list(words) or [""]})) or {}
+        return [str(w) for w in got.get("keywords") or ()]
 
     # ---- antennas among the lists ----------------------------------------------------
     def _antennas(self):
@@ -95,6 +146,10 @@ class GtsppApi(DislikeRoutes):
                         self._page(limit, max_id, min_id))
 
     def list_accounts(self, list_id):
+        cid = circle_id(list_id)
+        if cid is not None:
+            return self.get(f"/api/v1/circles/{mastodon_api.seg(cid)}/accounts",
+                            {"limit": 0}) or []
         aid = antenna_id(list_id)
         if aid is None:
             return super().list_accounts(list_id)
@@ -127,7 +182,15 @@ class GtsppApi(DislikeRoutes):
         return self.put(f"/api/v1/antennas/{mastodon_api.seg(aid)}",
                         data={"account_ids[]": now or [""]})
 
+    def _circle_person(self, method, cid, acc_id):
+        # in the address: a DELETE's form is not read there ("no account_ids given")
+        return self._req(method, f"/api/v1/circles/{mastodon_api.seg(cid)}/accounts",
+                         params={"account_ids[]": [acc_id]})
+
     def list_add(self, list_id, acc_id):
+        cid = circle_id(list_id)
+        if cid is not None:
+            return self._circle_person("POST", cid, acc_id)
         aid = antenna_id(list_id)
         if aid is None:
             return super().list_add(list_id, acc_id)
@@ -135,12 +198,18 @@ class GtsppApi(DislikeRoutes):
                                     if str(acc_id) not in have else have)
 
     def list_remove(self, list_id, acc_id):
+        cid = circle_id(list_id)
+        if cid is not None:
+            return self._circle_person("DELETE", cid, acc_id)
         aid = antenna_id(list_id)
         if aid is None:
             return super().list_remove(list_id, acc_id)
         return self._antenna_people(aid, lambda have: [i for i in have if i != str(acc_id)])
 
     def update_list(self, list_id, title, exclusive, replies_policy=None):
+        cid = circle_id(list_id)
+        if cid is not None:
+            return self.put(f"/api/v1/circles/{mastodon_api.seg(cid)}", data={"title": title})
         aid = antenna_id(list_id)
         if aid is None:
             return super().update_list(list_id, title, exclusive, replies_policy)
@@ -150,6 +219,9 @@ class GtsppApi(DislikeRoutes):
         return self.put(f"/api/v1/antennas/{mastodon_api.seg(aid)}", data={"title": title})
 
     def delete_list(self, list_id):
+        cid = circle_id(list_id)
+        if cid is not None:
+            return self.delete(f"/api/v1/circles/{mastodon_api.seg(cid)}")
         aid = antenna_id(list_id)
         if aid is None:
             return super().delete_list(list_id)

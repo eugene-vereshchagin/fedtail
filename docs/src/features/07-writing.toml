@@ -600,6 +600,22 @@ details.ru = "На Friendica у поста бывает заголовок (`Pos
 details.en = "On Friendica a post can have a title (`Post.title`): the card shows it as a bold line over the text (unless it only repeats the warning), and the editor has an optional “Title” field above the text, seen only on Friendica; `Core.post(…, title=…)` sends it. Not in the quick input line and not kept in a draft. Other servers say \"not supported\" (the `title` capability)."
 
 [[feature]]
+id = "gtspp-make"
+status = "has"
+android = "has"
+since = "next"
+name.ru = "GtS++: создать круг, антенну, событие"
+name.en = "GtS++: make a circle, an antenna, an event"
+config = "`servers.antennas`"
+api.ru = "`/api/v1/circles`, `/api/v1/antennas`, `gtspp_event` в `POST /api/v1/statuses`"
+api.en = "`/api/v1/circles`, `/api/v1/antennas`, `gtspp_event` in `POST /api/v1/statuses`"
+others.ru = "—"
+others.en = "—"
+clients = []
+details.ru = "≡ → «Круги и антенны»: создать, переименовать, удалить, посмотреть и убрать людей, поменять слова антенны; добавить человека в круг — «Добавить в список» у него. ≡ → «Новое событие»: на день (дни) или на время; место уходит строкой в текст — поля для него у сервера нет. Над текстом события — когда оно. В окне нескольких аккаунтов — круги и антенны главного."
+details.en = "≡ → “Circles and antennas”: make, rename, delete, see and take out the people, change an antenna's words; a person goes into a circle from their “Add to list”. ≡ → “New event”: for a day (or days) or for a time; the place goes into the text as a line, the server has no field for it. Over an event's text — when it is. In a window of several accounts: the main one's circles and antennas."
+
+[[feature]]
 id = "friendica-circle"
 status = "has"
 android = "has"

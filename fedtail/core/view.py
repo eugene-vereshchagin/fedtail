@@ -1070,6 +1070,12 @@ class View:
         return [adapter.user_list(x, self.profile) for x in self._core.lists_for(acc_id)]
 
     @property
+    def antennas(self):
+        """[UserList]: my antennas (GtS++), which come among the lists."""
+        return [adapter.user_list(x, self.profile) for x in self._core.lists or ()
+                if srv.is_antenna(x)]
+
+    @property
     def circles(self):
         """[UserList]: whom a post may go to as a circle — my server's own circles
         (GtS++), else my lists (Friendica's circles are its lists; antennas aren't)."""

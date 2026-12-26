@@ -338,6 +338,40 @@ class ListsMixin(CoreState):
             return x
         return self.submit(job)
 
+    def create_circle(self, title):
+        """A circle of mine (GtS++) → future of {id: "circle:<id>", title}; its people,
+        its name and its end — by that id, as a list's."""
+        def job():
+            x = self._api("make_circles", self.api.create_circle, title)
+            self._refresh_circles()
+            return x
+        return self.submit(job)
+
+    def create_antenna(self, title, words=()):
+        """An antenna (GtS++): posts with any of the words, a lane as a list's → future of
+        {id: "antenna:<id>", title}."""
+        def job():
+            x = self._api("antennas", self.api.create_antenna, title, words)
+            self._refresh_lists()
+            return x
+        return self.submit(job)
+
+    def antenna_words(self, list_id, words=None):
+        """Future: an antenna's words (given: set anew, its posts asked at once)."""
+        def job():
+            got = self.api.antenna_words(list_id, words)
+            if words is not None:
+                self.poll_now()
+            return got
+        return self.submit(job)
+
+    def circles_of(self, acc_id):
+        """Future: the ids of my circles this person is in (each one asked)."""
+        def job():
+            return {x["id"] for x in list(self.circles) if acc_id in
+                    {str(a["id"]) for a in self.api.list_accounts(f"circle:{x['id']}")}}
+        return self.submit(job)
+
     def update_list(self, list_id, title, exclusive, replies_policy=None):
         def job():
             if replies_policy:
@@ -370,6 +404,9 @@ class ListsMixin(CoreState):
         record it) is refused — then fedtail remembers it and puts them in by itself
         once it can. Returns "pending" in that case."""
         def job():
+            if str(list_id).startswith("circle:"):  # no lane, nothing hidden by it
+                (self.api.list_add if on else self.api.list_remove)(list_id, acc_id)
+                return "done"
             if on:
                 result = self._list_add_or_wait(list_id, acc_id)
             else:

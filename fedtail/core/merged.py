@@ -919,6 +919,17 @@ class MergedCore:
             raise ValueError(_("list_other_account", acct=self.handle(tag)))
         return core.set_in_list(lid, who, on)
 
+    def circles_of(self, acc_id):
+        """Circles are the main account's here: None for someone another account knows."""
+        core, tag, own = self.split(acc_id)
+        if tag:
+            return core.submit(lambda: None)
+        return core.circles_of(own)
+
+    def antenna_words(self, list_id, words=None):
+        core, _tag, lid = self.split(list_id)
+        return core.antenna_words(lid, words)
+
     def lists_for(self, acc_id):
         """The lists of the account that knows this person by this id."""
         tag = self.split(acc_id)[1]

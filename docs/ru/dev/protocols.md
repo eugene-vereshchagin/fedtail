@@ -183,6 +183,12 @@ Mastodon с маршрутами дизлайков Friendica (`DislikeRoutes`) 
   `servers.antennas` их прячет.
 * **Круги** — `/api/v1/circles`, хранятся в `Core.circles`; пост в круг —
   `visibility=circle` + `circle_id` (у Friendica — id круга вместо видимости).
+  Создаются и наполняются отсюда (`make_circles`): `Core.create_circle`, дальше вызовы списков
+  с id `circle:<id>`; `Core.circles_of` — круги человека. `Core.create_antenna`,
+  `antenna_words` (`antennas`) — то же для антенн. Место — `circles` в `common/places.py`.
+* **Свои события** (`make_events`): `Core.post(event=…)` → `gtspp_event` {`start_time`,
+  `end_time`, `all_day`}, даты события на день — по UTC. Поля для места нет (`event_place` —
+  у Nostr): ядро ставит «📍 …» в текст. Когда — адаптер говорит над текстом.
 * **События.** У поста есть `event_participation`; адаптер делает из него `Post.event`
   (going / pending / maybe / declined / rejected). `Core.event_answer` → `POST
   /api/v1/gtspp/statuses/:id/join` (`tentative` для «может быть»), `decline`, `leave`; меню ⋯

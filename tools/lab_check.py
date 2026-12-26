@@ -573,11 +573,14 @@ class Day:
     def do_51_circle(self):
         self.needs("circle_visibility")
         if self.core.supports("circles"):  # GtS++'s own
-            new = self.api.post("/api/v1/circles", data={"title": f"{self.mark} circle"})
-            self.api.post(f"/api/v1/circles/{new['id']}/accounts",
-                          data={"account_ids[]": [self.far_id]})
-            self.core._refresh_circles()
-            same(str(new["id"]) in [c["id"] for c in self.core.circles], True, "a circle of mine")
+            made = self.wait(self.core.create_circle(f"{self.mark} circle"))
+            new = {"id": made["id"].removeprefix("circle:")}
+            same(new["id"] in [c["id"] for c in self.core.circles], True, "a circle of mine")
+            self.wait(self.core.set_in_list(made["id"], self.far_id, True))
+            same(self.wait(self.core.circles_of(self.far_id)), {new["id"]}, "who is in it")
+            self.wait(self.core.update_list(made["id"], f"{self.mark} circle 2", False))
+            same([c["title"] for c in self.core.circles if c["id"] == new["id"]],
+                 [f"{self.mark} circle 2"], "its new name")
         else:  # Friendica's are its lists
             new = self.wait(self.core.create_list(f"{self.mark} circle"))
             self.wait(self.core.set_in_list(new["id"], self.far_id, True))
@@ -592,15 +595,20 @@ class Day:
         self.drawn(back)
         self.far.sees("home", text)
         if self.core.supports("circles"):
-            self.api.delete(f"/api/v1/circles/{new['id']}")
+            self.wait(self.core.set_in_list(made["id"], self.far_id, False))
+            same(self.wait(self.core.circles_of(self.far_id)), set(), "taken out")
+            self.wait(self.core.delete_list(made["id"]))
+            same(new["id"] in [c["id"] for c in self.core.circles], False, "deleted")
         else:
             self.wait(self.core.delete_list(new["id"]))
 
     def do_52_antenna(self):
         self.gtspp()
         word = f"{self.mark}antenna"
-        new = self.api.post("/api/v1/antennas", data={"title": word, "keywords[]": [word]})
-        lid = f"antenna:{new['id']}"
+        lid = self.wait(self.core.create_antenna(word, [word]))["id"]
+        same(self.wait(self.core.antenna_words(lid)), [word], "its words")
+        two = [word, f"{word}, «ещё»"]
+        same(self.wait(self.core.antenna_words(lid, two)), two, "the words changed")
         same(lid in [x["id"] for x in self.api.lists()], True, "among the lists")
         self.wait(self.core.set_in_list(lid, self.far_id, True))
         self.wait(self.core.set_in_list(lid, self.far_id, False))
@@ -635,11 +643,15 @@ class Day:
     def do_56_event_answers(self):
         self.gtspp()
         self.needs("events")
-        from datetime import UTC, datetime, timedelta
-        at = datetime.now(UTC) + timedelta(days=3)
-        made = self.far.core.api.post("/api/v1/statuses", json={
-            "status": f"{self.mark} a party", "visibility": "public", "title": "Party",
-            "gtspp_event": {"start_time": at.strftime("%Y-%m-%dT%H:%M:%SZ")}})
+        from datetime import datetime, timedelta
+        at = datetime.now() + timedelta(days=3)
+        made = {}
+        for start, end in ((f"{at:%Y-%m-%d}", ""), (f"{at:%Y-%m-%d} 19:00", "21:00")):
+            made = self.wait(self.far.core.post(
+                f"{self.mark} a party", "public", title="Party",
+                event={"start": start, "end": end, "location": "Here & «there»"}))
+            print("event:", {k: v for k, v in made.items() if v and (
+                "event" in k or k in ("location", "title"))})
         _kind, st = self.wait(self.core.resolve(made["uri"]))
         for answer in ("going", "maybe", "declined", "none"):
             st = self.wait(self.core.event_answer(st, answer))

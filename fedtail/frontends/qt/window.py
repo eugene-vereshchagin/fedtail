@@ -1218,6 +1218,11 @@ class MainWindow(QMainWindow):
                 people.addAction(label, slot)
         if self.core.supports("collections"):  # Mastodon 4.6: people put forward together
             people.addAction(_("collections_mine") + "…", lambda: self.open_place("collections"))
+        from ..common.places import Places
+        if Places(self.ctx.view).circles_shown():  # GtS++
+            people.addAction(_("circles_title") + "…", lambda: self.open_place("circles"))
+        if self.core.supports("make_events"):  # GtS++, Nostr
+            people.addAction(_("event_new_title") + "…", lambda: self.open_place("new_event"))
         remote = people.addAction(_("remote_public"), self.ask_remote_lane)
         remote.setToolTip(_("remote_public_tip"))
         people.setToolTipsVisible(True)

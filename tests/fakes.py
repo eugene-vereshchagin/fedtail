@@ -921,7 +921,8 @@ class FakeGtsppApi(FakeApi):
     def post_status(self, text, visibility="private", in_reply_to_id=None, spoiler_text="",
                     media_ids=(), markdown=False, language="", sensitive=False, poll=None,
                     quoted_status_id=None, quote_policy="", interaction_policy=None,
-                    scheduled_at=None, idempotency_key=None, timeout=30, title="", circle=None):
+                    scheduled_at=None, idempotency_key=None, timeout=30, title="", circle=None,
+                    event=None):
         st = super().post_status(text, "private" if circle else visibility, in_reply_to_id,
                                  spoiler_text, media_ids, markdown, language, sensitive, poll,
                                  quoted_status_id, quote_policy, interaction_policy,
@@ -929,6 +930,9 @@ class FakeGtsppApi(FakeApi):
         self.w.gtspp_posts.append((title, visibility, circle))
         st["friendica"] = {"title": title, "dislikes_count": 0, "disliked": False,
                            "platform": "gtspp"}
+        if event:
+            from fedtail.protocols.gtspp import event_body
+            st["gtspp_event"] = event_body(event)
         if circle:
             st.update(visibility="direct", visibility_ex="circle", circle_id=circle)
         return st
@@ -938,7 +942,46 @@ class FakeGtsppApi(FakeApi):
 
     def circles(self):
         self._need("circles")
-        return [dict(x) for x in self.w.circles]
+        return [{"id": x["id"], "title": x["title"]} for x in self.w.circles]
+
+    def _circle(self, list_id):
+        return next(x for x in self.w.circles if "circle:" + x["id"] == str(list_id))
+
+    def create_circle(self, title):
+        self.w.circles.append({"id": f"c{len(self.w.circles) + 1}", "title": title,
+                               "people": []})
+        return {"id": "circle:" + self.w.circles[-1]["id"], "title": title}
+
+    def create_antenna(self, title, words=()):
+        aid = f"a{len(self.w.antennas) + 1}"
+        self.w.antennas[aid] = {"title": title, "keywords": list(words), "account_ids": []}
+        return {"id": "antenna:" + aid, "title": title}
+
+    def antenna_words(self, list_id, words=None):
+        a = self.w.antennas[str(list_id)[8:]]
+        if words is not None:
+            a["keywords"] = list(words)
+        return list(a["keywords"])
+
+    def list_add(self, list_id, acc_id):
+        if str(list_id).startswith("circle:"):
+            return self._circle(list_id)["people"].append(acc_id)
+        return super().list_add(list_id, acc_id)
+
+    def list_remove(self, list_id, acc_id):
+        if str(list_id).startswith("circle:"):
+            return self._circle(list_id)["people"].remove(acc_id)
+        return super().list_remove(list_id, acc_id)
+
+    def update_list(self, list_id, title, exclusive, replies_policy=None):
+        if str(list_id).startswith("circle:"):
+            return self._circle(list_id).update(title=title)
+        return super().update_list(list_id, title, exclusive, replies_policy)
+
+    def delete_list(self, list_id):
+        if str(list_id).startswith("circle:"):
+            return self.w.circles.remove(self._circle(list_id))
+        return super().delete_list(list_id)
 
     def lists(self):
         out = super().lists()
@@ -948,6 +991,8 @@ class FakeGtsppApi(FakeApi):
                        "replies_policy": ""} for aid, a in self.w.antennas.items()]
 
     def list_accounts(self, list_id):
+        if str(list_id).startswith("circle:"):
+            return [a for a in self.w.accounts() if a["id"] in self._circle(list_id)["people"]]
         if str(list_id).startswith("antenna:"):
             ids = self.w.antennas[str(list_id)[8:]]["account_ids"]
             known = {a["id"]: a for a in self.w.accounts()}

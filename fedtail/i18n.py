@@ -311,6 +311,18 @@ _STRINGS = {
         "zap_person_bad": "Сумма — целое число сатоши.",
         "zap_sent": "Зап отправлен: {n} сатоши.",
         "event_new_title": "Новое событие",
+        "event_new_hint_server": "Событие публикуется обычным постом: его видят все, на него "
+                                 "можно ответить «иду / может быть / не иду».",
+        "circles_title": "Круги и антенны", "circles_tab": "Круги", "antennas_tab": "Антенны",
+        "circles_hint": "Круг — люди, которым можно отправить пост только им: выбери круг "
+                        "в «кому» редактора.",
+        "antennas_hint": "Антенна ловит посты по словам и людям; каждая — своя лента.",
+        "circle_name": "Название:", "circle_new": "Новый круг…", "antenna_new": "Новая антенна…",
+        "circle_made": "Создано: «{title}»", "circle_delete": "Удалить",
+        "circle_delete_q": "Удалить «{title}»? Люди оттуда никуда не денутся.",
+        "circle_put_in": "Добавить в круг",
+        "antenna_words": "Слова", "antenna_words_tip": "Слова через запятую: подойдёт любое",
+        "antenna_no_words": "Нужно хотя бы одно слово: по нему антенна ловит посты.",
         "event_new_hint": "Событие в календаре Nostr (NIP-52): его видят все, на него "
                           "можно ответить «иду / может быть / не иду».",
         "event_f_title": "Название",
@@ -2529,6 +2541,19 @@ _STRINGS = {
         "zap_person_bad": "The sum is a whole number of sats.",
         "zap_sent": "Zap sent: {n} sats.",
         "event_new_title": "New event",
+        "event_new_hint_server": "An event goes out as a post: everyone sees it and can "
+                                 "answer going / maybe / not going.",
+        "circles_title": "Circles and antennas", "circles_tab": "Circles",
+        "antennas_tab": "Antennas",
+        "circles_hint": "A circle is people a post can go to alone: choose it in the "
+                        "editor's \"who sees it\".",
+        "antennas_hint": "An antenna catches posts by words and people; each is a lane.",
+        "circle_name": "Name:", "circle_new": "New circle…", "antenna_new": "New antenna…",
+        "circle_made": "Made: “{title}”", "circle_delete": "Delete",
+        "circle_delete_q": "Delete “{title}”? The people in it stay where they are.",
+        "circle_put_in": "Add to the circle",
+        "antenna_words": "Words", "antenna_words_tip": "Words, separated by commas: any fits",
+        "antenna_no_words": "At least one word is needed: an antenna catches posts by it.",
         "event_new_hint": "An event in the Nostr calendar (NIP-52): everyone sees it and "
                           "can answer going / maybe / not going.",
         "event_f_title": "Name",

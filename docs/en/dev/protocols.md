@@ -187,6 +187,12 @@ adapter is Mastodon's.
   `servers.antennas` hides them.
 * **Circles** are `/api/v1/circles`, kept in `Core.circles`; a post to one is
   `visibility=circle` + `circle_id` (Friendica's: the circle's id as the visibility).
+  Made and filled here (`make_circles`): `Core.create_circle`, then the lists' calls with the
+  id `circle:<id>`; `Core.circles_of` — a person's. `Core.create_antenna`, `antenna_words`
+  (`antennas`) do the same for antennas. The place is `circles` of `common/places.py`.
+* **Events of mine** (`make_events`): `Core.post(event=…)` → `gtspp_event` {`start_time`,
+  `end_time`, `all_day`}, a day's dates by UTC. No field for a place (`event_place` is
+  Nostr's): the core puts "📍 …" into the text. The adapter says when, over the text.
 * **Events.** A post carries `event_participation`; the adapter makes it `Post.event`
   (going / pending / maybe / declined / rejected). `Core.event_answer` → `POST
   /api/v1/gtspp/statuses/:id/join` (`tentative` for maybe), `decline`, `leave`; the ⋯ menu

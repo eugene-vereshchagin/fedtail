@@ -9,7 +9,7 @@ an odd value turns into an empty one, never an exception.
 from __future__ import annotations
 
 import math
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -75,6 +75,38 @@ ACTIVITY_KIND = {
     # a newer fedtail is out (core/updates.py)
     "fedtail.release": "release",
 }
+
+def _event_when(event):
+    """When a GtS++ event is, as a line over its text ("" — not an event): dates as
+    numbers, by the reader's clock, as Nostr's calendar events say it. A day's event is
+    a date: whichever midnight the server keeps (UTC's, its author's), the same day."""
+    event = _dict(event)
+
+    def at(key):
+        try:
+            got = datetime.fromisoformat(_str(event.get(key)).replace("Z", "+00:00"))
+            return got.replace(tzinfo=got.tzinfo or UTC).astimezone(UTC)
+        except (ValueError, OverflowError):
+            return None
+    try:
+        start, end = at("start_time"), at("end_time")
+        if start is None:
+            return ""
+        if event.get("all_day") is True:
+            half = timedelta(hours=12)
+            first = f"{start + half:%Y-%m-%d}"
+            last = f"{end - half:%Y-%m-%d}" if end else first
+        else:
+            start, end = start.astimezone(), end.astimezone() if end else None
+            first = f"{start:%Y-%m-%d %H:%M}"
+            last = first if end is None or end <= start else \
+                f"{end:%H:%M}" if end.date() == start.date() else f"{end:%Y-%m-%d %H:%M}"
+            if last != first:
+                return f"<p>🗓 {first} – {last}</p>"
+        return f"<p>🗓 {first}{' – ' + last if last > first else ''}</p>"
+    except (ValueError, OverflowError, OSError):  # a year no clock has
+        return ""
+
 
 # GtS++'s event_participation → my answer as the model says it (Post.event)
 EVENT_ANSWER = {"accepted": "going", "pending": "pending", "tentative": "maybe",
@@ -407,7 +439,7 @@ def post(raw, profile="", _depth=0, software=None):
         author=account(raw.get("account"), profile),
         created=when(created_at),
         sort=sort,
-        text=_str(raw.get("content")),
+        text=_event_when(raw.get("gtspp_event")) + _str(raw.get("content")),
         source=_str(raw.get("text")),
         source_type=_str(raw.get("content_type")),
         # Friendica gives a post's title as its spoiler_text too: that is a title, not a

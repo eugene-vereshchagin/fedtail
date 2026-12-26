@@ -53,6 +53,8 @@ class MainMenu:
         a("directory_local", lambda: win.open_directory(True))
         a("trends", win.open_trends)
         a("collections", lambda: win.open_place("collections"))
+        a("circles", lambda: win.open_place("circles"))
+        a("new_event", lambda: win.open_place("new_event"))
         a("slow", lambda: win.open_place("slow"))
         a("drafts", lambda: win.open_place("drafts"))
         a("stats", lambda: win.open_place("stats"))
@@ -159,6 +161,11 @@ class MainMenu:
                 _item(people, label, action)
         if supports("collections"):  # Mastodon 4.6: people put forward together
             _item(people, _("collections_mine") + "…", "collections")
+        from ..common.places import Places
+        if Places(win.view).circles_shown():  # GtS++
+            _item(people, _("circles_title") + "…", "circles")
+        if supports("make_events"):  # GtS++, Nostr
+            _item(people, _("event_new_title") + "…", "new_event")
         _item(people, _("remote_public"), "remote_lane", hint=_("remote_public_tip"))
         if people.get_n_items():
             first.append_submenu(_("menu_people"), people)

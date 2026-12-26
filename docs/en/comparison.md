@@ -196,6 +196,7 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Spell checking in the compose panel | ✓ | ✓ | ✓ |   |   |   |   |   |   |   |   |   | ✓ |   |
 | Language check, link → quote, sending in the background, scheduled → editor, Drafts | ✓ |   |   |   |   |   |   |   | ✓ |   |   |   | ✓ |   |
 | A post's title (Friendica) | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
+| GtS++: make a circle, an antenna, an event | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 | Posting to a circle (Friendica) | ✓ |   |   |   |   |   |   |   |   |   |   |   |   |   |
 
 ## People and order
@@ -308,4 +309,4 @@ fedtail: ✓ — has, ◐ — partly, — — no, ⏳ — planned.
 | Web on localhost | ✓ |   |   |   | ✓ | ✓ |   |   |   |   |   |   |   |   |
 | GTK4 + libadwaita | ✓ |   |   |   |   |   |   |   |   |   |   |   | ✓ |   |
 
-Only in fedtail — **103** features of the 244 compared.
+Only in fedtail — **104** features of the 245 compared.

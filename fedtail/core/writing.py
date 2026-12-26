@@ -89,7 +89,8 @@ def answer_lost(e):
 
 def _post_print(media, sensitive, poll, extra):
     """What besides its words makes a post the one it is, for its Idempotency-Key: its
-    files (path, size, words), sensitive, poll, quote, language."""
+    files (path, size, words), sensitive, poll, quote, language; its title, the circle it
+    goes to, the event it is (the same words to another circle are another post)."""
     import os
     files = []
     for m in media or ():
@@ -98,8 +99,9 @@ def _post_print(media, sensitive, poll, extra):
         except OSError:
             size = -1
         files.append((str(m[0]), size) + tuple(str(x) for x in m[1:]))
-    return repr((files, bool(sensitive), poll, extra.get("quoted_status_id"),
-                 extra.get("language")))
+    out = (files, bool(sensitive), poll, extra.get("quoted_status_id"), extra.get("language"))
+    more = tuple((k, extra[k]) for k in ("title", "circle", "event") if extra.get(k))
+    return repr(out + more)
 
 
 def _mentions_of(st, me):
@@ -382,6 +384,8 @@ class WritingMixin(CoreState):
                 from ..i18n import _
                 raise ValueError(_("event_no_title"))
             scheduled_at = None
+            if event["location"] and not self.caps.has("event_place"):
+                text = f"📍 {event['location']}\n\n{text}".strip()  # said in words there
         if poll and not self.caps.has("polls"):
             raise NotSupported("polls")
         if title and not self.caps.has("title") and event is None:
