@@ -2932,6 +2932,7 @@ class RelayTest(unittest.TestCase):
             ws.close()
         self.assertLess(time.monotonic() - t, 1)
 
+    @unittest.skipUnless(hasattr(time, "tzset"), "no time.tzset (Windows)")
     def test_the_last_date_there_is(self):
         import os
 

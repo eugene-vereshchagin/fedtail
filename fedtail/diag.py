@@ -240,13 +240,17 @@ class SessionLog(logging.Handler):
 
 
 # ---- setup ---------------------------------------------------------------------------
-_QUERY = re.compile(r"((?:https?://|url: |\s/)[^\s?'\"<>]*)\?[^\s'\"<>)]+")
+# each address read once, a query in it or not: an expression that asks for the "?" reads a
+# long text to its end from every "https://" in it (the other starts end in a space's reach)
+_ADDRESS = re.compile(r"""(https?://[^\s?'"<>]*)(\?[^\s'"<>)]+)?""")
+_QUERY = re.compile(r"""((?:url: |\s/)[^\s?'"<>]*)\?[^\s'"<>)]+""")
 
 
 def hide_queries(text):
     """An address's query out of a log line: what a request's error says ("…with url:
     /api/v2/search?q=what I looked for") or a picture's signed address. The API's own
     lines show their few paging parameters on their own (api._SAFE_PARAMS)."""
+    text = _ADDRESS.sub(lambda m: m[1] + ("?…" if m[2] else ""), text)
     return _QUERY.sub(r"\1?…", text)
 
 

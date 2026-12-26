@@ -363,6 +363,8 @@ class PrivacyInLogsTest(unittest.TestCase):
                 ("web GET /api/lane?name=home -> 200", "name=home")):
             self.assertNotIn(gone, hide_queries(line))
         self.assertEqual(hide_queries("is this fine? yes"), "is this fine? yes")
+        self.assertEqual(hide_queries("url: url: ?SECRET https://a?)https://b?SECRET"),
+                         "url: url: ?… https://a?)https://b?…")
         rec = logging.LogRecord("x", logging.WARNING, __file__, 1, "failed: %s", (
             "with url: /api/v2/search?q=secret",), None)
         NoQueries().filter(rec)

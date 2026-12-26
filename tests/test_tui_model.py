@@ -1,5 +1,6 @@
 """The terminal interface's text side (no Textual needed): posts as lines, commands."""
 
+import importlib.util
 import unittest
 
 from fedtail import i18n
@@ -27,6 +28,7 @@ class TuiModelTest(TmpDir):
         super().setUp()
         i18n.setup("en")
 
+    @unittest.skipUnless(importlib.util.find_spec("textual"), "Textual is not installed")
     def test_a_post_gives_the_terminal_no_commands(self):
         from rich.text import Text
         from textual.content import Content
