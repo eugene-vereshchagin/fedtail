@@ -240,11 +240,13 @@ def pinned(session):
     return session
 
 
-def open_url(session, url, *, timeout, schemes=("https",), own_hosts=(), headers=None):
+def open_url(session, url, *, timeout, schemes=("https",), own_hosts=(), headers=None,
+             seen=None):
     """A streamed response for url, its redirects followed by hand and each checked —
     and connected to the address checked (pinned). The caller closes it (with ... as r:).
     own_hosts (hostnames, or (host, port) pairs) lift the public-address rule for this
-    one request, on that port only: a redirect to the same host elsewhere is Refused."""
+    one request, on that port only: a redirect to the same host elsewhere is Refused.
+    seen(url, response): told of every answer on the way, the redirects' too."""
     from . import health
     session = pinned(session)
     for _ in range(MAX_REDIRECTS + 1):
@@ -265,6 +267,8 @@ def open_url(session, url, *, timeout, schemes=("https",), own_hosts=(), headers
         if not getattr(r, "is_redirect", False):
             health.REC.note(u.hostname, "GET", u.path, getattr(r, "status_code", 200),
                             time.monotonic() - t, kind="remote")
+        if seen is not None:
+            seen(url, r)
         if r.is_redirect and r.headers.get("Location"):
             r.close()
             url = urljoin(url, r.headers["Location"])

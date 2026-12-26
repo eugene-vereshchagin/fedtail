@@ -85,6 +85,7 @@ class VideoPlayer(Gtk.Box):
     # ---- what's played ------------------------------------------------------------------
     def load(self):
         m = self.media[self.i]
+        self._turn = None  # a wait for another one's copy (_wait_for_disk) is over
         url = media_url(m)
         images = self.win.images
         local = images.video_local(url) if images is not None and url else None
@@ -93,7 +94,7 @@ class VideoPlayer(Gtk.Box):
             log.info("video: from disk (%s)", m.kind)
             f = Gio.File.new_for_path(local)
         else:
-            if images is not None and url and images.video_disk_first() and \
+            if images is not None and url and images.video_disk_first(url) and \
                     self._wait_for_disk(_("video_fetching")):
                 return  # the copy on disk first (ui.video_via: a proxy): loaded once there
             if images is not None and url:
@@ -136,10 +137,22 @@ class VideoPlayer(Gtk.Box):
         if fut is None:
             return False
         self._from_disk = True  # once
-        self.caption.set_text(_("video_fetching"))
+        if self.stream is not None:  # the one before mustn't go on under this one's words
+            self.stream.pause()
+            self.video.set_media_stream(None)
+            self.stream = None
+        turn = self._turn = object()  # gone on and back meanwhile: only the last wait's
+
+        def say():  # …or till when the server asks to wait: known once it has answered
+            if fut.done() or self._turn is not turn or self.closed:
+                return GLib.SOURCE_REMOVE
+            self.caption.set_text(images.fetching_words(media_url(m)))
+            return GLib.SOURCE_CONTINUE
+        say()
+        GLib.timeout_add_seconds(1, say)
 
         def came(path):
-            if self.media[self.i] is not m or self.get_root() is None:
+            if self._turn is not turn or self.get_root() is None:
                 return GLib.SOURCE_REMOVE  # another one, or closed, meanwhile
             if path:
                 self.load()  # on disk now: from there

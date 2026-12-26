@@ -3128,6 +3128,59 @@ class GtkPanelsTest(_GtkBase):
                              p.stream.get_file() is not None and
                              p.stream.get_file().get_path() == str(path), 3))
 
+    def test_a_gif_that_comes_late_takes_no_place_out_of_sight(self):
+        """Its file waited for (a busy server), its card gone meanwhile: it took one of the
+        three places for good, and three such stopped every gif."""
+        from concurrent.futures import Future
+        from unittest import mock
+
+        from fedtail.frontends.gtk import card as cards
+        from fedtail.frontends.gtk import player
+        from fedtail.protocols.mastodon import adapter
+        if not player.available():
+            self.skipTest("no media backend (GStreamer) here")
+        images, fut = self.win.images, Future()
+        images.http.get = lambda *_a, **_k: (_ for _ in ()).throw(OSError("off"))
+        raw = status("097", BOB, minute=31, text="гифка")
+        raw["media_attachments"] = [{"id": "g2", "type": "gifv", "url": "https://e.test/h.mp4",
+                                     "preview_url": "https://e.test/h.png",
+                                     "meta": {"original": {"width": 400, "height": 300}}}]
+        with mock.patch.object(images, "video_disk_first", return_value=True), \
+                mock.patch.object(images, "video_fetch", return_value=fut) as fetch:
+            holder = Gtk.Window(child=cards.Card(self.win.ctx, "097", adapter.post(raw, "t")))
+            holder.present()
+            self.assertTrue(pump(lambda: fetch.called, 3))
+            holder.close()
+            pump(timeout=0.2)
+            with mock.patch.object(images, "video_local", return_value=__file__):
+                fut.set_result(__file__)
+                pump(timeout=0.3)
+        self.assertEqual(cards._looping, set())
+
+    def test_the_video_before_stops_while_the_next_one_is_waited_for(self):
+        from concurrent.futures import Future
+        from unittest import mock
+
+        from fedtail.frontends.gtk import player
+        from fedtail.model import Media
+        ref, images, fut = self.view.by_id("011").ref, self.win.images, Future()
+        with mock.patch.object(images, "prefetch_video"), \
+                mock.patch.object(images, "video_fetch", return_value=fut):
+            p = player.VideoPlayer(self.win, [Media(ref, "video", url=f"https://e.test/n{i}.mp4")
+                                              for i in range(2)], 0)
+            self.addCleanup(lambda: self.win.player is not None and p.close())
+            first = p.stream
+            with mock.patch.object(images, "video_disk_first", return_value=True):
+                p.i = 1
+                p.load()
+                self.assertFalse(first.get_playing())
+                self.assertIsNone(p.stream)
+                p.load()  # gone on and back: one wait, not two
+            with mock.patch.object(p, "load") as load:
+                fut.set_result(__file__)
+                pump(timeout=0.3)
+            load.assert_called_once()
+
     def test_viewer_over_the_window(self):
         from fedtail.frontends.gtk import viewer
         media = list(self._post_with_pictures(3).media)

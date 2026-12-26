@@ -167,6 +167,10 @@
   device doesn't keep** (its switch in `[sync]` is off), a copy of a Nostr key among it.
 - **Fixed: `fedtail sync keep` with a password of 8 or 9 characters** answered about a wrong
   key; it says how long a password must be.
+- **Fixed: videos and gifs "couldn't be played" after a start with many new posts** — the
+  previews fetched ahead took every file the server gives out in some minutes (GoToSocial:
+  300 in 5). Fetching ahead stops while a third is left, and a video its server refuses
+  for now waits and plays by itself, the player saying till when.
 - **Fixed: "Hide this post" was forgotten at a restart**; a post hidden or shown again in
   another client is known here too.
 - **Fixed: posts and events fetched before a round failed on its next page were told of by

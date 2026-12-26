@@ -3003,6 +3003,58 @@ class QtSmokeTest(unittest.TestCase):
         self.assertTrue(self.pump(until=lambda: overlay.player.source().isLocalFile(),
                                   timeout=5))
 
+    def test_a_busy_server_s_video_says_till_when(self):
+        """HTTP 429: "can't play it" though it would in some minutes (26.12)."""
+        from concurrent.futures import Future
+        from unittest import mock
+
+        from fedtail.frontends.qt import player
+        if not player.available():
+            self.skipTest("no QtMultimedia here")
+        from fedtail.model import Media, Ref
+        images, url = self.win.images, "https://busy.test/v.mp4"
+        self.addCleanup(images._busy_hosts.clear)
+        fut = Future()
+        with mock.patch.object(images, "video_fetch", return_value=fut), \
+                mock.patch.object(images, "prefetch_video"), \
+                mock.patch.object(player.VideoOverlay, "_error"):
+            overlay = player.VideoOverlay(self.win, self.win.ctx, Media(
+                Ref("mastodon", "t", "m3"), kind="video", url=url))
+            self.addCleanup(overlay.close_player)
+            self.assertTrue(overlay._wait_for_disk("429"))
+            self.assertEqual(overlay.problem.text(), i18n._("video_fetching"))
+            images._busy_hosts["busy.test"] = time.monotonic() + 100  # it has answered
+            self.assertTrue(self.pump(until=lambda: overlay.problem.text()
+                                      == images.fetching_words(url), timeout=5))
+            self.assertNotEqual(overlay.problem.text(), i18n._("video_fetching"))
+
+    def test_a_sound_that_comes_late_is_not_played_out_of_sight(self):
+        from concurrent.futures import Future
+        from unittest import mock
+
+        from fedtail.frontends.qt import player
+        if not player.available():
+            self.skipTest("no QtMultimedia here")
+        from fedtail.model import Media, Ref
+        images = self.win.images
+        for n, path in enumerate((__file__, None)):
+            fut = Future()
+            with mock.patch.object(images, "video_fetch", return_value=fut), \
+                    mock.patch.object(images, "prefetch_video"), \
+                    mock.patch.object(player, "source", return_value=None):
+                bar = player.AudioBar(Media(Ref("mastodon", "t", f"s{n}"), kind="audio",
+                                            url="https://e.test/s.mp3"))
+                self.addCleanup(bar.deleteLater)
+                bar.toggle()
+                self.assertEqual(bar.time.text(), i18n._("video_fetching"))
+                with mock.patch.object(bar, "player") as p:
+                    fut.set_result(path)
+                    self.assertTrue(self.pump(until=lambda b=bar: b.time.text()
+                                              != i18n._("video_fetching"), timeout=5))
+                    self.assertEqual(bar.player is None, not path)  # ▶ asks once more
+                p.play.assert_not_called()  # never shown: as in a lane left meanwhile
+                self.assertEqual(p.setSource.called, bool(path))
+
     def test_a_threads_new_comments_stay_lit(self):
         """25.11: a thread's comments new as it opened are read on screen at once, and
         their mark of the new went before one looked — they stay lit (the card's

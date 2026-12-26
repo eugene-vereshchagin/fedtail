@@ -1857,7 +1857,7 @@ class MainWindow(Gtk.ApplicationWindow):
         elif name == "prefetch":  # pictures of posts just come: to disk, ahead of time
             self.images.prefetch(payload)
         elif name == "prefetch_video":  # their videos too (feed.prefetch = "all")
-            self.images.prefetch_video(payload)
+            self.images.prefetch_video(payload, ahead=True)
         elif name == "notify":
             self.notifier.notify(payload)
         elif name == "sound":

@@ -2242,6 +2242,7 @@ image_search = ["Google Lens|https://lens.google.com/uploadbyurl?url={image}", "
 # "all" — also the original pictures, the videos themselves and gifs (videos — one at a time, by a worker
 # of their own, at most 300 MB each; much more traffic and disk space); "off" — only when
 # the post is on screen.
+# It stops while the server has little left to give out (GoToSocial: 300 files in 5 minutes).
 prefetch = "previews"
 
 # Pictures where the author put them: Friendica, Hubzilla and Akkoma let an author place pictures

@@ -236,9 +236,10 @@ def set_cache(images):
     _cache = images
 
 
-def disk_first():
-    """The disk copy before the stream (common/images.video_disk_first: ui.video_via)."""
-    return _cache is not None and _cache.video_disk_first()
+def disk_first(url=None):
+    """The disk copy before the stream (common/images.video_disk_first: ui.video_via, or
+    the server asks to wait)."""
+    return _cache is not None and _cache.video_disk_first(url)
 
 
 def source(m):
@@ -252,8 +253,8 @@ def source(m):
         if local:
             log.info("video: from disk (%s)", m.kind)
             return QUrl.fromLocalFile(local)
-        if disk_first():
-            log.info("video: fetched to disk first (ui.video_via; a proxy)")
+        if disk_first(url):
+            log.info("video: fetched to disk first (ui.video_via; a proxy; a busy server)")
             return None
         _cache.prefetch_video([url])
     return QUrl(url)
@@ -454,12 +455,24 @@ class VideoOverlay(QWidget):
         if fut is None:
             return False
         log.info("video: the stream didn't open (%s): played from disk once fetched", err)
-        self.problem.setText(_("video_fetching"))
-        self.problem.show()
         m = self.m
+        turn = self._turn = object()  # gone on and back meanwhile: only the last wait's
+
+        def say():  # …or till when the server asks to wait: known once it has answered
+            if fut.done() or getattr(self, "_closed", False) or self._turn is not turn or \
+                    self.m is not m:
+                return
+            try:
+                self.problem.setText(_cache.fetching_words(media_url(m)))
+            except RuntimeError:  # the window went meanwhile
+                return
+            QTimer.singleShot(1000, say)
+        say()
+        self.problem.show()
 
         def got(path):
-            if getattr(self, "_closed", False) or self.m is not m:
+            if getattr(self, "_closed", False) or self._turn is not turn or \
+                    self.m is not m:
                 return  # closed, or another video of the post meanwhile
             self._from_disk = True  # no second wait: its error is said
             if not path:
@@ -730,6 +743,8 @@ class AudioBar(QWidget):
         self.time = QLabel("🎵 " + _("media_audio"))
         self.time.setObjectName("muted")
         h.addWidget(self.time)
+        self._why = ""  # why the stream didn't open, while its copy is waited for
+        self.fetched.connect(self._play_local)
 
     def toggle(self):
         from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
@@ -739,13 +754,12 @@ class AudioBar(QWidget):
             self.player.setAudioOutput(self.out)
             self.player.durationChanged.connect(lambda d: self.slider.setRange(0, int(d)))
             self.player.positionChanged.connect(self._position)
-            self.player.errorOccurred.connect(
-                lambda _e, t="": self.time.setText(_("player_failed",
-                                                     err=t or self.player.errorString())))
+            self.player.errorOccurred.connect(self._error)
             self.seeker = Seeker(self.player, self)
             self.slider.seek.connect(self.seeker.to)
             self.slider.setEnabled(True)
             src = source(self.m)
+            self._from_disk = src is not None and src.isLocalFile()
             if src is None:  # the disk copy first (ui.video_via): it plays once there
                 self._fetch_then_play()
                 return
@@ -762,31 +776,60 @@ class AudioBar(QWidget):
             self.slider.setValue(int(pos))
         self.time.setText(f"{_clock(pos)} / {_clock(self.player.duration())}")
 
-    def _fetch_then_play(self):
-        """Its copy on disk fetched (through the proxy), then played."""
-        fut = _cache.video_fetch(media_url(self.m)) if _cache is not None else None
+    def _error(self, _e, text=""):
+        err = text or self.player.errorString()
+        if not self._from_disk and _cache is not None:  # the stream: its copy on disk then
+            self._from_disk = True  # once
+            if self._fetch_then_play(err):
+                return
+        self.btn.setText("▶")
+        self.time.setText(_("player_failed", err=err))
+
+    def _fetch_then_play(self, err=""):
+        """Its copy on disk fetched (through the proxy, or once the server allows it),
+        then played. False: no disk copy to wait for."""
+        url = media_url(self.m)
+        fut = _cache.video_fetch(url) if _cache is not None else None
         if fut is None:
-            self.player.setSource(QUrl(media_url(self.m)))
-            self.player.play()
-            self.btn.setText("⏸")
-            return
-        self.time.setText(_("video_fetching"))
-        self.fetched.connect(self._play_local)
+            if not err:
+                self.player.setSource(QUrl(url))
+                self.player.play()
+                self.btn.setText("⏸")
+            return False
+        self._from_disk = True
+
+        def say():
+            try:
+                if not fut.done():
+                    self.time.setText(_cache.fetching_words(url))
+                    QTimer.singleShot(1000, say)
+            except RuntimeError:  # the card went meanwhile
+                pass
+        say()
+        self._why = err
 
         def came(f):  # (a worker's thread: the signal takes it to the GUI's)
-            if f.cancelled() or f.exception() is not None or not f.result():
-                return
+            got = "" if f.cancelled() or f.exception() is not None else f.result() or ""
             try:
-                self.fetched.emit(f.result())
+                self.fetched.emit(got)
             except RuntimeError:  # the card went meanwhile
                 pass
         fut.add_done_callback(came)
+        return True
 
     def _play_local(self, path):
         try:
+            if not path:
+                self.btn.setText("▶")
+                self.time.setText(_("player_failed", err=self._why or _("media_audio")))
+                self.player.deleteLater()  # ▶ again: all of it again
+                self.player = None
+                return
             self.player.setSource(QUrl.fromLocalFile(path))
-            self.player.play()
-            self.btn.setText("⏸")
+            self.time.setText("🎵 " + _("media_audio"))
+            if self.isVisible():  # out of sight by now: no sound from nowhere, ▶ plays it
+                self.player.play()
+                self.btn.setText("⏸")
         except RuntimeError:  # the card went meanwhile
             pass
 

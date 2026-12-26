@@ -1340,7 +1340,7 @@ def _loop_gifv(pic, play, m, images):
             return
         if "s" not in stream:
             local = images.video_local(url) if images is not None else None
-            if not local and images is not None and images.video_disk_first():
+            if not local and images is not None and images.video_disk_first(url):
                 # the copy on disk first (ui.video_via: a proxy): it loops once there
                 fut = images.video_fetch(url)
                 if fut is not None and not stream.get("waiting"):
@@ -1349,7 +1349,9 @@ def _loop_gifv(pic, play, m, images):
                     def came(f):
                         stream.pop("waiting", None)
                         if not f.cancelled() and f.exception() is None and f.result():
-                            GLib.idle_add(lambda: (start(), GLib.SOURCE_REMOVE)[1])
+                            # (out of sight by now: when it's shown again, "map")
+                            GLib.idle_add(lambda: (pic.get_mapped() and start(),
+                                                   GLib.SOURCE_REMOVE)[1])
                     fut.add_done_callback(came)
                 return
             if not local and images is not None:

@@ -21,9 +21,11 @@ from fedtail.frontends.common import images
 
 
 class Answer:
-    def __init__(self, data=b"", status=200, kind="image/png", length=None, chunks=None):
+    def __init__(self, data=b"", status=200, kind="image/png", length=None, chunks=None,
+                 headers=None):
         self.data, self.status = data, status
-        self.headers = {"Content-Type": kind}
+        self.status_code = status
+        self.headers = {"Content-Type": kind, **(headers or {})}
         if length is not None:
             self.headers["Content-Length"] = str(length)
         self.chunks = chunks
@@ -93,6 +95,7 @@ class Cache(images.Cache):
             a = a(url)
         if isinstance(a, BaseException):
             raise a
+        self._heed(url, a)  # (as the real one, of every answer on the way)
         return a
 
 
@@ -346,6 +349,139 @@ class ImagesTest(unittest.TestCase):
         self.assertEqual(self.c.opened[-1][0], "https://calm/1.png")
         self.assertEqual(images._retry_after({"Retry-After": "x"}), 60.0)
         self.assertEqual(images._retry_after({"Retry-After": "99999"}), 900.0)
+
+    def test_when_the_server_counts_anew(self):
+        """GoToSocial says it as a date, with no Retry-After: a minute was guessed."""
+        from datetime import UTC, datetime, timedelta
+        at = (datetime.now(UTC) + timedelta(seconds=200)).isoformat().replace("+00:00", "Z")
+        for said, want in ((at, 200), (str(int(time.time()) + 200), 200), ("200", 200),
+                           ("soon", 60), ("", 60), ("9" * 400, 900), ("nan", 60),
+                           ("-5", 60), ("2001-01-01T00:00:00Z", 60)):
+            self.assertAlmostEqual(images._retry_after({"X-RateLimit-Reset": said}), want,
+                                   delta=2, msg=said[:30])
+        self.assertEqual(images._retry_after({"Retry-After": "30", "X-RateLimit-Reset": at}), 30)
+        self.assertEqual(images._retry_after({"Retry-After": "nan"}), 60)
+        self.assertEqual(images._retry_after({  # our clock is wrong: by the server's own
+            "X-RateLimit-Reset": "2020-01-01T00:02:00Z",
+            "Date": "Wed, 01 Jan 2020 00:00:00 GMT"}), 120)
+
+    def test_odd_counts_break_nothing(self):
+        for limit, left in (("9" * 400, "1"), ("0", "0"), ("-1", "5"), ("x", "1"),
+                            ("300", "1e9"), ("9" * 5000, "1")):
+            self.c._heed("https://odd/1", Answer(headers={
+                "X-RateLimit-Limit": limit, "X-RateLimit-Remaining": left}))
+        self.assertEqual(self.c.host_quiet("https://odd/1"), 0)
+
+    def test_each_server_on_the_way_is_counted_as_its_own(self):
+        """Files handed out by a redirect: the first server's count was not seen, and the
+        storage's 429 shut the first server."""
+        class Hop(Answer):
+            is_redirect = False
+
+            def close(self):
+                pass
+        first = Hop(status=302, headers={"Location": "https://s3.test/1", "X-RateLimit-Limit":
+                                         "300", "X-RateLimit-Remaining": "9"})
+        first.is_redirect = True
+        last = Hop(status=429, headers={"Retry-After": "50"})
+        session = mock.Mock()
+        session.get.side_effect = [first, last]
+        self.c.core.own_hosts = lambda: ()
+        with mock.patch.object(images.remote, "pinned", return_value=session), \
+                mock.patch.object(images.remote, "check"):
+            images.Cache._open(self.c, "https://my.test/1", 5)
+        self.assertGreater(self.c.host_quiet("https://s3.test/2"), 45)
+        self.assertGreater(self.c.host_quiet("https://my.test/1"), 45)  # this very file
+        self.assertEqual(self.c.host_quiet("https://my.test/2"), 0)
+        self.assertTrue(self.c._ahead_waits("https://my.test/2"))
+
+    def test_a_video_whose_copy_is_on_its_way_waits_too(self):
+        """A click starts the stream and the copy at once: refused both, the player got
+        the copy's own future, which waited for nothing."""
+        url, go, on = "https://a/both.mp4", threading.Event(), threading.Event()
+
+        def slow(_u):
+            on.set()
+            go.wait(10)
+            return Answer(status=429, headers={"Retry-After": "100"})
+        self.net[url] = slow
+        timers = []
+        with mock.patch.object(images.threading, "Timer",
+                               side_effect=lambda s, fn, args: timers.append((s, fn, args))
+                               or mock.Mock()):
+            self.c.prefetch_video([url])
+            on.wait(10)
+            fut = self.c.video_fetch(url)
+            self.assertIs(self.c.video_fetch(url), fut)
+            go.set()
+            end = time.monotonic() + 10
+            while not timers and time.monotonic() < end:
+                time.sleep(0.01)
+        self.assertEqual(len(timers), 1)
+        self.assertFalse(fut.done())
+
+    def test_fetching_ahead_leaves_some_for_what_is_looked_at(self):
+        """The previews of a night's posts took all 300 files a server gives out in 5
+        minutes, and no video opened (the author, 26.12)."""
+        def left(n, data=b"PNG"):
+            return Answer(data, headers={"X-RateLimit-Limit": "300", "X-RateLimit-Reset": "200",
+                                         "X-RateLimit-Remaining": str(n)})
+        asked = lambda: [u for u, _t in self.c.opened]  # noqa: E731
+        with mock.patch.object(images, "fetch_picture",
+                               side_effect=lambda _d, u, op, _r: op(u, 1) and None):
+            for i, n in enumerate((200, 101, 100, 99)):
+                self.net[f"https://a/{i}.png"] = left(n)
+                self.c._prefetch_one(f"https://a/{i}.png")
+            self.net["https://b/1.png"] = Answer(b"PNG")
+            self.c._prefetch_one("https://b/1.png")  # another server: as before
+        self.assertEqual(asked(), ["https://a/0.png", "https://a/1.png", "https://a/2.png",
+                                   "https://b/1.png"])
+        self.net["https://a/v.mp4"] = left(50)
+        self.assertIsNone(self.c._fetch_video("https://a/v.mp4", ahead=True))
+        self.assertNotIn("https://a/v.mp4", asked())
+        self.assertFalse(self.c.video_disk_first("https://a/v.mp4"))
+        self.assertTrue(self.c.video_fetch("https://a/v.mp4").result(timeout=10))  # watched
+        self.get("https://a/seen.png")  # …and what is on the screen
+        self.assertIn("https://a/seen.png", asked())
+        self.c._short_hosts["a"] = 0  # counted anew
+        self.assertFalse(self.c._ahead_waits("https://a/4.png"))
+
+    def test_a_watched_video_waits_for_a_server_that_says_too_many(self):
+        from fedtail.i18n import _
+        url = "https://a/w.mp4"
+        self.net[url] = Answer(status=429, headers={"X-RateLimit-Reset": "100"})
+        timers = []
+        with mock.patch.object(images.threading, "Timer",
+                               side_effect=lambda s, fn, args: timers.append((s, fn, args))
+                               or mock.Mock()):
+            fut = self.c.video_fetch(url)
+            end = time.monotonic() + 10
+            while not timers and time.monotonic() < end:
+                time.sleep(0.01)
+            self.assertAlmostEqual(timers[0][0], 100, delta=2)
+            self.assertFalse(fut.done())
+            self.assertIs(self.c.video_fetch(url), fut)  # a second click: the same wait
+            self.assertTrue(self.c.video_disk_first(url))  # no stream to be refused
+            self.assertNotEqual(self.c.fetching_words(url), _("video_fetching"))
+            asked = len(self.c.opened)
+            self.assertIsNone(self.c._fetch_video("https://a/other.mp4"))
+            self.assertEqual(len(self.c.opened), asked)  # nothing asked meanwhile
+            self.net[url] = Answer(b"V", kind="video/mp4")
+            self.c._busy_hosts.clear()
+            _s, fn, args = timers[0]
+            fn(*args)
+            self.assertEqual(Path(fut.result(timeout=10)).read_bytes(), b"V")
+            self.assertEqual(self.c.fetching_words(url), _("video_fetching"))
+            # refused for ever: said to have failed in the end
+            self.net["https://c/w.mp4"] = Answer(status=429)
+            fut = self.c.video_fetch("https://c/w.mp4")
+            for i in range(1, 1 + self.c.VIDEO_WAITS):
+                while len(timers) <= i and time.monotonic() < end:
+                    time.sleep(0.01)
+                self.c._busy_hosts.clear()
+                timers[i][1](*timers[i][2])
+            self.assertIsNone(fut.result(timeout=10))
+        self.assertEqual(len(timers), 1 + self.c.VIDEO_WAITS)
 
     def test_refused_and_connection_errors(self):
         self.net["https://a/6.png"] = remote.Refused("private address")

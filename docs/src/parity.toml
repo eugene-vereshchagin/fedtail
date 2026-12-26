@@ -324,7 +324,7 @@ keys = ["gif_click_play"]
 in = ["tui", "web"]
 why.ru = "Видео играют свои плееры окон Qt и GTK: на медленном сервере их поток сдаётся, и они ждут копию на диске, говоря «загружаю видео целиком». Терминал отдаёт видео mpv или браузеру, веб-страница и телефон — браузеру и системному плееру: те ждут сервер сами, ждать им нечего."
 why.en = "The Qt and GTK windows play videos in players of their own: on a slow server their stream gives up, and they wait for the copy on disk, saying \"fetching it whole\". The terminal hands videos to mpv or the browser, the web page and the phone to the browser and the system's player: those wait for the server themselves, there is nothing for them to wait for."
-keys = ["video_fetching"]
+keys = ["video_fetching", "video_rationed"]
 
 [[wording]]
 in = ["qt", "tui", "web"]

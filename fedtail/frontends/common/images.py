@@ -16,7 +16,7 @@ import threading
 import time
 import weakref
 from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -25,6 +25,7 @@ import requests
 from ... import diag
 from ...core import remote
 from ...core.config import DEFAULTS
+from ...i18n import _
 from ...version import USER_AGENT
 
 log = logging.getLogger(__name__)
@@ -89,9 +90,35 @@ class HostBusy(requests.RequestException):
 def _retry_after(headers):
     """Seconds a 429 asks to wait (Retry-After, or X-RateLimit-Reset), 60 if unsaid."""
     try:
-        return min(900.0, max(5.0, float(headers.get("Retry-After") or 60)))
-    except (TypeError, ValueError):
-        return 60.0
+        wait = float(headers["Retry-After"])
+    except (KeyError, TypeError, ValueError):
+        wait = _reset_in(headers)
+    return min(900.0, max(5.0, 60.0 if wait is None or wait != wait else wait))
+
+
+def _reset_in(headers):
+    """Seconds till the server's count of requests starts anew (X-RateLimit-Reset: a date
+    from Mastodon and GoToSocial, a moment or a number of seconds from others) — by the
+    server's own clock (Date), ours may be wrong; None — unsaid, or past already."""
+    from datetime import UTC, datetime
+    from email.utils import parsedate_to_datetime
+    now = time.time()
+    try:
+        now = parsedate_to_datetime(str(headers["Date"])).timestamp()
+    except (KeyError, TypeError, ValueError, OverflowError):
+        pass
+    said = str(headers.get("X-RateLimit-Reset") or "").strip()
+    try:
+        if said.replace(".", "", 1).isdigit():
+            n = float(said)
+            left = n - now if n > 1e9 else n
+        else:
+            at = datetime.fromisoformat(said.replace("Z", "+00:00"))
+            left = (at if at.tzinfo else at.replace(tzinfo=UTC)).timestamp() - now
+    except (ValueError, OverflowError):
+        return None
+    return left if left > 0 else None
+
 
 class Cache:
     RETRY_AFTER = 60  # s: a picture that just failed isn't asked for again before that
@@ -107,6 +134,11 @@ class Cache:
     STUCK_AFTER = 180  # s: a request this old with no answer is asked for again
     STARVING = 6  # s: newest first — but a request waiting this long goes next
     FORMAT_HINT = "this format can't be shown"
+    # a server counts the files it gives out (GoToSocial: 300 in 5 minutes): fetching ahead
+    # stops with this share of them left, for what is on the screen and what is clicked —
+    # the previews of a night's posts took them all in a minute, and no video opened (26.12)
+    AHEAD_LEAVES = 3  # …one part in so many
+    VIDEO_WAITS = 4  # times a watched video waits out a 429 before it is said to fail
     NO_PICTURE_BELOW = 64  # B: no format makes a picture this small
     FEED_WORKERS = 8  # previews, avatars, emoji: small, many, on screen now
     BIG_WORKERS = 3   # originals (a single picture made sharp, the viewer, saving)
@@ -173,6 +205,10 @@ class Cache:
         # for 80 gone pictures a minute, and it said 429 (12.11)
         self.gone_streak = {}
         self._busy_hosts = {}  # host -> time.monotonic() its 429 asked to wait till
+        self._busy_urls = {}  # url -> …the same, when it was refused by a host it led to
+        self._busy_lock = threading.Lock()  # (_busy_urls is made anew as it's added to)
+        self._short_hosts = {}  # host -> …till when little is left of what it gives out
+        self.closed = False
         self.asked = {}   # key -> when it was handed to the workers (monotonic)
         self.patient = set()  # keys on their second try: longer read timeout
         # a preview and its original are the same picture: when one comes, a preview
@@ -217,6 +253,7 @@ class Cache:
         self.video_dir.mkdir(parents=True, exist_ok=True)
         self._video_seen = set()
         self._video_futs = {}  # url -> Future of its path on disk (None: didn't come)
+        self._video_watched = {}  # url -> the one a player waits for (video_fetch)
         # the one being watched: fetched now, not behind the ones fetched ahead
         self.video_now_pool = ThreadPoolExecutor(max_workers=1,
                                                  thread_name_prefix="fedtail-vidnow")
@@ -342,15 +379,56 @@ class Cache:
                 sem = slots[host] = threading.BoundedSemaphore(self.HOST_MAX)
         return sem
 
+    def _heed(self, url, r):
+        """What an answer says of the server's count of requests (X-RateLimit-*)."""
+        host, h = urlsplit(url).hostname or "", getattr(r, "headers", None) or {}
+        if getattr(r, "status_code", 200) == 429:
+            wait, now = _retry_after(h), time.monotonic()
+            (log.info if self._busy_hosts.get(host, 0) <= now else log.debug)(
+                "%s: HTTP 429 — nothing asked of %s for %.0f s", _where(url), host, wait)
+            self._busy_hosts[host] = now + wait
+            return
+        try:
+            left, of = int(h["X-RateLimit-Remaining"]), int(h["X-RateLimit-Limit"])
+        except (KeyError, TypeError, ValueError):
+            return
+        if left * self.AHEAD_LEAVES > of:
+            return
+        now = time.monotonic()
+        if self._short_hosts.get(host, 0) <= now:
+            log.info("%s gives out %d files more of %d: none fetched ahead till it counts "
+                     "anew", host, left, of)
+        reset = _reset_in(h)
+        self._short_hosts[host] = now + min(900.0, max(5.0, 60.0 if reset is None else reset))
+
+    def host_quiet(self, url):
+        """Seconds the url's server asked to wait (HTTP 429); 0 — it may be asked."""
+        return max(0.0, max(self._busy_hosts.get(urlsplit(url or "").hostname or "", 0),
+                            self._busy_urls.get(url, 0)) - time.monotonic())
+
+    def _ahead_waits(self, url):
+        """Nothing is fetched ahead from this server now: what it still gives is for what
+        is looked at."""
+        return bool(self.host_quiet(url)) or \
+            self._short_hosts.get(urlsplit(url).hostname or "", 0) > time.monotonic()
+
+    def fetching_words(self, url):
+        """What a player says while video_fetch goes on: fetched, or waiting for the
+        server's leave — till when."""
+        wait = self.host_quiet(url)
+        if not wait:
+            return _("video_fetching")
+        return _("video_rationed", at=time.strftime("%H:%M:%S", time.localtime(
+            time.time() + wait)))
+
     def _fetch(self, url, max_side, p, patient, big):
         """The url from the network into the disk cache (p), decoded at max_side."""
         t = time.monotonic()
         host = urlsplit(url).hostname or ""
-        busy = self.__dict__.setdefault("_busy_hosts", {})
-        quiet = busy.get(host, 0)
-        if quiet > time.monotonic():  # it said "too many": nothing asked of it till then
+        quiet = self.host_quiet(url)
+        if quiet:  # it said "too many": nothing asked of it till then
             self.why[url] = ("network", "HTTP 429")
-            raise HostBusy(f"{host}: waiting {quiet - time.monotonic():.0f} s (HTTP 429)")
+            raise HostBusy(f"{host}: waiting {quiet:.0f} s (HTTP 429)")
         try:
             # a preview that hasn't come in 12 s is asked again soon with a minute of
             # patience: a server stuck on it (fetching it from the author's server)
@@ -378,12 +456,8 @@ class Cache:
             what = f"refused ({e})" if isinstance(e, remote.Refused) else \
                 f"HTTP {code}" if code else e.__class__.__name__
             if code == 429:  # the server's pictures are rationed: its window waited out
-                wait = _retry_after(getattr(resp, "headers", None) or {})
-                first = busy.get(host, 0) <= time.monotonic()
-                busy[host] = time.monotonic() + wait
-                (log.info if first else log.debug)(
-                    "image %s: HTTP 429 — no pictures asked of %s for %.0f s",
-                    _where(url), host, wait)
+                if not self.host_quiet(url):  # (_open has heeded it already)
+                    self._heed(url, resp)
             else:  # gone (404, 410) is a picture's ordinary end, not a problem of ours;
                 # a preview's first 12 s run out is asked again with patience (info)
                 again = isinstance(e, requests.Timeout) and not (patient or big)
@@ -418,9 +492,17 @@ class Cache:
 
     def _open(self, url, timeout):
         """A streamed answer for a picture or video (see core.remote): no token, public
-        addresses only (my own server excepted), redirects checked one by one."""
+        addresses only (my own server excepted), redirects checked one by one — and the
+        count of requests of each server on the way heeded, as its own."""
+        def seen(address, r):
+            self._heed(address, r)
+            if address != url and getattr(r, "status_code", 200) == 429:
+                now = time.monotonic()
+                with self._busy_lock:
+                    kept = {u: t for u, t in self._busy_urls.items() if t > now}
+                    self._busy_urls = {**kept, url: now + self.host_quiet(address)}
         return remote.open_url(self.http, url, timeout=timeout, schemes=MEDIA_SCHEMES,
-                               own_hosts=self.core.own_hosts())
+                               own_hosts=self.core.own_hosts(), seen=seen)
 
     # ---- the disk cache: fetched ahead, kept within a size ----------------------------
     def prefetch(self, urls):
@@ -438,6 +520,9 @@ class Cache:
 
     def _prefetch_one(self, url):
         if picture_path(self.cache_dir, url).exists():
+            return
+        if self._ahead_waits(url):  # it comes when its card is looked at
+            self._pre_seen.pop(url, None)
             return
         if fetch_picture(self.cache_dir, url, self._open, self._readable) is not None:
             self._count_write()
@@ -460,26 +545,30 @@ class Cache:
             return str(p)
         return None
 
-    def prefetch_video(self, urls):
+    def prefetch_video(self, urls, ahead=False):
+        """To disk, in turn. ahead: nobody plays them yet (feed.prefetch = "all")."""
         if int(self.core.cfg["ui"].get("video_disk_mb", 10000)) <= 0:
             return
         for url in urls:
             if url and url not in self._video_seen:
                 self._video_seen.add(url)
-                self._video_futs[url] = self.video_pool.submit(self._fetch_video, url)
+                self._video_futs[url] = self.video_pool.submit(self._fetch_video, url, ahead)
 
-    def video_disk_first(self):
+    def video_disk_first(self, url=None):
         """ui.video_via: a video's copy fetched to disk (through the proxy, as every
         request of fedtail) before it plays, not the server's stream — "auto": when a
         proxy is in use (net.proxy, or the system's). The players (Qt's FFmpeg, GTK's
         GStreamer) go through an HTTP proxy at best, never a SOCKS one: they waited for
-        the server directly, blocked, and a video "loaded badly" (a tester, 01.12)."""
+        the server directly, blocked, and a video "loaded badly" (a tester, 01.12).
+        Also while the url's server asks to wait (429): the stream would be refused."""
         ui = self.core.cfg.get("ui", {})
         if int(ui.get("video_disk_mb", 10000)) <= 0:
             return False
         via = ui.get("video_via", "auto")
         if via != "auto":
             return via == "disk"
+        if self.host_quiet(url):
+            return True
         import urllib.request
         got = urllib.request.getproxies()
         return any(got.get(k) for k in ("https", "http", "all"))
@@ -492,22 +581,51 @@ class Cache:
         player gave up after some 5 s on a slow server, the disk copy came later (23.11)."""
         if not url or int(self.core.cfg["ui"].get("video_disk_mb", 10000)) <= 0:
             return None
-        fut = self._video_futs.get(url)
-        if fut is not None and fut.running():
-            return fut
-        if fut is not None and fut.done() and fut.result() is not None:
-            return fut
-        if fut is not None:
-            fut.cancel()  # queued behind others: fetched now instead
+        watched = self._video_watched.get(url)
+        if watched is not None and not watched.done():
+            return watched
+        had = self._video_futs.get(url)
+        if had is not None and had.done() and not had.cancelled() and \
+                had.exception() is None and had.result() is not None:
+            return had
         self._video_seen.add(url)
-        fut = self._video_futs[url] = self.video_now_pool.submit(self._fetch_video, url)
+        fut = self._video_futs[url] = self._video_watched[url] = Future()
+        fut.set_running_or_notify_cancel()
+        if had is None or had.done() or had.cancel():  # (queued behind others: now instead)
+            self._video_now(url, fut, self.VIDEO_WAITS)
+        else:  # its copy on the way: taken when it's there — or asked for as a watched one
+            had.add_done_callback(lambda _f: self._video_now(url, fut, self.VIDEO_WAITS))
         return fut
 
-    def _fetch_video(self, url):
+    def _video_now(self, url, fut, waits):
+        """fut gets the path; a server that asks to wait is waited for, not the reader's
+        second click — and by a timer, not a worker: another server's video goes on."""
+        def job():
+            try:
+                got = self._fetch_video(url)
+                wait = self.host_quiet(url)
+                if got is None and wait and waits and not self.closed:
+                    log.info("video: the server asks to wait: again in %.0f s", wait)
+                    t = threading.Timer(wait + 0.5, self._video_now, (url, fut, waits - 1))
+                    t.daemon = True
+                    t.start()
+                else:
+                    fut.set_result(got)
+            except Exception as e:  # noqa: BLE001 — the player's to say
+                fut.set_exception(e)
+        try:
+            self.video_now_pool.submit(job)
+        except RuntimeError:  # closed meanwhile: nobody waits for it any more
+            log.debug("video: not fetched, the window is closed")
+
+    def _fetch_video(self, url, ahead=False):
         """url to disk, whole or not at all → its path, or None."""
         p = self._video_path(url)
         if p.exists():
             return str(p)
+        if self._ahead_waits(url) if ahead else self.host_quiet(url):
+            self._video_seen.discard(url)
+            return None
         part = p.with_suffix(p.suffix + ".part")
         t = time.monotonic()
         size = 0
