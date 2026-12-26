@@ -1581,7 +1581,8 @@ class QtSmokeTest(unittest.TestCase):
         self.assertIn("013", shown())
 
         # pictures open over the main window, fitted to it
-        from PySide6.QtGui import QPixmap
+        from PySide6.QtCore import QPointF
+        from PySide6.QtGui import QMouseEvent, QPixmap
 
         from fedtail.frontends.qt.viewer import ImageOverlay
         pic = [adapter.media(m) for m in self.core.store.get_status("013")["media_attachments"]]
@@ -1597,6 +1598,14 @@ class QtSmokeTest(unittest.TestCase):
         self.assertEqual(ov.image_rect().width(), 400)  # small ones grow, up to 2x
         ov.toggle_actual()
         self.assertEqual(ov.image_rect().width(), 200)
+        at = ov.image_rect().center()  # a double click: back to the window's size, open still
+        for kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease,
+                     QEvent.Type.MouseButtonDblClick, QEvent.Type.MouseButtonRelease):
+            QApplication.sendEvent(ov, QMouseEvent(
+                kind, QPointF(at), QPointF(at), Qt.MouseButton.LeftButton,
+                Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+        self.assertFalse(ov.actual or ov._click.isActive())
+        ov.toggle_actual()
         # the original won't show (a format Qt can't read): the viewer says so, and the
         # small copy stays on screen instead of "loading…" forever
         ov._small(0, QPixmap(40, 30))
@@ -4313,6 +4322,9 @@ class QtSmokeTest(unittest.TestCase):
         self.assertFalse(box.isEnabled())
         self.assertEqual(box.isChecked(), bool(o.value))
         dlg._unlock(o)
+        box.setChecked(not o.value)
+        box.setChecked(bool(o.value))  # …and back: Save writes nothing
+        self.assertEqual(dlg.pending, {})
         box.setChecked(not o.value)
         dlg.cards[o.name][1][0].click()  # Save
         self.pump(until=lambda: f.read_text("utf-8") != before)

@@ -1064,7 +1064,7 @@ function keepTyped() {
 // what the reader made of the editor: compared with how it was opened (state.opened)
 function editorMark() {
   return JSON.stringify([$("#text").value, $("#cw").hidden ? "" : $("#cw").value,
-    $("#title").hidden ? "" : $("#title").value,
+    $("#post-title").hidden ? "" : $("#post-title").value,
     state.poll && !state.media.length ? state.poll.options : null,
     state.media.map((m) => [m.token, m.alt, m.focus || null, m.cover ? m.cover.token : null]),
     (state.editMedia || []).map((m) => [m.alt, m.focus || null])]);
@@ -1073,7 +1073,7 @@ function editorMark() {
 // is there anything in it to lose: more than the names a reply starts with
 function editorHolds() {
   return !!($("#text").value.replace(/^(\s*@\S+)+/, "").trim() ||
-    (!$("#cw").hidden && $("#cw").value.trim()) || (!$("#title").hidden && $("#title").value.trim()) ||
+    (!$("#cw").hidden && $("#cw").value.trim()) || (!$("#post-title").hidden && $("#post-title").value.trim()) ||
     state.media.length || (state.editMedia || []).length ||
     (state.poll && state.poll.options.some((o) => String(o).trim())));
 }
@@ -3262,7 +3262,7 @@ const visNow = () => (state.visUnknown ? "" : $("#vis").value);
 function draftSnap() {
   return { text: $("#text").value, cw: $("#cw").hidden ? "" : $("#cw").value,
            visibility: visNow(), language: $("#lang").value || null,
-           sensitive: state.sensitive, pictures: picsChoice(),
+           sensitive: state.sensitive, pictures: picsChoice(), title: $("#post-title").value,
            poll: state.poll && !state.media.length ? {
              options: state.poll.options, expires_in: state.poll.expires_in,
              multiple: state.poll.multiple } : null };
@@ -3306,6 +3306,7 @@ function startFrom(st) {  // the core's start: the draft kept, or a reply's name
     $("#text").setSelectionRange(st.cursor, st.cursor);
   if (st.cw) { $("#cw").value = st.cw; showCw(true); }
   else if (st.restored) { $("#cw").value = ""; showCw(cwAtStart(), true); }  // taken off: stays off
+  $("#post-title").value = st.title || "";
   if (st.language) { $("#lang").value = st.language; spellLang(); }
   setPics(st.pictures || "", st.pictures_label);
   state.sensitive = !!st.sensitive;
@@ -3708,7 +3709,7 @@ function discard() {
   if ($("#text").value.trim() && !window.confirm(w("discard_q"))) return;
   dropDraft();
   $("#text").value = "";
-  $("#title").value = "";
+  $("#post-title").value = "";
   $("#cw").value = "";
   state.media = [];
   state.poll = null;
@@ -3720,7 +3721,7 @@ function postBody(extra) {
   return Object.assign({
     text: $("#text").value.trim(), reply_to: state.replyTo ? state.replyTo.sid : null,
     visibility: visNow(), cw: $("#cw").hidden ? "" : $("#cw").value,
-    title: $("#title").hidden ? "" : $("#title").value,
+    title: $("#post-title").hidden ? "" : $("#post-title").value,
     lang: $("#lang").value, edit: state.edit, quote: state.quote,
     invite: state.invite, pictures: picsChoice(),
     media: state.media.map((m) => ({ token: m.token, alt: m.alt, focus: m.focus || null,
@@ -3738,7 +3739,12 @@ function postBody(extra) {
 async function send(e, extra) {
   if (e) e.preventDefault();
   const body = postBody(extra);
-  if (!body.text || state.busy) return;
+  if (state.busy) return;
+  // pictures alone are a post (the server's rule); nothing at all: said, not silence
+  if (!body.text && !body.media.length && !(body.media_edit || []).length) {
+    hint(w("post_empty"), true);
+    return;
+  }
   const words = draftWords();
   clearTimeout(state.draftTimer);  // the core drops the draft once it is out
   state.draftTimer = 0;
@@ -4688,6 +4694,7 @@ async function follow() {
         window.alert(r.auth_failed.title + "\n\n" + r.auth_failed.text);
         openPlace("accounts");
       }
+      if (!r.auth_failed) state.authSaid = false;  // logged in anew: said again if refused again
       if (r.v !== state.version) {
         const first = state.version < 0;
         state.version = r.v;
@@ -4975,9 +4982,9 @@ async function start() {
   }
   vis.value = me.visibility;
   vis.title = w("web_visibility");
-  $("#title").hidden = !(me.editor || {}).title;  // Friendica: the post's title
-  $("#title").placeholder = w("compose_title");
-  $("#title").title = w("compose_title_tip");
+  $("#post-title").hidden = !(me.editor || {}).title;  // Friendica: the post's title
+  $("#post-title").placeholder = w("compose_title");
+  $("#post-title").title = w("compose_title_tip");
   $("#viewer").onclick = (e) => {
     if (e.target.id !== "viewer-open" && e.target.id !== "viewer-save" &&
         e.target.id !== "viewer-img" && !e.target.closest(".nav-btn")) closeViewer();

@@ -355,7 +355,8 @@ def definitions(cfg):
 
 
 def shown_names(cfg):
-    """The names lanes.enabled shows (or the set's own order), lists and tags among them."""
+    """The names lanes.enabled shows (or the set's own order), lists and tags among them;
+    one's own lanes even when it doesn't name them — but those in lanes.hidden."""
     defs = definitions(cfg)
     order = [lanes.canonical(n) for n in cfg["lanes"].get("enabled") or []]
     if not order:  # the set's own lanes and one's own; "extra" only when named
@@ -367,7 +368,8 @@ def shown_names(cfg):
         order.append("lists")
     if "tags" not in order:
         order.append("tags")
-    return list(dict.fromkeys(order))
+    hidden = {lanes.canonical(n) for n in cfg["lanes"].get("hidden") or []}
+    return [n for n in dict.fromkeys(order) if n not in hidden]
 
 
 def load(cfg):

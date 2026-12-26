@@ -58,6 +58,17 @@ class WebApiTest(TmpDir):
         self.assertEqual(self.w.uploads[-1][1], "a cat")
         self.assertNotEqual(self.req("/api/post", {"text": "  "})[0], 200)
 
+    def test_no_two_elements_of_the_page_share_an_id(self):
+        """The post's title and the lane's were both #title: the field never worked, and
+        the lane's name was hidden."""
+        import re
+        from pathlib import Path
+
+        import fedtail
+        page = (Path(fedtail.__file__).parent / "data/web/index.html").read_text("utf-8")
+        ids = re.findall(r'\bid="([^"]+)"', page)
+        self.assertEqual([i for i in set(ids) if ids.count(i) > 1], [])
+
     def test_the_card_says_whether_it_boosts(self):
         """The core's word on a boost (common/actions.can_boost), not each interface's:
         the phone offered one on followers' posts, and the server refused."""

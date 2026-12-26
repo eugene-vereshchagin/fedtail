@@ -61,6 +61,7 @@ class Start:
     media: list = field(default_factory=list)   # [(path, description, focus?)]
     sensitive: bool = False
     poll: dict | None = None
+    title: str = ""      # the post's title (title_field)
     pictures: str = ""   # this post's pictures: a preset's name, one's own, "" — as set
     hint: str = ""
     restored: bool = False
@@ -83,6 +84,7 @@ def start(view, key, reply_to=None, start_text="", invite=False):
         s.sensitive = bool(d.get("sensitive"))
         s.poll = d.get("poll") or None
         s.pictures = str(d.get("pictures") or "")
+        s.title = str(d.get("title") or "")
         s.hint, s.restored = "draft_circle_gone" if gone else "draft_restored", True
     else:
         if start_text:
@@ -152,12 +154,15 @@ def visibility_args(value):
     return value, {}
 
 
-def snapshot(text, cw, visibility, media, language, sensitive, poll, pictures=""):
-    """A draft as it is kept (pictures: the post's own, when chosen)."""
+def snapshot(text, cw, visibility, media, language, sensitive, poll, pictures="", title=""):
+    """A draft as it is kept (pictures: the post's own, when chosen; title: when it has
+    one)."""
     snap = {"text": text, "cw": cw, "visibility": visibility, "media": media,
             "language": language, "sensitive": sensitive, "poll": poll}
     if pictures:
         snap["pictures"] = pictures
+    if title:
+        snap["title"] = title
     return snap
 
 
@@ -197,7 +202,8 @@ def keep(snap, initial, has_draft):
     if snap == initial and not has_draft:
         return "skip"
     asked = any(str(o).strip() for o in (snap.get("poll") or {}).get("options") or ())
-    if not snap["text"].strip() and not snap["media"] and not snap["cw"] and not asked:
+    if not snap["text"].strip() and not snap["media"] and not snap["cw"] and not asked and \
+            not str(snap.get("title") or "").strip():
         return "delete"
     return "save"
 

@@ -166,6 +166,22 @@ class PlaceTest(FreeBase):
         self.places.act("lanes", "toggle", "bots")
         self.assertNotIn("bots", self.core.lane_by_name)
 
+    def test_a_lane_of_ones_own_is_hidden(self):
+        """"Hide" left it on the screen, at the end; now its rules stay in the file."""
+        self.places.act("lanes", "new", answer="pics")
+        self.assertIn("pics", self.core.lane_by_name)
+        self.places.act("lanes", "toggle", "pics")
+        self.assertNotIn("pics", self.core.lane_by_name)
+        lanes = self.file()["lanes"]
+        self.assertEqual((lanes["hidden"], [t["name"] for t in lanes["custom"]]),
+                         (["pics"], ["pics"]))
+        ed = laneedit.Editor(self.core.paths.config_file.read_text("utf-8"))
+        kept = ed.as_set("mine")  # a set of the lanes shown: the hidden one isn't lost
+        self.assertEqual([t["name"] for t in kept["lanes", "custom"]], ["pics"])
+        self.places.act("lanes", "toggle", "pics")
+        self.assertIn("pics", self.core.lane_by_name)
+        self.assertFalse(self.file()["lanes"].get("hidden"))
+
     def test_new_lane_through_the_form(self):
         out = self.places.act("lanes", "new", answer="pics")
         self.assertEqual(out.open, {"page": "lane", "arg": "pics"})

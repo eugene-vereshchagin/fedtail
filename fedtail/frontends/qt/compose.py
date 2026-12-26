@@ -301,6 +301,7 @@ class Compose(QDialog):
         self.title.setPlaceholderText(_("compose_title"))
         self.title.setToolTip(_("compose_title_tip"))
         self.title.setVisible(rules.title_field(self.core) and not self.edit)
+        self.title.textChanged.connect(lambda _t: self._changed())
         lay.addWidget(self.title)
 
         self.text = QPlainTextEdit()
@@ -783,6 +784,7 @@ class Compose(QDialog):
                     else None
                 self._add_media(path, desc, rest[0] if rest else None, cover)
         self.sensitive_btn.setChecked(st.sensitive)
+        self.title.setText(st.title)
         if st.pictures:
             self.set_pictures(st.pictures)
         if st.poll:
@@ -809,6 +811,7 @@ class Compose(QDialog):
         """Text, warning, pictures, poll back to nothing (the visibility stays)."""
         self.text.clear()
         self.cw.clear()
+        self.title.clear()
         self.media.clear()
         self.poll_btn.setChecked(False)
         for e in self.poll_options:
@@ -911,7 +914,7 @@ class Compose(QDialog):
         return rules.snapshot(self.text.toPlainText(), self.cw.text(), self.vis.currentData(),
                               self._media_list(), self._language(),
                               self.sensitive_btn.isChecked(), self.poll_data(),
-                              self.pictures)
+                              self.pictures, self.title.text())
 
     # ---- a poll -------------------------------------------------------------------
     POLL_TIMES = rules.POLL_TIMES

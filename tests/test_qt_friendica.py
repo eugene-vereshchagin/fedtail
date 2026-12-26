@@ -128,6 +128,19 @@ class QtFriendicaTest(unittest.TestCase):
         self.assertEqual(self.world.friendica_posts[-1], ("Hi", "7"))
         self.pump(0.5)  # the draft goes after the post
 
+    def test_a_drafts_title(self):
+        """The title is kept with the draft, and goes away with it: the next post had it."""
+        from fedtail.frontends.qt.compose import Compose
+        dlg = Compose(self.win)
+        dlg.title.setText("Mine")
+        dlg.text.setPlainText("body")
+        dlg.save_draft()
+        again = Compose(self.win)
+        self.assertEqual(again.title.text(), "Mine")
+        again.shelve()
+        self.assertEqual(again.title.text(), "")
+        self.assertIn("Mine", [d.get("title") for _k, d, _u in self.core.store.list_drafts()])
+
     def test_a_draft_to_a_circle_comes_back_to_it(self):
         if self.api is not FakeFriendicaApi:
             self.skipTest("no circles there")

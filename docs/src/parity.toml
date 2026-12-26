@@ -291,6 +291,12 @@ android_note.en = "No tabs: a thread is a screen, opened anew every time."
 keys = []
 
 [[wording]]
+in = ["qt", "gtk", "tui"]
+why.ru = "В Qt, GTK и терминале пустой пост не отправить: кнопка молчит, пока писать нечего. Страница говорит словами, почему ничего не ушло."
+why.en = "In Qt, GTK and the terminal an empty post can't be sent: the button waits for something to send. The page says in words why nothing went."
+keys = ["post_empty"]
+
+[[wording]]
 in = ["tui", "web"]
 why.ru = "«Войти в Nostr» — надпись кнопки окон Qt и GTK: она меняется, пока в поле вводят npub или wss://, и строки про браузер и код прячутся. Терминал входит по Enter и сам не открывает браузер для Nostr, веб-форма своих полей на лету не перестраивает; подсказка «Nostr: …» есть у всех, вход Nostr идёт сразу везде."
 why.en = "\"Log in to Nostr\" is the Qt and GTK windows' button: its words change while an npub or a wss:// is typed, and the lines about the browser and the code hide. The terminal logs in with Enter and opens no browser for Nostr, the web form doesn't rebuild its fields as one types; the \"Nostr: …\" hint is in all of them, and a Nostr login goes at once everywhere."
@@ -1271,8 +1277,8 @@ tui = "partly"
 web = "partly"
 name.ru = "Friendica: дизлайк, заголовок, круг"
 name.en = "Friendica: dislike, title, circle"
-note.ru = "Везде, кроме строки быстрого ввода (Qt, GTK: одна строка, поля заголовка и круга нет — они в полном редакторе из ⋯), и черновика: заголовок в нём не хранится. В терминале кнопок под постом нет: дизлайк — клавиша `z` и счётчик внизу карточки, «кто дизлайкнул» — ⋯ → Ещё. На странице «кто дизлайкнул» — только из меню ⋯ (правого клика по кнопке там нет)."
-note.en = "Everywhere except the quick input line (Qt, GTK: one line, no title or circle field — they are in the full editor from ⋯) and the draft: the title isn't kept in it. The terminal has no buttons under a post: a dislike is the `z` key and the count at the card's foot, “who disliked” — ⋯ → More. On the page “who disliked” is in the ⋯ menu only (no right click on the button there)."
+note.ru = "Везде, кроме строки быстрого ввода (Qt, GTK: одна строка, поля заголовка и круга нет — они в полном редакторе из ⋯). В терминале кнопок под постом нет: дизлайк — клавиша `z` и счётчик внизу карточки, «кто дизлайкнул» — ⋯ → Ещё. На странице «кто дизлайкнул» — только из меню ⋯ (правого клика по кнопке там нет)."
+note.en = "Everywhere except the quick input line (Qt, GTK: one line, no title or circle field — they are in the full editor from ⋯). The terminal has no buttons under a post: a dislike is the `z` key and the count at the card's foot, “who disliked” — ⋯ → More. On the page “who disliked” is in the ⋯ menu only (no right click on the button there)."
 
 # ---- a lane's head and a thread's, interface by interface ------------------------------------
 # The same check (tools/parity.py LANE_PARTS, THREAD_PARTS) for what stands over a lane —

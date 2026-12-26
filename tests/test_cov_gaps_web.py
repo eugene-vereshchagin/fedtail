@@ -285,7 +285,10 @@ class SwitchTurnsTest(TmpDir):
                                          "title": "T", "text": "Q", "yes": "Begin"})
         n = self.web.wait_answer(-99, -1)["ask"]["n"]
         old = self.web.core
+        self.web.auth_lost()
+        self.assertIn("auth_failed", self.web.wait_answer(-99, -1))
         self.web.switch_profile("work")
+        self.assertNotIn("auth_failed", self.web.wait_answer(-99, -1))
         old.emit("ask_first", {"what": "follow_list", "id": "7", "who": "@bob",
                                "title": "T", "text": "Q", "yes": "Begin"})  # late
         self.assertGreater(n, 10**9)  # another Web's first question has a number of its own

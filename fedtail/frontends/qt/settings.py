@@ -336,7 +336,16 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
         if not self.twice:
             self.save(option, value)
             return
-        self.pending[option.name] = value
+        if value == option.value:  # back to what it was: nothing to write
+            self.pending.pop(option.name, None)
+        else:
+            self.pending[option.name] = value
+
+    def _changed(self, option, value):
+        """change() from a control that also speaks of the value it had: written at once,
+        that is nothing; held for Save, it takes back what was chosen before."""
+        if self.twice or value != option.value:
+            self.change(option, value)
 
     def _unlock(self, o):
         """A double click on a card: its control works, Save and Cancel come."""
@@ -537,7 +546,7 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
             w.setValue(int(o.value))
             w.setKeyboardTracking(False)  # one save when typing is done, not per digit
             w.setMinimumWidth(110)
-            w.valueChanged.connect(lambda n, o=o: n != o.value and self.change(o, int(n)))
+            w.valueChanged.connect(lambda n, o=o: self._changed(o, int(n)))
             return w
         if o.kind == "choice":
             w = QComboBox()
@@ -548,7 +557,7 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
             w.setMinimumWidth(220)
             w.setMaximumWidth(420)
             w.currentIndexChanged.connect(
-                lambda i, w=w, o=o: w.itemData(i) != o.value and self.change(o, w.itemData(i)))
+                lambda i, w=w, o=o: self._changed(o, w.itemData(i)))
             return w
         if o.kind == "checks":
             box = QWidget()
@@ -583,8 +592,7 @@ QLabel#setSaved {{ color: {k('accent')}; font-weight: 600; }}
             except ValueError as e:
                 self.status.setText(f"⚠ {o.title}: {e}")
                 return
-            if value != o.value:
-                self.change(o, value)
+            self._changed(o, value)
         w.editingFinished.connect(typed)
         return w
 

@@ -901,6 +901,7 @@ class Web:
         self._listen(view)
         self.core, self.cmds, self.models, self._saver = view, Commands(view), {}, None
         self.asked = None  # it was the other account's question
+        self.auth_failed = None  # …and its token
         held, self.instance = self.instance, lock
         new.start_polling()
         log.info("web: profile %s -> %s", old.paths.profile, name)
@@ -2503,7 +2504,7 @@ class Web:
                 "visibility_label": dict(cc.circle_choices(core)).get(st.visibility, ""),
                 "language": st.language, "sensitive": st.sensitive, "poll": st.poll,
                 "cursor": None if st.cursor is None else utf16(st.text, st.cursor),
-                "pictures": st.pictures,
+                "pictures": st.pictures, "title": st.title,
                 "pictures_label": cc.picture_label(core.cfg, st.pictures),
                 "restored": st.restored, "hint": _(st.hint) if st.hint else "",
                 # "New draft" is the core's to offer: a new post's, with Drafts on
@@ -2532,7 +2533,7 @@ class Web:
             str(snap.get("visibility") or ""), [],  # "": not known yet
             snap.get("language"), bool(snap.get("sensitive")),
             snap.get("poll") if isinstance(snap.get("poll"), dict) else None,
-            str(snap.get("pictures") or ""))
+            str(snap.get("pictures") or ""), str(snap.get("title") or ""))
 
     def draft_save(self, key, snap):
         """The editor as it is now, kept under key (or gone, emptied) — post.drafts_autosave
@@ -2960,6 +2961,8 @@ class Web:
         if out.open and out.open.get("profile") and not out.error:
             # another account: this page goes over to it (Accounts, a login done)
             self.switch_profile(str(out.open["profile"]))
+            if act[:2] == ["login", "finish"]:  # the same account anew: its token works
+                self.auth_failed = None
             return {k: v for k, v in (("message", out.message), ("reload", True)) if v}
         got = {k: v for k, v in (("message", out.message), ("confirm", out.confirm),
                                  ("open", out.open), ("compose", out.compose),
@@ -3018,7 +3021,7 @@ WORDS = ("direct_badge", "direct_badge_tip", "mark_one_read", "gif_click_play",
          "group_fold_tip", "thread_loading", "loading", "find_deeper", "find_deeper_tip",
          "find_everywhere", "find_everywhere_tip", "find_searching", "find_archive_none",
          "poll_results", "poll_refresh", "poll_sending", "preview", "preview_tip",
-         "discard", "discard_q", "discard_q_title", "over_limit",
+         "discard", "post_empty", "discard_q", "discard_q_title", "over_limit",
          "lang_other_title", "lang_other_ask",
          "pics_choice", "pics_own_q", "pics_tip", "compose_more_tip", "close",
          # "Edit the picture…" (common/imageedit)

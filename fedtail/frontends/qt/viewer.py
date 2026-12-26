@@ -255,7 +255,9 @@ class ImageOverlay(QWidget):
             self.update()
 
     def mouseReleaseEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton and not self._moved:
+        # (no press of its own: the second release of a double click, which closed it)
+        if e.button() == Qt.MouseButton.LeftButton and self._press is not None and \
+                not self._moved:
             on_image = self.pm is not None and self.image_rect().contains(e.position())
             if not on_image or not self.actual:
                 self._click.start(250)

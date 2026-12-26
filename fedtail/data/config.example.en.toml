@@ -113,6 +113,10 @@ preset = "fedtail"
 # federated and local are fetched only while open, and without counts: they are browsed.
 enabled = []
 
+# Your own lanes that are written here but not shown ("Hide" on the lanes' page): without
+# this a lane of your own is shown even if enabled doesn't name it.
+hidden = []
+
 # Accounts to count as bots even if they have no "bot" tick.
 # Your server — just "nick", another one — "nick@server".
 extra_bots = []

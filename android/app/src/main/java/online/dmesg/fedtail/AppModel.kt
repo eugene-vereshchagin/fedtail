@@ -1848,6 +1848,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             if (!restored) return@launch
             str(d, "cw").takeIf { it.isNotBlank() }?.let { composeCw = it; composeCwOn = true }
             if (!d.isNull("language")) composeLang = str(d, "language")
+            composeTitle = str(d, "title")
             composePictures = str(d, "pictures")
             composePicturesLabel = str(d, "pictures_label")
             composeSensitive = d.optBoolean("sensitive")
@@ -2660,6 +2661,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         .put("visibility", composeVisibility ?: "")  // "": the core decides (a reply)
         .put("language", composeLang.ifBlank { JSONObject.NULL })
         .put("pictures", composePictures)
+        .put("title", if (titleOn()) composeTitle else "")
         .put("sensitive", composeSensitive)
         .put("poll", if (pollOn) JSONObject().put("options", JSONArray(pollOptions))
             .put("expires_in", pollExpires).put("multiple", pollMultiple) else JSONObject.NULL)

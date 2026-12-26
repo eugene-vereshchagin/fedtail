@@ -1531,13 +1531,13 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
         if info.description:
             page.rows.append(Row("html", clean(info.description)))
         if info.contact or info.email:
-            page.rows.append(Row("text", _("server_contact"),
-                                 " · ".join(x for x in (acc_line(info.contact)
-                                                        if info.contact else "", info.email) if x)))
+            who = " · ".join(x for x in (acc_line(info.contact) if info.contact else "",
+                                         info.email) if x)
+            page.rows.append(Row("text", _("server_contact", who=who)))
         if info.rules:
             page.rows.append(Row("heading", _("server_rules")))
-            for i, r in enumerate(info.rules, 1):
-                page.rows.append(Row("text", f"{i}. {r}"))
+            for i, (rule, hint) in enumerate(info.rules, 1):
+                page.rows.append(Row("text", f"{i}. {rule}", hint or ""))
         if info.about:
             page.rows.append(Row("heading", _("server_about_tab")))
             page.rows.append(Row("html", clean(info.about)))

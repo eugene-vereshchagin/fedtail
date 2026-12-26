@@ -191,7 +191,8 @@ class SyncMixin(CoreState):
     # other languages or another window counted differently (08.11). (section, key);
     # named in the value by key alone for [lanes] (as fedtail 0.22 sent them, which
     # takes those and leaves the rest), "<section>.<key>" for the others
-    LANE_RULE_KEYS = (("lanes", "preset"), ("lanes", "enabled"), ("lanes", "custom"),
+    LANE_RULE_KEYS = (("lanes", "preset"), ("lanes", "enabled"), ("lanes", "hidden"),
+                      ("lanes", "custom"),
                       ("lanes", "posts_only"), ("lanes", "languages"),
                       ("lanes", "languages_in"), ("lanes", "detect_language"),
                       ("lanes", "section_order"),

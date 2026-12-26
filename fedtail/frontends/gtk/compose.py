@@ -653,6 +653,7 @@ class ComposeWindow(Gtk.Box):
         """Back to a bare editor: no text, warning, pictures, poll."""
         self.buffer.set_text("")
         self._set_cw("")
+        self.title_entry.set_text("")
         child = self.media_rows.get_first_child()
         while child is not None:
             nxt = child.get_next_sibling()
@@ -812,6 +813,7 @@ class ComposeWindow(Gtk.Box):
                 if len(rest) > 1 and rest[1] and Path(rest[1]).exists():
                     self.pick_cover(path, rest[1])
         self.sensitive_btn.set_active(st.sensitive)
+        self.title_entry.set_text(st.title)
         if st.pictures:
             self.set_pictures(st.pictures)
         if st.poll:
@@ -1015,7 +1017,7 @@ class ComposeWindow(Gtk.Box):
         return rules.snapshot(self._text(), self.cw.get_text(), self.visibility(),
                               self._media_list(), self.language() or None,
                               self.sensitive_btn.get_active(), self.poll_data(),
-                              self.pictures)
+                              self.pictures, self.title_entry.get_text())
 
     # ---- pictures and a poll -------------------------------------------------------------
     def attach(self):

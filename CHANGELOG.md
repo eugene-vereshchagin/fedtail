@@ -23,6 +23,15 @@
 - **Fixed: on Friendica following, muting and blocking were refused**: a login now asks for
   that right too — log in anew there. A poll, which Friendica has none of, is no longer
   offered: the post went out without it and nothing was said.
+- **Fixed: "Hide" didn't hide a lane of your own** or one of the set's you had changed; its
+  rules stay in the config (`lanes.hidden`).
+- **Fixed: a post's title was lost with its draft** and in Qt could go with the next post
+  (Friendica, GtS++; every interface). On the web page the title's field didn't work at all.
+- **Fixed: the web page kept silent about a post of pictures alone** and didn't send it.
+- **Fixed: after logging in anew the web page went on saying the login was refused.**
+- **Fixed: "My server" showed `{who}` and its rules in brackets** in place of words.
+- **Fixed: in Qt's picture viewer a double click at 100 % closed it**; in Qt's settings "Save"
+  wrote a value you had already changed back.
 - **Fixed: on Friendica Home stood empty** — the server puts everyone you follow into a circle,
   and a list's people leave Home (`lists.hide_members`). Its circles take nobody out now.
 - **Fixed: on Friendica putting someone into a list, or out, said it failed** while it was done.

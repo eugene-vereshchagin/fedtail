@@ -955,7 +955,7 @@ class ComposeScreen(Screen):
             lang_in.display = self.parts["language"]
             yield lang_in
         if self.edit is None and cc.title_field(core):  # Friendica: the post's title
-            yield Input(placeholder=_("compose_title"), id="c-post-title",
+            yield Input(value=st.title, placeholder=_("compose_title"), id="c-post-title",
                         tooltip=_("compose_title_tip"))
         pics = self.edit is None and cc.picture_choice_on(core.cfg)  # post.picture_choice
         tools = Horizontal(id="c-tools")
@@ -1258,7 +1258,8 @@ class ComposeScreen(Screen):
         from ..common import compose as cc
         text, cw, vis, lang = self._fields()
         return cc.snapshot(text, cw, vis, [list(m) for m in self.media], lang or None,
-                           self.sensitive, self.poll, self.pictures)
+                           self.sensitive, self.poll, self.pictures,
+                           "".join(i.value for i in self.query("#c-post-title")))
 
     # ---- this post's pictures: a preset or one's own ("Pictures:", Ctrl+O) ----------------
     def pictures_menu(self):

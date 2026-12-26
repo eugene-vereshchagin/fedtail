@@ -412,8 +412,8 @@ class Editor:
         """{(section, key): value} that make the lanes shown now a set called `name`
         and choose it: the lanes in their order, each whole (a set's lane with one's own
         changes, one's own lanes), the lists' and the tags' places among them — and
-        nothing over it: no [[lanes.custom]], no lanes.enabled. ValueError: a name that
-        won't do."""
+        nothing over it: no [[lanes.custom]] but the hidden ones, no lanes.enabled.
+        ValueError: a name that won't do."""
         name = str(name or "").strip().lower()
         if not name.replace("_", "").isalnum() or not name.isascii() or \
                 name in presets.TABLES or name == presets.EXTRA:
@@ -429,8 +429,12 @@ class Editor:
                           else dict(t, name=n))
         if not tables:
             raise ValueError(_("le_set_empty"))
+        # one's own lanes hidden now aren't in the set: their rules stay here, hidden
+        rest = [self.tables[n] for n in self.own if n in self.tables and n not in self.shown
+                and not self._as_set(n)]
         return {("lanes", config_edit.SET + name): tables, ("lanes", "preset"): name,
-                ("lanes", "custom"): [], ("lanes", "enabled"): config_edit.UNSET}
+                ("lanes", "custom"): rest, ("lanes", "enabled"): config_edit.UNSET,
+                ("lanes", "hidden"): [custom._name(t) for t in rest] or config_edit.UNSET}
 
     def drop_set(self, name):
         """{(section, key): value} that take a set of the file's own away (the set at
@@ -447,9 +451,12 @@ class Editor:
         # a set's lane copied into the file as it is isn't one's own: left to the set
         own = [self.tables[n] for n in self.own if n in self.tables and not self._as_set(n)]
         shown = [n for n in self.order if n in self.shown]
-        out = {("lanes", "custom"): own}
+        # (one's own lane is shown even unnamed: hidden, it is named so)
+        hidden = [n for n in (custom._name(t) for t in own) if n not in self.shown]
+        out = {("lanes", "custom"): own, ("lanes", "hidden"): hidden or config_edit.UNSET}
         probe = copy.deepcopy(self.cfg)
         probe["lanes"]["enabled"] = []
+        probe["lanes"]["hidden"] = hidden
         probe["lanes"]["custom"] = own
         default = custom.shown_names(probe)
         # the set's own order, untouched: lanes.enabled stays unset (the set may grow)

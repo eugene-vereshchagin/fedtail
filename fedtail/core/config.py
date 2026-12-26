@@ -256,6 +256,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     "lanes": {
         "preset": "fedtail",
         "enabled": [],
+        "hidden": [],
         "extra_bots": [],
         "posts_only": [],
         "languages": [],
@@ -680,7 +681,8 @@ MARK_OF = {("notify", "lanes"): "notify", ("sound", "lanes"): "sound",
            ("ui", "icon_count"): "icon_count", ("lanes", "languages_in"): "languages",
            ("lists", "hide_in"): "hide_listed"}
 # options that name lanes: their old names are read as the new ones
-LANE_LISTS = [("lanes", "enabled"), ("lanes", "posts_only"), ("notify", "lanes"),
+LANE_LISTS = [("lanes", "enabled"), ("lanes", "hidden"),
+              ("lanes", "posts_only"), ("notify", "lanes"),
               ("notify", "except"), ("sound", "lanes"), ("sound", "except"),
               ("ui", "icon_count"), ("ui", "icon_count_except"), ("ui", "columns"),
               ("ui", "start_lane"),
@@ -798,7 +800,7 @@ def _keys(section, names):
 
 
 FILE_LAYOUT = (
-    ("lanes", _keys("lanes", "preset enabled extra_bots posts_only unsorted browse_keep "
+    ("lanes", _keys("lanes", "preset enabled hidden extra_bots posts_only unsorted browse_keep "
                              "browse_hole browse_fill_pages funnel_fill_pages browse_start "
                              "browse_start_hours section_order custom "
                              "tag_groups languages languages_in "
