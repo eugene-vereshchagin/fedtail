@@ -2154,6 +2154,14 @@ class WritingTest(unittest.TestCase):
         self.assertEqual(paid[6:], invoices[3:])
         self.assertEqual(len(invoices), 5)
 
+    def test_what_already_paid_is(self):
+        from fedtail.protocols.nostr.zaps import already_paid
+        for text, want in (("invoice already paid", True), ("Invoice is already paid.", True),
+                           ("ALREADY_PAID: it has already been paid", True),
+                           ("already being paid", False), ("payment in progress", False),
+                           ("not paid", False)):
+            self.assertEqual(already_paid(ValueError(text)), want, text)
+
     def with_a_wallet(self, pool):
         """(api, the invoices asked, those paid, [what the wallet answers] — silent)."""
         from fedtail.protocols.nostr import nip04, zaps

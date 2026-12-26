@@ -197,8 +197,9 @@ def invoice(session, endpoint, msats, zap_request, timeout=15):
 
 
 def already_paid(e):
-    """Does the wallet's refusal say that this invoice was paid before?"""
-    return bool(re.search(r"already.{0,20}paid|paid.{0,20}already", str(e), re.I))
+    """Does the wallet's refusal say that this invoice was paid before? ("Already being
+    paid" doesn't: that payment may yet fail.)"""
+    return bool(re.search(r"\balready (been |was |is )?paid\b|\bpaid already\b", str(e), re.I))
 
 
 def pay(pool, wallet, bolt11, timeout=PAY_TIMEOUT_S):
