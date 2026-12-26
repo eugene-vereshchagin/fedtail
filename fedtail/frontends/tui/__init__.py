@@ -101,4 +101,4 @@ def relaunch(name, instance=None, ui="tui"):
     sys.stderr.flush()
     if cwd:
         os.chdir(cwd)
-    os.execv(argv[0], argv)
+    os.execve(argv[0], argv, profiles.start_env())  # (not this profile's own proxy)

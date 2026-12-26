@@ -36,6 +36,17 @@ def _iso_ago(seconds):
 PARENTS_FIRST = 20  # parents fetched before the rules sort a round's replies
 
 
+@contextlib.contextmanager
+def _taking(new_by_source, name):
+    """A list for a source's new ids: what it holds is among the round's news also when
+    the fetch fails on a later page (stored, no later round brings it)."""
+    got: list = []
+    try:
+        yield got
+    finally:
+        new_by_source[name] = _join(got, new_by_source.get(name))
+
+
 def _join(fresh, more):
     """A source's new ids, then those of `more` not among them."""
     fresh = list(fresh or ())
@@ -523,17 +534,22 @@ class PollMixin(CoreState):
     LATE_KEPT = "late_checked"
     LATE_FOUND = "late_found"  # {source: item ids} found so and not yet sorted into lanes
 
-    def _look_for_late(self, name):
-        """`name` looked through for posts that came late → their item ids, stored."""
+    def _look_for_late(self, name, late=None):
+        """`name` looked through for posts that came late → their item ids, stored. late:
+        the list they are put into, page by page (sources.catch_up's `new`)."""
         fc = self.cfg["feed"]
-        late = sources.late_arrivals(
-            self.store, self.sources[name], fc["page_size"],
-            _iso_ago(float(fc.get("late_hours", 12)) * 3600),
-            at_end=bool(fc.get("late_at_end", True)))
-        if late:  # stored, and by no lane of rules known yet: sorted there by this round or
-            # the next — or by the next run, the program closed in between
-            found = self.store.kv_get(self.LATE_FOUND) or {}
-            self.store.kv_set(self.LATE_FOUND, {**found, name: _join(late, found.get(name))})
+        late = [] if late is None else late
+        try:
+            sources.late_arrivals(
+                self.store, self.sources[name], fc["page_size"],
+                _iso_ago(float(fc.get("late_hours", 12)) * 3600),
+                at_end=bool(fc.get("late_at_end", True)), new=late)
+        finally:  # a look cut short too:
+            if late:  # stored, and by no lane of rules known yet: sorted there by this round
+                # or the next — or by the next run, the program closed in between
+                found = self.store.kv_get(self.LATE_FOUND) or {}
+                self.store.kv_set(self.LATE_FOUND,
+                                  {**found, name: _join(late, found.get(name))})
         now = time.time()  # done whole: a look cut short is no look, the next start's again
         kept = self.store.kv_get(self.LATE_KEPT) or {}
         self.store.kv_set(self.LATE_KEPT, {
@@ -581,11 +597,14 @@ class PollMixin(CoreState):
     def _late_put_off(self, name):
         if name not in self.sources:  # its lane gone meanwhile
             return
-        late = self._look_for_late(name)
-        if late:
-            waiting = self._unrouted = self._unrouted or {}
-            waiting[name] = _join(late, waiting.get(name))
-            self.poll_now()
+        waiting = self._unrouted = self._unrouted or {}
+        late = []
+        try:
+            self._look_for_late(name, late)
+        finally:
+            if late:
+                waiting[name] = _join(late, waiting.get(name))
+                self.poll_now()
 
     GC_KEPT = "gc_at"  # when the store was last tidied up (unix time), over restarts
 
@@ -730,9 +749,10 @@ class PollMixin(CoreState):
             if self._follows_threads() or self._needs_threads():
                 try:
                     sc = self.cfg["subs"]
-                    new_by_source["subs"] = _join(subs.check(
-                        self.store, self.api, self.me["id"], sc["interval_minutes"],
-                        sc["active_days"], sc["max_threads"]), new_by_source.get("subs"))
+                    with _taking(new_by_source, "subs") as got:
+                        subs.check(self.store, self.api, self.me["id"],
+                                   sc["interval_minutes"], sc["active_days"],
+                                   sc["max_threads"], new=got)
                 # a source's failure is said and the round goes on (_round_error)
                 except Exception as e:  # noqa: BLE001
                     self._round_error("subs", e)
@@ -778,9 +798,9 @@ class PollMixin(CoreState):
                     opened = self._browse_opened.get(name, 0)
                     try:
                         keep = int(self.cfg["lanes"].get("browse_keep", 200))
-                        new_by_source[name] = _join(sources.refresh_top(
-                            self.store, self.sources[name], fc["page_size"], keep),
-                            new_by_source.get(name))
+                        with _taking(new_by_source, name) as got:
+                            sources.refresh_top(self.store, self.sources[name],
+                                                fc["page_size"], keep, new=got)
                         # opened again after a while: what is stored lies days back past a
                         # hole and read as if it went on into today (29.11: Federated, a
                         # post of the 19th right above the 29th's) — it goes. Only as the
@@ -817,16 +837,17 @@ class PollMixin(CoreState):
                         browse_changed.add(name)
                     continue
                 try:
-                    new_by_source[name] = _join(sources.catch_up(
-                        self.store, self.sources[name], fc["page_size"], fc["catch_up_limit"],
-                        ahead=(self._ahead or {}).get(name)),
-                        new_by_source.get(name))
+                    with _taking(new_by_source, name) as got:
+                        sources.catch_up(
+                            self.store, self.sources[name], fc["page_size"],
+                            fc["catch_up_limit"], ahead=(self._ahead or {}).get(name),
+                            new=got)
                     if not first_run and self._late_due(name):
                         if self._late_later is not None:
                             self._late_later.append(name)
                         else:
-                            new_by_source[name] = _join(new_by_source[name],
-                                                        self._look_for_late(name))
+                            with _taking(new_by_source, name) as got:
+                                self._look_for_late(name, got)
                     self._step(name)
                     self.store.prune(name, self.keep_per_lane())
                     self._step("prune")
@@ -864,21 +885,24 @@ class PollMixin(CoreState):
             if self._carry_my_direct():  # read already: no news, no sound
                 self.emit("lanes_updated", {n: [] for n in self.private_lanes()})
             self._step("my direct")
-            new_requests = []
+            # filled in place: a round cut short leaves them to the next, as _unrouted
+            new_requests, new_activity = self._untold = self._untold or ([], [])
             if self._wants_event("follow_request"):
                 try:
                     self.follow_requests = self.api.follow_requests() or []
                     self.note_requests(self.follow_requests)
                     ids = {a["id"] for a in self.follow_requests}
-                    if self._known_requests is not None:
-                        new_requests = [a for a in self.follow_requests
-                                        if a["id"] not in self._known_requests]
+                    # (one answered since the cut round is no news)
+                    new_requests[:] = [a for a in new_requests if a["id"] in ids]
+                    fresh = [] if self._known_requests is None else \
+                        [a for a in self.follow_requests if a["id"] not in self._known_requests]
+                    new_requests += fresh
                     changed = ids != self._known_requests
                     self._known_requests = ids
                     if changed:  # not every poll: the tab would be rebuilt for nothing
                         self._warm_lanes()  # the window counts every lane on this too
                         self.emit("requests_updated", self.follow_requests)
-                        self.emit("activity_updated", len(new_requests))
+                        self.emit("activity_updated", len(fresh))
                         events_in = {c.name: [] for c in self._event_lanes()
                                      if c.wants_event("follow_request")}
                         if events_in:
@@ -886,16 +910,22 @@ class PollMixin(CoreState):
                 except Exception as e:  # noqa: BLE001 — said and the round goes on (_round_error)
                     self._round_error("requests", e)
 
-            new_activity = []
+            if new_activity:  # (one dismissed since the cut round is no news)
+                still = self.store.activity_there([n["id"] for n in new_activity])
+                new_activity[:] = [n for n in new_activity if n["id"] in still]
             if self._event_lanes():
+                events: list = []
                 try:
-                    new_activity = self._poll_activity()
-                    if new_activity:
-                        self._warm_lanes()  # the window counts every lane on this event
-                        self.emit("activity_updated", len(new_activity))
-                        events_in = {c.name: [] for c in self._event_lanes()}
-                        if events_in:  # lanes showing likes, follows…: they look again
-                            self.emit("lanes_updated", events_in)
+                    try:
+                        self._poll_activity(events)
+                    finally:  # those stored before a failure are news too
+                        new_activity += events
+                        if events:
+                            self._warm_lanes()  # the window counts every lane on this event
+                            self.emit("activity_updated", len(events))
+                            events_in = {c.name: [] for c in self._event_lanes()}
+                            if events_in:  # lanes showing likes, follows…: they look again
+                                self.emit("lanes_updated", events_in)
                 except Exception as e:  # noqa: BLE001 — said and the round goes on (_round_error)
                     self._round_error("activity", e)
 
@@ -970,9 +1000,11 @@ class PollMixin(CoreState):
             if not first_run:
                 self._notify(per_lane, new_requests, new_activity)
                 self._step("notify")
+            # sorted and told: nothing left for the next (before what may still fail)
+            self._unrouted = self._untold = None
+            if not first_run:
                 self._sync_markers()
                 self._step("markers")
-            self._unrouted = None  # sorted and told: nothing left for the next round
             if self.store.kv_get(self.LATE_FOUND):
                 self.store.kv_set(self.LATE_FOUND, {})
             self._fetch_parents(new_statuses)

@@ -167,6 +167,25 @@
   device doesn't keep** (its switch in `[sync]` is off), a copy of a Nostr key among it.
 - **Fixed: `fedtail sync keep` with a password of 8 or 9 characters** answered about a wrong
   key; it says how long a password must be.
+- **Fixed: "Hide this post" was forgotten at a restart**; a post hidden or shown again in
+  another client is known here too.
+- **Fixed: posts and events fetched before a round failed on its next page were told of by
+  no notification** and missed the lanes of rules.
+- **Fixed: accepting several follow requests at once could hang likes, threads and
+  profiles** till a restart; dismissing several rows of events too.
+- **Fixed, several accounts in one window: a person of one account could be put into
+  another's list under a number that is somebody else there** — only the lists of their own
+  account are offered. A list made for them, renamed, moved, deleted or looked into there is
+  that account's too (all of it went to the main one), and a quote of another account's post
+  is sent with that post's id on the sending server.
+- **Fixed: a proxy cleared in the settings went on working after a restart from the
+  program**, and the system's own proxy was lost when ours was taken back.
+- **Fixed: a backup of the lists that failed (a folder with no right to write) was made
+  again every round**, asking the server for all the lists: it waits an hour now, then
+  longer, and looks at the folder first.
+- **Fixed: new posts could stop coming after tidying up an old store** whose conversion had
+  been put off, and a disk full for a moment stopped the saving of the window's state till
+  a restart.
 - **Fixed: the terminal interface (`--ui tui`, `--ui tv`) could end with an error** when it
   was closed while a post was on its way or a lane being redrawn.
 

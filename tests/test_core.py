@@ -1326,7 +1326,38 @@ class CoreTest(TmpDir):
                               if f["title"] == core.HIDDEN_POSTS]), 1)
         self.assertTrue(core.unhide_post("130").result())
         self.assertEqual([x["status_id"] for x in mine[0]["statuses"]], ["131"])
+        again = Core(core.cfg, core.paths, api_class=FakeApi)  # …and after a restart
+        self.addCleanup(again.shutdown)
+        again._origin_json = lambda url: None
+        with mock.patch.object(FakeApi, "filters", side_effect=OSError("out")):
+            again.connect().result()
+            self.assertEqual([st["id"] for _, st in again.lane_entries("home")], ["130"])
+        next(f for f in w.filters.values() if f["title"] == core.HIDDEN_POSTS)["statuses"] = []
+        again._refresh_silence()  # shown again in another client
+        self.assertEqual([st["id"] for _, st in again.lane_entries("home")], ["130", "131"])
         self.assertFalse(core.unhide_post("999").result())  # never hidden
+        mine[0]["statuses"] = []
+        core._refresh_silence()
+        core.hide_post("131").result()  # …and shown elsewhere before any look at the filters
+        mine[0]["statuses"] = []
+        core._refresh_silence()
+        self.assertEqual(core.hidden_posts, set())
+        core.hide_post("131").result()
+        core._refresh_silence()
+        real = core.api.unfilter_status
+
+        def meanwhile(fsid):  # a look at the filters while the server is being told
+            core._refresh_silence()
+            self.assertEqual(core.hidden_posts, {"131"})
+            return real(fsid)
+        with mock.patch.object(core.api, "unfilter_status", meanwhile):
+            core.unhide_post("131").result()
+        self.assertEqual(core.hidden_posts, set())
+        third = Core(core.cfg, core.paths, api_class=FakeApi)
+        self.addCleanup(third.shutdown)
+        third._take_kept_silence()  # the filters kept are older than the posts kept
+        self.assertEqual(third.hidden_posts, set())
+        core.hide_post("131").result()
         self.assertEqual([st["id"] for _, st in core.lane_entries("home")], ["130"])
 
     def test_list_replies_policy(self):

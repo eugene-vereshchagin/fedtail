@@ -53,6 +53,33 @@ class SocialErrorsTest(TmpDir):
         self.core.events.on("*", lambda n, pl: self.events.append(n))
         self.core.sync = mock.Mock()
 
+    def test_a_friend_answered_is_no_failure_when_the_row_stays(self):
+        c = self.core
+        with mock.patch("fedtail.core.social.raw.friend_request_id", return_value="7"), \
+                mock.patch.object(c, "_answer_friend") as sent, \
+                mock.patch.object(c, "_dismiss_event", side_effect=ApiError(500, "x")):
+            self.assertTrue(c.answer_interaction({"id": "n"}, True).result(timeout=T))
+        sent.assert_called_once_with("7", True)
+        self.assertIn("activity_updated", self.events)
+
+    def test_many_answers_at_once_don_t_hang_the_pool(self):
+        """Each answer waited for a job of its own pool: four at once, and every like,
+        thread and profile hung till a restart."""
+        import threading
+        c, go = self.core, threading.Event()
+        self.addCleanup(go.set)
+        held = [c.submit(go.wait, 20) for _ in range(4)]
+        answered = []
+        with mock.patch.object(c.api, "authorize_follow", answered.append), \
+                mock.patch.object(c.store, "activity_hide", return_value=[]):
+            futs = [c.answer_interaction({"type": "follow_request", "id": f"r{i}",
+                                          "account": {"id": str(i)}}, True) for i in range(4)]
+            futs += [c.dismiss_events([f"x{i}", f"y{i}"]) for i in range(4)]
+            go.set()
+            for f in held + futs:
+                f.result(timeout=T)
+        self.assertEqual(sorted(answered), ["0", "1", "2", "3"])
+
     def test_api_errors_that_dont_mean_unsupported(self):
         c = self.core
         with self.assertRaises(ApiError):

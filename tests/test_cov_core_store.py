@@ -149,6 +149,32 @@ class TwoProcessesTest(unittest.TestCase):
 
 
 class BehindTest(unittest.TestCase):
+    def test_a_write_that_failed_is_tried_again(self):
+        """A disk full for a minute ended the store's thread for the whole run."""
+        import sqlite3
+        import time
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            st = Store(Path(d) / "state.db")
+            self.addCleanup(st.close)
+            real, tries = Store._write_soon, []
+
+            def write(s):
+                tries.append(1)
+                if len(tries) == 1:
+                    raise sqlite3.OperationalError("database or disk is full")
+                real(s)
+            with mock.patch.object(Store, "_write_soon", write), \
+                    self.assertLogs("fedtail.core.store", "WARNING"):
+                st.kv_set_soon("ui.a", 1)
+                end = time.monotonic() + 10
+                while not tries and time.monotonic() < end:
+                    time.sleep(0.01)
+                st.kv_set_soon("ui.b", 2)
+                while st._soon and time.monotonic() < end:
+                    time.sleep(0.01)
+            self.assertEqual(dict(st._soon), {})
+            self.assertTrue(st._behind_thread.is_alive())
+
     def test_states_written_by_the_background_and_the_wal_checkpointed(self):
         """kv_set_soon: seen at once, in the file a moment later or at close, by the
         store's own thread; SQLite checkpoints nothing in a commit (the window froze

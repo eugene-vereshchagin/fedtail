@@ -354,6 +354,10 @@ class ListsMixin(CoreState):
 
     LIST_PENDING_DAYS = 30
 
+    def lists_for(self, _acc_id):
+        """The lists this person may be put into (one account: all of them)."""
+        return list(self.lists or ())
+
     def set_in_list(self, list_id, acc_id, on):
         """Into a list or out. A server takes only people I follow into lists; someone
         just followed (a locked account that hasn't approved yet, or a server slow to

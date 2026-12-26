@@ -424,7 +424,10 @@ class Store:
         if t is not None and t is not threading.current_thread():
             t.join(5)
         with self.lock, self._rlock:
-            self._write_soon()
+            try:
+                self._write_soon()
+            except sqlite3.Error as e:
+                log.warning("store: the last states not written: %s", e)
             self.db.close()
             self._rdb.close()
 
@@ -445,7 +448,10 @@ class Store:
                 with self.lock:
                     if self.closed:
                         break
-                    self._write_soon()
+                    try:
+                        self._write_soon()
+                    except sqlite3.Error as e:  # a full disk: kept, the next turn's
+                        log.warning("store: not written yet: %s", e)
                 if ckpt is None:
                     try:
                         ckpt = sqlite3.connect(str(self.path), check_same_thread=False,
@@ -467,7 +473,8 @@ class Store:
 
     def behind(self):
         """The background thread running (idempotent)."""
-        if self._behind_thread is None and not self.closed:
+        t = self._behind_thread
+        if (t is None or not t.is_alive()) and not self.closed:
             self._behind_thread = threading.Thread(target=self._behind, daemon=True,
                                                    name="fedtail-store")
             self._behind_thread.start()
@@ -688,9 +695,13 @@ class Store:
                 self._bump("activity")
         if out["statuses"]:
             self._posts_changed()
+        left = None
         while True:  # freed pages back to the system, a slice at a time
             with self.lock:
-                if not self.db.execute("PRAGMA freelist_count").fetchone()[0]:
+                was, left = left, self.db.execute("PRAGMA freelist_count").fetchone()[0]
+                # (none freed by the last slice: a file not converted yet, _migrate's VACUUM
+                # put off to the next start — it went on for ever)
+                if not left or (was is not None and left >= was):
                     break
                 # one page per row stepped: fetchall(), or it frees just the first
                 self.db.execute(f"PRAGMA incremental_vacuum({GC_CHUNK // 4})").fetchall()
@@ -1702,6 +1713,17 @@ class Store:
             return ((json.loads(row[0]) or {}).get("_group") or {}).get("key") or ""
         except (ValueError, AttributeError):
             return ""
+
+    def activity_there(self, ids):
+        """Those of ids that Activity still has."""
+        ids, out = list(ids), set()
+        with self._reading() as db:
+            for i in range(0, len(ids), 500):
+                chunk = ids[i:i + 500]
+                out |= {r[0] for r in db.execute(
+                    f"SELECT id FROM activity WHERE id IN ({','.join('?' * len(chunk))})",
+                    chunk)}
+        return out
 
     def activity_delete(self, ids=None):
         """Some notifications gone from Activity (ids), or all of them (None)."""

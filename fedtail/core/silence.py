@@ -53,8 +53,14 @@ class SilenceMixin(CoreState):
                 self._server_filters = copy.deepcopy(filters)
                 self._silence_version += 1
                 tags = self._muted_tags_of(filters)
-                changed = tags != self._tags_seen_muted
+                changed = changed or tags != self._tags_seen_muted
                 self._tags_seen_muted = tags
+            if filters is not None:  # (whatever the filters were: ours change between)
+                hidden = self._hidden_of(filters, self.hidden_posts)
+                if hidden != self.hidden_posts:
+                    self.hidden_posts = hidden
+                    self._silence_version += 1
+                    changed = True
             if got["failed"] is None:
                 if got["whole"]:  # (the Silence dialog asks of people only: due still)
                     self._silence_checked = time.monotonic()
@@ -90,7 +96,8 @@ class SilenceMixin(CoreState):
         """Whom I muted and blocked and the server's filters, kept for the next start: its
         lanes were made before the server was asked, with the muted in them."""
         now = {"of": self._whose(), "muted": sorted(self.muted), "blocked": sorted(self.blocked),
-               "domains": sorted(self.blocked_domains), "filters": self._server_filters}
+               "domains": sorted(self.blocked_domains), "filters": self._server_filters,
+               "posts": sorted(self.hidden_posts)}
         try:
             if self.store.kv_get(self.KEPT_SILENCE) != now:
                 self.store.kv_set(self.KEPT_SILENCE, now)
@@ -110,6 +117,8 @@ class SilenceMixin(CoreState):
         self.muted, self.blocked, self.blocked_domains = (
             set(kept.get(k) or ()) for k in ("muted", "blocked", "domains"))
         self._server_filters = list(kept.get("filters") or ())
+        self.hidden_posts = set(kept["posts"] or ()) if "posts" in kept else \
+            self._hidden_of(self._server_filters, set())  # (kept by a version before 0.27)
         self._tags_seen_muted = self._muted_tags_of(self._server_filters)
         self._silence_version += 1
         self._silence_kept = True
@@ -354,6 +363,16 @@ class SilenceMixin(CoreState):
 
     HIDDEN_POSTS = "fedtail: hidden posts"  # the filter "Hide this post" keeps them in
 
+    @classmethod
+    def _hidden_of(cls, filters, known):
+        """The posts I hid, by the server's filters (hidden in another client, or shown
+        again there); known — a server that names no posts in its filters."""
+        mine = [f for f in filters if f.get("title") == cls.HIDDEN_POSTS]
+        if any("statuses" not in f for f in mine):
+            return known
+        return {str(x["status_id"]) for f in mine for x in f["statuses"] or ()
+                if isinstance(x, dict) and x.get("status_id")}
+
     def _hidden_filter(self, make=False):
         mine = next((f for f in self.api.filters() or []
                      if f.get("title") == self.HIDDEN_POSTS), None)
@@ -364,8 +383,11 @@ class SilenceMixin(CoreState):
         return mine
 
     def _hidden_changed(self, sid, on):
-        (self.hidden_posts.add if on else self.hidden_posts.discard)(sid)
-        self._silence_version += 1
+        with self._silence_lock:
+            self._silence_edits += 1  # an answer on its way is older than this
+            self.hidden_posts = self.hidden_posts | {sid} if on else self.hidden_posts - {sid}
+            self._silence_version += 1
+            self._keep_silence()  # (a post stored comes with no word of the filter)
         self.emit("lanes_updated", {lane.name: [] for lane in self.lanes})
 
     def hide_post(self, status):
@@ -392,6 +414,8 @@ class SilenceMixin(CoreState):
             for fs in self.api.filter_statuses(mine["id"]) or []:
                 if str(fs.get("status_id")) == str(sid):
                     self.api.unfilter_status(fs["id"])
+                    # once more: an answer asked for before this one still had it
+                    self._hidden_changed(sid, False)
                     return True
             return False
         return self.submit(job)

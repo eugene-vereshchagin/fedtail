@@ -40,7 +40,7 @@ def popover(win, account, anchor):
     follow.connect("clicked", do_follow)
     box.append(follow)
     ticks = []
-    for x in view.lists:
+    for x in view.lists_for(account.id):
         c = Gtk.CheckButton(label=x.title)
         c.set_active(x.id in inside)
         c.list_id = x.id

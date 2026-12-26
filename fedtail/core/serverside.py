@@ -134,7 +134,9 @@ class ServerSideMixin(CoreState):
 
     def answer_friend_request(self, rid, accept):
         """Yes (I follow them back) or no to a friend request."""
-        def job():
-            fn = self._extra("friend_requests", "answer_friend_request")
-            return self._api("friend_requests", fn, rid, bool(accept))
-        return self.submit(job)
+        return self.submit(self._answer_friend, rid, accept)
+
+    def _answer_friend(self, rid, accept):
+        """…in the calling thread (Core._answer_follow says why)."""
+        fn = self._extra("friend_requests", "answer_friend_request")
+        return self._api("friend_requests", fn, rid, bool(accept))

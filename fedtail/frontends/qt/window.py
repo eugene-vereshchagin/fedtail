@@ -1607,7 +1607,7 @@ class MainWindow(QMainWindow):
         follow.triggered.connect(lambda _c=False, a=account: self._follow_from_menu(a))
         head = menu.addSeparator()
         list_actions = []
-        lists = self.ctx.view.lists
+        lists = self.ctx.view.lists_for(account.id)
         for x in lists:
             a = menu.addAction(x.title)
             list_actions.append(a)

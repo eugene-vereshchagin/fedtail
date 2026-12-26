@@ -45,6 +45,7 @@ class CoreState:
 
     _last_poll_s: float | None = None  # how long the last round took
     _unrouted: dict[Any, list[Any]] | None = None  # a cut round's new posts, for the next
+    _untold: tuple[list[Any], list[Any]] | None = None  # …its follow requests and events
     # sources to look through for late posts once the first round is told; None — at once
     _late_later: list[str] | None = None
     # source → (cursor, its page being asked); each round makes its own (poll._ask_ahead)

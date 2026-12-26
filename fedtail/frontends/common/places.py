@@ -562,7 +562,7 @@ class Places(MorePlaces, AccountPlaces, LanePlaces, SyncPlaces):
         except Exception:  # noqa: BLE001 — not known: said so, the lists all the same
             page.hint += " · " + _("list_checking")
         inside = set(v.lists_of(acc_id) or ())
-        for x in v.lists:
+        for x in v.lists_for(acc_id):
             on = x.id in inside
             page.rows.append(Row("item", ("☑ " if on else "☐ ") + x.title, key=x.id,
                                  buttons=(self._btn(_("list_take_out") if on else

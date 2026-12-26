@@ -220,14 +220,17 @@ def _newest_raw_id(source, page):
     return best[1] if best else None
 
 
-def catch_up(store, source, page_size, limit, ahead=None):
+def catch_up(store, source, page_size, limit, ahead=None, new=None):
     """Fetch everything newer than what we have (up to `limit`). Returns new item ids.
-    ahead: (cursor, future) — the page after that cursor, asked already."""
+    ahead: (cursor, future) — the page after that cursor, asked already.
+    new (here and below): a list the ids are put into page by page — the caller has those
+    stored before a failure: no later round brings them again."""
+    new = [] if new is None else new
     newest = store.newest_item(source.name)
     if newest is None:
-        return _fill_empty(store, source, page_size, limit)
+        return _fill_empty(store, source, page_size, limit, new)
 
-    new, cursor = [], newest
+    cursor = newest
     while True:
         if ahead is not None and ahead[0] == cursor:
             page = ahead[1].result()
@@ -244,7 +247,7 @@ def catch_up(store, source, page_size, limit, ahead=None):
     return new
 
 
-def late_arrivals(store, source, page_size, since, max_pages=10, at_end=False):
+def late_arrivals(store, source, page_size, since, max_pages=10, at_end=False, new=None):
     """Posts that came late: a server numbers a post by when it was written, so one
     delivered late stands back among what catch_up passed already, and "newer than the
     newest I have" never brings it (31.10: a device asking often lost such posts, one
@@ -255,13 +258,14 @@ def late_arrivals(store, source, page_size, since, max_pages=10, at_end=False):
     than the newest stored is placed where the lane ended when it came — seen where you
     read, not back among what was read — its card says when it came; one newer simply
     new. Returns the new item ids."""
+    new = [] if new is None else new
     floor = store.oldest_sort(source.name)
     if floor is None:
-        return []
+        return new
     top = store.newest_sort(source.name) if at_end else None
     end = store.last_sort(source.name) if at_end else None
     came = now_iso()
-    new, page, pages = [], source.fetch(limit=page_size), 1
+    page, pages = source.fetch(limit=page_size), 1
     while page:
         entries = _entries(source, page)
         holes = [e for e in entries if sort_key(e[2], e[0]) > floor]
@@ -282,16 +286,17 @@ def late_arrivals(store, source, page_size, since, max_pages=10, at_end=False):
     return new
 
 
-def _fill_empty(store, source, page_size, limit):
+def _fill_empty(store, source, page_size, limit, new=None):
     """No cursor yet. The very first time take one page; if the source was
     already watched (it was just empty), walk back to the moment we started
     watching so nothing that arrived in between is skipped."""
     key = f"source_since:{source.name}"
     since = store.kv_get(key)
     store.kv_set(key, since or now_iso())
+    new = [] if new is None else new
     page = source.fetch(limit=page_size)
     entries = _entries(source, page)
-    new = store.put_items(source.name, entries)
+    new += store.put_items(source.name, entries)
     while since and entries and len(page) == page_size and len(new) < limit:
         oldest = min(entries, key=lambda e: sort_key(e[2], e[0]))
         if (oldest[2] or "") <= since:
@@ -302,18 +307,19 @@ def _fill_empty(store, source, page_size, limit):
     return new
 
 
-def refresh_top(store, source, page_size, keep=None):
+def refresh_top(store, source, page_size, keep=None, new=None):
     """For lanes you browse rather than read through (local, federated): the newest page,
     and pages back from it till one meets what is stored or `keep` posts came — the newest
     `keep` of the stream however fast it flows (lanes.browse_keep). A hole between them and
     what we had may be left: source.hole_below says where it is (the sort key of the
     oldest post fetched, None: no hole) — the caller drops what is older, the lane just
     opened (lanes.browse_hole). Returns the new item ids."""
+    new = [] if new is None else new
     had = store.newest_sort(source.name)
     page = source.fetch(limit=page_size)
     source.last_count = len(page or [])  # 0: the server gave nothing (its live feeds off)
     entries = _entries(source, page)
-    new = store.put_items(source.name, entries)
+    new += store.put_items(source.name, entries)
     seen = len(page or [])
     met = len(new) < len(entries)
     low = [sort_key(e[2], e[0]) for e in entries]

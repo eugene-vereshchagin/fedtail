@@ -11,6 +11,7 @@ from unittest import mock
 
 from fedtail.core import auth, config, paths
 from fedtail.core.app import Core, Pool
+from fedtail.core.poll import Offline
 from fedtail.protocols.base import Budget, Capabilities, RateLimited
 from fedtail.protocols.mastodon.api import ApiError
 
@@ -68,6 +69,75 @@ class PoolTest(unittest.TestCase):
                         side_effect=RuntimeError("other")):
             with self.assertRaisesRegex(RuntimeError, "other"):
                 p.submit(lambda: 1)
+
+
+class CutShortTest(CoreCase):
+    """A fetch that fails on a later page: the pages before are stored, and no later round
+    brings them — they must be news of this one."""
+    user = {"feed": {"page_size": 2}}
+
+    def test_a_source(self):
+        c = self.connect()
+        c.poll_once()
+        for i in range(11, 16):
+            self.w.add(status(f"0{i}", BOB, minute=i, text="x"), home=True)
+        name = next(n for n in c.sources if c.sources[n].fetch(limit=1))
+        real, pages, told = c.sources[name].fetch, [], []
+
+        def fetch(**kw):
+            pages.append(kw)
+            if len(pages) > 1:
+                raise TimeoutError("slow")
+            return real(**kw)
+        with mock.patch.object(c.sources[name], "fetch", fetch), \
+                mock.patch.object(c, "_new_statuses", wraps=c._new_statuses,
+                                  side_effect=lambda got: told.append(dict(got))
+                                  or mock.DEFAULT):
+            c.poll_once()
+        self.assertGreater(len(pages), 1)
+        self.assertTrue(told[0][name])
+        self.assertLessEqual(set(told[0][name]), {f"0{i}" for i in range(11, 16)})
+
+    def test_events(self):
+        c = self.connect()
+        c.poll_once()
+        who = {"id": "B", "acct": "b", "username": "b"}
+        page = [{"id": f"n{i}", "type": "follow", "account": who,
+                 "created_at": f"2030-01-01T00:0{i}:00.000Z"} for i in range(2)]
+        c.store.activity_put([dict(page[0], id="n", created_at="2029-01-01T00:00:00.000Z")])
+        told = []
+        with mock.patch.object(c, "_event_lanes", return_value=[mock.Mock()]), \
+                mock.patch.object(c, "_notifications", side_effect=[page, TimeoutError("x")]), \
+                mock.patch.object(c, "_notify", side_effect=lambda *a, **k: told.append(a)):
+            c.poll_once()
+        self.assertEqual([n["id"] for n in told[0][2]], ["n0", "n1"])
+
+    def test_events_and_requests_of_a_round_the_server_dropped_out_of(self):
+        import requests
+        c = self.connect()
+        c.poll_once()
+        who = {"id": "B", "acct": "b", "username": "b"}
+        page = [{"id": f"n{i}", "type": "follow", "account": who,
+                 "created_at": f"2030-01-01T00:0{i}:00.000Z"} for i in range(2)]
+        c.store.activity_put([dict(page[0], id="n", created_at="2029-01-01T00:00:00.000Z")])
+        c._known_requests = set()
+        told = []
+        with mock.patch.object(c, "_event_lanes", return_value=[mock.Mock()]), \
+                mock.patch.object(c, "_wants_event", return_value=True), \
+                mock.patch.object(c.api, "follow_requests", return_value=[who]), \
+                mock.patch.object(c, "_notifications", side_effect=[
+                    page, requests.ConnectionError("gone"), [], []]), \
+                mock.patch.object(c, "_notify", side_effect=lambda *a, **k: told.append(a)):
+            with self.assertRaises(Offline):  # (the poller's to say)
+                c.poll_once()
+            self.assertEqual(told, [])
+            c.store.activity_hide(["n0"])  # dismissed meanwhile: no news any more
+            with mock.patch.object(c, "_sync_markers", side_effect=OSError("disk full")), \
+                    self.assertRaises(OSError):
+                c.poll_once()  # told, and then it fails: not told again
+            c.poll_once()
+        self.assertEqual([([a["id"] for a in t[1]], [n["id"] for n in t[2]]) for t in told],
+                         [(["B"], ["n1"]), ([], [])])
 
 
 class ConnectTest(CoreCase):

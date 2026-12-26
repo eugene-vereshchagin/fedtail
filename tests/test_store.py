@@ -2,6 +2,7 @@ import json
 import os
 import sqlite3
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -274,6 +275,15 @@ class MigrationV5Test(unittest.TestCase):
                             lambda *a, **kw: real(*a, factory=Busy, **kw)), \
                     self.assertLogs("fedtail.core.store", "WARNING"):
                 store = Store(path)
+            with store.lock:  # pages to give back that this file can't yet: gc() ends
+                store.db.execute("CREATE TABLE big (x)")
+                store.db.executemany("INSERT INTO big VALUES (?)", [("y" * 4000,)] * 500)
+                store.db.execute("DROP TABLE big")
+                self.assertGreater(store.db.execute("PRAGMA freelist_count").fetchone()[0], 0)
+            tidy = threading.Thread(target=store.gc, daemon=True)
+            tidy.start()
+            tidy.join(20)
+            self.assertFalse(tidy.is_alive())
             store.close()
             store = Store(path)  # the next start: no cursor in the way
             try:

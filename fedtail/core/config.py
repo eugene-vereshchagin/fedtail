@@ -1401,6 +1401,7 @@ PROXY_SCHEMES = ("http", "https", "socks5", "socks5h", "socks4", "socks4a")
 _PROXY_VARS = ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy",
                "all_proxy")
 _proxy_set = None  # the proxy this run put into the environment (net.proxy), or None
+_proxy_was: dict = {}  # what the system had there before: {name: value or None}
 
 
 def proxy_ok(proxy):
@@ -1428,12 +1429,34 @@ def apply_proxy(cfg):
         proxy = ""
     if proxy == (_proxy_set or ""):
         return
-    for name in _PROXY_VARS:
-        if proxy:
+    if _proxy_set is None:
+        _proxy_was.clear()
+        _proxy_was.update({name: os.environ.get(name) for name in _PROXY_VARS})
+    if proxy:
+        for name in _PROXY_VARS:
             os.environ[name] = proxy
-        elif _proxy_set is not None and os.environ.get(name) == _proxy_set:
-            del os.environ[name]
+    else:
+        env = system_proxy(os.environ)
+        for name in _PROXY_VARS:  # all out, then back: on Windows both cases are one name
+            os.environ.pop(name, None)
+        os.environ.update({name: env[name] for name in _PROXY_VARS if name in env})
     _proxy_set = proxy or None
+
+
+def system_proxy(env):
+    """env (a mapping) as a dict with the system's own proxy in place of net.proxy: for a
+    fedtail started from this one — it took ours for the system's, and one cleared in the
+    settings went on for ever."""
+    env = dict(env)
+    if _proxy_set is not None:
+        for name, was in _proxy_was.items():
+            if env.get(name) != _proxy_set:  # changed by somebody since
+                continue
+            if was is None:
+                del env[name]
+            else:
+                env[name] = was
+    return env
 
 
 def load(path):

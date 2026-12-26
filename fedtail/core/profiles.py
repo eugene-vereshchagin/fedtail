@@ -253,6 +253,14 @@ def _on_terminal():
         return False
 
 
+def start_env():
+    """The environment for a fedtail started from this one: the system's, without what
+    this run put there (net.proxy: the new one reads its own config)."""
+    from .. import sysenv
+    from . import config
+    return config.system_proxy(sysenv.child_env() or os.environ)
+
+
 def restart(profile):
     """fedtail again with this profile, once this process has gone. Started from a
     terminal (not on Windows), this very process becomes the new one at its end (exec):
@@ -261,8 +269,7 @@ def restart(profile):
     Otherwise a detached copy, as launch(). → True when it is in place."""
     if not paths.WINDOWS and _on_terminal():
         argv, cwd = command(profile)
-        from .. import sysenv
-        _IN_PLACE[:] = [(list(argv) + RUN_FLAGS, cwd, sysenv.child_env() or dict(os.environ))]
+        _IN_PLACE[:] = [(list(argv) + RUN_FLAGS, cwd, start_env())]
         log.info("restart of %s: in place, on this terminal", profile)
         return True
     launch(profile, after=0.5, wait_for=os.getpid())
@@ -298,7 +305,7 @@ def launch(profile, after=0.0, wait_for=None):
     argv = list(argv) + RUN_FLAGS
     log.info("starting profile %s%s", profile, f" in {after} s" if after else "")
     from .. import sysenv
-    env = sysenv.child_env() or dict(os.environ)
+    env = start_env()
     if after or wait_for:  # a small Python waits, then starts it: the same everywhere
         code = _RELAUNCH.format(pid=int(wait_for or 0), after=float(after), argv=argv,
                                 cwd=cwd)

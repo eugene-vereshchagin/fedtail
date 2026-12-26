@@ -21,11 +21,13 @@ class RelaunchTest(unittest.TestCase):
                                return_value=(["/usr/bin/python3", "-m", "fedtail",
                                               "--profile", "work"], None)), \
                 mock.patch.object(profiles, "RUN_FLAGS", ["--layout", "split"]), \
-                mock.patch("os.execv") as execv, mock.patch("os.chdir") as chdir:
+                mock.patch.object(profiles, "start_env", return_value={"SYSTEM": "1"}), \
+                mock.patch("os.execve") as execv, mock.patch("os.chdir") as chdir:
             tui.relaunch("work", lock)
         argv = execv.call_args[0][1]
         self.assertEqual(execv.call_args[0][0], "/usr/bin/python3")
         self.assertEqual(argv[-6:], ["--profile", "work", "--ui", "tui", "--layout", "split"])
+        self.assertEqual(execv.call_args[0][2], {"SYSTEM": "1"})
         lock.close.assert_called_once()  # this profile's lock let go first
         chdir.assert_not_called()
 

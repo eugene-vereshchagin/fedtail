@@ -319,6 +319,63 @@ class MergedRoutingTest(TmpDir):
         self.assertEqual(m.vote(st, [1]).result(timeout=T)["id"], "work~502")
         self.assertEqual(m.refresh_poll(st).result(timeout=T)["id"], "work~502")
 
+    def test_a_list_takes_its_own_account_s_people(self):
+        """The same number on the other server is another person."""
+        from unittest import mock
+        m, got = self.m, []
+        with mock.patch.object(type(m.primary), "set_in_list",
+                               lambda c, *a: got.append((c, *a)) or mock.Mock()):
+            for lid, who in (("7", "work~12345"), ("work~7", "12345")):
+                with self.assertRaises(ValueError):
+                    m.set_in_list(lid, who, True).result(timeout=T)
+            m.set_in_list("work~7", "work~12345", True)
+        self.assertEqual(got, [(self.w, "7", "12345", True)])
+        with mock.patch.object(type(m), "lists", [{"id": "7", "title": "a"},
+                                                  {"id": "work~8", "title": "b"}]):
+            self.assertEqual([x["id"] for x in m.lists_for("work~1")], ["work~8"])
+            self.assertEqual([x["id"] for x in m.lists_for("1")], ["7"])
+
+    def test_a_list_is_made_and_changed_on_its_own_account(self):
+        from unittest import mock
+        m, w = self.m, self.w
+        with mock.patch.object(type(m.primary), "_list_add_or_wait") as put:
+            x = m.create_list("t", add="work~12345").result(timeout=T)
+        put.assert_called_once_with(x["id"].partition("~")[2], "12345")
+        self.assertTrue(x["id"].startswith("work~"))
+        shown = next(y for y in m.lists if y["id"] == x["id"])
+        self.assertEqual(shown["title"], f"t · {m.via('work')}")
+        m.update_list(x["id"], shown["title"], True).result(timeout=T)
+        own, = (y for y in w.lists if y["id"] == x["id"][5:])
+        self.assertEqual((own["title"], own["exclusive"]), ("t", True))
+        with mock.patch.object(w.api, "list_accounts", return_value=[{"id": "5"}]):
+            page, _n = m.list_people(x["id"]).result(timeout=T)
+        self.assertEqual([a["id"] for a in page["accounts"]], ["work~5"])
+        with mock.patch.object(type(m.primary), "move_list") as move:
+            m.move_list(x["id"], 1)
+        move.assert_called_once_with(x["id"][5:], 1)
+        m.delete_list(x["id"]).result(timeout=T)
+        self.assertNotIn(x["id"], [y["id"] for y in m.lists])
+
+    def test_a_quote_goes_by_its_id_on_the_sending_server(self):
+        from unittest import mock
+        m, got = self.m, []
+
+        def post(core, *a, **k):
+            got.append((core, k.get("quote")))
+            fut = Future()
+            fut.set_result(status("990", NEWS))
+            return fut
+        st = m.store.get_status("work~500")
+        self.home.remote[st["uri"]] = dict(status("701", NEWS, minute=11), uri=st["uri"])
+        with mock.patch.object(type(m.primary), "post", post):
+            m.post("see", "public", account="", quote="work~500").result(timeout=T)
+            m.post("see", "public", quote="work~500").result(timeout=T)
+            m.post("see", "public", account="work", reply_to="work~501",
+                   quote="work~500").result(timeout=T)
+            m.post("see", "public", account="", quote="010").result(timeout=T)
+        self.assertEqual(got, [(self.p, "701"), (self.p, "701"), (self.w, "500"),
+                               (self.p, "010")])
+
     def test_a_circle_is_its_own_account_s(self):
         from unittest import mock
         m, got = self.m, []

@@ -196,19 +196,20 @@ def slow(store, root, since, err):
     store.sub_checked(root, now_iso(), since, [])
 
 
-def check(store, api, me_id, interval_minutes, active_days, max_threads):
-    """Ask the server about followed threads that are due. Returns new item ids."""
+def check(store, api, me_id, interval_minutes, active_days, max_threads, new=None):
+    """Ask the server about followed threads that are due. Returns new item ids (new: the
+    list they are put into — sources.catch_up's)."""
+    new = [] if new is None else new
     now = datetime.now(UTC)
     limit = budget_share(api, max_threads)
     if limit <= 0:
         log.info("subs: the server's limit is nearly spent — threads wait")
-        return []
+        return new
     candidates = store.subs_due(_iso(now - timedelta(days=active_days)),
                                 _iso(now - timedelta(minutes=interval_minutes)),
                                 max_threads * 10)
     due = [r for r in candidates
            if (r[3] or "") < _iso(now - every(r[2], now, interval_minutes))][:limit]
-    new = []
     for root, since, _last, _checked in due:
         try:
             ctx = api.context(root)

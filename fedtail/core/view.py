@@ -1063,6 +1063,11 @@ class View:
         """[UserList] of mine, in the sidebar's order."""
         return [adapter.user_list(x, self.profile) for x in self._core.lists or ()]
 
+    def lists_for(self, acc_id):
+        """[UserList]: those this person may be put into — in a window of several
+        accounts only the lists of the one that knows them by this id."""
+        return [adapter.user_list(x, self.profile) for x in self._core.lists_for(acc_id)]
+
     @property
     def circles(self):
         """[UserList]: whom a post may go to as a circle — my server's own circles

@@ -213,6 +213,23 @@ class BackupTest(TmpDir):
         self.assertTrue(core.backup_due())
         self.assertEqual(core.backup_status()["path"], str(core.store.kv_get("backup.path")))
 
+    def test_one_that_failed_waits(self):
+        """A folder that can't be written: every round read all the lists again."""
+        import time
+        core = self.make(days=3)
+        BackupApi.asked = []
+        with mock.patch.object(backup, "writable", side_effect=OSError("read-only")):
+            self.assertFalse(core.backup_run()["ok"])
+            self.assertEqual(BackupApi.asked, [])  # known before anything is asked
+            self.assertFalse(core.backup_due())
+            for times, hours in ((1, 1), (2, 2), (3, 4), (9, 24)):
+                for ago, due in ((hours - 0.1, False), (hours + 0.1, True)):
+                    core.store.kv_set("backup.failed",
+                                      {"at": time.time() - ago * 3600, "times": times})
+                    self.assertEqual(core.backup_due(), due, (times, ago))
+        self.assertTrue(core.backup_run()["ok"])  # by hand: at once
+        self.assertIsNone(core.store.kv_get("backup.failed"))
+
     def test_a_run_going_on_says_so(self):
         core = self.make()
         core._backup_running = True

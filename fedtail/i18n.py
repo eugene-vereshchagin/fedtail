@@ -1213,6 +1213,8 @@ _STRINGS = {
                           "Текст отложен в «Черновики».",
         "redraft_other_account": "Пост от {acct}: удалить его и переписать можно, "
                                  "только переключившись на {acct}. Пост не тронут.",
+        "list_other_account": "Этот список — у {acct}: человека туда добавляют с того "
+                              "аккаунта",
         "circle_other_account": "Этот круг — у {acct}. Выберите, кому виден пост, заново "
                                 "или отправьте от {acct}.",
         "scheduled_has_media": "В этом посте картинки: с сервера их не вернуть. "
@@ -3419,6 +3421,8 @@ _STRINGS = {
                           "Its text is set aside in Drafts.",
         "redraft_other_account": "This post is from {acct}: switch to {acct} to delete "
                                  "and redraft it. The post is untouched.",
+        "list_other_account": "That list belongs to {acct}: people are put into it from "
+                              "that account",
         "circle_other_account": "That circle belongs to {acct}. Pick who sees the post again, "
                                 "or send it from {acct}.",
         "scheduled_has_media": "This post has pictures: they can't come back from the server. "

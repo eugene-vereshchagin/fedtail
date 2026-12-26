@@ -344,6 +344,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         self._stop = threading.Event()
         self._poll_lock = threading.Lock()
         self._unrouted = None  # a cut round's new posts, for the next (poll.py)
+        self._untold = None  # …its new follow requests and events
         self._poller = None
         self._parent_inflight = set()
         self.new_options = []  # options the user's config doesn't mention yet
@@ -2818,16 +2819,19 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         return self.submit(job)
 
     def answer_follow(self, acc_id, approve):
-        def job():
-            if approve:
-                self.api.authorize_follow(acc_id)
-            else:
-                self.api.reject_follow(acc_id)
-            self.follow_requests = [a for a in self.follow_requests if a["id"] != acc_id]
-            if self._known_requests is not None:  # the next round finds nothing changed:
-                self._known_requests.discard(acc_id)  # no second round of the same events
-            self.emit("requests_updated", self.follow_requests)
-        return self.submit(job)
+        return self.submit(self._answer_follow, acc_id, approve)
+
+    def _answer_follow(self, acc_id, approve):
+        """answer_follow's work, in the calling thread: another job calls it — one that
+        waited for a job of its own pool hung them all once every thread did (4)."""
+        if approve:
+            self.api.authorize_follow(acc_id)
+        else:
+            self.api.reject_follow(acc_id)
+        self.follow_requests = [a for a in self.follow_requests if a["id"] != acc_id]
+        if self._known_requests is not None:  # the next round finds nothing changed:
+            self._known_requests.discard(acc_id)  # no second round of the same events
+        self.emit("requests_updated", self.follow_requests)
 
     # ---- drafts & ui state -----------------------------------------------------
     # the lanes a phone pins as tiles (its overview of lanes); kept here so that sync can

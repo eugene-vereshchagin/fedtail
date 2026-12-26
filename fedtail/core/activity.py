@@ -12,9 +12,10 @@ log = logging.getLogger("fedtail.core.app")  # the Core's log: one name for all 
 class ActivityMixin(CoreState):
     """A part of Core (core/app.py): see the module's words."""
 
-    def _poll_activity(self):
+    def _poll_activity(self, new=None):
         """New notifications of the chosen kinds. The very first fetch is history,
-        not news: it is stored as already seen."""
+        not news: it is stored as already seen. new: sources.catch_up's."""
+        new = [] if new is None else new
         types = list(self.cfg["activity"]["types"])
         if self.cfg["activity"].get("approvals", True):  # GoToSocial: waiting for my yes
             types += ["pending.reply", "pending.favourite", "pending.reblog"]
@@ -28,8 +29,8 @@ class ActivityMixin(CoreState):
         if newest is None:
             self.store.activity_put(self._notifications(types, limit=fc["page_size"]))
             self.store.kv_set("activity_seen", self.store.activity_newest()[1])
-            return []
-        new, cursor = [], newest
+            return new
+        cursor = newest
         while True:
             page = self._notifications(types, limit=fc["page_size"], min_id=cursor)
             if not page:

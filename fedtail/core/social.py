@@ -263,29 +263,30 @@ class SocialMixin(CoreState):
 
     def dismiss_activity(self, nid):
         """One notification gone: from Activity always, from the server when it can."""
-        if str(nid).startswith(FOLLOW_REQUEST):  # a request isn't a notification: no
-            return self.submit(lambda: None)    # answer, it waits (the buttons answer)
+        return self.submit(self._dismiss_event, nid)
 
-        def job():
-            from .store import LOCAL_EVENT
-            key = self.store.activity_group_of(nid)
-            if str(nid).startswith(LOCAL_EVENT):
-                pass  # fedtail's own row (what I did): no server has it
-            elif key and self.supports("grouped"):
-                try:  # the server's group: all of it (Mastodon 4.3+)
-                    self.api.dismiss_notification_group(key)
-                except ApiError as e:
-                    log.debug("dismiss group %s: %s", key, e)
-            elif self.can_dismiss_one():
-                try:
-                    self._api("dismiss_one", self.api.dismiss_notification, nid)
-                except NotSupported:
-                    pass  # hidden here all the same
-            hidden = self.store.activity_hide([nid])
-            if self.sync:
-                self.sync.record_activity(hidden)
-            self.emit("activity_updated", None)
-        return self.submit(job)
+    def _dismiss_event(self, nid):
+        """dismiss_activity's work, in the calling thread."""
+        if str(nid).startswith(FOLLOW_REQUEST):  # a request isn't a notification: no
+            return                               # answer, it waits (the buttons answer)
+        from .store import LOCAL_EVENT
+        key = self.store.activity_group_of(nid)
+        if str(nid).startswith(LOCAL_EVENT):
+            pass  # fedtail's own row (what I did): no server has it
+        elif key and self.supports("grouped"):
+            try:  # the server's group: all of it (Mastodon 4.3+)
+                self.api.dismiss_notification_group(key)
+            except ApiError as e:
+                log.debug("dismiss group %s: %s", key, e)
+        elif self.can_dismiss_one():
+            try:
+                self._api("dismiss_one", self.api.dismiss_notification, nid)
+            except NotSupported:
+                pass  # hidden here all the same
+        hidden = self.store.activity_hide([nid])
+        if self.sync:
+            self.sync.record_activity(hidden)
+        self.emit("activity_updated", None)
 
     def answer_event(self, event_id, approve):
         """An event's row answered by its id (a follow request, a reply waiting for my
@@ -298,8 +299,16 @@ class SocialMixin(CoreState):
 
     def dismiss_events(self, ids):
         """A row of events gone (×): each of them, here and on the server where it can."""
-        futs = [self.dismiss_activity(i) for i in ids]
-        return self.submit(lambda: [f.result() for f in futs] and None)
+        def job():
+            failed = None
+            for nid in list(ids):
+                try:
+                    self._dismiss_event(nid)
+                except Exception as e:  # noqa: BLE001 — the others go all the same
+                    failed = failed or e
+            if failed is not None:
+                raise failed
+        return self.submit(job)
 
     def answer_interaction(self, entry, approve):
         """A reply, like or boost waiting for my approval (GoToSocial's interaction
@@ -310,15 +319,18 @@ class SocialMixin(CoreState):
                 str(entry.get("id", ""))[len(FOLLOW_REQUEST):]
 
             def answer():
-                self.answer_follow(who, approve).result()
+                self._answer_follow(who, approve)
                 self.emit("activity_updated", None)
                 return True
             return self.submit(answer)
         rid = raw.friend_request_id(entry)
         if rid:  # GtS++'s friend request: yes (I follow them back) or no
             def befriend():
-                self.answer_friend_request(rid, approve).result()
-                self.dismiss_activity(entry.get("id"))
+                self._answer_friend(rid, approve)
+                try:
+                    self._dismiss_event(entry.get("id"))
+                except Exception as e:  # noqa: BLE001 — answered: the row left is no failure
+                    log.info("friend request answered, its notification stays: %s", e)
                 self.emit("activity_updated", None)
                 return True
             return self.submit(befriend)

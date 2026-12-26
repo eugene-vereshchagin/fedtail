@@ -59,6 +59,32 @@ class ProxyTest(unittest.TestCase):
         config.apply_proxy({"net": {"proxy": ""}})
         self.assertEqual(os.environ["HTTPS_PROXY"], "http://system.example:8080")  # not ours
 
+    def test_the_system_s_own_comes_back_on_windows(self):
+        class Windows(dict):  # os.environ there: names in capitals, whatever is asked
+            def __setitem__(self, k, v): super().__setitem__(k.upper(), v)
+            def get(self, k, d=None): return super().get(k.upper(), d)
+            def pop(self, k, *d): return super().pop(k.upper(), *d)
+            def update(self, other): [self.__setitem__(k, v) for k, v in other.items()]
+        with mock.patch.object(os, "environ", Windows(HTTPS_PROXY="http://sys:1")):
+            for mine in ("http://a.example:1", ""):
+                config.apply_proxy({"net": {"proxy": mine}})
+            self.assertEqual(dict(os.environ), {"HTTPS_PROXY": "http://sys:1"})
+
+    def test_the_system_s_own_comes_back(self):
+        """Ours taken back removed the system's too; and a fedtail started from this one
+        took ours for the system's."""
+        from fedtail.core import profiles
+        os.environ["HTTPS_PROXY"] = "http://system.example:8080"
+        for mine in ("http://a.example:1", "http://b.example:2"):
+            config.apply_proxy({"net": {"proxy": mine}})
+            self.assertEqual(os.environ["HTTPS_PROXY"], mine)
+        env = profiles.start_env()
+        self.assertEqual(env["HTTPS_PROXY"], "http://system.example:8080")
+        self.assertNotIn("ALL_PROXY", env)
+        config.apply_proxy({"net": {"proxy": ""}})
+        self.assertEqual(os.environ["HTTPS_PROXY"], "http://system.example:8080")
+        self.assertNotIn("ALL_PROXY", os.environ)
+
 
 class LoginProxyTest(FreeBase):
     def setUp(self):

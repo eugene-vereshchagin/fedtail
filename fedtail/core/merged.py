@@ -468,7 +468,7 @@ class MergedCore:
         futs = [core.load_older(own) for core, _t, own in self._own_lane(name)
                 if own in core.lane_by_name]
         return self._then(futs[0], lambda n: n) if len(futs) == 1 else \
-            self.primary.submit(lambda: sum(f.result() for f in futs))
+            self.primary.bg.submit(lambda: sum(f.result() for f in futs))  # (not their pool)
 
     # ---- what cards need ----------------------------------------------------------
     def _by_core(self, statuses):
@@ -614,6 +614,13 @@ class MergedCore:
         first; the draft, kept by this window's main account, goes once it's out."""
         core, tag, rid = self.split(reply_to) if reply_to else (self.primary, None, None)
         same = account is None or (account or None) == tag
+        if same and kw.get("quote"):
+            _its, owner, qid = self.split(kw["quote"])
+            if owner == tag:
+                kw = dict(kw, quote=qid)
+            else:  # another account's post quoted: looked up on this one's server
+                same = False
+                account = tag or ""
         if same and tag is None:
             kw = self._own_circle(kw, None)
             return core.post(text, visibility, rid, *a, **kw)
@@ -895,9 +902,44 @@ class MergedCore:
         core, tag, own = self.split(acc_id)
         return {self._p(tag, x) for x in core.lists_of(own)}
 
+    @told_later
     def set_in_list(self, list_id, acc_id, on):
+        core, tag, lid = self.split(list_id)
+        _theirs, owner, who = self.split(acc_id)
+        if owner != tag:  # the same number on the list's server is another person
+            from ..i18n import _
+            raise ValueError(_("list_other_account", acct=self.handle(tag)))
+        return core.set_in_list(lid, who, on)
+
+    def lists_for(self, acc_id):
+        """The lists of the account that knows this person by this id."""
+        tag = self.split(acc_id)[1]
+        return [x for x in self.lists if self.split(x["id"])[1] == tag]
+
+    def create_list(self, title, exclusive=False, add=None, replies_policy=None):
+        """A new list — on the account of the person it is made for (add)."""
+        core, tag, own = self.split(add)
+        return self._then(
+            core.create_list(title, exclusive, add=own, replies_policy=replies_policy),
+            lambda x: dict(x, id=self._p(tag, x["id"])))
+
+    def update_list(self, list_id, title, exclusive, replies_policy=None):
+        core, tag, lid = self.split(list_id)
+        if tag:  # `lists` shows whose it is after the name: no part of the name
+            title = title.removesuffix(f" · {self.via(tag)}")
+        return core.update_list(lid, title, exclusive, replies_policy=replies_policy)
+
+    def delete_list(self, list_id):
         core, _tag, lid = self.split(list_id)
-        return core.set_in_list(lid, self.split(acc_id)[2], on)
+        return core.delete_list(lid)
+
+    def move_list(self, list_id, step):
+        core, _tag, lid = self.split(list_id)
+        return core.move_list(lid, step)
+
+    def list_people(self, list_id):
+        core, tag, lid = self.split(list_id)
+        return self._then(core.list_people(lid), lambda r: self._people(tag, r))
 
     # ---- the whole family ------------------------------------------------------
     def connect(self):

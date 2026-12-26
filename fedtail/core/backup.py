@@ -214,6 +214,14 @@ class Run:
         return json.dumps(got, ensure_ascii=False, indent=2) + "\n", len(got)
 
 
+def writable(root):
+    """OSError when no folder can be made in root."""
+    root.mkdir(parents=True, exist_ok=True)
+    probe = root / f".fedtail-{os.getpid()}.part"
+    probe.mkdir(exist_ok=True)
+    probe.rmdir()
+
+
 def write_folder(root, name, files, manifest):
     """The files into ``<root>/<name>.part``, then the folder renamed to ``<name>``
     (a second with the same name: ``-2``…) → its path. A failure takes the part away."""
@@ -268,7 +276,11 @@ class BackupMixin(CoreState):
         days = int(self.cfg["backup"].get("days") or 0)
         if days <= 0 or self._backup_running or self.api is None or not self.me:
             return False
-        return time.time() - float(self.store.kv_get("backup.at") or 0) >= days * 86400
+        if time.time() - float(self.store.kv_get("backup.at") or 0) < days * 86400:
+            return False
+        failed = self.store.kv_get("backup.failed") or {}  # {"at": when, "times": in a row}
+        wait = min(24, 2 ** (min(int(failed.get("times") or 0), 6) - 1)) * 3600  # 1, 2, 4… h
+        return not 0 <= time.time() - float(failed.get("at") or 0) < wait
 
     def backup_status(self):
         """Plain data: {"running", "step" (the file being read), "at" (the last good one,
@@ -304,6 +316,7 @@ class BackupMixin(CoreState):
         run = Run(self.api, self.me, host, self._stop, pause=int(cfg.get("pause_ms") or 0) / 1000,
                   step=step)
         try:
+            writable(root)  # known before hundreds of requests are spent
             run.run()
             now = datetime.now().astimezone()
             manifest = json.dumps({
@@ -316,8 +329,11 @@ class BackupMixin(CoreState):
             return {"ok": False, "error": "stopped: the program is closing"}
         except (ServerError, OSError, ValueError) as e:
             log.warning("backup failed: %s: %s", e.__class__.__name__, e)
+            times = int((self.store.kv_get("backup.failed") or {}).get("times") or 0) + 1
+            self.store.kv_set("backup.failed", {"at": time.time(), "times": times})
             return {"ok": False, "error": str(e)}
         self.store.kv_set("backup.at", time.time())
+        self.store.kv_set("backup.failed", None)
         self.store.kv_set("backup.path", str(path))
         log.info("backup: %s, %d entries", path, sum(run.counts.values()))
         return {"ok": True, "path": str(path), "files": dict(run.counts),
