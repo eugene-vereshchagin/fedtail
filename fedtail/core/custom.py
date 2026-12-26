@@ -12,6 +12,7 @@ of events only, and any other lane may take events among its posts. The server's
 the saved tag lanes are slots (slot = "lists" / "tags"): where the lanes the server or the
 tag groups make stand among the others."""
 
+import dataclasses
 import hashlib
 import json
 import logging
@@ -275,8 +276,8 @@ def _lasting(cond):
     """The condition without what passes by itself, and without the source."""
     sets = {k: v for k, v in cond.sets.items()
             if k != "source" and not v & _PASSING.get(k, set())}
-    return atoms.Condition(**{**cond.__dict__, "sets": sets, "age": None, "counts": {},
-                              "until": None, "inner": [_lasting(c) for c in cond.inner]})
+    return dataclasses.replace(cond, sets=sets, age=None, counts={}, until=None,
+                               inner=[_lasting(c) for c in cond.inner])
 
 
 def _unsourced(cond):

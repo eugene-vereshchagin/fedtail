@@ -187,6 +187,20 @@ class FilesTest(unittest.TestCase):
         spec = (ROOT / "packaging/build.py").read_text("utf-8")
         self.assertIn('"multimedia"', spec)  # its FFmpeg backend is a plugin
 
+    def test_the_tag_comes_after_every_file(self):
+        """A step that fell between the tag and the release left a tag with no release,
+        and the next run took the tag for one."""
+        text = (ROOT / ".github/workflows/ci.yml").read_text("utf-8")
+        job = text[text.index("\n  release:"):text.index("\n  pypi-publish:")]
+        steps = [job.index(x) for x in (
+            "gh release view", "packaging/rpm.py", "sha256sum", "git tag -a", "git push",
+            "gh release create", "--draft=false", "released=true")]
+        self.assertEqual(steps, sorted(steps))
+        apk = text[text.index("\n  apk:"):text.index("\n  release:")]
+        for part in (apk, job):  # what is asked is the release, not its tag
+            self.assertIn("gh release view", part)
+            self.assertNotIn("already tagged", part)
+
     def test_flatpak_pins(self):
         text = (ROOT / "packaging/flatpak" / f"{APP_ID}.yml").read_text("utf-8")
         self.assertIn(f"\nid: {APP_ID}\n", text)

@@ -612,10 +612,21 @@ jobs:
         id: want
         env:
           KEY: ${{ secrets.ANDROID_KEYSTORE }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           VER=$(python3 -c "import re;print(re.search(r'__version__ = \"([^\"]+)\"', open('fedtail/__init__.py').read()).group(1))")
           case "$VER" in *dev*) echo "development version $VER: no release APK"; exit 0;; esac
-          if git rev-parse "v$VER" >/dev/null 2>&1; then echo "v$VER already tagged"; exit 0; fi
+          # done when the release is out, not when the tag is: a run that fell between the
+          # two is finished by the next one (only on the very commit that was tagged)
+          if [ "$(gh release view "v$VER" --json isDraft -q .isDraft 2>/dev/null)" = false ]; then
+            echo "v$VER is released already"; exit 0
+          fi
+          TAGGED=$(git rev-parse -q --verify "v$VER^{commit}" || true)
+          if [ -n "$TAGGED" ] && [ "$TAGGED" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::v$VER is the tag of $TAGGED, another commit, with no release"; exit 1
+          fi
+          # (its own tag would make the build number 0: commits since the tag)
+          if [ -n "$TAGGED" ]; then git tag -d "v$VER"; fi
           if [ -z "$KEY" ]; then echo "::warning::no ANDROID_KEYSTORE secret: fedtail $VER goes out without the APK"; exit 0; fi
           echo "build=true" >> "$GITHUB_OUTPUT"
       - if: steps.want.outputs.build == 'true'
@@ -682,7 +693,15 @@ jobs:
         run: |
           VER=$(python3 -c "import re;print(re.search(r'__version__ = \"([^\"]+)\"', open('fedtail/__init__.py').read()).group(1))")
           case "$VER" in *dev*) echo "development version $VER: nothing to release"; exit 0;; esac
-          if git rev-parse "v$VER" >/dev/null 2>&1; then echo "v$VER already tagged"; exit 0; fi
+          # done when the release is out, not when the tag is: a run that fell between the
+          # two is finished by the next one (only on the very commit that was tagged)
+          if [ "$(gh release view "v$VER" --json isDraft -q .isDraft 2>/dev/null)" = false ]; then
+            echo "v$VER is released already"; exit 0
+          fi
+          TAGGED=$(git rev-parse -q --verify "v$VER^{commit}" || true)
+          if [ -n "$TAGGED" ] && [ "$TAGGED" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::v$VER is the tag of $TAGGED, another commit, with no release"; exit 1
+          fi
           python3 - "$VER" > notes.md <<'PY'
           import re, sys
           ver = sys.argv[1]
@@ -690,10 +709,6 @@ jobs:
           m = re.search(rf"^## {re.escape(ver)}\b.*?$\n(.*?)(?=^## |\Z)", text, re.M | re.S)
           print(m.group(1).strip() if m else f"fedtail {ver}")
           PY
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git tag -a "v$VER" -m "fedtail $VER"
-          git push origin "v$VER"
           cp built/fedtail-windows/fedtail.exe "fedtail-$VER-windows.exe"
           cp built/fedtail-windows/fedtail-setup.exe "fedtail-$VER-windows-setup.exe"
           cp built/fedtail-linux/fedtail "fedtail-$VER-linux-x86_64"
@@ -718,8 +733,18 @@ jobs:
           # what was built, to check a download against (sha256sum -c SHA256SUMS)
           sha256sum "${files[@]}" > SHA256SUMS
           files+=(SHA256SUMS)
-          gh release create "v$VER" --title "fedtail $VER" --notes-file notes.md --verify-tag \
-            "${files[@]}"
+          # every file is there: only now the tag, and the release — a draft until its files
+          # are up (one left by a run that fell is made anew)
+          if [ -z "$TAGGED" ]; then
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git tag -a "v$VER" -m "fedtail $VER"
+            git push origin "v$VER"
+          fi
+          if gh release view "v$VER" >/dev/null 2>&1; then gh release delete "v$VER" --yes; fi
+          gh release create "v$VER" --draft --title "fedtail $VER" --notes-file notes.md \
+            --verify-tag "${files[@]}"
+          gh release edit "v$VER" --draft=false --latest
           echo "released=true" >> "$GITHUB_OUTPUT"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
 
