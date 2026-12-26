@@ -1262,8 +1262,10 @@ class TuiLongLaneTest(TmpDir, unittest.IsolatedAsyncioTestCase):
             ids = [(None, {"id": f"{i:04d}"}) for i in range(300)]
             unread = len(core.unread_ids(ids))
             posts.scroll_to(y=posts.max_scroll_y // 2, animate=False)
-            await pilot.pause(0.8)
-            after = len(core.unread_ids(ids))
+            end, after = loop.time() + 15, unread
+            while loop.time() < end and after >= unread:  # (0.8 s wasn't enough for a CI)
+                await pilot.pause(0.1)
+                after = len(core.unread_ids(ids))
             self.assertLess(after, unread)
             # read through by the wheel, a few lines at a time: everything passed is read
             posts.scroll_to(y=0, animate=False)

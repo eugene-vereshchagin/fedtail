@@ -319,6 +319,13 @@ jobs:
         run: |
           set -o pipefail
           timeout -s ABRT 600 xvfb-run -a python3 -X faulthandler -m unittest -v tests.test_qt_by_hand 2>&1 | tee -a test-output.txt
+      - name: The stacks of a crash
+        # fedtail takes faulthandler over into its own crash.log (diag.setup), in the
+        # test's temporary folder: a segfault said nothing of where (26.12)
+        if: failure()
+        shell: bash
+        run: |
+          find "${TMPDIR:-/tmp}" -name crash.log -size +0 -exec grep -l "Fatal Python error" {} + | xargs -r tail -n 200
       - name: Failures as annotations
         if: failure()
         run: python3 .github/annotate.py test-output.txt
