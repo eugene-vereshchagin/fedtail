@@ -279,12 +279,19 @@ def parent_author(ev, parent):
     return ps[-1] if ps else None
 
 
+HINTS = 4  # relays taken from one event's tags: it may name thousands
+
+
 def relay_hints(ev):
-    """Relays the event's own tags name (e, p, q hints)."""
+    """Relays the event's own tags name (e, p, q hints): the first few."""
     out = []
     for t in ev.get("tags") or ():
-        if len(t) > 2 and t[0] in ("e", "p", "q", "a") and t[2].startswith(("wss://", "ws://")):
-            out.append(t[2])
+        if len(t) > 2 and t[0] in ("e", "p", "q", "a") and isinstance(t[2], str):
+            url = norm_relay(t[2]) if len(t[2]) < 300 else ""
+            if url and url not in out:
+                out.append(url)
+                if len(out) >= HINTS:
+                    break
     return out
 
 

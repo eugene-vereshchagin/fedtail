@@ -56,6 +56,7 @@ class FakePool:
         self.published = []  # every event sent to it
         self.on_publish = []  # hooks: (event) → None
         self.lock = threading.Lock()
+        self.mine = set()
         self.silent = set()  # relays connected but saying nothing (no EOSE in time)
 
     def put(self, ev, *relays):

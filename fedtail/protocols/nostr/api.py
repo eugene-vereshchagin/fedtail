@@ -23,6 +23,7 @@ import threading
 import time
 from typing import Any
 
+from ...core import remote
 from ..base import CLIENT, CLIENT_EXTRA, AskFirst, Budget, Capabilities
 from ..mastodon.api import ApiError
 from ..mastodon.stream import StreamError
@@ -62,6 +63,7 @@ WEB_OK_TTL = 86400   # a site's confirmation (NIP-05, a zapper's key) — asked 
 WEB_BAD_TTL = 3600   # no confirmation (or the site down) — after an hour
 WEB_QUEUE_MAX = 500  # sites waiting to be asked at most (more: asked at a later look)
 WEB_KEEP = 5000      # answers kept in the profile's store, of each sort
+INVOICE_S = 3600  # a Lightning invoice lives an hour unless it says otherwise (BOLT-11)
 NIPS_TTL = 86400      # what a relay says it can (NIP-11) — asked again after a day
 SUGGEST_TTL = 600     # suggestions worked out — kept so long
 COUNT_TTL = 120       # a note's replies, reposts, likes — counted again after so long
@@ -307,6 +309,9 @@ class NostrApi(ChannelsMixin, SetsMixin):
         self.pool = pool or Pool(verify=True, timeout=DEFAULTS["timeout_seconds"])
         self.pool.authenticator = self._auth_sign  # NIP-42, when a relay asks
         self.pool.me = lambda: self.me_key
+        self.pool.own = self._own_relay  # others only at public addresses
+        self._unpaid = {}  # (whom, post, msats) -> (invoice, until): a wallet's silence
+        self._gaps = {}    # what _back got of a long gap: {question: (since, when, events)}
         self.store = None
         self._kv = {}
         self._kept = None  # my lists' newest versions seen: _keep_mine
@@ -407,11 +412,32 @@ class NostrApi(ChannelsMixin, SetsMixin):
             out += list(w) + list(r)
         return list(dict.fromkeys(out))
 
+    def _own_relay(self, url):
+        """Is it the reader's own choice — the settings' or their own list's — and not a
+        stranger's word? (asks nothing: a connection being made waits for it)"""
+        conf = [*(self.cfg.get("relays") or ()), *(self.cfg.get("search_relays") or ())]
+        w, r, _t = self._relay_lists.get(self.me_key, ((), (), 0))
+        return url in {events.norm_relay(x) for x in conf} | set(w) | set(r)
+
+    def _web_session(self):
+        """What sites strangers name (NIP-05, a Lightning address) are asked with: public
+        addresses only (core.remote). Not on self.session: media servers are asked with
+        it, and those may be at home."""
+        import requests
+        s = self.session
+        return remote.pinned(None if isinstance(s, requests.Session) else s)
+
     def _ask(self, filters, relays=None, timeout=None, answered=None, patient=False,
-             raw=None):
+             raw=None, came=None):
+        """came: a list given every event that came, the deleted and expired ones too."""
         relays = relays if relays is not None else self._base_relays()
         if not relays:
             raise ApiError(503, "Nostr: no relay to ask — add one (nostr.relays)")
+        # a question with strangers' hints goes to so many of them at most
+        cap = max(1, int(self.cfg.get("max_relays") or 12))
+        relays = list(dict.fromkeys(relays))
+        over = [u for u in relays if u not in self.pool.mine and not self._own_relay(u)][cap:]
+        relays = [u for u in relays if u not in over]
         self.requests += 1
         try:
             got = self.pool.query(filters, relays, timeout=timeout, answered=answered,
@@ -420,6 +446,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 else self.pool.query(filters, relays, timeout=timeout)
         except StreamError as e:
             raise ApiError(503, f"Nostr: {e}") from None
+        if came is not None:
+            came.extend(got)
         now = time.time()
         out = []
         with self._lock:
@@ -775,7 +803,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
         if not name:
             return prof
         ok = self._web_said("nip05", f"{pubkey} {name}",
-                            lambda: nip05(name, self.session, timeout=5)[0] == pubkey)
+                            lambda: nip05(name, self._web_session(), timeout=5)[0] == pubkey)
         return dict(prof, _nip05_ok=True) if ok else prof
 
     def _zapper(self, pubkey):
@@ -785,9 +813,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
         endpoint = zaps_mod.lnurl_of(self._profiles_of([pubkey]).get(pubkey) or {})
         if endpoint is None:
             return None
-        import requests
         return self._web_said("zapper", endpoint, lambda: zaps_mod.lnurl_pubkey(
-            self.session or requests, endpoint)) or None
+            self._web_session(), endpoint)) or None
 
     def _name(self, pubkey):
         with self._lock:
@@ -1598,6 +1625,50 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 ev = None
         return ev["created_at"] if ev else None
 
+    BACK_PAGES = 20    # questions one gap is filled with at most, 500 events each
+    GAP_KEPT_S = 120   # what a long gap brought: kept for the pages that follow
+
+    def _back(self, filters, relays, since):
+        """The answer to filters naming since, whole: a relay gives the newest `limit`
+        only, so a longer gap is asked back page by page — else the posts between were
+        never seen, the next question starting after the newest."""
+        key = json.dumps([[{k: v for k, v in f.items() if k not in ("since", "limit")}
+                           for f in filters], list(relays)], sort_keys=True)
+        from_, when, kept = self._gaps.pop(key, (0, 0.0, []))
+        if kept and from_ <= since and time.monotonic() - when < self.GAP_KEPT_S:
+            left = [e for e in kept if e["created_at"] >= since and not self._gone(e)]
+            if any(e["created_at"] > since for e in left):  # (nothing after it: asked anew)
+                self._gaps[key] = (from_, when, kept)
+                return left
+        whole, asking, pages = {}, [dict(f) for f in filters], 0
+        while asking:
+            came: list = []
+            for e in self._ask(asking, relays, came=came):
+                whole[e["id"]] = e
+            pages += 1
+            more = []
+            for f in asking:
+                times = sorted((e["created_at"] for e in came if events.matches(e, [f])),
+                               reverse=True)
+                if len(times) < f["limit"]:
+                    continue
+                until = times[f["limit"] - 1]  # no relay gave less than this far back
+                if until >= f.get("until", until + 1):
+                    until = f["until"] - 1  # a page of one second: past it
+                if until >= since:
+                    more.append(dict(f, until=until, limit=500))
+            if more and pages >= self.BACK_PAGES:
+                log.warning("nostr: a gap too long, its oldest posts left out (%d events)",
+                            len(whole))
+                break
+            asking = more
+        out = list(whole.values())
+        if pages > 1:
+            if len(self._gaps) >= 4:
+                self._gaps.clear()
+            self._gaps[key] = (since, time.monotonic(), out)
+        return out
+
     def _window(self, flt, relays, limit=40, max_id=None, min_id=None, keep=None,
                 deletions_of=None):
         """A page as the Mastodon API gives it: newest first; before max_id, or after
@@ -1624,7 +1695,8 @@ class NostrApi(ChannelsMixin, SetsMixin):
             if until is not None:
                 d["until"] = until + 86400
             filters.append(d)
-        page = self._statuses(self._ask(filters, relays))
+        page = self._statuses(self._ask(filters, relays) if since is None
+                              else self._back(filters, relays, since))
         if keep is not None:
             page = [s for s in page if keep(s)]
         key = (lambda s: (s["created_at"], s["id"]))
@@ -1738,8 +1810,9 @@ class NostrApi(ChannelsMixin, SetsMixin):
         if since is not None:
             f["since"] = since
         f["limit"] = min(limit * 3, 300)
-        got = [e for e in self._ask([f], self._relays_for([self.me_key], read=True))
-               if e["pubkey"] != self.me_key]
+        relays = self._relays_for([self.me_key], read=True)
+        got = [e for e in (self._ask([f], relays) if since is None
+                           else self._back([f], relays, since)) if e["pubkey"] != self.me_key]
         zapped = {}  # a receipt's id → what it says (NIP-57): the sender, the sats, the post
         for e in got:
             if e["kind"] == events.ZAP_RECEIPT:
@@ -2227,7 +2300,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
             out["hashtags"] = [{"name": word, "url": "nostr:t/" + word, "history": []}]
             return out
         if "@" in q and not q.startswith("@") and kind in (None, "accounts"):
-            pk, more = nip05(q, self.session)
+            pk, more = nip05(q, self._web_session())
             if pk:  # the domain has just said so: the name is confirmed
                 with self._lock:
                     self._web_known("nip05")[f"{pk} {q.strip().lower().removeprefix('nostr:')}"] \
@@ -2960,10 +3033,19 @@ class NostrApi(ChannelsMixin, SetsMixin):
                                       "tags": tags, "created_at": int(time.time())})
         except signer_mod.SignerError as e:
             raise ApiError(502, f"Nostr: {e}") from None
-        import requests
+        self.pool.mine.update(wallet["relays"])
+        what = (pk, ev and ev["id"], msats)
         try:
-            pr = zaps_mod.invoice(self.session or requests, endpoint, msats, req)
-            zaps_mod.pay(self.pool, wallet, pr)
+            # the wallet said nothing the last time: the same invoice — it is paid once
+            pr, until = self._unpaid.pop(what, ("", 0))
+            if time.monotonic() > until:
+                pr = zaps_mod.invoice(self._web_session(), endpoint, msats, req)
+                until = time.monotonic() + INVOICE_S
+            try:
+                zaps_mod.pay(self.pool, wallet, pr)
+            except zaps_mod.ZapUnsure:
+                self._unpaid[what] = (pr, until)
+                raise
         except zaps_mod.ZapError as e:
             raise ApiError(502, f"Nostr: no zap — {e}") from None
 

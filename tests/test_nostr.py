@@ -10,9 +10,10 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from fedtail.protocols.mastodon.api import ApiError
-from fedtail.protocols.nostr import bech32, events, schnorr, sets
+from fedtail.protocols.nostr import bech32, events, relay, schnorr, sets
 from fedtail.protocols.nostr import signer as signer_mod
 from fedtail.protocols.nostr.api import ANON, NostrApi, parse_login, wants
 from tests.nostr_fakes import (
@@ -2070,6 +2071,81 @@ class WritingTest(unittest.TestCase):
         self.assertEqual([t[0] for t in zr["tags"] if t[0] in ("e", "p")], ["p"])
         self.assertEqual(len(paid), 3)
 
+    def test_a_long_gap_is_filled_whole(self):
+        """A relay gives the newest 500 only: the older posts of a longer gap were never
+        seen, the next question starting after the newest."""
+        pool, _ev = world()
+        first = pool.note(ALICE, "the last seen", T0 + 1000)
+        made = [pool.note(ALICE, f"n{i}", T0 + 1001 + i // 3) for i in range(700)]
+        api = self.logged_in(pool)
+        page = api.home(limit=1000, min_id=first["id"])
+        self.assertLessEqual({e["id"] for e in made}, {s["id"] for s in page})
+        got, at = [], first["id"]  # …and by pages, as the core goes, without gaps
+        while True:
+            n = len(pool.asked)
+            page = api.home(limit=200, min_id=at)
+            if not page:
+                break
+            got += page
+            at = page[0]["id"]
+        self.assertEqual({s["id"] for s in got}, {e["id"] for e in made})
+        self.assertLess(n, 60)
+
+    def test_a_long_gap_of_mentions(self):
+        pool, _ev = world()
+        first = pool.note(BOB, "hi", T0 + 1000, [["p", pubkey(ALICE)]])
+        made = [pool.note(BOB, f"m{i}", T0 + 1001 + i, [["p", pubkey(ALICE)]])
+                for i in range(400)]
+        api = self.logged_in(pool)
+        api.cfg["mentions_from"] = "all"
+        got = api.notifications(["mention"], limit=500, min_id=first["id"])
+        self.assertEqual({n["id"] for n in got}, {e["id"] for e in made})
+
+    def test_a_wallets_silence_pays_no_second_time(self):
+        """No answer isn't "not paid": said so, the request expires, and the next try is
+        for the same invoice, which a wallet pays once."""
+        from fedtail.protocols.nostr import nip04, zaps
+        pool, ev = world()
+        pool.note(BOB, json.dumps({"name": "bob", "lud16": "bob@ln.test"}), T0 - 400,
+                  kind=events.PROFILE)
+        invoices, paid, answers = [], [], []
+
+        class Ln:
+            def get(self, u, timeout=None):
+                if "/cb?" not in u:
+                    return _Json({"callback": "https://ln.test/cb", "allowsNostr": True,
+                                  "nostrPubkey": pubkey(40)})
+                invoices.append(f"lnbc210n1p{'q' * (len(invoices) + 1)}")
+                return _Json({"pr": invoices[-1]})
+
+        def wallet(e):
+            if e["kind"] != zaps.NWC_REQUEST:
+                return
+            self.assertGreater(int(events.tag_value(e, "expiration")), 0)
+            paid.append(json.loads(nip04.decrypt(e["content"], secret(41),
+                                                 e["pubkey"]))["params"]["invoice"])
+            if answers:
+                a = events.make(secret(41), zaps.NWC_RESPONSE, nip04.encrypt(
+                    json.dumps({"result": {"preimage": "ab"}}), secret(41), e["pubkey"]),
+                    [["p", e["pubkey"]], ["e", e["id"]]])
+                for w in list(pool.watches):
+                    w.deliver(a)
+        pool.on_publish.append(wallet)
+        api = self.logged_in(pool)
+        api.session, api.cfg["zaps"] = Ln(), True
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(zaps.pay, "__defaults__", (0.1,)):
+            api.use(data_dir=d)
+            zaps.save_wallet(d, zaps.parse_wallet(
+                f"nostr+walletconnect://{pubkey(41)}?relay=wss://wallet.test"
+                f"&secret={secret(42)}"))
+            with self.assertRaisesRegex(ApiError, "may have gone"):
+                api.zap(ev["b1"]["id"], 21)
+            answers.append(True)
+            api.zap(ev["b1"]["id"], 21)
+            api.zap(ev["b1"]["id"], 21)  # paid: one more is one more
+        self.assertEqual(paid, [invoices[0], invoices[0], invoices[1]])
+
     def test_polls(self):
         """Stage N3: a poll (NIP-88, kind 1068) made, read and voted in (kind 1018); a
         person's newest vote counts, a vote after the end doesn't."""
@@ -3055,6 +3131,40 @@ class RelayTest(unittest.TestCase):
         w.stop()
         _wait(lambda: server.closed)
         self.assertEqual(server.closed, server.reqs)
+
+
+class StrangersRelayTest(unittest.TestCase):
+    """A post's hints are a stranger's words: they led to any address, and to any number."""
+
+    def test_no_connection_to_this_machine_by_a_hint(self):
+        good = events.make(secret(ALICE), 1, "x", created_at=T0)
+        server = _TinyRelay([good])
+        self.addCleanup(server.close)
+        pool = relay.Pool(timeout=2)
+        pool.own = lambda url: False
+        for url in (server.url, server.url.replace("127.0.0.1", "localhost")):
+            with self.assertRaises(relay.StreamError):
+                pool.query([{"ids": [good["id"]]}], [url])
+        self.assertEqual(server.reqs, [])
+        pool = relay.Pool(timeout=5)
+        pool.own = lambda url: url == server.url  # the reader's own: at home is fine
+        self.addCleanup(pool.close)
+        self.assertEqual(len(pool.query([{"ids": [good["id"]]}], [server.url])), 1)
+
+    def test_whose_relay_it_is(self):
+        api = NostrApi("nostr:" + pubkey(ALICE))
+        api.cfg["relays"] = ["ws://127.0.0.1:7777/"]
+        self.assertTrue(api.pool.own("ws://127.0.0.1:7777"))
+        self.assertFalse(api.pool.own("ws://127.0.0.1:1"))
+
+    def test_so_many_hints_and_no_more(self):
+        ev = events.make(secret(ALICE), 1, "x", [["p", "a" * 64, f"wss://r{i}.test/"]
+                                                 for i in range(1000)] + [["e", "b", 5]])
+        self.assertEqual(events.relay_hints(ev), [f"wss://r{i}.test" for i in range(4)])
+        pool = relay.Pool(opener=mock.Mock(side_effect=OSError))
+        for i in range(relay.RELAYS_MOST * 3):
+            pool.relay(f"wss://r{i}.test")
+        self.assertLessEqual(len(pool.relays), relay.RELAYS_MOST)
 
 
 class RelayAuthTest(unittest.TestCase):

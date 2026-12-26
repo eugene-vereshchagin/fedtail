@@ -32,6 +32,13 @@
 - **Fixed: "My server" showed `{who}` and its rules in brackets** in place of words.
 - **Fixed: in Qt's picture viewer a double click at 100 % closed it**; in Qt's settings "Save"
   wrote a value you had already changed back.
+- **Fixed: on Nostr a relay named in someone's post could lead fedtail anywhere** — to this
+  computer or the home network too, and to any number of addresses. A stranger's relay or
+  Lightning address is asked only if it is public; your own relays may be at home.
+- **Fixed: on Nostr posts were lost after a long break** (more than 500 between two looks);
+  the same for mentions.
+- **Fixed: a zap the wallet didn't answer could be paid twice.** fedtail says the payment may
+  have gone, and another try within an hour is for the same invoice.
 - **Fixed: on Friendica Home stood empty** — the server puts everyone you follow into a circle,
   and a list's people leave Home (`lists.hide_members`). Its circles take nobody out now.
 - **Fixed: on Friendica putting someone into a list, or out, said it failed** while it was done.

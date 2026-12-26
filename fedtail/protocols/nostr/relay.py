@@ -32,6 +32,7 @@ AUTH_KIND = 22242     # NIP-42: signing in to a relay
 GRACE_MIN_S = 1.5     # once one relay has answered, the others waited for so much more
 #                       (or as long again as it took): one silent relay holds no question
 #                       until the timeout (8 s a question, 22 s a first Home, 17.12)
+RELAYS_MOST = 200     # connections remembered: past that the longest unused is let go
 FRAME_MOST = 4 * 1024 * 1024  # bytes of one message: relays themselves take events far smaller
 USER_AGENT = "fedtail"
 
@@ -40,10 +41,11 @@ class Relay:
     """One relay's connection: open on demand, a reader thread dispatching what comes
     to the subscriptions waiting for it."""
 
-    def __init__(self, url, opener=None):
+    def __init__(self, url, opener=None, public=lambda: False):
+        """public: → is it a stranger's word (a hint in a post): public addresses only."""
         self.url = url
         self._open = opener or (lambda u: WebSocket(u, {"User-Agent": USER_AGENT}, timeout=30,
-                                                    most=FRAME_MOST))
+                                                    most=FRAME_MOST, public=public()))
         self.ws = None
         self.lock = threading.Lock()
         self.subs = {}  # sub id -> callback(message list)
@@ -188,12 +190,24 @@ class Pool:
         # sign in to a relay (no key, or nostr.relay_auth off)
         self.authenticator = None
         self.me = lambda: None  # → whose account it is (a public key): too_far
+        # → is this relay the reader's own choice: one that isn't may only be at a public
+        # address. None: all are (a pool nobody else's words reach)
+        self.own = None
+        self.mine = set()  # relays the reader gave besides the settings: a signer's, a wallet's
 
     def relay(self, url):
         with self.lock:
             r = self.relays.get(url)
             if r is None:
-                r = self.relays[url] = Relay(url, self.opener)
+                if len(self.relays) >= RELAYS_MOST:  # strangers' posts name any number
+                    idle = [x for x in self.relays.values() if not x.subs]
+                    for old in sorted(idle, key=lambda x: x.used)[:RELAYS_MOST // 10]:
+                        self.relays.pop(old.url, None)
+                        threading.Thread(target=old.close, daemon=True,
+                                         name="fedtail-relay-close").start()
+                r = self.relays[url] = Relay(url, self.opener, lambda: self.own is not None
+                                             and url not in self.mine and not self.own(url))
+            r.used = time.monotonic()
             return r
 
     def too_far(self, ev):

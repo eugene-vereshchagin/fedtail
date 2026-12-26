@@ -104,6 +104,10 @@ class ZapError(Exception):
     """A zap that couldn't be made (its words, for the person)."""
 
 
+class ZapUnsure(ZapError):
+    """The wallet was asked and said nothing: the payment may have gone all the same."""
+
+
 def parse_wallet(text):
     """nostr+walletconnect://<wallet pubkey>?relay=…&secret=<hex>[&lud16=…] → its parts;
     ValueError when it isn't one."""
@@ -217,6 +221,8 @@ def pay(pool, wallet, bolt11, timeout=PAY_TIMEOUT_S):
             [["p", wpk], ["encryption", "nip44_v2"]]
     else:
         content, tags = nip04.encrypt(body, sk, wpk), [["p", wpk]]
+    # a wallet that wakes up later mustn't pay what was given up (NIP-47)
+    tags.append(["expiration", str(int(time.time() + timeout))])
     req = _sign_with(sk, {"kind": NWC_REQUEST, "content": content, "tags": tags})
     got, came = {}, threading.Event()
 
@@ -237,10 +243,11 @@ def pay(pool, wallet, bolt11, timeout=PAY_TIMEOUT_S):
     try:
         time.sleep(0.3)
         sent = pool.publish(req, relays)
-        if not any(ok for ok, _w in sent.values()):
+        if not any(ok or w == "no answer" for ok, w in sent.values()):
             raise ZapError("the wallet's relay took no request")
         if not came.wait(timeout):
-            raise ZapError("the wallet didn't answer")
+            raise ZapUnsure("the wallet didn't answer: the payment may have gone — look "
+                            "in the wallet before trying again")
     finally:
         watch.stop()
     if got.get("error"):

@@ -145,6 +145,7 @@ class BunkerSigner:
 
     def __init__(self, pool, remote, relays, client_secret=None, pubkey=None):
         self.pool, self.remote, self.relays = pool, remote, list(relays)
+        pool.mine.update(self.relays)  # the reader's own word (relay.Pool.own)
         self.client_secret = client_secret or secrets.token_hex(32)
         self.client_pubkey = pubkey_of(self.client_secret)
         self.pubkey = pubkey

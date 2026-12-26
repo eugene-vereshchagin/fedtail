@@ -175,6 +175,24 @@ def _addresses(host, port, own):
     return addrs
 
 
+def connect_public(host, port, timeout, proxied=False):
+    """A connection to a stranger's machine that isn't fetched by requests (a Nostr relay
+    another person's post names): to a public address only, the very one checked, else
+    Refused. proxied: only the check, None back — the proxy resolves the names itself."""
+    if proxied:
+        if _literal(host) or host == "localhost" or host.endswith((".localhost", ".local",
+                                                                   ".internal")):
+            _addresses(host, port, frozenset())
+        return None
+    last = None
+    for addr in _addresses(host, port, frozenset()):
+        try:
+            return socket.create_connection((addr, port), timeout=timeout)
+        except OSError as e:
+            last = e
+    raise last or Refused(f"{host}: no address")
+
+
 def _pinned(base):
     """A urllib3 connection class that connects to the addresses _addresses checked —
     the certificate and the Host header still the name's. The own server is the one of

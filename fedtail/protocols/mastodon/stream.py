@@ -22,6 +22,8 @@ import threading
 import time
 from urllib.parse import urlsplit
 
+from ...core import remote
+
 log = logging.getLogger(__name__)
 
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"  # RFC 6455 §1.3
@@ -148,15 +150,19 @@ def _tunnel(proxy, host, port, timeout=HANDSHAKE_S):
 class WebSocket:
     most = None  # bytes of one message at most (None: FRAME_MOST)
 
-    def __init__(self, url, headers, timeout=IDLE_PING, most=None):
+    def __init__(self, url, headers, timeout=IDLE_PING, most=None, public=False):
+        """public: an address a stranger gave — never one of this machine or its network
+        (core.remote's rule)."""
         self.most = most
         u = urlsplit(url)
         if u.scheme not in ("ws", "wss"):
             raise StreamError(f"not a websocket url: {u.scheme}")
         port = u.port or (443 if u.scheme == "wss" else 80)
         proxy = proxy_for(u.scheme, u.hostname)
-        raw = _tunnel(proxy, u.hostname, port) if proxy else \
-            socket.create_connection((u.hostname, port), timeout=15)
+        raw = remote.connect_public(u.hostname or "", port, 15, bool(proxy)) if public else None
+        if raw is None:
+            raw = _tunnel(proxy, u.hostname, port) if proxy else \
+                socket.create_connection((u.hostname, port), timeout=15)
         if u.scheme == "wss":
             raw = _ssl_context().wrap_socket(raw, server_hostname=u.hostname)
         self.sock = raw
