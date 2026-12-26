@@ -48,6 +48,10 @@
   answer came after Esc; with no connection for older posts; at [1] or [/b] in a post, a
   name, a description. A file attached while correcting a post was shown and never sent: an
   edit says now that it keeps the pictures.
+- **Fixed on the phone:** with "live updates on Wi-Fi only" the stream no longer starts on
+  mobile data for the first seconds; the next video in the viewer plays instead of the one
+  before; a vote shows at once wherever the post is drawn; checking in the background works on
+  Android 11 and older.
 - **Fixed: on Friendica Home stood empty** — the server puts everyone you follow into a circle,
   and a list's people leave Home (`lists.hide_members`). Its circles take nobody out now.
 - **Fixed: on Friendica putting someone into a list, or out, said it failed** while it was done.

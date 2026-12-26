@@ -163,6 +163,10 @@ internal fun MediaPlayer(url: String, gif: Boolean, key: Int, fill: Boolean = fa
             // in a card's tile: the gif fills it, cut as the picture is
             if (fill) resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
         }
+    }, update = {
+        // the next one in the same place: the view is kept, its player was let go of
+        it.player = player
+        it.useController = !gif
     })
 }
 

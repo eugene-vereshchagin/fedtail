@@ -592,6 +592,28 @@ class BridgeTest(_Base):
         got = {a["acct"] for a in self.bridge._core().follow_requests}
         self.assertLessEqual({"req0@example.org", "req2@example.org"}, got)
 
+    def test_no_stream_on_mobile_data_from_the_first_second(self):
+        """phone.stream = "wifi": the stream started with the core and stopped only when
+        the app came back; a core made anew forgot the network too."""
+        got = json.loads(self.bridge.start(str(self.files), str(self.cache), "en", True))
+        self.assertNotIn("error", got, got.get("trace"))
+        core = self.bridge._core()
+        core.cfg["phone"]["stream"] = "wifi"
+        self.call("network", False)
+        from tests.fakes import FakeApi
+        begun = []
+        FakeApi.live = lambda _api, _wake: begun.append(1) or mock.Mock()
+        self.addCleanup(delattr, FakeApi, "live")
+        self.call("open")
+        self.assertEqual(begun, [])
+        self.call("network", True)
+        self.assertEqual(begun, [1])
+        self.assertTrue(self.bridge._stream_wanted(core))
+        self.bridge._s["wifi"] = False
+        self.assertFalse(self.bridge._stream_wanted(core))
+        core.cfg["phone"]["stream"] = "off"
+        self.assertFalse(self.call("network", True)["stream"])
+
     def test_activity_is_a_lane_of_events(self):
         """Activity is a lane like any (a rule of events only): the lane brings its rows as
         events in their parts, every button a fedtail: link the phone runs through link();

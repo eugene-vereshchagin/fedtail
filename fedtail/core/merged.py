@@ -962,6 +962,10 @@ class MergedCore:
     def start_polling(self):
         self.primary.start_polling()  # the others start when they've connected
 
+    def stream_allowed(self, on):
+        for core in [self.primary, *self.others.values()]:
+            core.stream_allowed(on)
+
     def poll_now(self):
         for core in [self.primary, *self.others.values()]:
             core.poll_now()

@@ -1,6 +1,7 @@
 package online.dmesg.fedtail
 
 import android.content.Context
+import android.os.Build
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
@@ -45,9 +46,12 @@ object Push {
 
     /** A push came: a round now (expedited, one at a time — a burst makes one round). */
     fun roundNow(context: Context) {
-        val work = OneTimeWorkRequestBuilder<RoundWorker>()
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .build()
+        val work = OneTimeWorkRequestBuilder<RoundWorker>().apply {
+            // Android 11 runs expedited work as a foreground service, which this one
+            // isn't (getForegroundInfo): the round failed there before it began
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        }.build()
         WorkManager.getInstance(context).enqueueUniqueWork("push-round", ExistingWorkPolicy.KEEP, work)
     }
 }

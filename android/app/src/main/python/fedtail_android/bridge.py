@@ -303,6 +303,7 @@ def _make(demo):
     if not demo:  # "all accounts in one window" (ui.merge or the menu): the desktop's way
         from fedtail.__main__ import merge_accounts
         core, held = merge_accounts(core, where.profile)
+    core.stream_allowed(_stream_wanted(core))  # before it polls: never on mobile data first
     _s.update(core=core, web=Web(core, None), demo=demo, profile=profile, held=held)
 
 
@@ -1258,13 +1259,19 @@ def pause(on):
     return _answer(go)
 
 
+def _stream_wanted(core):
+    """phone.stream on the network the app told of last (not told yet: not Wi-Fi)."""
+    mode = (core.cfg.get("phone") or {}).get("stream", "always")
+    return mode == "always" or (mode == "wifi" and bool(_s.get("wifi")))
+
+
 def network(wifi):
     """The phone's network changed (or the app came back): phone.stream says whether
     the live stream runs — "always", "wifi" (only on Wi-Fi), "off"."""
     def go():
+        _s["wifi"] = bool(wifi)  # a core made anew (a setting, an account) asks it too
         core = _core()
-        mode = (core.cfg.get("phone") or {}).get("stream", "always")
-        want = mode == "always" or (mode == "wifi" and bool(wifi))
+        want = _stream_wanted(core)
         core.stream_allowed(want)
         return {"ok": True, "stream": want}
     return _answer(go)

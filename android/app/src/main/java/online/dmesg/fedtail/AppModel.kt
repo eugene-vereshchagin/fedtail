@@ -270,7 +270,13 @@ data class PostItem(
     // key "event:<id>" — seen on screen as a post is (Core.read)
     val event: EventItem? = null,
     val blocks: List<PostBlock> = emptyList(),  // the text with its pictures in their places; none — the grid
-)
+) {
+    /** The poll of a fresher copy of the post — all of it: a vote left the shares, my ✓
+     *  and the count of the voters as they had been. */
+    fun withPollOf(now: PostItem) = copy(poll = now.poll, pollOpen = now.pollOpen,
+        pollOptions = now.pollOptions, pollMultiple = now.pollMultiple,
+        pollShares = now.pollShares, pollMine = now.pollMine, pollSummary = now.pollSummary)
+}
 
 /** A lane's switches from its header (common/lane.py, the windows' and the page's). */
 data class LaneSwitches(
@@ -788,6 +794,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private suspend fun openMain() {
         loadTheme()
         val began = SystemClock.elapsedRealtime()
+        Core.network(onWifi())  // before it opens: phone.stream decides on the live stream
         val got = Core.open()
         ("open: ${SystemClock.elapsedRealtime() - began} ms" + (if (startedAt > 0)
             ", ${SystemClock.elapsedRealtime() - startedAt} ms after the core" else "")).let {
@@ -854,6 +861,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         loadHub()
         current = null
         screen = Screen.Main
+        watchNetwork()
         // a notification's lane first; else ui.start_lane ("last", a lane) in one column
         // too — the phone opened on the overview whatever it said (a report, 09.11)
         (laneOnStart ?: marked)?.let { showLane(it) }
@@ -1186,8 +1194,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             Core.failed(got)?.let { message = it; return@launch }
             val now = parsePost(got)
             val swap = { x: PostItem ->
-                if (x.sid == p.sid) x.copy(poll = now.poll, pollOpen = now.pollOpen,
-                    pollOptions = now.pollOptions) else x
+                if (x.sid == p.sid) x.withPollOf(now) else x
             }
             swapEverywhere(swap)
         }
@@ -2590,7 +2597,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             Core.failed(got)?.let { message = it; return@once }
             val now = parsePost(got)
             val swap = { x: PostItem ->
-                if (x.sid == p.sid) x.copy(poll = now.poll, pollOpen = now.pollOpen) else x
+                if (x.sid == p.sid) x.withPollOf(now) else x
             }
             swapEverywhere(swap)
         }

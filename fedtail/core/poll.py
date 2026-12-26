@@ -72,6 +72,9 @@ def _due(last, every):
 class PollMixin(CoreState):
     """A part of Core (core/app.py): see the module's words."""
 
+    # may the live stream run on the network there is now (stream_allowed: the phone's)
+    _stream_ok = True
+
     def start_polling(self):
         if self._poller:
             return
@@ -160,7 +163,8 @@ class PollMixin(CoreState):
     def _start_stream(self):
         """poll.stream: the server's live stream wakes the poller when something
         arrives. The stream itself fetches nothing: the poll does, as always."""
-        if self.cfg["poll"].get("stream", "auto") == "off" or not self.auth:
+        if self.cfg["poll"].get("stream", "auto") == "off" or not self.auth or \
+                not self._stream_ok or self._stream is not None:
             return
         if callable(getattr(type(self.api), "live", None)):  # its own (Nostr's relays)
             self._stream = self.api.live(self._poll_soon)
@@ -217,13 +221,15 @@ class PollMixin(CoreState):
 
     def stream_allowed(self, on):
         """The phone's phone.stream ("wifi": on Wi-Fi only): the live stream stopped
-        on a metered network, started again on Wi-Fi. Polling goes on either way."""
+        on a metered network, started again on Wi-Fi. Polling goes on either way. Said
+        before start_polling: the stream isn't started at all."""
+        self._stream_ok = bool(on)
         running = self._stream
         if not on and running is not None:
             running.stop()
             self._stream = None
             log.info("stream: off (phone.stream)")
-        elif on and running is None and self.auth:
+        elif on and running is None and self.auth and self.me is not None:
             self._start_stream()
 
     def _stream_url(self):
