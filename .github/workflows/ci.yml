@@ -741,7 +741,7 @@ jobs:
             git tag -a "v$VER" -m "fedtail $VER"
             git push origin "v$VER"
           fi
-          if gh release view "v$VER" >/dev/null 2>&1; then gh release delete "v$VER" --yes; fi
+          if [ "$(gh release view "v$VER" --json isDraft -q .isDraft 2>/dev/null)" = true ]; then gh release delete "v$VER" --yes; fi
           gh release create "v$VER" --draft --title "fedtail $VER" --notes-file notes.md \
             --verify-tag "${files[@]}"
           gh release edit "v$VER" --draft=false --latest

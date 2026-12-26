@@ -172,7 +172,7 @@ class LanePlaces:
             return Out(confirm=_("le_own_drop_q"))
         try:
             cfg, _w = config_edit.save(config_file(self.view),
-                                       {("lanes", "custom"): [],
+                                       {("lanes", "custom"): [], ("lanes", "hidden"): [],
                                         ("lanes", "enabled"): config_edit.UNSET})
         except SaveError as e:
             return Out(error=str(e))

@@ -58,6 +58,11 @@
   server has no field for it). An event's post says when it is, over its text.
 - **Fixed: the same words sent to another circle, under another title or as another event** a
   moment later gave back the first post instead of a new one.
+- **Nostr: a zap is never paid twice** — whatever the wallet's silence, a lost connection, a
+  second press or a restart: until the first invoice's fate is known no other is asked. A long
+  gap is filled from relays with a small limit of their own too.
+- **"Drop my changes" in the lanes' editor** shows the set's lanes hidden before again.
+- Through a proxy strangers' links to local addresses in unusual forms (`127.1`) are refused.
 - **Fixed: on Friendica Home stood empty** — the server puts everyone you follow into a circle,
   and a list's people leave Home (`lists.hide_members`). Its circles take nobody out now.
 - **Fixed: on Friendica putting someone into a list, or out, said it failed** while it was done.

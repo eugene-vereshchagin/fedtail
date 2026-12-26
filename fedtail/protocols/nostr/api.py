@@ -310,7 +310,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
         self.pool.authenticator = self._auth_sign  # NIP-42, when a relay asks
         self.pool.me = lambda: self.me_key
         self.pool.own = self._own_relay  # others only at public addresses
-        self._unpaid = {}  # (whom, post, msats) -> (invoice, until): a wallet's silence
+        self._zapping = set()  # the zaps being paid now ("whom post msats")
         self._gaps = {}    # what _back got of a long gap: {question: (since, when, events)}
         self.store = None
         self._kv = {}
@@ -428,8 +428,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
         return remote.pinned(None if isinstance(s, requests.Session) else s)
 
     def _ask(self, filters, relays=None, timeout=None, answered=None, patient=False,
-             raw=None, came=None):
-        """came: a list given every event that came, the deleted and expired ones too."""
+             raw=None):
         relays = relays if relays is not None else self._base_relays()
         if not relays:
             raise ApiError(503, "Nostr: no relay to ask — add one (nostr.relays)")
@@ -446,8 +445,6 @@ class NostrApi(ChannelsMixin, SetsMixin):
                 else self.pool.query(filters, relays, timeout=timeout)
         except StreamError as e:
             raise ApiError(503, f"Nostr: {e}") from None
-        if came is not None:
-            came.extend(got)
         now = time.time()
         out = []
         with self._lock:
@@ -1626,12 +1623,13 @@ class NostrApi(ChannelsMixin, SetsMixin):
         return ev["created_at"] if ev else None
 
     BACK_PAGES = 20    # questions one gap is filled with at most, 500 events each
+    MAYBE_CUT = 30     # a relay that gave so many may have more: its own limit is unknown
     GAP_KEPT_S = 120   # what a long gap brought: kept for the pages that follow
 
     def _back(self, filters, relays, since):
         """The answer to filters naming since, whole: a relay gives the newest `limit`
-        only, so a longer gap is asked back page by page — else the posts between were
-        never seen, the next question starting after the newest."""
+        only (or fewer: its own limit), so a longer gap is asked back page by page — else
+        the posts between were never seen, the next question starting after the newest."""
         key = json.dumps([[{k: v for k, v in f.items() if k not in ("since", "limit")}
                            for f in filters], list(relays)], sort_keys=True)
         from_, when, kept = self._gaps.pop(key, (0, 0.0, []))
@@ -1640,28 +1638,29 @@ class NostrApi(ChannelsMixin, SetsMixin):
             if any(e["created_at"] > since for e in left):  # (nothing after it: asked anew)
                 self._gaps[key] = (from_, when, kept)
                 return left
-        whole, asking, pages = {}, [dict(f) for f in filters], 0
+        whole, asking, pages = {}, [[dict(f) for f in filters]], 0
         while asking:
-            came: list = []
-            for e in self._ask(asking, relays, came=came):
+            now, more = asking.pop(0), []
+            raw: dict = {}
+            for e in self._ask(now, relays, answered=[], raw=raw):
                 whole[e["id"]] = e
             pages += 1
-            more = []
-            for f in asking:
-                times = sorted((e["created_at"] for e in came if events.matches(e, [f])),
-                               reverse=True)
-                if len(times) < f["limit"]:
-                    continue
-                until = times[f["limit"] - 1]  # no relay gave less than this far back
+            # how far back each relay that may have been cut short went: the newest of these
+            cut = [at for n, at in raw.values()
+                   if n >= min(self.MAYBE_CUT, *(f["limit"] for f in now))]
+            if cut and len(now) > 1:  # which of the questions was cut isn't told: one by one
+                more = [[dict(f, limit=500)] for f in now]
+            elif cut:
+                f, until = now[0], max(cut)
                 if until >= f.get("until", until + 1):
                     until = f["until"] - 1  # a page of one second: past it
                 if until >= since:
-                    more.append(dict(f, until=until, limit=500))
-            if more and pages >= self.BACK_PAGES:
+                    more = [[dict(f, until=until, limit=500)]]
+            asking += more
+            if asking and pages >= self.BACK_PAGES:
                 log.warning("nostr: a gap too long, its oldest posts left out (%d events)",
                             len(whole))
                 break
-            asking = more
         out = list(whole.values())
         if pages > 1:
             if len(self._gaps) >= 4:
@@ -2307,7 +2306,7 @@ class NostrApi(ChannelsMixin, SetsMixin):
                         = [time.time(), True]
                     self._set("nip05", dict(self._web_known("nip05")))
                 acc = self._account(pk)
-                if more:
+                if more and pk != self.me_key:  # mine are what I wrote, not what a site says
                     with self._lock:
                         w, r, t = self._relay_lists.get(pk, ([], [], 0))
                         self._relay_lists[pk] = (list(dict.fromkeys(list(w) + more)), r, t)
@@ -3034,20 +3033,54 @@ class NostrApi(ChannelsMixin, SetsMixin):
         except signer_mod.SignerError as e:
             raise ApiError(502, f"Nostr: {e}") from None
         self.pool.mine.update(wallet["relays"])
-        what = (pk, ev and ev["id"], msats)
+        what = f"{pk} {ev['id'] if ev else ''} {msats}"
+        with self._lock:
+            if what in self._zapping:
+                raise ApiError(409, "Nostr: this very zap is being paid now")
+            self._zapping.add(what)
         try:
-            # the wallet said nothing the last time: the same invoice — it is paid once
-            pr, until = self._unpaid.pop(what, ("", 0))
-            if time.monotonic() > until:
-                pr = zaps_mod.invoice(self._web_session(), endpoint, msats, req)
-                until = time.monotonic() + INVOICE_S
-            try:
-                zaps_mod.pay(self.pool, wallet, pr)
-            except zaps_mod.ZapUnsure:
-                self._unpaid[what] = (pr, until)
-                raise
+            self._pay_once(what, wallet, lambda: zaps_mod.invoice(
+                self._web_session(), endpoint, msats, req))
         except zaps_mod.ZapError as e:
             raise ApiError(502, f"Nostr: no zap — {e}") from None
+        finally:
+            with self._lock:
+                self._zapping.discard(what)
+
+    def _pay_once(self, what, wallet, new_invoice):
+        """An invoice paid, and no second one while the first may have been: noted before
+        the wallet is asked (in the store: a restart knows it too), it is forgotten once
+        paid, or refused at the very first try. Whatever ended without a word — silence, a
+        connection lost — the next try is for the same invoice, which is paid once."""
+        def noted(entry=None):
+            with self._lock:
+                got = self._get("unpaid")
+                left = {k: v for k, v in (got if isinstance(got, dict) else {}).items()
+                        if k != what and v[1] > time.time()}
+                if entry:
+                    left[what] = entry
+                self._set("unpaid", left)
+        kept = self._get("unpaid")
+        kept = kept.get(what) if isinstance(kept, dict) else None
+        if not kept or kept[1] <= time.time():
+            kept = None
+        again = kept is not None
+        pr = kept[0] if kept else new_invoice()
+        if not again:
+            noted([pr, time.time() + INVOICE_S])
+        try:
+            zaps_mod.pay(self.pool, wallet, pr)
+        except zaps_mod.ZapUnsure:
+            raise
+        except zaps_mod.ZapError as e:
+            if again and zaps_mod.already_paid(e):
+                log.info("nostr: the zap had gone the first time")
+            elif again:  # says nothing of the first try: that one may have gone
+                raise
+            else:
+                noted()
+                raise
+        noted()
 
     def reblog(self, sid, on=True):
         """A repost (NIP-18): kind 6 with the note inside; off — mine deleted."""

@@ -151,6 +151,32 @@ class FailClosedTest(_Base):
         self.assertEqual(left, ["127.0.0.1"])  # never asked a third time
 
 
+class ThroughAProxyTest(unittest.TestCase):
+    """The proxy resolves the names, but an address here is refused, however written."""
+
+    HERE = ("127.1", "2130706433", "0x7f000001", "localhost.", "192.168.1.1", "127.0.0.1.")
+
+    def test_a_relay(self):
+        for host in self.HERE:
+            with self.subTest(host), self.assertRaises(remote.Refused):
+                remote.connect_public(host, 80, 1, proxied=True)
+        self.assertIsNone(remote.connect_public("relay.example", 443, 1, proxied=True))
+
+    def test_a_page(self):
+        s = remote.pinned(requests.Session())
+        with mock.patch.dict("os.environ", {"https_proxy": "http://127.0.0.1:1",
+                                            "http_proxy": "http://127.0.0.1:1",
+                                            "no_proxy": "", "NO_PROXY": ""}):
+            for host in self.HERE:
+                with self.subTest(host), self.assertRaises(remote.Refused):
+                    s.get(f"https://{host}/", timeout=2)
+            with self.assertRaises(requests.exceptions.ProxyError):  # a name: asked of it
+                s.get("https://site.example/", timeout=2)
+
+    def test_old_local_addresses(self):
+        self.assertFalse(remote._public_ip("fec0::1"))
+
+
 class OwnServerTest(_Base):
     HOME = "home.example"
 

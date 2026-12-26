@@ -2091,6 +2091,27 @@ class WritingTest(unittest.TestCase):
         self.assertEqual({s["id"] for s in got}, {e["id"] for e in made})
         self.assertLess(n, 60)
 
+    def test_a_long_gap_at_a_relay_with_a_limit_of_its_own(self):
+        """It gives 100 at most, whatever is asked, and says nothing of it."""
+        pool, _ev = world()
+        first = pool.note(ALICE, "the last seen", T0 + 1000)
+        made = [pool.note(ALICE, f"n{i}", T0 + 1001 + i // 3) for i in range(700)]
+        api, real = self.logged_in(pool), pool.query
+        with mock.patch.object(pool, "query", lambda fs, relays, **k: real(
+                [dict(f, limit=min(100, f.get("limit", 100))) for f in fs], relays, **k)):
+            page = api.home(limit=1000, min_id=first["id"])
+        self.assertLessEqual({e["id"] for e in made}, {s["id"] for s in page})
+
+    def test_a_site_names_no_relay_of_mine(self):
+        """nostr.json of a stranger's site names my key and an address at home: it isn't
+        my relay for that (mine are asked at any address)."""
+        pool, _ev = world()
+        api = self.logged_in(pool)
+        with mock.patch("fedtail.protocols.nostr.api.nip05",
+                        return_value=(api.me_key, ["ws://192.168.1.1"])):
+            api.search("x@evil.example")
+        self.assertFalse(api._own_relay("ws://192.168.1.1"))
+
     def test_a_long_gap_of_mentions(self):
         pool, _ev = world()
         first = pool.note(BOB, "hi", T0 + 1000, [["p", pubkey(ALICE)]])
@@ -2104,10 +2125,38 @@ class WritingTest(unittest.TestCase):
     def test_a_wallets_silence_pays_no_second_time(self):
         """No answer isn't "not paid": said so, the request expires, and the next try is
         for the same invoice, which a wallet pays once."""
-        from fedtail.protocols.nostr import nip04, zaps
         pool, ev = world()
         pool.note(BOB, json.dumps({"name": "bob", "lud16": "bob@ln.test"}), T0 - 400,
                   kind=events.PROFILE)
+        api, invoices, paid, answers = self.with_a_wallet(pool)
+        for _n in range(2):
+            with self.assertRaisesRegex(ApiError, "may have gone"):
+                api.zap(ev["b1"]["id"], 21)
+        api._zapping.add(f"{pubkey(BOB)} {ev['b1']['id']} 21000")  # pressed twice at once
+        with self.assertRaisesRegex(ApiError, "being paid now"):
+            api.zap(ev["b1"]["id"], 21)
+        api._zapping.clear()
+        answers.append({"error": {"message": "no route"}})  # not a word of the first try
+        with self.assertRaisesRegex(ApiError, "no route"):
+            api.zap(ev["b1"]["id"], 21)
+        self.assertEqual(len(invoices), 1)
+        answers[:] = [{"error": {"code": "OTHER", "message": "invoice already paid"}}]
+        api.zap(ev["b1"]["id"], 21)  # it had gone: done, no second invoice
+        self.assertEqual(paid, [invoices[0]] * 4)
+        answers[:] = [{"error": {"message": "no money"}}]
+        for _n in range(2):  # refused at the first try: nothing went, a new one each time
+            with self.assertRaisesRegex(ApiError, "no money"):
+                api.zap(ev["b1"]["id"], 21)
+        self.assertEqual(paid[4:], invoices[1:])
+        answers[:] = [{"result": {"preimage": "ab"}}]
+        api.zap(ev["b1"]["id"], 21)
+        api.zap(ev["b1"]["id"], 21)  # paid: one more is one more
+        self.assertEqual(paid[6:], invoices[3:])
+        self.assertEqual(len(invoices), 5)
+
+    def with_a_wallet(self, pool):
+        """(api, the invoices asked, those paid, [what the wallet answers] — silent)."""
+        from fedtail.protocols.nostr import nip04, zaps
         invoices, paid, answers = [], [], []
 
         class Ln:
@@ -2126,25 +2175,23 @@ class WritingTest(unittest.TestCase):
                                                  e["pubkey"]))["params"]["invoice"])
             if answers:
                 a = events.make(secret(41), zaps.NWC_RESPONSE, nip04.encrypt(
-                    json.dumps({"result": {"preimage": "ab"}}), secret(41), e["pubkey"]),
+                    json.dumps(answers[0]), secret(41), e["pubkey"]),
                     [["p", e["pubkey"]], ["e", e["id"]]])
                 for w in list(pool.watches):
                     w.deliver(a)
         pool.on_publish.append(wallet)
         api = self.logged_in(pool)
         api.session, api.cfg["zaps"] = Ln(), True
-        with tempfile.TemporaryDirectory() as d, \
-                mock.patch.object(zaps.pay, "__defaults__", (0.1,)):
-            api.use(data_dir=d)
-            zaps.save_wallet(d, zaps.parse_wallet(
-                f"nostr+walletconnect://{pubkey(41)}?relay=wss://wallet.test"
-                f"&secret={secret(42)}"))
-            with self.assertRaisesRegex(ApiError, "may have gone"):
-                api.zap(ev["b1"]["id"], 21)
-            answers.append(True)
-            api.zap(ev["b1"]["id"], 21)
-            api.zap(ev["b1"]["id"], 21)  # paid: one more is one more
-        self.assertEqual(paid, [invoices[0], invoices[0], invoices[1]])
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        quick = mock.patch.object(zaps.pay, "__defaults__", (0.1,))
+        quick.start()
+        self.addCleanup(quick.stop)
+        api.use(data_dir=d.name)
+        zaps.save_wallet(d.name, zaps.parse_wallet(
+            f"nostr+walletconnect://{pubkey(41)}?relay=wss://wallet.test"
+            f"&secret={secret(42)}"))
+        return api, invoices, paid, answers
 
     def test_polls(self):
         """Stage N3: a poll (NIP-88, kind 1068) made, read and voted in (kind 1018); a

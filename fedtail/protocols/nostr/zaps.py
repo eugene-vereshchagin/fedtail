@@ -196,6 +196,11 @@ def invoice(session, endpoint, msats, zap_request, timeout=15):
     return pr
 
 
+def already_paid(e):
+    """Does the wallet's refusal say that this invoice was paid before?"""
+    return bool(re.search(r"already.{0,20}paid|paid.{0,20}already", str(e), re.I))
+
+
 def pay(pool, wallet, bolt11, timeout=PAY_TIMEOUT_S):
     """NIP-47: the wallet asked to pay the invoice (kind 23194, encrypted to it with the
     address's own key, NIP-04 — or NIP-44 when the wallet says it can) → its preimage."""
@@ -243,7 +248,8 @@ def pay(pool, wallet, bolt11, timeout=PAY_TIMEOUT_S):
     try:
         time.sleep(0.3)
         sent = pool.publish(req, relays)
-        if not any(ok or w == "no answer" for ok, w in sent.values()):
+        # a connection lost after it was sent: the relay may well have it
+        if not any(ok or w in ("no answer", "connection lost") for ok, w in sent.values()):
             raise ZapError("the wallet's relay took no request")
         if not came.wait(timeout):
             raise ZapUnsure("the wallet didn't answer: the payment may have gone — look "

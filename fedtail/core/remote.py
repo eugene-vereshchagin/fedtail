@@ -50,7 +50,7 @@ def _public_ip(text):
     if ip.version == 6 and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
     return not (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast
-                or ip.is_reserved or ip.is_unspecified
+                or ip.is_reserved or ip.is_unspecified or getattr(ip, "is_site_local", False)
                 or ip in ipaddress.ip_network("100.64.0.0/10"))  # carrier NAT, Tailscale
 
 
@@ -105,6 +105,11 @@ def _literal(host):
         ipaddress.ip_address(host.strip("[]").split("%", 1)[0])
         return True
     except ValueError:
+        pass
+    try:
+        socket.inet_aton(host)  # 127.1, 2130706433, 0x7f000001: addresses to a resolver
+        return True
+    except (OSError, UnicodeError):
         return False
 
 
@@ -179,6 +184,7 @@ def connect_public(host, port, timeout, proxied=False):
     """A connection to a stranger's machine that isn't fetched by requests (a Nostr relay
     another person's post names): to a public address only, the very one checked, else
     Refused. proxied: only the check, None back — the proxy resolves the names itself."""
+    host = (host or "").rstrip(".").lower()
     if proxied:
         if _literal(host) or host == "localhost" or host.endswith((".localhost", ".local",
                                                                    ".internal")):
@@ -219,6 +225,13 @@ class Adapter(conns.Adapter):
     checked when it is made (see the module's words). The user's own server is no part of
     it: open_url names it per request. Through a proxy (net.proxy) the proxy resolves, as the
     user chose. Its connections kept fresh as all of fedtail's (core/conns.py)."""
+
+    def send(self, request, *args, **kw):
+        # through a proxy the connection is to the proxy: the address asked for is
+        # checked here, a redirect's too (direct ones: _pinned, as they connect)
+        if _via_proxy(request.url):
+            check(request.url, ("https", "http"), getattr(_LOCAL, "own", ()))
+        return super().send(request, *args, **kw)
 
     def init_poolmanager(self, *args, **kw):
         from urllib3.connection import HTTPConnection, HTTPSConnection

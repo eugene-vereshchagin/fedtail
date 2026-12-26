@@ -302,8 +302,14 @@ class PlaceTest(FreeBase):
         self.places.act("lanes", "new", answer="pics")
         page = self.places.page("lanes")
         self.assertIn("_own", [r.key for r in page.rows])
+        text = self.core.paths.config_file.read_text("utf-8")  # (a changed one, hidden)
+        self.core.paths.config_file.write_text(
+            text.replace("[lanes]\n", '[lanes]\nhidden = ["mentions"]\n', 1), "utf-8")
+        self.assertNotIn("mentions", self.core.lane_by_name)
         out = self.places.act("lanes", "clean", confirmed=True)
         self.assertFalse(out.error, out.error)
+        self.assertIn("mentions", self.core.lane_by_name)  # hidden by me: the set's again
+        self.assertEqual(self.file()["lanes"].get("hidden", []), [])
         self.assertNotIn("pics", self.core.lane_by_name)
         self.assertNotIn("_own", [r.key for r in self.places.page("lanes").rows])
 
