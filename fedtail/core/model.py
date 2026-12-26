@@ -7,6 +7,7 @@ from ..model.text import (  # noqa: F401 — they live with the model now
     chain_parts,
     collapse_tag_stuffing,
     full_handle,
+    hard_breaks,
     html_to_text,
     note_followed,
     note_text,

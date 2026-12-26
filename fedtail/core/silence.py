@@ -334,26 +334,30 @@ class SilenceMixin(CoreState):
                                           expires_in=expires_in, add=add, remove=remove)
         return self.submit(job)
 
+    def _sets_apart(self, x):
+        """Does this list take its people out of the general lanes (lists.hide_members)?
+        An antenna (GtS++) gathers posts, it sets nobody apart. Neither do Friendica's
+        circles: whoever I follow is put into one ("Friends") by the server itself, and
+        Home stood empty (the lab of 26.12)."""
+        which = self.cfg["lists"]["hide_members"]
+        if which == "off" or raw.is_antenna(x):
+            return False
+        return bool(x.get("exclusive")) or (which == "all"
+                                            and self.caps.software != "friendica")
+
     def _hidden_authors(self):
         """Who the lanes in lists.hide_in leave out: everyone in a list
         (lists.hide_members = "all"), only in exclusive ones, or nobody."""
-        which = self.cfg["lists"]["hide_members"]
-        if which == "off":
-            return frozenset()
-        # an antenna (GtS++) gathers posts, it doesn't set people apart: none taken out
-        return frozenset(a for x in self.lists if (which == "all" or x.get("exclusive"))
-                         and not raw.is_antenna(x)
+        return frozenset(a for x in self.lists if self._sets_apart(x)
                          for a in self.list_members.get(x["id"], ()))
 
     def _listed(self):
         """lists.hide_posts: the posts the lists' timelines brought — of the lists
         hide_members names (every one, the exclusive ones, none) — asked of the store
         once, when a lane in hide_in first wants to know."""
-        which = self.cfg["lists"]["hide_members"]
-        if which == "off" or not self.cfg["lists"].get("hide_posts", True):
+        if not self.cfg["lists"].get("hide_posts", True):
             return frozenset()
-        sources = [f"list:{x['id']}" for x in self.lists
-                   if (which == "all" or x.get("exclusive")) and not raw.is_antenna(x)]
+        sources = [f"list:{x['id']}" for x in self.lists if self._sets_apart(x)]
         if not sources:
             return frozenset()
         store = self.store

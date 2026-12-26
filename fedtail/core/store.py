@@ -14,6 +14,7 @@ import threading
 import time
 import weakref
 from datetime import UTC, datetime
+from pathlib import Path
 
 from .proto import raw
 
@@ -264,8 +265,40 @@ class Stored(Frozen):
     __slots__ = ("__weakref__", "_text_hash")
 
 
+CORRUPT, NOTADB = 11, 26  # SQLite's primary result codes
+CHECK = ".check"  # state.db.check: damage met while running, looked for at the next start
+
+
+def is_damage(e):
+    """Does this error say the file itself is damaged (not locked, not a full disk)?"""
+    return isinstance(e, sqlite3.DatabaseError) and \
+        (getattr(e, "sqlite_errorcode", None) or 0) & 0xff in (CORRUPT, NOTADB)
+
+
 class Store:
+    def note_damage(self, e):
+        """Damage met while running, in any thread: the next start checks the whole file
+        and repairs it (core/store_repair.py)."""
+        if self._damage_noted or not is_damage(e):
+            return
+        self._damage_noted = True
+        log.error("store: the file is damaged (%s): repaired at the next start", e)
+        try:
+            Path(f"{self.path}{CHECK}").touch()
+        except OSError as err:
+            log.warning("store: %s", err)
+
     def __init__(self, path):
+        self._damage_noted = False
+        try:
+            self._open(path)
+        except BaseException:  # a damaged file (store_repair.py): let go of, to be moved
+            for db in (getattr(self, "db", None), getattr(self, "_rdb", None)):
+                if db is not None:
+                    db.close()
+            raise
+
+    def _open(self, path):
         self.me_id = None  # set once connected: my own posts go in as read
         self.own_read = True  # read.own_posts: false — they come in unread like any other
         self.path = path
@@ -285,6 +318,9 @@ class Store:
         # status id → its Stored form, while anyone holds it (weak: a post no lane, thread
         # or card keeps goes with the last of them)
         self._parsed = weakref.WeakValueDictionary()
+        # posts I deleted in this run: a round, a thread asked for before that may still
+        # bring one, and put it back into every lane for good (the lab of 26.12)
+        self._gone = set()
         self.quiet_version = 0  # …and this by every thread muted here or let speak
         self.read_version = 0  # bumped by every read mark (Core caches unread counts by it)
         # every read mark, in memory: the sidebar counts every lane after each read mark
@@ -515,11 +551,15 @@ class Store:
     def _reading(self):
         """The connection to read from: the writer's own inside its lock (its rows not
         committed yet), else the readers' — no waiting for a write going on."""
-        if self.lock._is_owned():  # type: ignore[attr-defined]  # RLock's own, CPython
-            yield self.db
-            return
-        with self._rlock:
-            yield self._rdb
+        try:
+            if self.lock._is_owned():  # type: ignore[attr-defined]  # RLock's own, CPython
+                yield self.db
+                return
+            with self._rlock:
+                yield self._rdb
+        except sqlite3.DatabaseError as e:
+            self.note_damage(e)
+            raise
 
     def has_items(self):
         """Anything in the lanes kept from before (the first start after a login: no)."""
@@ -800,6 +840,9 @@ class Store:
         # lane, a thread, a catch-up after a restart
         mine = [r[0] for r in rows if self.own_read and self.me_id and r[4] == self.me_id]
         with self._tx() as db:
+            if self._gone:
+                out = {x["id"] for x in statuses if self._is_gone(x)} | self._gone
+                rows = [r for r in rows if r[0] not in out]
             # the same posts as stored (a followed thread read again, a lane's overlap):
             # no new version — every lane's cache (app.lane_entries) keys on it, and
             # dropping them each round made the sidebar's counts read the store in the
@@ -990,8 +1033,13 @@ class Store:
                 out.update({r[0]: self._parse(r[0], r[1]) for r in db.execute(q, chunk)})
         return out
 
+    def _is_gone(self, st):
+        """Deleted by me in this run — the post, or what a boost holds."""
+        return bool(self._gone) and (st["id"] in self._gone or raw.real(st)["id"] in self._gone)
+
     def delete_status(self, sid):
         with self._tx() as db:
+            self._gone.add(sid)
             # and the boosts of it: each holds the whole post (its text stayed in the
             # lanes after the post was deleted, 21.11)
             boosts = [r[0] for r in db.execute(
@@ -1240,6 +1288,8 @@ class Store:
         with self._tx() as db:
             # oldest first: where a post came in first is where it stays
             for item_id, st, created in sorted(entries, key=lambda e: sort_key(e[2], e[0])):
+                if self._is_gone(st):
+                    continue
                 key = late_key(arrived, item_id, end) if arrived else sort_key(created, item_id)
                 cur = db.execute("INSERT OR IGNORE INTO items VALUES (?, ?, ?, ?)",
                                  (source, item_id, st["id"], key))
@@ -2102,13 +2152,18 @@ class _Tx:
         self.store.lock.acquire()
         try:
             self.store.db.execute("BEGIN")
-        except BaseException:
+        except BaseException as e:
             self.store.lock.release()  # never leave the lock held on a failed BEGIN
+            self.store.note_damage(e)
             raise
         return self.store.db
 
-    def __exit__(self, exc_type, *_):
+    def __exit__(self, exc_type, exc, _tb):
         try:
+            self.store.note_damage(exc)
             self.store.db.execute("ROLLBACK" if exc_type else "COMMIT")
+        except sqlite3.DatabaseError as e:
+            self.store.note_damage(e)
+            raise
         finally:
             self.store.lock.release()

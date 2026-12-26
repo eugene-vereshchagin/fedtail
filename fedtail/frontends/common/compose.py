@@ -121,6 +121,11 @@ def draft_visibility(view, value):
     return value, False
 
 
+def poll_offered(view):
+    """Does the editor offer a poll (not on Friendica: it has none)?"""
+    return bool(view.supports("polls"))
+
+
 def title_field(view):
     """Does the editor offer the post's title (Friendica: the capability "title")?"""
     return bool(view.supports("title"))

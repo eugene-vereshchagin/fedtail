@@ -8,6 +8,7 @@ import os
 import threading
 import unittest
 import urllib.request
+from unittest import mock
 
 from fedtail import i18n
 from fedtail.core import auth, config, paths, profiles
@@ -49,6 +50,13 @@ class AccountsTest(TmpDir):
 
     def names(self):
         return [r.key for r in self.pl.page("accounts").rows]
+
+    def test_a_login_repairs_no_database_another_window_has(self):
+        with mock.patch("fedtail.core.store_repair.open_store",
+                        side_effect=RuntimeError("seen")) as opened:
+            with self.assertRaises(RuntimeError):
+                self.pl._login_core("work")
+        self.assertIs(opened.call_args.args[1], False)
 
     def test_add_an_account_through_a_login(self):
         self.assertIn(("accounts", i18n._("accounts")), self.pl.menu())

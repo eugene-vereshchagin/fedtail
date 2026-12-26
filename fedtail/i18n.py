@@ -380,6 +380,8 @@ _STRINGS = {
                              "отвечает. Проверь адрес (и прокси, если он нужен)",
         "login_timeout": "{host} не ответил вовремя — попробуй ещё раз чуть позже",
         "login_not_server": "{host} отвечает, но сервера федиверса там нет — проверь адрес",
+        "login_other_answer": "Пришёл ответ не на этот вход — он отклонён. Разреши доступ на "
+                              "странице своего сервера или нажми «Войти» ещё раз",
         "login_not_begun": "Вход не начат (или начат больше часа назад) — нажми «Войти» ещё раз",
         "deps_python": "сам Python",
         "deps_requests": "всё сетевое: сервер, картинки, вход",
@@ -534,6 +536,9 @@ _STRINGS = {
         "poll_busy": "⟳ обновляю ленты…", "poll_ok": "обновлено в {time}",
         "poll_failing": "⚠ сервер не отвечает с {time}",
         "poll_failing_never": "⚠ сервер не отвечает",
+        "store_damaged": "База этого профиля была повреждена. Начата новая: ленты придут с "
+                         "сервера заново; черновиков перенесено — {drafts}, всего записей — "
+                         "{rows}. Старый файл сохранён: {kept}",
         "poll_offline": "Нет связи: {why}. Ленты ждут, программа пробует снова сама — "
                         "всё реже; ⟳ — сейчас",
         "web_copied": "Ссылка скопирована",
@@ -2593,6 +2598,8 @@ _STRINGS = {
         "login_timeout": "{host} didn't answer in time — try again a bit later",
         "login_not_server": "{host} answers, but there's no fediverse server there — check the "
                             "address",
+        "login_other_answer": "An answer to some other login came — refused. Allow fedtail on "
+                              "your server's page, or press \"Log in\" again",
         "login_not_begun": "No login under way (or it began over an hour ago) — press "
                            "\"Log in\" again",
         "deps_python": "Python itself",
@@ -2745,6 +2752,9 @@ _STRINGS = {
         "poll_busy": "⟳ updating the lanes…", "poll_ok": "updated at {time}",
         "poll_failing": "⚠ no answer from the server since {time}",
         "poll_failing_never": "⚠ the server doesn't answer",
+        "store_damaged": "This profile's database was damaged. A new one is begun: the lanes "
+                         "come from the server again; drafts carried over — {drafts}, records "
+                         "in all — {rows}. The old file is kept: {kept}",
         "poll_offline": "No connection: {why}. The lanes wait; it tries again by itself, "
                         "less and less often; ⟳ — now",
         "web_copied": "Link copied",

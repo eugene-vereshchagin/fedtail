@@ -123,6 +123,32 @@ class FolderSyncTest(Devices):
         self.desk.sync_now()
         self.assertEqual(self.desk.store.read_set(["103"]), {"103"})
 
+    def test_an_old_journal_put_back_undoes_nothing(self):
+        """Whoever keeps the folder can hand the same blobs out again, or yesterday's in
+        place of today's: sealed by our key all of them, so the seal says nothing. What
+        was done since stays done, nothing is done twice."""
+        import shutil
+        meet, old = self.tmp / "meet", self.tmp / "old"
+        self.desk.mark_read(["1"])
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        self.phone.sync_now()
+        shutil.copytree(meet, old)
+        self.desk.mark_read(["2"])
+        self.desk.sync_now()
+        self.phone.sync_now()
+        self.phone.mark_read(["3"])
+        self.phone.sync_now()
+        self.desk.sync_now()
+        shutil.rmtree(meet)
+        shutil.copytree(old, meet)
+        for core in (self.desk, self.phone, self.desk, self.phone):
+            before = len([1 for n, _p in core.events_seen if n == "read_changed"])
+            core.sync_now()
+            self.assertEqual(core.store.read_set(["1", "2", "3"]), {"1", "2", "3"})
+            self.assertEqual(len([1 for n, _p in core.events_seen if n == "read_changed"]),
+                             before)
+
     def test_own_marks_dont_come_back_and_automatic_ones_stay_home(self):
         self.desk.store.mark_read(["900"])  # fedtail's own (first run, older history)
         self.desk.mark_read(["901"])

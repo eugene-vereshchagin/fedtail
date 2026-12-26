@@ -45,6 +45,7 @@ from . import (
     remote,
     search,
     sources,
+    store_repair,
     subs,
 )
 from .activity import ActivityMixin
@@ -70,7 +71,7 @@ from .social import SocialMixin
 from .software import SoftwareMixin
 from .sounds import Chime
 from .state import CoreState
-from .store import EVERYWHERE, Store, now_iso
+from .store import EVERYWHERE, now_iso
 from .syncing import SyncMixin
 from .thread_ops import ThreadsMixin
 from .threadsize import ThreadSizeMixin
@@ -244,7 +245,9 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
     the notifications) and the rest."""
 
 
-    def __init__(self, cfg, paths, api_class=None):
+    def __init__(self, cfg, paths, api_class=None, alone=True):
+        """alone: the profile is this process's own (False: a terminal command, a window
+        of the same profile may be open — store_repair.open_store)."""
         self._init_state()  # what the core and its parts keep between calls (state.py)
         self.cfg = cfg
         self.paths = paths
@@ -256,7 +259,9 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         # proto.client_at: a server's, or Nostr's for "nostr:…")
         self.api_class = api_class
         paths.ensure()
-        self.store = Store(paths.db_file)
+        # a damaged one is set aside, what was made here carried over: said once connected
+        self.store = store_repair.open_store(paths.db_file, alone)
+        self._alone = alone
         self.events = Events()
         # user actions never wait behind background work
         self.pool = Pool(max_workers=4, thread_name_prefix="fedtail")
@@ -536,7 +541,9 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             back = {"redirect": redirect} if redirect else {}
             host = where.split("://", 1)[-1]
             try:
-                app = api.register_app(**back)
+                # (Friendica has a right of its own for following, muting, blocking)
+                scopes = api.login_scopes() if hasattr(type(api), "login_scopes") else {}
+                app = api.register_app(**back, **scopes)
             except requests.ConnectionError as e:  # no such name, no answer, refused
                 log.info("login: %s unreachable: %s", host, e)
                 raise ValueError(_("login_unreachable", host=host)) from None
@@ -549,10 +556,19 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                     log.info("login: %s is no server: %s", host, e)
                     raise ValueError(_("login_not_server", host=host)) from None
                 raise
-            self._pending_login = (api, app, back)
-            auth.save(self.paths.login_file, {"server": api.base, "app": app, "back": back,
-                                              "at": time.time()})
-            url = api.authorize_url(app["client_id"], **back)
+            state, ask, where = "", dict(back, **scopes), dict(back, **scopes)
+            if redirect:
+                # the code comes back by itself, to an address any app or page may open:
+                # the state tells the answer to this login from another's (else a stranger's
+                # code logs the user into the stranger's account), PKCE makes a code
+                # overheard on the way worth nothing
+                state, verifier, challenge = auth.login_guard()
+                ask.update(state=state, challenge=challenge)
+                where["verifier"] = verifier
+            self._pending_login = (api, app, where, state)
+            auth.save(self.paths.login_file, {"server": api.base, "app": app, "back": where,
+                                              "state": state, "at": time.time()})
+            url = api.authorize_url(app["client_id"], **ask)
             log.info("login: begun at %s (%s)", host, "nothing to allow" if not url else
                      "back to the app" if redirect else "a code to paste")
             return url
@@ -612,27 +628,36 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         return begun[0].base if begun is not None else ""
 
     def _login_under_way(self):
-        """(api, app, back) of the login begun — this run's, or one an earlier run began
+        """(api, app, where, state) of the login begun — this run's, or one an earlier run began
         (a phone kills the app while the browser is out) within the hour; None."""
         if self._pending_login is not None:
             return self._pending_login
         try:
             data = json.loads(self.paths.login_file.read_text("utf-8"))
             if time.time() - float(data["at"]) < 3600:
-                return (self._client(data["server"]), data["app"], data["back"])
+                return (self._client(data["server"]), data["app"], data["back"],
+                        str(data.get("state") or ""))
         except (OSError, ValueError, KeyError, TypeError):
             pass
         return None
 
-    def finish_login(self, code, expect=None):
+    def finish_login(self, code, expect=None, state=None):
         """expect: (server, acct) this profile already is — logging in anew must not
-        put another account into its data (read marks, drafts, lists are that one's)."""
+        put another account into its data (read marks, drafts, lists are that one's).
+        state: what came back beside the code ("" — nothing did): another than this
+        login's — refused, the login goes on waiting for its own; None — the code was
+        typed by a person."""
         def job():
             begun = self._login_under_way()
             if begun is None:
                 from ..i18n import _
                 raise ValueError(_("login_not_begun"))
-            api, app, where = begun
+            api, app, where, mine = begun
+            # (a login whose code is pasted has no state: none of its answers comes by itself)
+            if state is not None and not (mine and auth.same_secret(state, mine)):
+                from ..i18n import _
+                log.warning("login: a code with another login's state, refused")
+                raise ValueError(_("login_other_answer"))
             token = api.get_token(app["client_id"], app["client_secret"], code, **where)
             me = self._client(api.base, token).me()
             if expect and (api.base.rstrip("/"), raw.handle(me)) != \
@@ -675,7 +700,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
 
     def token_refused(self, api=None, waits=None):
         """Is the token really refused? "Who am I?" asked again, TOKEN_CHECKS apart:
-        True only when every answer is 401. An answer (200) — it wasn't the token (a lane
+        True only when every answer is 401 — or Akkoma's and Pleroma's own words for it, a
+        403 "Invalid credentials." An answer (200) — it wasn't the token (a lane
         of its own refused: a list gone, a closed tag); another error (5xx, 403, no
         answer) — the server isn't itself yet: not the token either, the round goes on
         and the next one sees."""
@@ -692,7 +718,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             try:
                 api.me()
             except ApiError as e:
-                if getattr(e, "status", None) != 401:
+                if e.status != 401 and not auth.refuses_token(e):
                     log.info("token check: %s — the server, not the token", e)
                     return False
                 log.info("token check: %s", e)
@@ -703,7 +729,7 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 return False
             log.info("token check: the server knows me — not the token")
             return False
-        log.warning("the server refuses the token (401 every time asked)")
+        log.warning("the server refuses the token (every time asked)")
         return True
 
     def _new_token(self, server, token):
@@ -899,6 +925,12 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 self._apply_lists([], {})  # the tag lanes come all the same
             self._connecting = False  # all known: the lanes are made now, for "ready"
             self.emit("ready", me)
+            # (a terminal command has nobody to say it to: left for the window)
+            repaired = self._alone and self.store.kv_get(store_repair.REPAIRED)
+            if repaired:
+                from ..i18n import _
+                self.emit("error", _("store_damaged", **repaired))
+                self.store.kv_set(store_repair.REPAIRED, None)
             self.sound_moment("online")
             return me
         return self.submit(job)

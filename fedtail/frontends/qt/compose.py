@@ -656,7 +656,7 @@ class Compose(QDialog):
         self.poll_btn = self._insert("poll", "📊\ufe0e", _("poll_add") + ": "
                                      + _("poll_add_tip"), checkable=True)
         self.poll_btn.toggled.connect(self._toggle_poll)
-        self.poll_btn.setVisible(not self.edit)
+        self.poll_btn.setVisible(not self.edit and rules.poll_offered(self.core))
         self.cw_btn = self._insert("warning", "⚠", _("cw_add") + ": " + _("cw_add_tip"),
                                    checkable=True)
         self.cw_btn.toggled.connect(self._toggle_cw)
@@ -786,6 +786,8 @@ class Compose(QDialog):
         if st.pictures:
             self.set_pictures(st.pictures)
         if st.poll:
+            # to be taken off where the server has none (its place may be off: editor_parts)
+            self.poll_btn.setVisible(self.poll_btn in self.inserts)
             self.poll_btn.setChecked(True)
             for e, text in zip(self.poll_options, st.poll.get("options", []), strict=False):
                 e.setText(text)

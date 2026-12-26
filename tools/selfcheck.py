@@ -239,7 +239,7 @@ def _mask(markup):
 TEMP_PREFIXES = ("fedtail-tour-", "fedtail-web-", "fedtail-tui-", "fedtail-bench-",
                  "fedtail-qtbench-", "fedtail-gallery-", "fedtail-shots-",
                  "fedtail-gtk-shots-", "fedtail-tabs-", "fedtail-behaviour-",
-                 "fedtail-membench-", "fedtail-cross-", "fedtail-windows-")
+                 "fedtail-membench-", "fedtail-cross-", "fedtail-lab-", "fedtail-windows-")
 
 
 def clean_temp(since=None):

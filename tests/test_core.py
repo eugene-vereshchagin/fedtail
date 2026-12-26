@@ -1634,6 +1634,20 @@ class CoreTest(TmpDir):
         self.assertNotIn(f"list:{x['id']}", core.lane_by_name)
         self.assertEqual(core.lane_entries(f"list:{x['id']}"), [])
 
+    def test_friendicas_circles_take_nobody_out_of_home(self):
+        """Friendica puts everyone I follow into its circle "Friends", served as a list:
+        with lists.hide_members = "all" Home stood empty (the lab of 26.12)."""
+        core, w = self.make()
+        w.lists["1"] = {"title": "Friends", "exclusive": False, "members": {"B"}}
+        core.connect().result()
+        w.add(status("010", BOB, minute=10), home=True)
+        core.poll_once()
+        self.assertEqual(core.lane_entries("home"), [])
+        core.caps.software = "friendica"
+        core._lists_version += 1
+        self.assertEqual([x["id"] for _, x in core.lane_entries("home")], ["010"])
+        self.assertEqual([x["id"] for _, x in core.lane_entries("list:1")], ["010"])
+
     def test_what_a_lists_timeline_brought_leaves_home(self):
         """NOTES/17: someone moved to another account; the list still names the old one,
         the server's list timeline brings the new one's posts — and Home did too."""
@@ -2491,6 +2505,201 @@ class CoreTest(TmpDir):
             # 140: its top is past SUB_CHAIN
             self.assertFalse(any(core.self_thread(i) for i in ("4", "7", "20", "30", "140",
                                                               "none")))
+
+    def test_a_post_written_a_moment_before_mine_comes_at_once(self):
+        """Another's post written just before mine and delivered just after has a number
+        behind mine: "newer than the newest" never brought it, only the look for late
+        posts ten minutes on (the lab, 26.12: GoToSocial and Mastodon alike). The stream
+        names it — the next round looks for it."""
+        from fedtail.core.poll import _iso_ago
+        core, w = self.make(feed={"page_size": 40})
+        core.connect().result()
+
+        def post(n, ago):
+            at = _iso_ago(ago)
+            return w.add(dict(status(str(n), BOB, text=f"post {n}"), created_at=at),
+                         home=True), at
+        post(100, 50)
+        _st, newest = post(130, 5)
+        core.poll_once()
+        core.poll_once()
+        _st, at = post(120, 6)
+        core.poll_once()
+        self.assertIsNone(core.store.get_status("120"))  # no one said: missed as before
+        core._told_of("120", at)
+        asked = len(w.calls)
+        core.poll_once()
+        self.assertEqual([i for i, _s in core.lane_entries("home")], ["100", "120", "130"])
+        self.assertEqual([c for c in w.calls[asked:] if c[0] == "home"],
+                         [("home", None, "130"), ("home", None, None)])  # one page more
+        # one the round brought, one dated days back, feed.late_minutes = 0: no page for them
+        _st, at = post(110, 20)
+        for told, minutes in (({"130": newest}, 10), ({"110": _iso_ago(9e5)}, 10),
+                              ({"110": at}, 0)):
+            core.cfg["feed"]["late_minutes"] = minutes
+            core._told_posts.update(told)
+            asked = len(w.calls)
+            core.poll_once()
+            self.assertEqual(len([c for c in w.calls[asked:] if c[0] == "home"]), 1, told)
+            self.assertEqual(core._told_posts, {})
+        for i in range(core.TOLD_KEPT + 50):  # a flood is kept within bounds
+            core._told_of(str(1000 + i), at)
+        self.assertEqual(len(core._told_posts), core.TOLD_KEPT)
+
+    def test_a_deleted_post_isnt_put_back_by_a_round_under_way(self):
+        """A round had fetched Home before I deleted the post and stored it after: the
+        post stood in the lanes again, for good (the lab, 26.12)."""
+        core, w = self.make()
+        core.connect().result()
+        st = w.add(status("100", ME, minute=10), home=True)
+        w.add(status("101", BOB, minute=11), home=True)
+        core.poll_once()
+        boost = dict(status("102", BOB, minute=12), reblog=st)
+        core.delete(st).result()
+        core.store.put_items("home", [(x["id"], x, x["created_at"]) for x in (st, boost)])
+        core.store.put_statuses([st])  # a thread asked for before that
+        self.assertIsNone(core.store.get_status("100"))
+        self.assertEqual([i for i, _s in core.lane_entries("home")], ["101"])
+
+    def test_logged_out_in_the_middle_of_a_round_says_no_error(self):
+        """The round's next step found no client: "'NoneType' object has no attribute…"
+        was shown to who had just logged out (the lab, 26.12)."""
+        core, w = self.make()
+        core.connect().result()
+
+        def out(**kw):
+            core.logout(revoke=False)
+            raise ApiError(401, "revoked")
+        core.sources["home"].fetch = out
+        core.poll_once()
+        self.assertEqual([e for e in self.events if e[0] in ("error", "auth_failed")], [])
+
+    def test_a_list_deleted_while_a_round_asks_for_it_is_no_error(self):
+        core, w = self.make()
+        w.lists = {"L1": {"title": "News", "exclusive": False, "members": set()},
+                   "L2": {"title": "Old", "exclusive": False, "members": set()}}
+        core.connect().result()
+        core.poll_once()
+
+        core.delete_list("L1").result()
+        core._round_error("list:L1", ApiError(404, "list not found"))
+        self.assertEqual([e for e in self.events if e[0] == "error"], [])
+        core._round_error("list:L2", ApiError(404, "list not found"))  # not my doing: said
+        self.assertEqual(len([e for e in self.events if e[0] == "error"]), 1)
+
+    def test_a_list_left_and_joined_anew_says_its_errors_again(self):
+        core, w = self.make()
+        core.connect().result()
+        x = core.create_list("place").result()
+        core.delete_list(x["id"]).result()
+        with mock.patch.object(core.api, "create_list", lambda *a, **kw: dict(x)):
+            core.create_list("place").result()  # a Nostr place: the same id
+        core._round_error(f"list:{x['id']}", ApiError(500, "down"))
+        self.assertEqual(len([e for e in self.events if e[0] == "error"]), 1)
+
+    def test_a_pasted_codes_login_takes_no_answer_that_comes_by_itself(self):
+        """The server refused the app's address, the code is to be pasted: that login has
+        no state, and "no state" from another app is no match for it."""
+        core, _w = self.make()
+        auth.forget(core.paths.auth_file)
+        core.auth = None
+        core.begin_login("example.test").result()
+        with self.assertRaises(ValueError):
+            core.finish_login("good", state="").result()
+        core.finish_login("good").result()
+        self.assertTrue(core.logged_in)
+
+    def test_friendica_is_asked_for_the_right_to_follow(self):
+        """Friendica checks "follow" apart from "write": without it following, muting and
+        blocking were 403 (the lab, 26.12)."""
+        from fedtail.protocols.mastodon import api as mastodon
+        for version, want in (("2.8.0 (compatible; Friendica 2026.05)", "read write follow"),
+                              ("4.3.0", mastodon.SCOPES)):
+            api = mastodon.Api("https://example.test")
+            sent = []
+
+            def post(path, sent=sent, **kw):
+                sent.append(kw["data"])
+                return {"client_id": "c", "client_secret": "s", "access_token": "t"}
+            with mock.patch.object(api, "instance", return_value={"version": version}), \
+                    mock.patch.object(api, "post", post):
+                core, _w = self.make()
+                with mock.patch.object(core, "_client", return_value=api):
+                    url = core.begin_login("example.test").result()
+                    where = core._pending_login[2]
+                    api.get_token("c", "s", "code", **where)
+            self.assertEqual({sent[0]["scopes"], sent[1]["scope"]}, {want})
+            self.assertIn("scope=" + want.replace(" ", "+"), url.replace("%20", "+"))
+
+    def test_a_poll_is_never_dropped_without_a_word(self):
+        """Friendica has no polls: a post went out without it, and nothing was said."""
+        from fedtail.core.social import NotSupported
+        from fedtail.frontends.common import compose as cc
+        core, w = self.make()
+        core.connect().result()
+        self.assertTrue(cc.poll_offered(core))
+        core.caps.software = "friendica"
+        self.assertFalse(cc.poll_offered(core))
+        with self.assertRaises(NotSupported):
+            core.post("text", "public", poll={"options": ["a", "b"], "expires_in": 60}).result()
+
+    def test_a_token_refused_at_the_start_asks_to_log_in(self):
+        """Akkoma's 403 was told as "the server is down", and tried again for ever."""
+        from fedtail.frontends.common.connecting import trouble
+        core, w = self.make()
+        with mock.patch.object(core.api_class, "me", side_effect=ApiError(
+                403, "Invalid credentials.")), self.assertRaises(ApiError) as caught:
+            core.connect().result()
+        self.assertTrue(trouble(caught.exception)["relogin"])
+        self.assertFalse(trouble(ApiError(403, "Forbidden"))["relogin"])
+
+    def test_no_poll_in_the_lines_menu_where_there_is_none(self):
+        from fedtail.core.view import View
+        from fedtail.frontends.common.split import line_more
+        core, w = self.make()
+        core.connect().result()
+        for software, there in (("mastodon", True), ("friendica", False)):
+            core.caps.software = software
+            self.assertEqual("poll" in [m.key for m in line_more(View(core), core.cfg)],
+                             there, software)
+
+    def test_line_breaks_are_kept_on_akkoma(self):
+        """Its Markdown takes a single break for a space: two lines came out as one."""
+        from fedtail.core.model import hard_breaks
+        self.assertEqual(hard_breaks("a\nb\n\nc\n```\nx\ny\n```\nd"),
+                         "a  \nb\n\nc  \n```\nx\ny\n```\nd")
+        self.assertEqual(hard_breaks(hard_breaks("a\nb")), "a  \nb")  # an edit of an edit
+        self.assertEqual(hard_breaks("```so```\na\nb"), "```so```  \na  \nb")
+        self.assertEqual(hard_breaks("```\n~~~\nx\n```\na\nb"), "```\n~~~\nx\n```\na  \nb")
+        core, w = self.make()
+        core.connect().result()
+        for software, want in (("akkoma", "a  \nb"), ("gotosocial", "a\nb")):
+            core.caps.software, core.caps.markdown = software, True
+            sent = []
+            for name in ("post_status", "edit_status"):
+                real = getattr(core.api, name)
+
+                def call(*a, real=real, at=0 if name == "post_status" else 1, sent=sent, **kw):
+                    sent.append(a[at])
+                    return real(*a, **kw)
+                setattr(core.api, name, call)
+            st = core.post("a\nb\n---\na\nb", "public").result()  # a chain, each part
+            core.edit(st, "a\nb").result()
+            self.assertEqual(sent, [want] * 3)
+            del core.api.post_status, core.api.edit_status
+        core.caps.software, core.caps.max_characters = "akkoma", 4
+        self.assertEqual(core._lines_kept("a\nb"), "a\nb")  # not over the limit by it
+
+    def test_akkoma_refuses_a_token_with_403(self):
+        """Akkoma's word for a dead token is 403 "Invalid credentials.": taken for a server
+        coming up, it was never said, and nobody was asked to log in anew."""
+        core, w = self.make()
+        core.connect().result()
+        for words, refused in (("Invalid credentials.", True), ("Forbidden", False)):
+            def me(words=words):
+                raise ApiError(403, words)
+            core.api.me = me
+            self.assertEqual(core.token_refused(), refused, words)
 
     def test_a_start_shows_what_is_new_before_it_looks_for_late_posts(self):
         """The loop's first round fetched Home's last twelve hours again before it showed
@@ -3676,6 +3885,17 @@ class CoreTest(TmpDir):
         self.assertEqual(auth.load(core.paths.auth_file)["acct"], "mira")
         self.assertFalse(core.paths.login_file.exists())  # done: its secret goes
         core.begin_login("example.test").result()
+        # the same with an app's address: what guards it outlives the run too
+        url = core.begin_login("example.test", redirect="fedtail://oauth").result()
+        state = url.split("&state=")[1]
+        self.assertGreater(len(state), 20)
+        third = Core(core.cfg, core.paths, api_class=FakeApi)
+        self.addCleanup(third.shutdown)
+        with self.assertRaises(ValueError):
+            third.finish_login("good", state="").result()
+        third.finish_login("good", state=state).result()  # (the fake checks PKCE)
+        self.assertNotIn(state, core.begin_login("example.test",
+                                                 redirect="fedtail://oauth").result())
         data = json.loads(core.paths.login_file.read_text("utf-8"))
         auth.save(core.paths.login_file, dict(data, at=data["at"] - 7200))
         stale = Core(core.cfg, core.paths, api_class=FakeApi)

@@ -6,6 +6,7 @@ now."""
 
 from __future__ import annotations
 
+from ...core.auth import refuses_token
 from ...i18n import _
 
 AGAIN_SECONDS = 20
@@ -21,7 +22,7 @@ def trouble(err, cfg=None):
         "again": seconds} — said, and connected again after that many seconds.
     """
     err = str(err)
-    if "HTTP 401" in err:
+    if refuses_token(err):
         return {"relogin": True, "text": _("auth_failed"), "again": 0}
     again = ((cfg or {}).get("net") or {}).get("retry_seconds", AGAIN_SECONDS)
     # (the config's check keeps it at 5 s and more: core/config.py MINIMUM)

@@ -506,7 +506,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var loginError by mutableStateOf<String?>(null)  // under the button, till the next try
     var signup by mutableStateOf<Triple<String, String, String>?>(null)  // url, text, label
     private var loginReady = false    // the core is up: a code coming back can go to it
-    private var loginCode: String? = null  // a code that came back before that
+    private var loginCode: Pair<String, String?>? = null  // a code (and its state) before that
     private val loginNotes = mutableListOf<String>()  // said before the core was up
 
     /** A step of the login into the session log (a report shows which a phone skips). */
@@ -600,7 +600,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 loginReady = true
                 // the browser brought the code back to an app started anew (the phone
                 // had closed it meanwhile): the core keeps the login begun, it goes on
-                loginCode?.let { loginCode = null; loginWaiting = true; finishLogin(it) }
+                loginCode?.let { loginCode = null; loginWaiting = true; finishLogin(it.first, it.second) }
             }
         }
     }
@@ -624,10 +624,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The code: back from the browser (fedtail://oauth) or pasted. One that comes back
-     *  before the core is up (the app started anew by it) waits for it: never lost. */
-    fun finishLogin(code: String) {
+     *  before the core is up (the app started anew by it) waits for it: never lost.
+     *  state: what came beside it, for the core to check; null — typed by a person. */
+    fun finishLogin(code: String, state: String? = null) {
         if (code.isBlank()) return
-        if (!loginReady) { loginCode = code; return }
+        if (!loginReady) { loginCode = code to state; return }
         if (loginBusy) {
             viewModelScope.launch { Core.note("login: a code while busy — dropped") }
             return
@@ -636,7 +637,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         loginFinishing = true
         loginError = null
         viewModelScope.launch {
-            val got = Core.loginFinish(code)
+            val got = Core.loginFinish(code, state)
             Core.failed(got)?.let {
                 loginBusy = false
                 loginFinishing = false

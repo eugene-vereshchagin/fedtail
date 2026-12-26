@@ -116,7 +116,8 @@ class MainActivity : ComponentActivity() {
         if (data.scheme != "fedtail" || data.host != "oauth") return
         val code = data.getQueryParameter("code")
         model.loginNote("back from the browser: code=${code != null}")
-        if (code != null) model.finishLogin(code)
+        // (no state is "", not null: null says a person typed the code)
+        if (code != null) model.finishLogin(code, data.getQueryParameter("state") ?: "")
         else (data.getQueryParameter("error_description") ?: data.getQueryParameter("error"))
             ?.let { model.loginRefused(it) }
     }

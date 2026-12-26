@@ -8,6 +8,7 @@ an odd value turns into an empty one, never an exception.
 
 from __future__ import annotations
 
+import math
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
@@ -95,9 +96,9 @@ def when(value):
         return None
     try:
         t = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+        return t.replace(tzinfo=UTC) if t.tzinfo is None else t.astimezone(UTC)
+    except (ValueError, OverflowError):  # (the year 1 in a zone east of here)
         return None
-    return t.replace(tzinfo=UTC) if t.tzinfo is None else t.astimezone(UTC)
 
 
 def _str(v):
@@ -107,7 +108,7 @@ def _str(v):
 def _int(v):
     try:
         return int(v)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):  # (1e999 is infinity)
         return 0
 
 
@@ -192,13 +193,15 @@ def media(raw, profile=""):
     focus = _dict(meta.get("focus"))
     try:
         point = (float(focus["x"]), float(focus["y"])) if focus else None
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         point = None
     try:
         duration = float(size.get("duration") or meta.get("duration") or 0)
-    except (TypeError, ValueError):
+        if not math.isfinite(duration):
+            duration = 0.0
+    except (TypeError, ValueError, OverflowError):
         duration = 0.0
-    kind = MEDIA_KIND.get(raw.get("type"), "unknown")
+    kind = MEDIA_KIND.get(_str(raw.get("type")), "unknown")
     url = _str(raw.get("url")) or _str(raw.get("remote_url"))
     preview = _str(raw.get("preview_url"))
     if kind != "image" and preview and (preview in (url, _str(raw.get("remote_url")))
@@ -341,7 +344,10 @@ def _filters(raw):
 
 
 def _num(v):
-    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    try:
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    except OverflowError:  # a whole number of 400 digits
+        return None
 
 
 def place(raw):
@@ -516,7 +522,7 @@ def activity(raw, profile=""):
                    if isinstance(a, dict) and a.get("id"))
     return Activity(
         ref=_ref(profile, raw.get("id")),
-        kind=ACTIVITY_KIND.get(raw.get("type"), "other"),
+        kind=ACTIVITY_KIND.get(_str(raw.get("type")), "other"),
         who=account(who, profile) if isinstance(who, dict) and who.get("id") else None,
         created=when(raw.get("created_at")),
         sort=sort_key(raw.get("created_at"), raw.get("id")),
@@ -524,7 +530,7 @@ def activity(raw, profile=""):
         emoji=_str(raw.get("emoji")),
         notice=_notice(raw),
         details=_details(raw),
-        asks=ASKS.get(raw.get("type"), ""),
+        asks=ASKS.get(_str(raw.get("type")), ""),
         group_key=_str(raw.get("group_key") or group.get("key")),
         count=max(1, _int(group.get("count")) or 1),
         people=people,

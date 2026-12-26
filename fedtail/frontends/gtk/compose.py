@@ -742,7 +742,7 @@ class ComposeWindow(Gtk.Box):
         self.poll_btn = self._insert("poll", "📊\ufe0e", _("poll_add") + ": "
                                      + _("poll_add_tip"), Gtk.ToggleButton())
         self.poll_btn.connect("toggled", lambda b: self._toggle_poll(b.get_active()))
-        self.poll_btn.set_visible(not self.edit)
+        self.poll_btn.set_visible(not self.edit and rules.poll_offered(self.view))
         self.cw_btn = self._insert("warning", "⚠", _("cw_add") + ": " + _("cw_add_tip"),
                                    Gtk.ToggleButton())
         self.cw_btn.connect("toggled", lambda b: self._toggle_cw(b.get_active()))
@@ -815,6 +815,7 @@ class ComposeWindow(Gtk.Box):
         if st.pictures:
             self.set_pictures(st.pictures)
         if st.poll:
+            self.poll_btn.set_visible(True)  # to be taken off where the server has none
             self.poll_btn.set_active(True)
             for e, text in zip(self.poll_options, st.poll.get("options", []), strict=False):
                 e.set_text(text)

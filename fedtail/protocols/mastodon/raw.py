@@ -202,7 +202,7 @@ def is_antenna(lst):
 def _n(v):
     try:
         return max(0, int(v))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return 0
 
 
@@ -301,7 +301,8 @@ def disliked(st):
 
 def dislikes(st):
     """How many dislikes the server counts (Friendica); 0 — none or not said."""
-    return int((st.get("friendica") or {}).get("dislikes_count") or 0)
+    f = st.get("friendica")
+    return _n(f.get("dislikes_count")) if isinstance(f, dict) else 0
 
 
 def with_disliked(st, on, count=None):

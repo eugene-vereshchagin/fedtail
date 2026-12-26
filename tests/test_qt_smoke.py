@@ -4621,6 +4621,23 @@ class QtSmokeTest(unittest.TestCase):
         self.assertEqual(bar.edit.text(), "#k9 просто текст")
         self.assertEqual(bar.edit.cursorPosition(), len(bar.edit.text()))
 
+    def test_a_drafts_poll_can_be_taken_off_where_there_is_none(self):
+        """A draft with a poll and a server that has none (Friendica): the button to undo
+        it is there — hidden, the post could only be refused, over and over."""
+        from unittest import mock
+
+        from fedtail.frontends.qt.compose import Compose
+        self.core.save_draft("new", {"text": "x", "poll": {
+            "options": ["a", "b"], "expires_in": 3600, "multiple": False}})
+        with mock.patch("fedtail.frontends.common.compose.poll_offered", return_value=False):
+            dlg = Compose(self.win)
+            self.assertFalse(dlg.poll_btn.isHidden())
+            self.assertTrue(dlg.poll_btn.isChecked())
+            dlg.poll_btn.setChecked(False)
+            self.assertFalse(dlg.poll_data())
+            self.core.delete_draft("new")
+            self.assertTrue(Compose(self.win).poll_btn.isHidden())
+
     def test_poll_vote_on_the_card(self):
         from PySide6.QtWidgets import QProgressBar, QPushButton, QRadioButton
         st = self.world.add(status("030", BOB, minute=30, text="чай или кофе?"), home=True)

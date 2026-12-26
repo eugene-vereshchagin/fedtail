@@ -334,7 +334,8 @@ class AccountPlaces:
         where = paths.resolve(name)
         where.ensure()
         cfg, _warn = config.load(where.config_file)
-        return Core(cfg, where, api_class=core.api_class), False
+        # (its window may be open at its login page: its database isn't ours to repair)
+        return Core(cfg, where, api_class=core.api_class, alone=False), False
 
     def _p_login(self, name, _tab, _cur):
         from .places import Btn, Field, Page, Row

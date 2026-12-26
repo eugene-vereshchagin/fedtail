@@ -462,6 +462,16 @@ class Api:
         return p
 
     # ---- auth ---------------------------------------------------------------
+    def login_scopes(self):
+        """What a login asks for beyond SCOPES, as keywords of the three calls below:
+        Friendica checks "follow" apart from "write" (following, muting and blocking were
+        refused with 403, the lab of 26.12); Mastodon has long put it into "write"."""
+        try:
+            software = software_of(self.instance())[0]
+        except (ServerError, requests.RequestException, ValueError):
+            return {}  # register_app says what is wrong with the address
+        return {"scopes": SCOPES + " follow"} if software == "friendica" else {}
+
     def register_app(self, scopes=SCOPES, name="fedtail", redirect=OOB):
         """redirect: where the server sends the code — OOB (it shows it, the user pastes
         it) or an app's own address (fedtail://oauth on a phone)."""
@@ -472,12 +482,20 @@ class Api:
             "website": version.HOMEPAGE,
         })
 
-    def authorize_url(self, client_id, scopes=SCOPES, redirect=OOB):
-        q = urlencode({"client_id": client_id, "redirect_uri": redirect,
-                       "response_type": "code", "scope": scopes})
-        return f"{self.base}/oauth/authorize?{q}"
+    def authorize_url(self, client_id, scopes=SCOPES, redirect=OOB, state="", challenge=""):
+        """state: a word the server gives back beside the code; challenge: PKCE's (RFC
+        7636, S256). A server that knows neither passes them by."""
+        q = {"client_id": client_id, "redirect_uri": redirect,
+             "response_type": "code", "scope": scopes}
+        if state:
+            q["state"] = state
+        if challenge:
+            q.update(code_challenge=challenge, code_challenge_method="S256")
+        return f"{self.base}/oauth/authorize?{urlencode(q)}"
 
-    def get_token(self, client_id, client_secret, code, scopes=SCOPES, redirect=OOB):
+    def get_token(self, client_id, client_secret, code, scopes=SCOPES, redirect=OOB,
+                  verifier=""):
+        """verifier: what authorize_url's challenge was made of."""
         res = self.post("/oauth/token", data={
             "grant_type": "authorization_code",
             "client_id": client_id,
@@ -485,6 +503,7 @@ class Api:
             "redirect_uri": redirect,
             "code": code.strip(),
             "scope": scopes,
+            **({"code_verifier": verifier} if verifier else {}),
         })
         return res["access_token"]
 
@@ -925,7 +944,8 @@ class Api:
         return self.get("/api/v1/lists") or []
 
     def list_timeline(self, list_id, limit=40, max_id=None, min_id=None):
-        return self.get(f"/api/v1/timelines/list/{seg(list_id)}", self._page(limit, max_id, min_id))
+        return self.get(f"/api/v1/timelines/list/{seg(list_id)}",
+                        self._page(limit, max_id, min_id)) or []  # (null: GtS++, a list emptied)
 
     def list_accounts(self, list_id):
         """Everyone in a list. limit=0 asks for all at once; a server that answers that
@@ -963,11 +983,23 @@ class Api:
         return self.delete(f"/api/v1/lists/{seg(list_id)}")
 
     def list_add(self, list_id, acc_id):
-        return self.post(f"/api/v1/lists/{seg(list_id)}/accounts", data={"account_ids[]": [acc_id]})
+        return self._list_people("POST", list_id, acc_id)
 
     def list_remove(self, list_id, acc_id):
-        return self._req("DELETE", f"/api/v1/lists/{seg(list_id)}/accounts",
-                         data={"account_ids[]": [acc_id]})
+        return self._list_people("DELETE", list_id, acc_id)
+
+    def _list_people(self, method, list_id, acc_id):
+        """Friendica does it and answers with a web page (200, text/html), as a network's
+        login page would: whether it was done, the list itself says then."""
+        path = f"/api/v1/lists/{seg(list_id)}/accounts"
+        r = self._raw(method, path, data={"account_ids[]": [acc_id]})
+        try:
+            return self._json(r, method, path)
+        except ApiError:
+            there = any(str(a.get("id")) == str(acc_id) for a in self.list_accounts(list_id))
+            if there != (method == "POST"):
+                raise
+            return {}
 
     # ---- writing ------------------------------------------------------------
     @staticmethod

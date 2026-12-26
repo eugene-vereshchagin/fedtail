@@ -43,6 +43,22 @@ def changed_post(payload):
     return str(sid) if isinstance(sid, (str, int)) and str(sid) else ""
 
 
+def told_post(payload):
+    """(id, created_at) of the post an "update" brings whole in its payload — of the
+    boost, when it is one: the id a home timeline lists it by. None: not one."""
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except ValueError:
+            return None
+    if not isinstance(payload, dict):
+        return None
+    sid, created = payload.get("id"), payload.get("created_at")
+    if not isinstance(sid, (str, int)) or not str(sid) or not isinstance(created, str):
+        return None
+    return str(sid), created
+
+
 HANDSHAKE_S = 15  # seconds for the whole answer to the upgrade
 FRAME_MOST = 16 * 1024 * 1024  # bytes of one message, whole or in pieces
 
@@ -287,14 +303,16 @@ class Stream(threading.Thread):
     """Keeps a stream open while running; on_event(name) for each event that arrives."""
 
     def __init__(self, base, token, on_event, streams=("user",), user_agent="fedtail",
-                 on_change=None):
+                 on_change=None, on_post=None):
         """base: the streaming server (wss://host); streams: the first goes in the url
         (?stream=user, what every server understands), the rest are subscribed to.
         on_change(status_id): a post changed in place, said by the event itself (an emoji
-        reaction: GtS++'s, Fedibird's emoji_reaction) — the poll would never notice."""
+        reaction: GtS++'s, Fedibird's emoji_reaction) — the poll would never notice.
+        on_post(id, created_at): a post the home timeline got, said before on_event."""
         super().__init__(name="fedtail-stream", daemon=True)
         self.url = base.rstrip("/") + f"/api/v1/streaming?stream={streams[0]}"
         self.token, self.on_event, self.on_change = token, on_event, on_change
+        self.on_post = on_post
         self.streams = streams
         self.user_agent = user_agent
         self.stop_event = threading.Event()
@@ -366,6 +384,10 @@ class Stream(threading.Thread):
             event = msg.get("event") if isinstance(msg, dict) else None
             if event:
                 self.last_event_at = time.time()
+                if event == "update" and self.on_post is not None:
+                    told = told_post(msg.get("payload"))
+                    if told:
+                        self.on_post(*told)
                 self.on_event(event)
                 if event in CHANGES and self.on_change is not None:
                     sid = changed_post(msg.get("payload"))

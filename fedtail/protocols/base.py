@@ -117,7 +117,7 @@ CLIENT = frozenset("""
 # login field read for what it holds besides the address (Nostr's key or remote signer)
 CLIENT_EXTRA = frozenset("""dislike undislike disliked_by circles event_answer
     delivery_report follow_thread friend_requests answer_friend_request use
-    live login_with key_here key_backup key_restore zap_account
+    live login_with login_scopes key_here key_backup key_restore zap_account
     begin_follow_list""".split())
 
 # what is known of a server without asking it: (software, feature) -> there or not
@@ -172,12 +172,16 @@ KNOWN = {
     ("gotosocial", "domain_blocks"): False,  # a user's own server blocks: admins only
     # Friendica serves the Mastodon API without these (its source, 13.12.2026): no
     # filters, post history, trends, directory, pins of accounts; no live stream
+    # …and no polls: one sent with a post was dropped without a word (max_options 0)
+    ("friendica", "polls"): False,
     ("friendica", "create_filter"): False, ("friendica", "filters"): False,
     ("friendica", "status_history"): False, ("friendica", "trends_tags"): False,
     ("friendica", "trends_statuses"): False, ("friendica", "trends_links"): False,
     ("friendica", "endorse"): False, ("friendica", "collections"): False,
     ("friendica", "quotes"): False, ("friendica", "featured_tags"): False,
     ("friendica", "notification_policy"): False, ("friendica", "grouped"): False,
+    # /api/v2/filters answers 404 (3.20.1, the lab of 26.12): only the old v1
+    ("akkoma", "create_filter"): False, ("akkoma", "filters"): False,
 }
 
 

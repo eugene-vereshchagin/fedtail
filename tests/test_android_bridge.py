@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
 from .test_core import TmpDir
 
@@ -202,7 +203,16 @@ class BridgeTest(_Base):
         self.assertEqual(fakes.FakeApi.world.redirects, ["fedtail://oauth"])
         # the phone closed the app while the browser was out: the screen waits again
         self.assertEqual(self.call("state")["login_pending"], "https://example.test")
-        self.assertEqual(self.call("login_finish", "good\n")["acct"], "mira")
+        # a code from elsewhere (any page or app may open fedtail://oauth): refused, and
+        # the login still waits for its own
+        state = parse_qs(urlsplit(got["url"]).query)["state"][0]
+        for other in ("", "another's", state + "x"):
+            said = json.loads(self.bridge.login_finish("good", other))
+            self.assertIn("error", said, other)
+            self.assertNotIn("ValueError", said["error"])
+        self.assertEqual(self.call("state")["login_pending"], "https://example.test")
+        self.assertFalse(self.call("state")["logged_in"])
+        self.assertEqual(self.call("login_finish", "good\n", state)["acct"], "mira")
         self.assertEqual(self.call("state")["login_pending"], "")
         self.assertTrue(self.call("state")["logged_in"])
         self.assertIn("error", json.loads(self.bridge.login_begin("  ")))

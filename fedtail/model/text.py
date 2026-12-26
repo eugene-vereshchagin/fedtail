@@ -319,6 +319,27 @@ def full_handle(acct, server=""):
 _CHAIN = re.compile(r"(?m)^[ \t]*---[ \t]*$")
 
 
+_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
+
+
+def hard_breaks(text):
+    """Markdown whose single line breaks stay breaks where they'd be spaces: two spaces
+    at the end of a line another follows. Code between fences (``` or ~~~, closed by as
+    many of the same) is left as it is."""
+    lines, out, fence = (text or "").split("\n"), [], ""
+    for i, line in enumerate(lines):
+        m = _FENCE.match(line)
+        if fence:
+            if m and m[1].startswith(fence) and not m[2].strip():
+                fence = ""
+        elif m and not (m[1][0] == "`" and "`" in m[2]):  # (```so``` is a word of code)
+            fence = m[1]
+        elif line.strip() and i + 1 < len(lines) and lines[i + 1].strip():
+            line = line.rstrip() + "  "
+        out.append(line)
+    return "\n".join(out)
+
+
 def chain_parts(text):
     """A post written as a chain: parts split by a line of just "---" (post.chain)."""
     return [p.strip() for p in _CHAIN.split(text or "") if p.strip()]

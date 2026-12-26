@@ -1538,6 +1538,7 @@ def bug_report(paths, dest_dir=None, cfg=None, hours=48):
             for f in sorted(folder.iterdir()):
                 # latest.log: the link (a hard one on Windows), not a second copy
                 if f.is_file() and not f.is_symlink() and f.name not in REPORT_SKIP \
+                        and not f.name.startswith("state.db.") \
                         and f.name != "latest.log" \
                         and (not f.name[:1].isdigit() or f.stat().st_mtime >= since):
                     tar.add(f, arcname=f"logs/{f.name}")

@@ -17,12 +17,14 @@ from . import (
     lanes,
     neterr,
     sources,
+    store_repair,
     subs,
 )
 from .model import real
 from .proto import Error as ApiError  # the protocol's error answer (core/proto.py)
 from .proto import RateLimited, raw
 from .state import CoreState
+from .store import sort_key
 
 log = logging.getLogger("fedtail.core.app")  # the Core's log: one name for all its parts
 
@@ -176,8 +178,42 @@ class PollMixin(CoreState):
                 log.debug("stream: %s", name)
                 self._poll_soon()
         self._stream = stream.Stream(base, self.auth["token"], on_event,
-                                     user_agent=USER_AGENT, on_change=self.post_changed)
+                                     user_agent=USER_AGENT, on_change=self.post_changed,
+                                     on_post=self._told_of)
         self._stream.start()
+
+    TOLD_KEPT = 200  # posts said by the stream and not looked for yet, at most
+
+    def _told_of(self, item_id, created):
+        """The stream's thread: Home got this post (for _told_behind)."""
+        with self._told_lock:
+            self._told_posts[item_id] = created
+            while len(self._told_posts) > self.TOLD_KEPT:
+                del self._told_posts[next(iter(self._told_posts))]
+
+    def _told_behind(self):
+        """When the oldest post was written which the stream told of and "newer than the
+        newest I have" will never bring, or None. A server numbers a post by when it was
+        written: another's, written a moment before mine and delivered a moment after,
+        stands behind mine — and Home had it only with the next look for late posts, up
+        to feed.late_minutes later (the lab of 26.12). Each is looked for once; one newer
+        than all stored waits for the next round, which brings it as ever."""
+        with self._told_lock:
+            told = dict(self._told_posts)
+        if not told:
+            return None
+        newest = self.store.newest_sort("home")
+        if newest is None:
+            return None
+        behind = {i: at for i, at in told.items() if sort_key(at, i) <= newest}
+        with self._told_lock:
+            for i in behind:
+                self._told_posts.pop(i, None)
+        # (one dated further back than late posts are looked for: whoever wrote it chose
+        # that date, and it is worth no pages)
+        far = _iso_ago(float(self.cfg["feed"].get("late_hours", 12)) * 3600)
+        return min((at for i, at in behind.items()
+                    if at > far and "home" not in self.store.sources_of(i)), default=None)
 
     def stream_allowed(self, on):
         """The phone's phone.stream ("wifi": on Wi-Fi only): the live stream stopped
@@ -240,6 +276,10 @@ class PollMixin(CoreState):
             except Exception as e:  # never let the poller die silently
                 if self._stop.is_set():
                     return
+                if self.api is None:
+                    log.info("poll: %s, logged out in the middle of a round", type(e).__name__)
+                    continue
+                self.store.note_damage(e)
                 log.exception("poll failed")
                 self._poll_failures += 1
                 self._last_poll_error = f"{time.strftime('%H:%M')} {e.__class__.__name__}"
@@ -355,14 +395,22 @@ class PollMixin(CoreState):
     def _round_error(self, where, e):
         """A source's failure in a round: the server out of reach stops the round
         (Offline); anything else is said and the round goes on."""
+        if self.api is None:  # logged out meanwhile: what fails now is no news
+            log.info("%s: %s, logged out in the middle of a round", where, type(e).__name__)
+            return
         if self._cut_off(e):
             raise Offline(str(e)) from e
+        if where.removeprefix("list:") in self._lists_gone and \
+                getattr(e, "status", None):  # (404; GoToSocial behind a proxy also 502)
+            log.info("%s: deleted by me while the round asked for it", where)
+            return
         if isinstance(e, RateLimited):
             # the server asks to wait: said once by rate_limited (_pace), not lane by
             # lane — told by what it is, here; Core.emit's look at the words is only the
             # net under whoever else says an error
             log.info("rate limited at %s: %s", where, str(e)[:200])
             return
+        self.store.note_damage(e)
         self.emit("error", f"{where}: {e}")
 
     def _went_offline(self, e):
@@ -534,26 +582,39 @@ class PollMixin(CoreState):
     LATE_KEPT = "late_checked"
     LATE_FOUND = "late_found"  # {source: item ids} found so and not yet sorted into lanes
 
-    def _look_for_late(self, name, late=None):
+    TOLD_LATE_S = 60  # behind by less: put by its time, not at the end as "came late"
+
+    def _look_for_told(self, late):
+        """Home looked through as far back as the posts the stream told of and the round
+        didn't bring (_told_behind): a page, as a rule. feed.late_minutes = 0: never."""
+        since = self._told_behind()
+        if since is not None and float(self.cfg["feed"].get("late_minutes", 10) or 0) > 0:
+            self._look_for_late("home", late, since)
+
+    def _look_for_late(self, name, late=None, since=None):
         """`name` looked through for posts that came late → their item ids, stored. late:
-        the list they are put into, page by page (sources.catch_up's `new`)."""
+        the list they are put into, page by page (sources.catch_up's `new`). since: only
+        so far back (_look_for_told) — the whole look stays due when it was."""
         fc = self.cfg["feed"]
         late = [] if late is None else late
+        at_end = bool(fc.get("late_at_end", True)) and \
+            (since is None or since < _iso_ago(self.TOLD_LATE_S))
         try:
             sources.late_arrivals(
                 self.store, self.sources[name], fc["page_size"],
-                _iso_ago(float(fc.get("late_hours", 12)) * 3600),
-                at_end=bool(fc.get("late_at_end", True)), new=late)
+                since or _iso_ago(float(fc.get("late_hours", 12)) * 3600),
+                max_pages=10 if since is None else 2, at_end=at_end, new=late)
         finally:  # a look cut short too:
             if late:  # stored, and by no lane of rules known yet: sorted there by this round
                 # or the next — or by the next run, the program closed in between
                 found = self.store.kv_get(self.LATE_FOUND) or {}
                 self.store.kv_set(self.LATE_FOUND,
                                   {**found, name: _join(late, found.get(name))})
-        now = time.time()  # done whole: a look cut short is no look, the next start's again
-        kept = self.store.kv_get(self.LATE_KEPT) or {}
-        self.store.kv_set(self.LATE_KEPT, {
-            **{k: at for k, at in kept.items() if now - at < 86400}, name: now})
+        if since is None:
+            now = time.time()  # done whole: a look cut short is no look, the next start's again
+            kept = self.store.kv_get(self.LATE_KEPT) or {}
+            self.store.kv_set(self.LATE_KEPT, {
+                **{k: at for k, at in kept.items() if now - at < 86400}, name: now})
         if late:
             log.info("%s: %d came late (numbered back among the fetched)", name, len(late))
         return late
@@ -848,6 +909,9 @@ class PollMixin(CoreState):
                         else:
                             with _taking(new_by_source, name) as got:
                                 self._look_for_late(name, got)
+                    if name == "home" and not first_run and self._late_later is None:
+                        with _taking(new_by_source, name) as got:
+                            self._look_for_told(got)
                     self._step(name)
                     self.store.prune(name, self.keep_per_lane())
                     self._step("prune")
@@ -955,7 +1019,8 @@ class PollMixin(CoreState):
             except Exception as e:  # noqa: BLE001 — never worth a round
                 log.debug("inline: %s", e)
             mine = [st["id"] for st in new_statuses if st["account"]["id"] == self.me["id"]]
-            if first_run and fc["first_run_mark_read"]:
+            if first_run and fc["first_run_mark_read"] and \
+                    not self.store.kv_get(store_repair.UNREAD_KEPT):  # (new, but the marks came)
                 # what another client (fedtail on another machine, the server's web) has
                 # left unread stays unread: everything read was this machine's first start
                 # telling the server "all read" with its next marker (22.10: a new Windows

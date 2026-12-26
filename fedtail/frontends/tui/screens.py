@@ -1328,6 +1328,7 @@ class ComposeScreen(Screen):
         box.display = bool(bits)
 
     def action_extras(self):
+        from ..common import compose as cc
         caps = self.app.core.caps
         items = []
         if not self.poll and len(self.media) < getattr(caps, "max_media", 4):
@@ -1344,7 +1345,7 @@ class ComposeScreen(Screen):
         if self.media:
             items.append((("☑ " if self.sensitive else "☐ ") + _("sensitive_mark"),
                           "sensitive"))
-        if not self.media:
+        if not self.media and (self.poll or cc.poll_offered(self.app.core)):
             items.append(((_("detach") + " " if self.poll else "") + _("poll_add"), "poll"))
         if not self.query_one("#c-cw", Input).display:  # post.cw_field off: here
             items.append(("⚠ " + _("cw_add"), "cw"))

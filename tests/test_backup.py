@@ -256,7 +256,8 @@ class BackupTest(TmpDir):
         argv = ["--config", str(self.tmp / "c.toml"), "--data", str(self.tmp / "d"),
                 "--backup", str(out)]
         with mock.patch("fedtail.core.app.Core",
-                        lambda cfg, where: RealCore(cfg, where, api_class=BackupApi)), \
+                        lambda cfg, where, **kw: RealCore(cfg, where,
+                                                                  api_class=BackupApi, **kw)), \
                 mock.patch("sys.stdout", new_callable=io.StringIO) as shown:
             code = main(argv)
         self.assertEqual(code, 0, shown.getvalue())

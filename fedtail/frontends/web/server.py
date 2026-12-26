@@ -1478,7 +1478,8 @@ class Web:
                 "preview": bool(self.core.cfg["post"].get("preview", True)),
                 # the editor's own controls (post.editor_parts) and when the count by the
                 # text shows (post.char_counter; "near": from this share of the limit)
-                "parts": editorparts.part_words(self.core.cfg),
+                "parts": [w for w in editorparts.part_words(self.core.cfg)
+                          if w != "poll" or cc.poll_offered(self.core)],
                 "char_counter": self.core.cfg["post"].get("char_counter", "always"),
                 # "⏰ Later" (post.schedule), the draft kept this long after the last key
                 # (post.autosave_ms): as the windows' editors

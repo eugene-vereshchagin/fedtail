@@ -65,16 +65,24 @@ class FakeApi:
         self.w.redirects.append(redirect)
         return {"client_id": "cid", "client_secret": "sec"}
 
-    def authorize_url(self, client_id, scopes="read write", redirect=None):
+    def authorize_url(self, client_id, scopes="read write", redirect=None, state="",
+                      challenge=""):
+        self.w.challenge = challenge  # the last login's (PKCE), checked by get_token
         back = f"&redirect_uri={redirect}" if redirect else ""
+        back += f"&state={state}" if state else ""
         return f"{self.base}/oauth/authorize?client_id={client_id}&scope={scopes}{back}"
 
     def revoke(self, cid, sec, token):
         self.w.revoked.append(token)
 
-    def get_token(self, cid, sec, code, scopes="read write", redirect=None):
+    def get_token(self, cid, sec, code, scopes="read write", redirect=None, verifier=""):
         if code.strip() != "good":
             raise ApiError(400, "bad code")
+        import base64
+        import hashlib
+        made = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+        if self.w.challenge and made.rstrip(b"=").decode() != self.w.challenge:
+            raise ApiError(400, "invalid_grant")
         return "tok" if scopes == "read write" else "tok-" + scopes.replace(":", "-")
 
     def me(self):
@@ -995,6 +1003,7 @@ class World:
         self.push = None  # the push subscription the server keeps
         self.emoji = []  # the server's custom emoji
         self.featured = {}  # account id -> {"tags": [...], "people": [...]}
+        self.challenge = ""  # PKCE's, of the login begun last
         self.revoked = []  # tokens revoked through /oauth/revoke
         self.apps = []  # (name, scopes) of every app registered
         self.redirects = []  # where each of them asked the code to go (None: shown)

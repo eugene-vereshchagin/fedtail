@@ -7,6 +7,29 @@
 
 ## What's next
 
+- **Fixed: someone's post written a moment before yours came up to ten minutes late** — it
+  stands behind yours in the server's order, and only the look for late posts brought it.
+  The live stream names it now, and it comes at once.
+- **Fixed: a post you deleted could come back into the lanes** — an update under way still
+  had it.
+- **Fixed: fedtail didn't start with a damaged database** (`state.db`: a full disk, a copy
+  cut short). It begins a new one, carries over drafts, read marks and followed threads as
+  far as they can be read, keeps the old file beside it and says so. Your names for people,
+  tiles and lanes' order come along too, and what was unread stays unread.
+- **Fixed: on Akkoma a login the server no longer takes was never told** — it answers in
+  words of its own. Its filters, which fedtail can't use, are no longer offered.
+- **Fixed: on Akkoma a post's line breaks were lost** — "one", "two" on two lines came out
+  as "one two".
+- **Fixed: on Friendica following, muting and blocking were refused**: a login now asks for
+  that right too — log in anew there. A poll, which Friendica has none of, is no longer
+  offered: the post went out without it and nothing was said.
+- **Fixed: on Friendica Home stood empty** — the server puts everyone you follow into a circle,
+  and a list's people leave Home (`lists.hide_members`). Its circles take nobody out now.
+- **Fixed: on Friendica putting someone into a list, or out, said it failed** while it was done.
+- **Fixed: logging out, or deleting a list, during an update showed an error** that was none.
+- **Safer login on the phone**: an answer to another login, or one brought by another app,
+  is refused (`state`), and a code caught on the way is useless without its other half (PKCE).
+- **Fixed: a number too big for any count in a server's answer stopped a lane from loading.**
 - **Fixed: on Nostr anyone could put words in another's mouth** — a post's signature was
   remembered by the id it claimed: a repost carrying made-up words under the id of a real
   post seen before was shown as its author's. What a post holds is now checked every time;

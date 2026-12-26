@@ -1,8 +1,32 @@
 """Credentials live in a plain JSON file with 0600 permissions. No keyrings."""
 
+import base64
 import contextlib
+import hashlib
+import hmac
 import json
 import os
+import secrets
+
+
+def login_guard():
+    """For a login whose code comes back by itself: (state, PKCE's verifier, its S256
+    challenge — RFC 7636)."""
+    verifier = secrets.token_urlsafe(48)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+    return secrets.token_urlsafe(24), verifier, challenge.rstrip(b"=").decode()
+
+
+def same_secret(a, b):
+    return hmac.compare_digest(str(a).encode("utf-8", "replace"), str(b).encode())
+
+
+def refuses_token(err):
+    """Is this answer (an error or its text) a server refusing the token? 401; Akkoma and
+    Pleroma say it with a 403 "Invalid credentials." — any other 403 is a proxy's, or a
+    server's not itself yet."""
+    err = str(err)
+    return "HTTP 401" in err or ("HTTP 403" in err and "invalid credentials" in err.lower())
 
 
 def load(path):

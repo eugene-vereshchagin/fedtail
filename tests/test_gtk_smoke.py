@@ -1642,6 +1642,21 @@ class GtkSmokeTest(_GtkBase):
             c._remove_media(item, c.media_rows.get_first_child())
         c.close()
 
+    def test_a_drafts_poll_can_be_taken_off_where_there_is_none(self):
+        """A draft with a poll and a server that has none (Friendica): the button to undo
+        it is there — hidden, the post could only be refused, over and over."""
+        from unittest import mock
+        self.core.save_draft("new", {"text": "x", "poll": {
+            "options": ["a", "b"], "expires_in": 3600, "multiple": False}})
+        with mock.patch("fedtail.frontends.common.compose.poll_offered", return_value=False):
+            dlg = self.win.compose()
+            self.assertTrue(dlg.poll_btn.get_visible())
+            self.assertTrue(dlg.poll_btn.get_active())
+            dlg.poll_btn.set_active(False)
+            self.assertFalse(dlg.poll_data())
+            self.core.delete_draft("new")
+            self.assertFalse(self.win.compose().poll_btn.get_visible())
+
     def test_editor_pictures_and_poll(self):
         import struct
         import zlib

@@ -107,6 +107,9 @@ class CoreState:
         self._stats_links = []         # the day's links, for the statistics
         self._relations = {}           # account id → (when, my relationship to them)
         self._late_checked = {}        # source → when it was last looked through (poll.py)
+        self._told_posts = {}          # id → created_at: said by the stream (poll.py)
+        self._told_lock = threading.Lock()
+        self._lists_gone = set()       # lists I deleted: a round's 404 for one is no error
         self._events_cache = {}        # the activity's events as last read (activity.py)
         self._events_counts = {}       # lane of events → (_events_count_key, its count)
         self._events_counting = False  # those counts being made in the read thread

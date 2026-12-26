@@ -30,6 +30,7 @@ python3 tools/devenv.py                  # once: Playwright + Chromium in a venv
 python3 tools/selfcheck.py --night      # all below at once (+ your account) → report.md + zip
 python3 tools/parity.py out.md           # which interface lacks what (docs/en/dev/testplan.md)
 python3 tools/behaviour.py out.md        # one scenario through every interface, compared
+python3 tools/lab_check.py lab.toml out/   # a day on real test servers (accounts of a lab)
 python3 tools/make_sounds.py             # the themes' sound sets (--check: are they current)
 python3 tools/gallery.py out/            # the site's/docs' pictures + gallery.toml (built-in themes)
 python3 tools/qt_tour.py out/ --native   # every theme, menu (inventory) and dialog of Qt

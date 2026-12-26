@@ -8,9 +8,11 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import requests
 
+from fedtail.core import auth
 from fedtail.protocols.base import Budget
 from fedtail.protocols.mastodon import api as api_mod
 from fedtail.protocols.mastodon.api import Api, ApiError, RateLimited
@@ -552,6 +554,23 @@ class AuthTest(unittest.TestCase):
         self.assertEqual(a.get_token("cid", "sec", "  CODE \n"), "NEW")
         self.assertEqual(s.last[2]["data"]["code"], "CODE")
         self.assertEqual(s.last[2]["data"]["grant_type"], "authorization_code")
+        self.assertNotIn("code_verifier", s.last[2]["data"])
+        self.assertNotIn("state=", url)
+
+    def test_a_login_that_comes_back_by_itself_is_guarded(self):
+        """RFC 7636's own example (appendix B), and the state in the address."""
+        a, s = make(Resp(body={"access_token": "NEW"}))
+        url = a.authorize_url("cid", redirect="fedtail://oauth", state="s t",
+                              challenge="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+        self.assertIn("state=s+t", url)
+        self.assertIn("code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", url)
+        self.assertIn("code_challenge_method=S256", url)
+        a.get_token("cid", "sec", "CODE", redirect="fedtail://oauth", verifier="V")
+        self.assertEqual(s.last[2]["data"]["code_verifier"], "V")
+        with mock.patch("secrets.token_urlsafe",
+                        return_value="dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"):
+            self.assertEqual(auth.login_guard()[2],
+                             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
 
     def test_update_credentials(self):
         with tempfile.TemporaryDirectory() as d:
@@ -736,13 +755,32 @@ class WritingTest(unittest.TestCase):
         a, _s = make(Resp(body=[{"id": "7", "following": True}]))
         self.assertTrue(a.relationship("7")["following"])
 
+    def test_a_page_for_an_answer_to_a_list_is_checked(self):
+        """Friendica puts someone into a list and answers with a web page: the list's
+        members say whether it was done, not the page (a network's login page is one too)."""
+        page = Resp(body=None, headers={"Content-Type": "text/html"})
+        page.content = b"<html>"
+        page.json = mock.Mock(side_effect=ValueError("no JSON"))
+        inside, empty = Resp(body=[{"id": "7"}]), Resp(body=[])
+        for name, after, done in (("list_add", [inside], True),
+                                  ("list_add", [empty, empty], False),
+                                  ("list_remove", [empty, empty], True),
+                                  ("list_remove", [inside], False)):
+            a, _s = make(page, *after)
+            with self.subTest(name=name, done=done):
+                if done:
+                    self.assertEqual(getattr(a, name)("1", "7"), {})
+                else:
+                    self.assertRaises(ApiError, getattr(a, name), "1", "7")
+
     def test_empty_answers_become_empty_lists(self):
         for name, args in (("notification_requests", ()), ("announcements", ()),
                            ("scheduled", ()), ("domain_blocks", ()), ("pinned", ("7",)),
                            ("custom_emojis", ()), ("filters", ()), ("lists", ()),
                            ("conversations", ()), ("suggestions", ()), ("directory", ()),
                            ("trends", ("tags",)), ("instance_rules", ()),
-                           ("followed_tags", ()), ("status_history", ("5",))):
+                           ("followed_tags", ()), ("status_history", ("5",)),
+                           ("list_timeline", ("1",))):
             a, _s = make(Resp(body=None))
             self.assertEqual(getattr(a, name)(*args), [], name)
         for name, args in (("markers", ()), ("search", ("x",)), ("preferences", ()),

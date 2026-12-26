@@ -329,6 +329,7 @@ class ListsMixin(CoreState):
         def job():
             x = self.api.create_list(title, exclusive, replies_policy=replies_policy) \
                 if replies_policy else self.api.create_list(title, exclusive)
+            self._lists_gone.discard(str(x["id"]))  # (a Nostr place left and joined anew)
             try:
                 if add:  # refused (not followed yet): waits, as with an existing list
                     self._list_add_or_wait(x["id"], add)
@@ -348,7 +349,12 @@ class ListsMixin(CoreState):
 
     def delete_list(self, list_id):
         def job():
-            self.api.delete_list(list_id)
+            self._lists_gone.add(str(list_id))  # a round may be asking for its posts now
+            try:
+                self.api.delete_list(list_id)
+            except Exception:
+                self._lists_gone.discard(str(list_id))
+                raise
             self._refresh_lists()
         return self.submit(job)
 

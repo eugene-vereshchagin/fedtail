@@ -34,7 +34,7 @@ object Core {
 
     suspend fun state() = obj("state")
     suspend fun loginBegin(server: String, proxy: String?) = obj("login_begin", server, proxy)
-    suspend fun loginFinish(code: String) = obj("login_finish", code)
+    suspend fun loginFinish(code: String, state: String?) = obj("login_finish", code, state)
     /** A line into the session log (the login's steps), for a report. */
     suspend fun note(text: String) = obj("note", text)
     suspend fun open() = obj("open")

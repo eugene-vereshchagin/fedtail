@@ -454,7 +454,7 @@ def _backup(cfg, where, dest):
     no window; the same as ≡ → "Back up my lists…"."""
     from .core.app import Core
     from .frontends.common import backup
-    core = Core(cfg, where)
+    core = Core(cfg, where, alone=False)
     try:
         if not core.logged_in:
             print("fedtail: not logged in: start fedtail once and log in", file=sys.stderr)
@@ -505,7 +505,7 @@ def print_explained(name, got):
 def _explain_lane(cfg, where, name):
     """--explain-lane NAME: what the lane's rule does with what is stored."""
     from .core.app import Core
-    core = Core(cfg, where)
+    core = Core(cfg, where, alone=False)
     try:
         try:
             core.connect().result(timeout=30)  # who "me" is, and whom I follow
@@ -532,7 +532,7 @@ def _terminal(args, cfg, where):
     diag.running("cli")
     diag.setup(where, cfg, console_debug=args.debug)
     diag.session_header(where.profile, {"cli": args.command})
-    core = Core(cfg, where)
+    core = Core(cfg, where, alone=False)
     try:
         code = cli.run(core, [args.command, *args.rest])
     except SystemExit as e:

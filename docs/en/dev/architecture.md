@@ -162,6 +162,7 @@ fedtail/
     search.py        Ctrl+F matching (haystack / matches)
     sources.py       server streams, forward catch-up with min_id
     store.py         SQLite: statuses, items, read marks, drafts, aliases, …
+    store_repair.py  a damaged state.db set aside, what was made here carried over
     subs.py          thread subscriptions (Point-style)
     sounds.py        which sound a batch of news makes, and the gap between sounds (event
                      `sound`; the theme's files: frontends/soundpack.py)

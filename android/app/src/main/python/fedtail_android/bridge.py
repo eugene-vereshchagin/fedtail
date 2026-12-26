@@ -496,9 +496,12 @@ def login_begin(server, proxy=None):
     return _answer(_plain(go))
 
 
-def login_finish(code):
+def login_finish(code, state=None):
+    """state: what the browser brought beside the code ("" — nothing); None — the code was
+    typed by hand."""
     def go():
-        me = _s["web"].core.acc(_core().finish_login((code or "").strip()).result(60))
+        me = _s["web"].core.acc(_core().finish_login((code or "").strip(),
+                                                     state=state).result(60))
         return {"acct": me.handle if me is not None else ""}  # ours: the phone's word for it
     return _answer(_plain(go))
 

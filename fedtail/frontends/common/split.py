@@ -12,7 +12,7 @@ from ...i18n import _
 from ...model import VISIBILITIES, real
 from ...model.text import norm_handle
 from .actions import VIS_KEY
-from .compose import reply_prefix
+from .compose import poll_offered, reply_prefix
 
 # a Point-style command in the input line: "#a3f", "#a3f text", "! #a3f", "S #a3f", "?"
 COMMAND = re.compile(r"^(#[a-z][0-9a-z]{2,}|[!~?]|[SUD]\s+[#@])")
@@ -201,7 +201,7 @@ def line_more(view, cfg, reply_to=None, media=0, sensitive=False, account=None):
     if media:
         out.append(More("sensitive", _("sensitive_mark"), "check", bool(sensitive)))
         out.append(More("alt", _("dock_describe")))  # …their focus point, a cover
-    else:
+    elif poll_offered(view):
         out.append(More("poll", _("poll_add")))      # a poll or pictures, as the server takes
     if post.get("schedule", True):
         out.append(More("schedule", _("schedule")))

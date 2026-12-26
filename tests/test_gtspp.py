@@ -409,6 +409,11 @@ class StreamTest(Base):
         self.assertEqual(stream.changed_post('{"name": "👍", "count": 1, "status_id": "5"}'),
                          "5")
         self.assertEqual(stream.changed_post("not json"), "")
+        self.assertEqual(stream.told_post('{"id": "7", "created_at": "2026-12-26T10:00:00Z"}'),
+                         ("7", "2026-12-26T10:00:00Z"))
+        for bad in ("not json", "[]", "7", '{"id": {}, "created_at": "x"}', '{"id": "7"}',
+                    '{"id": "", "created_at": "x"}', None, 5):
+            self.assertIsNone(stream.told_post(bad), bad)
         core, w = self.make()
         st = status("5", BOB, vis="public")
         w.statuses["5"] = st

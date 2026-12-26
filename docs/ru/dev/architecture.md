@@ -165,6 +165,7 @@ fedtail/
     search.py        сопоставление для Ctrl+F (haystack / matches)
     sources.py       потоки сервера, догон вперёд по min_id
     store.py         SQLite: статусы, элементы, прочитанное, черновики, псевдонимы, …
+    store_repair.py  повреждённая state.db отложена, сделанное здесь перенесено
     subs.py          подписки на треды (как на Point)
     sounds.py        каким звуком звучит пачка новостей и пауза между звуками (событие
                      `sound`; файлы темы: frontends/soundpack.py)

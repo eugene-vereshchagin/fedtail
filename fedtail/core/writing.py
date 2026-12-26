@@ -382,6 +382,8 @@ class WritingMixin(CoreState):
                 from ..i18n import _
                 raise ValueError(_("event_no_title"))
             scheduled_at = None
+        if poll and not self.caps.has("polls"):
+            raise NotSupported("polls")
         if title and not self.caps.has("title") and event is None:
             raise NotSupported("title")
         if circle:
@@ -438,7 +440,8 @@ class WritingMixin(CoreState):
                 key = self._send_key(text, reply_to, visibility, spoiler,
                                      _post_print(media, sensitive, poll, extra))
                 try:
-                    st = self.api.post_status(text, visibility, reply_to, spoiler, ids,
+                    st = self.api.post_status(self._lines_kept(text), visibility, reply_to,
+                                              spoiler, ids,
                                               self.markdown, idempotency_key=key,
                                               timeout=(10, wait), **extra)
                 except (requests.Timeout, requests.ConnectionError, ServerError) as e:
@@ -455,7 +458,7 @@ class WritingMixin(CoreState):
                                  _post_print(media, sensitive, poll, extra))
             try:
                 st = self.api.post_status(
-                    text, visibility, reply_to, spoiler, ids, self.markdown,
+                    self._lines_kept(text), visibility, reply_to, spoiler, ids, self.markdown,
                     idempotency_key=key, timeout=(10, wait), **extra)
             except (requests.Timeout, requests.ConnectionError, ServerError) as e:
                 if not answer_lost(e):
@@ -487,7 +490,8 @@ class WritingMixin(CoreState):
                 begun = time.time()
                 try:
                     try:
-                        prev = self.api.post_status(part, visibility, prev["id"], spoiler,
+                        prev = self.api.post_status(self._lines_kept(part), visibility,
+                                                    prev["id"], spoiler,
                                                     [], self.markdown, idempotency_key=pkey,
                                                     timeout=(10, wait), **more)
                     except (requests.Timeout, requests.ConnectionError, ServerError) as e:
@@ -631,6 +635,16 @@ class WritingMixin(CoreState):
         return next((st for st in mine if str(st.get("id")) not in others and
                      looks_sent(st, text, reply_to, since, media=media, cw=cw)), None)
 
+    def _lines_kept(self, text):
+        """The text as it goes to my server: where Markdown takes a single line break for
+        a space (Akkoma, Pleroma: "one\\ntwo" came out as "one two", the lab of 26.12),
+        with breaks it keeps. GoToSocial keeps them as they are."""
+        if not self.markdown or self.caps.software not in ("akkoma", "pleroma"):
+            return text
+        from .model import hard_breaks
+        kept = hard_breaks(text)
+        return kept if len(kept) <= self.caps.max_characters else text
+
     def edit(self, status, text, spoiler="", draft_key=None, media=None):
         """Change my post's text and warning; its pictures stay. media: {media id:
         (description, (x, y) focus or None)} — their words and focus point anew."""
@@ -648,7 +662,8 @@ class WritingMixin(CoreState):
                 keep["poll"] = s["poll"]
             if attrs:
                 keep["media_attributes"] = attrs
-            st = self.api.edit_status(s["id"], text, spoiler, ids, self.markdown, **keep)
+            st = self.api.edit_status(s["id"], self._lines_kept(text), spoiler, ids,
+                                      self.markdown, **keep)
             self.store.put_statuses([st])
             if draft_key:
                 self.delete_draft(draft_key)
