@@ -285,6 +285,7 @@ class Store:
         # status id → its Stored form, while anyone holds it (weak: a post no lane, thread
         # or card keeps goes with the last of them)
         self._parsed = weakref.WeakValueDictionary()
+        self.quiet_version = 0  # …and this by every thread muted here or let speak
         self.read_version = 0  # bumped by every read mark (Core caches unread counts by it)
         # every read mark, in memory: the sidebar counts every lane after each read mark
         # and asking SQLite for thousands of ids each time froze the window (413 ms on a
@@ -1505,6 +1506,7 @@ class Store:
                 db.execute("DELETE FROM unsubs WHERE root_id=?", (root_id,))
                 db.execute("DELETE FROM quiet_threads WHERE root_id=?", (root_id,))
                 db.execute("DELETE FROM left_members WHERE root_id=?", (root_id,))
+                self.quiet_version += 1
             db.execute("INSERT OR IGNORE INTO subs (root_id, since, last_activity, checked, auto)"
                        " VALUES (?, ?, ?, '', ?)", (root_id, since, last_activity, int(auto)))
             db.executemany("INSERT OR IGNORE INTO sub_members VALUES (?, ?)",
@@ -1548,6 +1550,7 @@ class Store:
                 db.execute("INSERT OR IGNORE INTO quiet_threads VALUES (?)", (root_id,))
             else:
                 db.execute("DELETE FROM quiet_threads WHERE root_id=?", (root_id,))
+        self.quiet_version += 1
 
     def quiet_roots(self, left_too=False):
         """Roots of threads whose mentions don't come: muted here, and (left_too) left."""
@@ -1573,6 +1576,22 @@ class Store:
         with self._tx() as db:
             db.executemany("INSERT OR REPLACE INTO left_members VALUES (?, ?)",
                            [(i, root_id) for i in status_ids if i])
+
+    def held_ids(self, source):
+        """The ids of every post a stream holds."""
+        with self._reading() as db:
+            return [r[0] for r in db.execute("SELECT status_id FROM items WHERE source=?",
+                                             (source,))]
+
+    def drop_items(self, source, item_ids):
+        """Take these items out of a lane's stream (the posts stay)."""
+        ids = list(item_ids)
+        if not ids:
+            return
+        with self._tx() as db:
+            db.executemany("DELETE FROM items WHERE source=? AND item_id=?",
+                           [(source, i) for i in ids])
+            self._bump(source)
 
     def drop_items_by(self, source, author_id):
         """Take someone's posts and boosts out of a lane's source (Home, after I stop
@@ -1713,6 +1732,23 @@ class Store:
             return ((json.loads(row[0]) or {}).get("_group") or {}).get("key") or ""
         except (ValueError, AttributeError):
             return ""
+
+    def followed_me_since(self, when):
+        """{account id: (when, is it their own time, the event's id)} of the "follow"
+        events since then (ISO), the newest of each. A server's group is one row with its
+        newest time: the others in it followed by then — when exactly, it doesn't say."""
+        with self._reading() as db:
+            rows = db.execute("SELECT account, sort, id FROM activity WHERE type = 'follow' "
+                              "AND sort >= ? ORDER BY sort", (when,)).fetchall()
+        out = {}
+        for text, sort, n in rows:
+            acc = json.loads(text) or {}
+            for a in (acc.get("_group") or {}).get("accounts") or ():
+                if a.get("id") and a["id"] != acc.get("id"):
+                    out[a["id"]] = (sort, False, n)
+            if acc.get("id"):
+                out[acc["id"]] = (sort, True, n)
+        return out
 
     def activity_there(self, ids):
         """Those of ids that Activity still has."""

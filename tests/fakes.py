@@ -294,7 +294,10 @@ class FakeApi:
                 "followed_by": acc_id in {a["id"] for a in self.w.followers_list or ()},
                 "requested": acc_id in self.w.list_refuse,
                 "muting": acc_id in self.w.muted, "blocking": acc_id in self.w.blocked,
-                "note": self.w.notes.get(acc_id, "")}
+                "note": self.w.notes.get(acc_id, ""),
+                "notifying": bool(self.w.bells.get(acc_id)),
+                "showing_reblogs": self.w.follow_opts.get(acc_id, {}).get(
+                    "showing_reblogs", True)}
 
     def follow(self, acc_id, on=True):
         (self.w.following.add if on else self.w.following.discard)(acc_id)

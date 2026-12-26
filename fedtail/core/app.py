@@ -45,6 +45,7 @@ from . import (
     remote,
     search,
     sources,
+    subs,
 )
 from .activity import ActivityMixin
 from .backup import BackupMixin
@@ -1062,12 +1063,48 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
             def __contains__(self, sid):
                 return core.self_thread(sid)
 
+        class _InLists:  # author / state = "in_list": in any of my lists
+            def __contains__(self, aid):
+                return any(aid in m for m in (core.list_members or {}).values())
+
+        class _Replied:  # state = "replied": asked once a world, only when a rule needs it
+            got = None
+
+            def __contains__(self, sid):
+                if self.got is None:
+                    self.got = set(store.replied_to_by(core.me["id"])) if core.me else set()
+                return sid in self.got
+
+        class _MutedThreads:  # state = "muted_thread": muted here (the server's own flag aside)
+            roots = None
+
+            def __contains__(self, sid):
+                if self.roots is None:
+                    self.roots = store.quiet_roots()
+                if not self.roots:
+                    return False
+                # up the stored parents: a reply come since is known by the ones above it
+                chain = [sid, *(up for _id, up, _who in store.climb(sid, subs.MAX_HOPS) if up)]
+                return any(i in self.roots for i in chain) or \
+                    store.left_root_of(chain) in self.roots
+
+        class _FirstSeen:  # target = "seen"
+            def get(self, real_id, default=None):
+                return store.first_seen(EVERYWHERE, [real_id]).get(real_id, default)
+
         lc = self.cfg["lanes"]
         host = urllib.parse.urlsplit(getattr(self.api, "base", "") or "").hostname or ""
+        followers, new_followers = self.derived.followers()
+        marks = self._follow_marks_known()
         return atoms.World(me_id=self.me["id"] if self.me else "", my_host=host,
                            subscribed=_Subscribed(), my_threads=_MyThreads(),
                            self_threads=_SelfThreads(),
                            following=self._following or set(),
+                           followers=followers, new_followers=new_followers,
+                           bell=marks["bell"], boosts_off=marks["boosts_off"],
+                           in_lists=_InLists(), replied=_Replied(),
+                           muted_threads=_MutedThreads(),
+                           first_seen=_FirstSeen(),  # type: ignore[arg-type]  # (get only)
                            followed_tags=self._followed_tag_names or set(),
                            extra_bots=tuple(lc["extra_bots"]), read=_Read(),
                            parents=_Parents(),  # type: ignore[arg-type]  # (get only)
@@ -1087,8 +1124,10 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
         refilled = {}
         for c in self.customs:
             if c.routed and custom.stale(self.store, c):
-                custom.backfill(self.store, c, world)
+                custom.backfill(self.store, c, self._world)
                 refilled[c.name] = []
+        if refilled:  # what the rules know may have come since: the same for the new posts
+            world = self._world()
         got = custom.route(self.store, self.customs, new_by_source, world)
         for name in got:
             self.store.prune(name, self.keep_per_lane())
@@ -1282,7 +1321,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                                  created=st.get("created_at", ""),
                                  text=re.sub(r"<[^>]+>", " ", real(st).get("content") or "")))
         rows.sort(key=lambda r: r["created"], reverse=True)
-        return {"name": name, "warnings": list(c.warnings), "feeds": sorted(c.feeds),
+        return {"name": name, "warnings": list(c.warnings) + self.rule_notes(c.rule),
+                "feeds": sorted(c.feeds),
                 "routed": c.routed, "rows": rows[:n]}
 
     def lanes_fed_by(self, *sources):
@@ -1646,7 +1686,8 @@ class Core(WritingMixin, ThreadsMixin, PeopleMixin, PollMixin, MarkersMixin, Pus
                 self._lists_version, self._silence_version,
                 self.cfg["feed"].get("repeat_boosts", False),
                 self.cfg["feed"].get("repeat_across_lanes", False), self._world_version,
-                self.store.read_version if state else 0, self.lane_filter(name),
+                (self.store.read_version, self.store.quiet_version) if state else 0,
+                self.lane_filter(name),
                 self._horizons.get(name, max(FILTER_WINDOW, limit)),
                 str(self.choice(f"media.{name}")),
                 # lists.hide_posts: a list's timeline bringing a post takes it out of here

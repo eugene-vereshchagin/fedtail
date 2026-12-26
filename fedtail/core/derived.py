@@ -36,11 +36,18 @@ TYPE_MOVED = "fedtail.moved"
 TYPE_UNLIKED = "fedtail.unliked"
 MOVED_ASK = 20  # the ones gone asked one by one whether they moved, at most
 KEEP_ACC = raw.FOLLOWER_KEPT  # who they are, enough to say so once they are gone
+CLOCKS_S = 600  # how far the server's clock and this one may be apart
+NEW_DAYS = 3  # a follower this new is a rule's "new_follower"
+SEEN_KEEP_S = 7 * 86400  # one not in an uncounted list still follows me so long
 MINE_KEEP_S = 7 * 86400  # my own removals remembered this long
 
 
 def _small(acc):
     return {k: acc.get(k) for k in KEEP_ACC if acc.get(k) is not None}
+
+
+def _iso(t):
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t))
 
 
 def _domain(acct):
@@ -52,6 +59,10 @@ class Derived:
         self.core = core
         self.store = core.store
         self.running = False
+        self._known = None  # followers(): (what it was made from, the sets)
+        self._told = None   # …and what the lanes were last drawn by
+        self._ids = None    # …and the last snapshot's ids: (turn, frozenset or None)
+        self._turn = 0      # a snapshot taken or a removal of mine: made anew
 
     @property
     def cfg(self):
@@ -66,9 +77,59 @@ class Derived:
         mine[str(acc_id)] = now
         self.store.kv_set("derived.mine", mine)
 
+    def removed(self, acc_id):
+        """…and it is done: no follower of mine for the lanes' rules, till they follow
+        anew."""
+        gone = dict(self.store.kv_get("derived.removed", {}) or {})
+        now = time.time()
+        gone = {k: v for k, v in gone.items() if now - v < MINE_KEEP_S}
+        gone[str(acc_id)] = now
+        self.store.kv_set("derived.removed", gone)
+        self._turn += 1
+        if self.core.rules_ask(self.core.FOLLOWER_WORDS):
+            self.core._rules_know(self.core.FOLLOWER_WORDS)
+
+    # ---- for the lanes' rules (author = "follower", "mutual"…) -------------------------
+    def followers(self):
+        """(ids of my followers, ids of those since less than NEW_DAYS): the last snapshot,
+        with who followed me after it (their notification) and without whom I removed
+        since. (None, …) — no snapshot yet."""
+        turn = self._turn
+        of = (turn, self.store.items_version.get("activity", 0), int(time.time() // 3600))
+        if self._known is not None and self._known[0] == of:
+            return self._known[1]
+        if self._ids is None or self._ids[0] != turn:  # (thousands of accounts: read once)
+            kept = self.store.kv_get("derived.followers")
+            self._ids = (turn, frozenset(kept) if isinstance(kept, dict) else None)
+        last = self._ids[1]
+        if last is None:
+            got: tuple = (None, frozenset())
+        else:
+            at = float(self.store.kv_get("derived.whole_at", 0) or 0)
+            gone = self.store.kv_get("derived.removed", {}) or {}
+            edge = time.time() - NEW_DAYS * 86400
+            # followed after the snapshot: the event wasn't here before it (heard: those
+            # that were) and isn't an old one come late. Their time is the server's, the
+            # snapshot's is this computer's: some slack
+            heard = set(self.store.kv_get("derived.heard", ()) or ())
+            after = at - CLOCKS_S
+            lately = self.store.followed_me_since(_iso(max(0, min(after, edge))))
+            ids = {i for i in last if gone.get(i, 0) <= at}
+            ids |= {i for i, (when, own, n) in lately.items()
+                    if n not in heard and when > _iso(max(0, after))
+                    and (i not in gone or own and when > _iso(gone[i]))}
+            new = {i for i, t in (self.store.kv_get("derived.new", {}) or {}).items()
+                   if t > edge} | {i for i, (when, *_) in lately.items() if when > _iso(edge)}
+            got = (frozenset(ids), frozenset(new & ids))
+        self._known = (of, got)
+        return got
+
     # ---- when ----------------------------------------------------------------------------
     def due(self):
-        if not self.cfg.get("unfollows", True) or self.running or not self.core.me:
+        if self.running or not self.core.me:
+            return False
+        if not self.cfg.get("unfollows", True) and \
+                not self.core.rules_ask(self.core.FOLLOWER_WORDS):
             return False
         every = max(10, int(self.cfg.get("unfollows_minutes", 60))) * 60
         return time.time() - float(self.store.kv_get("derived.at", 0) or 0) >= every
@@ -89,7 +150,9 @@ class Derived:
 
     # ---- the snapshot --------------------------------------------------------------------
     def snapshot(self):
-        """{id: account} of every follower, or None when the list didn't come whole."""
+        """{id: account} of every follower, or None when the list didn't come whole.
+        Where nobody counts them (Nostr: what the relays happened to give) it can't be
+        checked: such a list is for the lanes' rules alone (_run)."""
         api, me = self.core.api, self.core.me
         try:
             count = int(raw.followers_count(api.account(me["id"])) or 0)
@@ -100,7 +163,10 @@ class Derived:
         if count > most:
             log.info("derived: %d followers, over activity.unfollows_max (%d): skipped",
                      count, most)
+            self.store.kv_set("derived.too_many", count)
             return None
+        if self.store.kv_get("derived.too_many", 0):
+            self.store.kv_set("derived.too_many", 0)
         got, max_id = {}, None
         for _ in range(most // PAGE + 2):
             page, max_id = api.followers(me["id"], max_id, limit=PAGE)
@@ -109,6 +175,8 @@ class Derived:
                     got[a["id"]] = _small(a)
             if not max_id or not page:
                 break
+        if not self.core.caps.has("followers_counted"):
+            return got
         slack = max(2, count // 100)
         if abs(len(got) - count) > slack:
             log.info("derived: %d followers came, the server counts %d: not whole, thrown "
@@ -117,11 +185,20 @@ class Derived:
         return got
 
     def _run(self):
+        began = time.time()
+        heard = sorted({n for *_, n in
+                        self.store.followed_me_since(_iso(began - CLOCKS_S)).values()})
         now = self.snapshot()
         if now is None:
             return []
         before = self.store.kv_get("derived.followers")
-        self.store.kv_set("derived.followers", now)
+        counted = self.core.caps.has("followers_counted")
+        if not counted:
+            now = self._with_seen(now, before, began)
+        self._keep(now, before, began, heard, counted)
+        if not self.cfg.get("unfollows", True) or not counted:
+            self.store.kv_set("derived.pending", {})  # taken for the rules alone: no events
+            return []
         if not isinstance(before, dict):
             log.info("derived: first snapshot of %d followers: the start, no events", len(now))
             self.store.kv_set("derived.pending", {})
@@ -144,6 +221,35 @@ class Derived:
             if lanes_in:
                 self.core.emit("lanes_updated", lanes_in)
         return new
+
+    def _with_seen(self, now, before, began):
+        """A list nobody can check, with those seen in it lately: a relay that didn't
+        answer this time takes nobody's follow away."""
+        gone = self.store.kv_get("derived.removed", {}) or {}
+        seen = {i: t for i, t in (self.store.kv_get("derived.seen", {}) or {}).items()
+                if began - t < SEEN_KEEP_S and i not in gone}
+        seen.update(dict.fromkeys(now, began))
+        self.store.kv_set("derived.seen", seen)
+        return {**{i: a for i, a in (before or {}).items() if i in seen}, **now}
+
+    def _keep(self, now, before, began, heard, counted):
+        """The snapshot kept, who is new in it, and the lanes whose rules ask told."""
+        first = not isinstance(before, dict) or (not counted and not before and bool(now))
+        was = float(self.store.kv_get("derived.whole_at", 0) or 0)
+        new = {i: t for i, t in (self.store.kv_get("derived.new", {}) or {}).items()
+               if i in now and began - t < NEW_DAYS * 86400}
+        if not first and counted:  # (else one missing before is no news: their event is)
+            new.update({i: began for i in set(now) - set(before)})
+        self.store.kv_set("derived.new", new)
+        self.store.kv_set("derived.followers", now)
+        self.store.kv_set("derived.whole_at", began)
+        self.store.kv_set("derived.heard", heard)
+        self._turn += 1
+        words = self.core.FOLLOWER_WORDS
+        told, self._told = self._told, self.followers()
+        stale = first or began - was > self.core.KNOWN_OLD_S
+        if (stale or told != self._told) and self.core.rules_ask(words):
+            self.core._rules_know(words, first=stale)
 
     def _moved(self, ids):
         """{id: the new account's acct} of the ones gone that moved (their account says

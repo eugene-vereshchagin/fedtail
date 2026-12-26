@@ -75,6 +75,7 @@ def _then(fut, fn):
 # Core attributes the frontends may use as they are: nothing in them is a server's JSON
 PASS = {
     "caps", "cfg", "lanes", "lane_by_name", "lane_title", "lane_tip", "lane_icon", "lanes_saved",
+    "lane_notes",
     "set_active_lane", "set_state", "own_hosts", "language_hidden", "on_screen",
     "filter_hidden_unread", "tag_followed",
     "get_state", "poll_once", "poll_now", "refresh_by_hand", "hand_refreshes",

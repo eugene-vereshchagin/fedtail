@@ -467,6 +467,8 @@ class Editor:
         saved = getattr(view, "lanes_saved", None)
         if saved is not None:
             saved(cfg)
+            notes = getattr(view, "lane_notes", None)
+            warnings = list(warnings) + (notes() if notes is not None else [])
         return _("le_saved") + (" · " + "; ".join(warnings) if warnings else "")
 
 

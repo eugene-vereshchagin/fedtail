@@ -132,7 +132,9 @@ class World:
     me_id: str = ""
     my_host: str = ""                    # my server's domain ("social.example")
     following: Container = frozenset()   # account ids I follow
-    followers: Container = frozenset()   # account ids that follow me
+    # account ids that follow me; None — not known yet: nobody is a follower then, and
+    # nobody "not_follower" either
+    followers: Container | None = frozenset()
     new_followers: Container = frozenset()  # …of them, followed me lately (< 3 days)
     bell: Container = frozenset()        # accounts I rang the bell on (relationship.notifying)
     boosts_off: Container = frozenset()  # accounts whose boosts I hid (showing_reblogs false)
@@ -148,8 +150,9 @@ class World:
     # going on (a reply to oneself under someone else's comment is not)
     self_threads: Container = frozenset()
     muted_threads: Container = frozenset()
-    filtered_warn: Container = frozenset()  # status ids a server "warn" filter matched
-    seen_before: Container = frozenset()  # originals stored before this boost reached us
+    # an original's id → the item it first came to fedtail as: another than the boost
+    # asked about — the original was here before it (target = "seen")
+    first_seen: Mapping = field(default_factory=dict)
     new_replies: Container = frozenset()  # posts whose followed thread has unread replies
     deleted: Container = frozenset()     # posts their server no longer has (404/410)
     parents: Mapping = field(default_factory=dict)  # status id → its parent or "missing"
@@ -217,9 +220,11 @@ def _author_atoms(acc, world, now):
     if aid and aid == world.me_id:
         out.add("me")
     else:
-        followed, follower = aid in world.following, aid in world.followers
+        followed = aid in world.following
+        follower = world.followers is not None and aid in world.followers
         out |= {"followed"} if followed else set()
-        out |= {"follower"} if follower else {"not_follower"}
+        if world.followers is not None:
+            out.add("follower" if follower else "not_follower")
         out |= {"mutual"} if followed and follower else set()
         out |= set() if followed else {"stranger"}
         out |= {"new_follower"} if aid in world.new_followers else set()
@@ -271,12 +276,13 @@ def _texts(st):
     return out
 
 
-def _target(st, world):
-    """What an action is about: whose, a post or a comment, known or read already."""
+def _target(st, world, boost_id=None):
+    """What an action is about: whose, a post or a comment, known or read already.
+    boost_id: the boost that brings it — only then can it have been here before."""
     mine = bool(world.me_id) and (st.get("account") or {}).get("id") == world.me_id
     comment = bool(raw.reply_to(st))
     out = {("my_" if mine else "") + ("comment" if comment else "post")}
-    if st.get("id") in world.seen_before:
+    if boost_id and world.first_seen.get(st.get("id"), boost_id) != boost_id:
         out.add("seen")
     if st.get("id") in world.read:
         out.add("read")
@@ -384,7 +390,7 @@ def post_facts(status, world=None, source=None, needs=None):
         _state_atoms(f, st, wrapper, world, author_id)
 
     if boost and want("target"):
-        f.target = _target(st, world)
+        f.target = _target(st, world, wrapper.get("id"))
 
     # via: why it is in my home
     if not want("via"):
@@ -457,7 +463,9 @@ def _state_atoms(f, st, wrapper, world, author_id):
         f.state.add("in_list")
     if st.get("muted") or sid in world.muted_threads:
         f.state.add("muted_thread")
-    if sid in world.filtered_warn or wrapper.get("id") in world.filtered_warn:
+    # the server says which of my filters a post met; one that hides takes it out elsewhere
+    if any(((x or {}).get("filter") or {}).get("filter_action") != "hide"
+           for p in (st, wrapper) for x in p.get("filtered") or ()):
         f.state.add("filtered_warn")
     if sid in world.new_replies:
         f.state.add("new_replies")
@@ -904,6 +912,12 @@ class Rule:
     def needs(self):
         return set().union(*(c.needs for c in self.any + self.none)) if self.any or self.none \
             else set()
+
+    def asks(self, key, words):
+        """Does a condition of this rule (or one inside it) ask for one of these words?"""
+        def in_cond(c):
+            return bool(c.sets.get(key, set()) & set(words)) or any(map(in_cond, c.inner))
+        return any(map(in_cond, self.any + self.none))
 
     def _narrowed(self, facts):
         # the streams it carries from (`carry`) are asked through the same rule

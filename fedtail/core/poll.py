@@ -920,6 +920,9 @@ class PollMixin(CoreState):
                         self._poll_activity(events)
                     finally:  # those stored before a failure are news too
                         new_activity += events
+                        if any(n.get("type") == "follow" for n in events) and \
+                                self.rules_ask(self.FOLLOWER_WORDS):
+                            self._rules_know(self.FOLLOWER_WORDS)
                         if events:
                             self._warm_lanes()  # the window counts every lane on this event
                             self.emit("activity_updated", len(events))
@@ -931,6 +934,8 @@ class PollMixin(CoreState):
 
             if self.derived.due():  # a snapshot of my followers, in the background
                 self.bg.submit(self.derived.run)
+            if self.follow_marks_due():  # bells, hidden boosts: a rule asks for them
+                self.ask_follow_marks()
             if self.derived.likes_due():  # who liked my recent posts (activity.unlikes)
                 self.bg.submit(self.derived.run_likes)
             if self.updates_due():  # a newer fedtail out? (updates.check, once a day)

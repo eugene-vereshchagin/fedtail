@@ -58,6 +58,9 @@ class CoreState:
     _silence_checked: float | None = None  # …and whom I muted and blocked
     _known_requests: set[Any] | None = None  # follow requests seen; None — not fetched
     _following: set[Any] | None = None  # account ids I follow; None — not asked yet
+    _follow_marks: dict[str, Any] | None = None  # their bells, boosts hidden (people.py)
+    _marks_tried = -1e9  # when those were last asked for (monotonic)
+    _marks_changes = 0  # how many were set here: an answer asked for before is older
 
     # ---- the lanes (app.py) ----------------------------------------------------------
     _followed_tag_names: set[str] | None = None  # the tags I follow; None — not asked yet

@@ -346,6 +346,18 @@ Besides "setting up becomes programming":
   wrote under (`Core.in_my_thread`); a thread whose parents aren't stored stays unknown.
   Such a condition reads the followed threads and Home. (The atom was never filled
   before: `World.my_threads` stayed empty.)
+* What the rules know of people (26.12; these words matched nothing before, `not_follower`
+  everybody): followers — the snapshot of §2.4 with who followed since, taken for a rule
+  even with `activity.unfollows` off; not known yet — neither `follower` nor
+  `not_follower` (over `activity.unfollows_max` that is for good: `Core.lane_notes` says
+  so after saving in the lane editor, and `--explain-lane`). Where nobody counts the
+  followers (Nostr) the list is for rules only, and one missing from it is kept 7 days.
+  `bell` and `boosts_off` — `relationships` of everyone I follow every 6
+  hours, only when a rule asks, and at once when set here. A lane of several sources is
+  put right when they are first known, or known anew after a day without
+  (`custom.refill`): it keeps what it holds, but for what the rule wouldn't have taken
+  knowing this; age, likes, read or not aren't asked again. A test holds every field of `atoms.World` to be
+  filled by `Core._world`.
 * The lane editor on the phone: a form over the same rules (≡ → Lanes), a condition as one
   line to type, checked on save — the same place in all four interfaces.
 

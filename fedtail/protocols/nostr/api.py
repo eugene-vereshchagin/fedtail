@@ -73,7 +73,8 @@ MAX_MEDIA = 4  # pictures in a note: as a Mastodon server's (they are links in t
 # what a Nostr account has none of (the core's feature words: Core.supports)
 MISSING = frozenset("""announcement_reactions cancel_scheduled collections delivery_report directory
     dismiss dismiss_announcement dismiss_one domain_blocks endorse familiar
-    featured_tags featured_tag_suggestions filter_status friend_requests grouped
+    featured_tags featured_tag_suggestions filter_status followers_counted friend_requests
+    grouped
     interactions link_timeline notification_policy notify_posts preferences
     push_subscribe push_unsubscribe remove_follower scheduled set_note
     set_notification_policy status_history thread_follow translate

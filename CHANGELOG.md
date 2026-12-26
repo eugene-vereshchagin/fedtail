@@ -171,6 +171,10 @@
   previews fetched ahead took every file the server gives out in some minutes (GoToSocial:
   300 in 5). Fetching ahead stops while a third is left, and a video its server refuses
   for now waits and plays by itself, the player saying till when.
+- **Fixed: lanes of rules never matched some of the words offered** — `author`: follower,
+  mutual, new_follower, in_list, bell, boosts_off; `state`: replied, in_list, muted_thread,
+  filtered_warn; `via = "list"`; `target = "seen"` — and `not_follower` took everybody:
+  "Strangers' mentions" held my followers' too. Such lanes are filled anew once.
 - **Fixed: "Hide this post" was forgotten at a restart**; a post hidden or shown again in
   another client is known here too.
 - **Fixed: posts and events fetched before a round failed on its next page were told of by

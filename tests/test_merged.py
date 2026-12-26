@@ -84,6 +84,12 @@ class MergedRoutingTest(TmpDir):
         begun.assert_called_once_with("B")
         main.assert_not_called()
 
+    def test_lane_notes_of_every_account(self):
+        from unittest import mock
+        with mock.patch.object(self.w, "lane_notes", return_value=["x", "y"]), \
+                mock.patch.object(self.p, "lane_notes", return_value=["x"]):
+            self.assertEqual(self.m.lane_notes(), ["x", "@w@work.example: y"])
+
     def test_handles_and_ids(self):
         m = self.m
         self.assertEqual(m.handle(None), "@mira@example.test")

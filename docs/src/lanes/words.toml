@@ -348,8 +348,8 @@ en = "From another server."
 ru = "Аккаунту меньше 30 дней."
 en = "The account is under 30 days old."
 [word.author.not_follower]
-ru = "Я подписан, а он на меня нет."
-en = "I follow them, they don't follow me."
+ru = "Не подписан на меня (подписан ли я на него — неважно)."
+en = "Doesn't follow me (whether I follow them doesn't matter)."
 [word.author.new_follower]
 ru = "Подписался на меня меньше 3 дней назад."
 en = "Started following me under 3 days ago."

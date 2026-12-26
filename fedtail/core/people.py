@@ -5,6 +5,7 @@ Home", the bell, finding them."""
 import logging
 import time
 
+from . import custom
 from .proto import AskFirst, raw
 from .proto import Error as ApiError  # the protocol's error answer (core/proto.py)
 from .state import CoreState
@@ -54,6 +55,121 @@ class PeopleMixin(CoreState):
         self.store.kv_set("custom_following", {"ids": sorted(ids), "tags": sorted(tags),
                                                "at": self._following_at})
 
+    # ---- what the lanes' rules ask of people besides ------------------------------------
+    FOLLOWER_WORDS = frozenset(("follower", "not_follower", "mutual", "new_follower"))
+    MARK_WORDS = frozenset(("bell", "boosts_off"))
+    FOLLOW_MARKS = "rules.follow_marks"  # {"at", "bell": [ids], "boosts_off": [ids]}
+    MARKS_RETRY_S = 1800
+    KNOWN_OLD_S = 86400  # what was known longer ago is as good as nothing known
+
+    def rules_ask(self, words):
+        """Does the rule of a lane that is on (shown, or waiting for something to show) ask
+        for one of these words of `author`? The server is asked about them only then."""
+        return any(c.rule.asks("author", words) for c in self.customs
+                   if c.name in self.lane_by_name or c.name in self._waiting)
+
+    def rule_notes(self, rule):
+        """Why some words of a rule match nobody here, in words for the reader; [] — all
+        of them work."""
+        from ..i18n import _
+        out = []
+        many = self.store.kv_get("derived.too_many", 0)
+        if many and rule.asks("author", self.FOLLOWER_WORDS):
+            out.append(_("rule_followers_many", n=many,
+                         most=self.cfg["activity"].get("unfollows_max", 5000)))
+        if not self.cfg["lists"]["enabled"] and (
+                rule.asks("author", {"in_list"}) or rule.asks("state", {"in_list"})
+                or rule.asks("via", {"list"})):
+            out.append(_("rule_lists_off"))
+        return out
+
+    def lane_notes(self):
+        """["lane: why a word of its rule matches nobody"…] of the lanes that are on."""
+        return [f"{c.title}: {w}" for c in self.customs
+                if c.name in self.lane_by_name or c.name in self._waiting
+                for w in self.rule_notes(c.rule)]
+
+    def _rules_know(self, words, first=False):
+        """What the rules know of people changed: the lanes that ask are drawn anew. first:
+        it wasn't known at all — those with a stream of their own are filled anew too."""
+        self._world_version += 1
+        asking = [c for c in self.customs if c.rule.asks("author", words)]
+        for c in asking:
+            if first and c.routed:
+                custom.refill(self.store, c)
+        names = {c.name: [] for c in asking if c.name in self.lane_by_name}
+        if names:
+            self.emit("lanes_updated", names)
+
+    def _follow_marks_known(self):
+        """{"at", "bell", "boosts_off"}: whom of those I follow I rang the bell on, whose
+        boosts I hid (empty sets till asked)."""
+        if self._follow_marks is None:
+            kept = self.store.kv_get(self.FOLLOW_MARKS)
+            kept = kept if isinstance(kept, dict) else {}
+            self._follow_marks = {"at": float(kept.get("at") or 0),
+                                  "bell": frozenset(kept.get("bell") or ()),
+                                  "boosts_off": frozenset(kept.get("boosts_off") or ())}
+        return self._follow_marks
+
+    def _keep_follow_marks(self, bell, boosts_off, at):
+        self._follow_marks = {"at": at, "bell": frozenset(bell),
+                              "boosts_off": frozenset(boosts_off)}
+        self.store.kv_set(self.FOLLOW_MARKS, {"at": at, "bell": sorted(bell),
+                                              "boosts_off": sorted(boosts_off)})
+
+    def follow_marks_due(self):
+        """Are the bells and hidden boosts to be asked for: a rule wants them, and they are
+        some hours old (after a failure — half an hour)."""
+        return bool(self.me and self._following and self.rules_ask(self.MARK_WORDS)
+                    and time.time() - self._follow_marks_known()["at"] >= self.FOLLOWING_EVERY_S
+                    and time.monotonic() - self._marks_tried >= self.MARKS_RETRY_S)
+
+    def ask_follow_marks(self):
+        """Asked for in the background (once, however long the queue there)."""
+        self._marks_tried = time.monotonic()
+        self.bg.submit(self.refresh_follow_marks)
+
+    def refresh_follow_marks(self):
+        """The bells and hidden boosts of everyone I follow, 40 people a request (in the
+        background; the old ones stay unless every answer came)."""
+        self._marks_tried = time.monotonic()
+        ids, bell, off = sorted(self._following or ()), set(), set()
+        before, changes = self._follow_marks_known(), self._marks_changes
+        try:
+            for i in range(0, len(ids), 40):
+                for r in self.api.relationships(ids[i:i + 40]) or ():
+                    if r.get("following") and r.get("notifying"):
+                        bell.add(r["id"])
+                    if r.get("following") and r.get("showing_reblogs") is False:
+                        off.add(r["id"])
+        except Exception as e:  # noqa: BLE001 — the old ones stay; next time
+            log.info("rules: bells and hidden boosts: %s", e)
+            return
+        with self.store.lock:
+            if changes != self._marks_changes:  # one set meanwhile: what came may be older
+                self._marks_tried = -1e9
+                return
+            self._keep_follow_marks(bell, off, time.time())
+        first = time.time() - before["at"] > self.KNOWN_OLD_S
+        if first or (bell, off) != (before["bell"], before["boosts_off"]):
+            self._rules_know(self.MARK_WORDS, first=first)
+
+    def _follow_mark(self, acc_id, bell=None, boosts_off=None):
+        """Set here a moment ago: known at once (None — as it was)."""
+        with self.store.lock:
+            self._marks_changes += 1
+            now = self._follow_marks_known()
+            sets = {"bell": set(now["bell"]), "boosts_off": set(now["boosts_off"])}
+            for key, on in (("bell", bell), ("boosts_off", boosts_off)):
+                if on is not None:
+                    (sets[key].add if on else sets[key].discard)(acc_id)
+            changed = any(sets[k] != now[k] for k in sets)
+            if changed:
+                self._keep_follow_marks(sets["bell"], sets["boosts_off"], now["at"])
+        if changed:
+            self._rules_know(self.MARK_WORDS)
+
     def find_user(self, handle):
         """@user or user@server → the account (fetched through my server), or None."""
         def job():
@@ -100,6 +216,8 @@ class PeopleMixin(CoreState):
             else:
                 since.pop(acc_id, None)
             self.store.kv_set("followed_at", since)
+            if not on:  # the bell and "no boosts" go with the follow
+                self._follow_mark(acc_id, bell=False, boosts_off=False)
             if not on and self.cfg["feed"].get("forget_unfollowed", True):
                 self._forget_in_home(acc_id)
             if self.cfg["feed"].get("follow_date_note", True):
@@ -224,6 +342,8 @@ class PeopleMixin(CoreState):
             self._relations[acc_id] = (time.monotonic(), rel)
             log.info("follow %s: boosts %s, languages %s", acc_id,
                      (rel or {}).get("showing_reblogs"), (rel or {}).get("languages"))
+            if reblogs is not None:
+                self._follow_mark(acc_id, boosts_off=not reblogs)
             return rel
         return self.submit(job)
 
@@ -372,7 +492,11 @@ class PeopleMixin(CoreState):
     def notify_posts(self, acc_id, on=True):
         """The bell on someone I follow: their every new post comes as a notification
         (in Likes & boosts, with activity.types including "status")."""
-        return self.call_api("notify_posts", acc_id, on)
+        def job():
+            rel = self.api.notify_posts(acc_id, on)
+            self._follow_mark(acc_id, bell=on)
+            return rel
+        return self.submit(job)
 
     def followed_among(self, accounts):
         """Which of these accounts I follow — why a thread I'm not subscribed to still

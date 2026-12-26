@@ -168,8 +168,10 @@ class TargetTest(unittest.TestCase):
                          {"my_comment"})
         self.assertEqual(facts(st("b", FRIEND, reblog=st("o", FAN))).target, {"post"})
         f = facts(st("b", FRIEND, reblog=st("o", FAN, in_reply_to_id="x")),
-                  seen_before={"o"}, read={"o"})
+                  first_seen={"o": "o"}, read={"o"})
         self.assertEqual(f.target, {"comment", "seen", "read"})
+        self.assertEqual(facts(st("b", FRIEND, reblog=st("o", FAN)),  # this very boost
+                               first_seen={"o": "b"}).target, {"post"})
         self.assertEqual(facts(st("a", FRIEND)).target, set())
 
     def test_events(self):
@@ -226,9 +228,9 @@ class HasLangStateViaTest(unittest.TestCase):
                          datetime(2026, 10, 1, tzinfo=UTC))
 
     def test_state(self):
-        s = st("a", FRIEND, bookmarked=True, favourited=True, reblogged=True, muted=True)
-        f = facts(s, read={"a"}, replied={"a"}, subscribed={"a"}, in_lists={"2"},
-                  filtered_warn={"a"})
+        s = st("a", FRIEND, bookmarked=True, favourited=True, reblogged=True, muted=True,
+               filtered=[{"filter": {"id": "1", "filter_action": "warn"}}])
+        f = facts(s, read={"a"}, replied={"a"}, subscribed={"a"}, in_lists={"2"})
         self.assertEqual(f.state, {"read", "bookmarked", "liked", "boosted", "replied",
                                    "subscribed", "in_list", "muted_thread", "filtered_warn"})
         self.assertIn("muted_thread", facts(st("b", FRIEND), muted_threads={"b"}).state)

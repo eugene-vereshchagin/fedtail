@@ -2721,6 +2721,10 @@ names_shown = 3
 # больше unfollows_mass с одного сервера разом — одна строка: пропал сервер, а не люди. Больше
 # unfollows_max подписчиков — не смотрит (страница — 80 человек). Лента из правил берёт это как
 # event = "unfollow" ("unfollowed_back" — на кого подписан и ты), "gone", "lost".
+# По этому же списку лента узнаёт author = "follower", "not_follower", "mutual",
+# "new_follower": для такой ленты он берётся и при unfollows = false (без строк об
+# отписках); пока он не пришёл ни разу (а больше unfollows_max — не придёт), никто не
+# считается ни тем, ни другим.
 unfollows = true
 unfollows_minutes = 60
 unfollows_max = 5000

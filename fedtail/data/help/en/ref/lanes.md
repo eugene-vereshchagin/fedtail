@@ -244,7 +244,7 @@ program knows it.
 | `mutual` | We follow each other. |
 | `new` | The account is under 30 days old. |
 | `new_follower` | Started following me under 3 days ago. |
-| `not_follower` | I follow them, they don't follow me. |
+| `not_follower` | Doesn't follow me (whether I follow them doesn't matter). |
 | `remote` | From another server. |
 | `stranger` | Neither of us follows the other. |
 | `@nick@host` | One particular person: `"@nick@host"`. |

@@ -225,7 +225,13 @@ class SilenceMixin(CoreState):
     def block(self, acc_id, on=True):
         if on:
             self.derived.mark_mine(acc_id)  # a block ends their follow: my doing
-        return self._silence(self.api.block, "blocked", acc_id, on)
+
+        def call(who, on_):
+            rel = self.api.block(who, on_)
+            if on_:
+                self.derived.removed(who)
+            return rel
+        return self._silence(call, "blocked", acc_id, on)
 
     def _silence(self, call, field, acc_id, on):
         def job():

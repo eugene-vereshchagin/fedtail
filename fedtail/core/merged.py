@@ -351,6 +351,14 @@ class MergedCore:
             core.follow_lanes_of(self.primary.cfg)
         return got
 
+    def lane_notes(self):
+        """The rules are the same for every account, what is known differs: each one's
+        notes, another account's with its name."""
+        out = list(self.primary.lane_notes())
+        for tag, core in self.others.items():
+            out += [f"{self.via(tag)}: {w}" for w in core.lane_notes() if w not in out]
+        return out
+
     def lane_icon(self, name):
         return None if lanes_module.is_list(name) else self.primary.lane_icon(name)
 

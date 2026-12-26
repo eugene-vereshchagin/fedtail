@@ -2737,6 +2737,9 @@ names_shown = 3
 # more than unfollows_mass of one server at once — one row: that server is lost, not them.
 # Over unfollows_max followers it doesn't look (a page is 80 of them). A lane of rules takes
 # them as event = "unfollow" ("unfollowed_back": one you follow too), "gone", "lost".
+# The same list answers a lane's author = "follower", "not_follower", "mutual",
+# "new_follower": for such a lane it's taken with unfollows = false too (without the rows);
+# till it has come once — over unfollows_max it never does — nobody is either.
 unfollows = true
 unfollows_minutes = 60
 unfollows_max = 5000

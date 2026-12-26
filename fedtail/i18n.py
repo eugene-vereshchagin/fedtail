@@ -902,6 +902,10 @@ _STRINGS = {
         "le_delete": "Удалить",
         "le_delete_q": "Удалить свою ленту «{name}»?",
         "le_saved": "Ленты сохранены в config.toml",
+        "rule_followers_many": "кто на вас подписан, неизвестно: подписчиков {n}, а список "
+                               "берётся до {most} (activity.unfollows_max)",
+        "rule_lists_off": "условие про списки никого не возьмёт: списки выключены "
+                          "(lists.enabled)",
         "le_same": "Ничего не поменялось",
         "le_back": "← Все ленты",
         "le_lane_title": "Лента «{title}»",
@@ -3109,6 +3113,10 @@ _STRINGS = {
         "le_delete": "Delete",
         "le_delete_q": "Delete your lane “{name}”?",
         "le_saved": "Lanes saved into config.toml",
+        "rule_followers_many": "who follows you isn't known: {n} followers, the list is "
+                               "taken up to {most} (activity.unfollows_max)",
+        "rule_lists_off": "a condition about lists takes nobody: lists are off "
+                          "(lists.enabled)",
         "le_same": "Nothing changed",
         "le_back": "← All lanes",
         "le_lane_title": "Lane “{title}”",

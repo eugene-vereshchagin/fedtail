@@ -15,6 +15,7 @@ tag groups make stand among the others."""
 import hashlib
 import json
 import logging
+import time
 from typing import Any
 
 from . import atoms, lanes, presets
@@ -104,8 +105,10 @@ class Custom:
                         and not c.switch and not c.inner for c in rule.any)
         self.take_needs = set().union(*(c.needs for c in rule.none)) if takes_all \
             else rule.needs
-        self.digest = hashlib.sha1(json.dumps(rule_key(rule), sort_keys=True, default=str)
-                                   .encode()).hexdigest()[:12]
+        key = rule_key(rule)
+        self.digest = _digest(key)
+        # the same rule's before LATE_WORDS were known: its stream is put right, not begun anew
+        self.digest_before = _digest({k: v for k, v in key.items() if k != "words"})
 
     @property
     def title(self):
@@ -160,6 +163,16 @@ class Custom:
                           events=bool(self.event_conds), start=self.rule.start,
                           hide_empty=self.rule.hide_empty, badge=self.rule.badge,
                           switches=self._switches())
+
+    def still_takes(self, status, world, sources=()):
+        """Was a post the lane holds taken rightly, by what the rules know now? The rule
+        decided when the post came, so what passes by itself since (its age, likes, read
+        or not: _lasting) isn't asked again, nor where it came from, which its sources
+        may have forgotten. sources: those that hold it still."""
+        facts = atoms.post_facts(status, world, list(sources) or None, self.needs)
+        kept_out = [c for c in self.rule.none if _lasts(c)]
+        return not any(c.matches(facts, world.now) for c in kept_out) and \
+            any(_lasting(c).matches(facts, world.now) for c in self.rule.any)
 
     def takes(self, status, world, source):
         world = world or atoms.World()
@@ -246,6 +259,26 @@ def explain(custom, status, world, sources):
     return out
 
 
+# what a post may stop being by itself, or by my reading on
+_PASSING = {"author": {"new_follower", "new"}, "target": {"read"},
+            "state": set(atoms.STATE) - {"replied", "in_list", "muted_thread", "filtered_warn"}}
+
+
+def _lasts(cond):
+    """Does the condition ask only for what doesn't pass by itself?"""
+    return not (cond.age or cond.counts or cond.until) and \
+        not any(cond.sets.get(k, set()) & words for k, words in _PASSING.items()) and \
+        all(map(_lasts, cond.inner))
+
+
+def _lasting(cond):
+    """The condition without what passes by itself, and without the source."""
+    sets = {k: v for k, v in cond.sets.items()
+            if k != "source" and not v & _PASSING.get(k, set())}
+    return atoms.Condition(**{**cond.__dict__, "sets": sets, "age": None, "counts": {},
+                              "until": None, "inner": [_lasting(c) for c in cond.inner]})
+
+
 def _unsourced(cond):
     if "source" not in cond.sets:
         return cond
@@ -254,10 +287,24 @@ def _unsourced(cond):
     return c
 
 
+def _digest(key):
+    return hashlib.sha1(json.dumps(key, sort_keys=True, default=str).encode()).hexdigest()[:12]
+
+
+LATE_WORDS = {"author": {"follower", "not_follower", "mutual", "new_follower", "bell",
+                         "boosts_off", "in_list"},
+              "state": {"in_list", "replied", "muted_thread", "filtered_warn"},
+              "via": {"list"}, "target": {"seen"}}
+
+
 def rule_key(rule):
     """What decides a lane's contents: when it changes, the lane is filled anew."""
     key = {"any": [c.raw for c in rule.any], "none": [c.raw for c in rule.none],
            "source": sorted(rule.source)}
+    # words that matched nothing (or everybody) before the core knew them (26.12): a lane
+    # that asks for one is filled anew, once; the others keep their digests
+    if any(rule.asks(k, words) for k, words in LATE_WORDS.items()):
+        key["words"] = [2]
     if rule.carry:  # only when said: the other lanes keep their digests (no refill)
         key["carry"] = sorted(rule.carry)
     return key
@@ -550,19 +597,56 @@ def unsorted(store, lanes_now, new_by_source, ctx, taken):
     return store.link_items(lanes.UNSORTED, put)
 
 
+# what stands in the digest's place when a lane waits for refill(): the rule it was filled
+# by — it keeps what it holds — or ANEW, when that was another rule
+AGAIN, ANEW = "again:", "anew:"
+
+
 def backfill(store, custom, world, rows=BACKFILL_ROWS):
-    """Fill a lane anew from what is stored for its feeds. Returns how many it took."""
-    store.prune(custom.stream, 0)
+    """Fill a lane anew from what is stored for its feeds. Returns how many it took.
+    world: what the rules know, or a function that says it — asked after the lane's mark
+    is read, so a refill() asked for meanwhile isn't taken for done. The same rule that
+    only knows more now keeps what it holds and would take still: its feeds hold less."""
+    key = f"custom_rule:{custom.stream}"
+    mark = store.kv_get(key)
+    if callable(world):
+        world = world()
+    if _same_rule(custom, mark):
+        held = store.held_ids(custom.stream)
+        there = {f: store.in_stream(f, held) for f in custom.feeds}
+        store.drop_items(custom.stream, [
+            i for i, st in store.iter_items(custom.stream)
+            if not custom.still_takes(st, world, [f for f in there if st["id"] in there[f]])])
+    else:
+        store.prune(custom.stream, 0)
     taken = []
     for source in sorted(custom.feeds):
         for _item_id, st in store.iter_items(source, max_rows=rows):
             if custom.takes(st, world, source):  # ids only: the posts may go meanwhile
                 taken.append(_light(st))
     store.link_items(custom.stream, taken)
-    store.kv_set(f"custom_rule:{custom.stream}", custom.digest)
+    with store.lock:
+        if store.kv_get(key) == mark:
+            store.kv_set(key, custom.digest)
     log.info("lane %s: %d posts from %s", custom.name, len(taken),
              ", ".join(sorted(custom.feeds)))
     return len(taken)
+
+
+def _same_rule(custom, mark):
+    """Was the lane filled by this very rule, which only knows more now?"""
+    return isinstance(mark, str) and (mark == custom.digest_before
+                                      or mark.startswith(f"{AGAIN}{custom.digest}:"))
+
+
+def refill(store, custom):
+    """Have the lane put right at the next round: what its rule asks about is known now."""
+    key = f"custom_rule:{custom.stream}"
+    with store.lock:
+        mark = store.kv_get(key)
+        what = f"{AGAIN}{custom.digest}:" if mark == custom.digest or \
+            _same_rule(custom, mark) else ANEW
+        store.kv_set(key, f"{what}{time.time_ns()}")
 
 
 def stale(store, custom):
