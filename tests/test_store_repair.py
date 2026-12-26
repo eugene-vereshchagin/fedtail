@@ -43,7 +43,13 @@ class RepairTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
+        self.top = tmp.name
         self.path = Path(tmp.name) / "state.db"
+
+    def fresh(self):
+        """A folder of its own for a step: the last one's store is still open, and
+        Windows deletes no open file."""
+        self.path = Path(tempfile.mkdtemp(dir=self.top)) / "state.db"
 
     def made(self, posts=300):
         s = Store(self.path)
@@ -76,8 +82,7 @@ class RepairTest(unittest.TestCase):
     def test_every_damage_ends_with_a_store_that_works(self):
         for hurt in (head, text, cut, noise):
             with self.subTest(hurt.__name__):
-                for p in list(self.path.parent.iterdir()):
-                    p.unlink()
+                self.fresh()
                 self.made()
                 hurt(self.path)
                 was = self.path.read_bytes()
@@ -132,8 +137,7 @@ class RepairTest(unittest.TestCase):
         real_replace, real_init = os.replace, Store.__init__
         for cut_at in ("new", 0, 1, 2, 3):
             with self.subTest(cut_at):
-                for p in list(self.path.parent.iterdir()):
-                    p.unlink()
+                self.fresh()
                 self.made(3)
                 Path(f"{self.path}-wal").write_bytes(b"")  # (left by a crash)
                 Path(f"{self.path}{CHECK}").touch()
