@@ -8,10 +8,10 @@ qt/window.py ViewContext), so cards never import the window.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ...i18n import _
-from ...model import only_private, real
+from ...model import Share, only_private, real
 from ...version import NAME
 from .. import richtext
 from ..common import chrome, lanetools, results, sidebar
@@ -614,7 +614,7 @@ class MainWindow(Gtk.ApplicationWindow):
                            ("find_next", lambda: self.find_bar.step(1)),
                            ("find_previous", lambda: self.find_bar.step(-1)),
                            ("search", self.search.grab_focus),  # the sidebar's, as in Qt
-                           ("refresh", self.view.refresh_by_hand), ("quit", self.close),
+                           ("refresh", self.view.refresh_by_hand), ("quit", self.quit_app),
                            ("close_tab", self._close_current_tab)):
             bind(ctl, self.cfg, action, fn)
         self.add_controller(ctl)
@@ -1355,7 +1355,7 @@ class MainWindow(Gtk.ApplicationWindow):
         log.info("switching to profile %s", name)
         profiles.launch(name)
         if self.cfg["ui"].get("switch_closes", True):
-            GLib.timeout_add(300, lambda: (self.close(), False)[1])
+            GLib.timeout_add(300, lambda: (self.quit_app(), False)[1])
 
     def set_merged(self, on):
         """All accounts in one window or not: remembered, then fedtail restarts."""
@@ -1432,7 +1432,7 @@ class MainWindow(Gtk.ApplicationWindow):
             target = flows.logout(self.core, plan)
             if target:
                 profiles.launch(target)
-                GLib.timeout_add(300, lambda: (self.close(), False)[1])
+                GLib.timeout_add(300, lambda: (self.quit_app(), False)[1])
             else:
                 self.start()
         self.confirm(plan.title, plan.words(), go, yes=plan.yes)
@@ -1519,12 +1519,14 @@ class MainWindow(Gtk.ApplicationWindow):
         if getattr(page, "_ft_pinned", False):
             self.status(_("tab_pinned_stays"))
             return
-        root = next((r for r, p in self.threads.items() if p is page), None)
-        if root is not None:
-            self.close_thread(root)
-        acc = next((a for a, p in self.accounts.items() if p is page), None)
-        if acc is not None:
-            self.close_account(acc)
+        for pages, close in ((self.threads, self.close_thread),
+                             (self.accounts, self.close_account),
+                             (self.extra_tabs, self.close_extra),
+                             (self.lane_tabs, self.close_lane_tab)):
+            key = next((k for k, p in pages.items() if p is page), None)
+            if key is not None:
+                close(key)
+                return
 
     # ---- start -----------------------------------------------------------------------
     def start(self):
@@ -1567,7 +1569,7 @@ class MainWindow(Gtk.ApplicationWindow):
             return
         self.status(t["text"], seconds=0)
         def again():
-            if not self.quitting and self.get_visible():  # (not a window closed since)
+            if not self.quitting:  # (hidden in the tray, or behind the roster, too)
                 self._connect()
             return GLib.SOURCE_REMOVE
         GLib.timeout_add_seconds(t["again"], again)
@@ -1768,6 +1770,11 @@ class MainWindow(Gtk.ApplicationWindow):
                 lv.window_activated()
 
     def _tab_switched(self):
+        front = self.tabs.get_nth_page(self.tabs.get_current_page())
+        unseen = getattr(front, "unseen", None)
+        if unseen:  # answers that came to this thread behind another tab: seen now
+            front.unseen = []
+            self.view.mark_read(unseen)
         if self.split_mode:  # the tabs are the conversations: always shown
             page = self.tabs.get_nth_page(self.tabs.get_current_page())
             if self.dock is not None and page is not None:
@@ -1831,7 +1838,7 @@ class MainWindow(Gtk.ApplicationWindow):
             for key, page in list(self.threads.items()):
                 posts = getattr(page, "posts", None) or []
                 if key == payload or (posts and posts[0].id == payload):
-                    self.reload_thread(key)
+                    self._grow_thread(key)
         elif name == "status_updated" and payload is not None:
             self._post_changed(payload)
         elif name == "status_deleted":
@@ -1841,6 +1848,7 @@ class MainWindow(Gtk.ApplicationWindow):
                     lv.refresh()
                 else:
                     lv.dirty = True
+            self._post_gone(payload)
         elif name in ("activity_updated", "activity_seen", "requests_updated"):
             # events came or were answered: every lane that shows events looks again;
             # seen: only their marks go (LaneView.apply_seen)
@@ -1898,14 +1906,34 @@ class MainWindow(Gtk.ApplicationWindow):
     def _post_changed(self, got):
         for lv in self.lane_views.values():
             lv.update_post(real(got))
-        for page in self.threads.values():
+        for page in self._post_pages():
             window = getattr(page, "window", None)
             if window is not None:  # a big thread: the cards built later get it too
                 window.update_post(real(got))
                 continue
-            for card in _cards(page):
-                if real(card.entry).id == real(got).id:
-                    card.update(real(got))
+            for card in _cards_within(page):
+                if card.entry is not None and real(card.entry).id == real(got).id:
+                    card.update(replace(card.entry, post=real(got))
+                                if isinstance(card.entry, Share) else real(got))
+
+    def _post_pages(self):
+        """The tabs that hold posts, the lanes aside: threads, profiles, search, a tag…"""
+        return [p for tabs in (self.threads, self.accounts, self.extra_tabs)
+                for p in tabs.values() if isinstance(p, Gtk.ScrolledWindow)]
+
+    def _post_gone(self, sid):
+        """A post deleted: its card goes from every tab."""
+        for page in self._post_pages():
+            window = getattr(page, "window", None)
+            slot = window.slot_of(sid) if window is not None else None
+            if slot is not None:
+                slot.get_parent().set_visible(False)  # (its place in the list stays)
+                slot.set_visible(False)
+                continue
+            for card in list(_cards_within(page)):
+                if card.entry is not None and real(card.entry).id == sid:
+                    row = card.get_parent()
+                    (row if isinstance(row, Gtk.ListBoxRow) else card).set_visible(False)
 
     def open_thread(self, post, at="post"):
         """A thread in a tab of its own; post: a Post, a Share or a post id; at: where it
@@ -1951,19 +1979,28 @@ class MainWindow(Gtk.ApplicationWindow):
                 return
             if wait.get_parent() is not None:
                 box.remove(wait)
+            draw(items)
+
+        def draw(items, heights=None):
+            """The thread's cards; heights ({post id: px}): it grew while open — drawn
+            again in its place, nothing scrolled."""
+            again = heights is not None
             ctx = Ctx(self.cfg, self.view, self.theme, self.bridge, self, in_thread=True,
                       images=self.images)
             posts = [it.post for it in items]
             page.posts = posts
-            if self.dock is not None and \
-                    self.tabs.get_nth_page(self.tabs.get_current_page()) is page:
+            front = self.tabs.get_nth_page(self.tabs.get_current_page()) is page
+            if self.dock is not None and front:
                 self.dock.follow(page)
             unread = self.view.unread(posts)
-            page.items, page.new = items, set(unread)  # new as it opened (read at once)
+            page.items = items  # new as it opened (read at once), and come since
+            page.new = set(unread) | (page.new if again else set())
             # …and lit till the thread closes, with those come since it was last open
             page.fresh = getattr(page, "fresh", set()) | self.view.thread_lit(posts)
             short = self.view.short_ids(posts)
-            stand = self.view.thread_focus(root, items, at)
+            if not again:
+                page.stand = self.view.thread_focus(root, items, at)
+            stand = page.stand
             focus = None
             private = only_private(items)  # all private: none marked out (model)
 
@@ -1981,25 +2018,29 @@ class MainWindow(Gtk.ApplicationWindow):
                 return card
             from .threadwindow import THREAD_WINDOWED, ThreadWindow
             if len(items) > THREAD_WINDOWED:  # big: only the cards near the screen
-                page.window = ThreadWindow(page, box, items, make)
-                focus = page.window.bring(stand)
+                page.window = ThreadWindow(page, box, items, make, heights)
+                focus = page.window.bring(stand) if not again else None
             else:
                 page.window = None
                 for it in items:
                     card = make(it)
-                    if it.post.id == stand:
+                    if it.post.id == stand and not again:
                         focus = card
                     box.append(card)
             if items:
-                title.set_text(_("thread") + ": " + _short(items[0].post))
+                title.set_text(("📌 " if getattr(page, "_ft_pinned", False) else "") +
+                               _("thread") + ": " + _short(items[0].post))
                 page.head.show(posts, short)
                 page.head.news(self.view.thread_next_unread(items, root, new=page.new)[1])
-                page.keys.restore()  # threads.remember_folded: folded as it was left
-                page.keys.unfold_for(stand)  # (but not over the post it opens at)
+                page.keys.restore(again)  # threads.remember_folded: folded as it was left
+                if not again:
+                    page.keys.unfold_for(stand)  # (but not over the post it opens at)
             # read as it opens — unless read.mark_read = "manual" (common/lane.py)
             from ..common.lane import thread_read_on_open
             ids = thread_read_on_open(self.cfg, unread)
-            if ids:
+            if ids and again and not front:
+                page.unseen = list(ids)  # behind another tab: read when it is looked at
+            elif ids:
                 self.view.mark_read(ids)
             if focus is not None:
                 GLib.idle_add(lambda: (_scroll_to(page, box, focus), GLib.SOURCE_REMOVE)[1])
@@ -2007,7 +2048,44 @@ class MainWindow(Gtk.ApplicationWindow):
             if wait.get_parent() is not None:
                 box.remove(wait)
             title.set_text(_("load_failed", err=err))
+        page.draw = draw
         self.bridge.call(self.view.thread(root), got, failed)
+
+    def _grow_thread(self, root):
+        """Answers came to an open thread: drawn into its tab as it stands — the tab in
+        front, the pin and the place read stay (Qt's quiet reload)."""
+        page = self.threads.get(root)
+        if page is None or not page.items:  # (still loading: its answer will have them)
+            return
+
+        def got(items):
+            if self.threads.get(root) is not page or not items:
+                return
+            top = _thread_on_top(page)
+            adj = page.get_vadjustment()
+            before = _thread_y(page, top)
+            offset = before - adj.get_value() if before is not None else None
+            heights = {}
+            if page.window is not None:
+                heights = page.window.heights()
+                page.window.close()
+            child = page.head.get_parent()  # (a list wraps what is put into it in a row)
+            child = (child if isinstance(child, Gtk.ListBoxRow) else page.head)
+            child = child.get_next_sibling()
+            while child is not None:
+                nxt = child.get_next_sibling()
+                page.box.remove(child)
+                forget(child)
+                child = nxt
+            page.draw(items, heights)
+
+            def place():
+                y = _thread_y(page, top) if offset is not None and page.get_mapped() else None
+                if y is not None:
+                    adj.set_value(max(0, y - offset))
+                return GLib.SOURCE_REMOVE
+            GLib.idle_add(place)
+        self.bridge.call(self.view.thread(root), got, lambda _e: None)
 
     def thread_next_new(self, root):
         """The thread head's "to the next new one": the comment the core names (after
@@ -2648,9 +2726,13 @@ class MainWindow(Gtk.ApplicationWindow):
         if app is not None:
             app.quit()
 
+    def to_tray(self):
+        """Does closing a window only hide fedtail (ui.close_to_tray, a tray there)?"""
+        return getattr(self, "tray", None) is not None and \
+            self.cfg["ui"].get("close_to_tray", True)
+
     def _close_request(self, _win):
-        if getattr(self, "tray", None) is not None and self.cfg["ui"].get(
-                "close_to_tray", True) and not self.quitting:
+        if self.to_tray() and not self.quitting:
             self.hide_away()  # to the tray, as Qt's (ui.close_to_tray)
             return True
         if self.roster is not None and not self.quitting and self.roster.get_visible():
@@ -2745,6 +2827,18 @@ def _short(post):
     return snippet(post, 30) or "@" + post.author.handle
 
 
+def _cards_within(widget):
+    """Every card in a tab, however deep: a profile has its posts in a list of its own."""
+    if isinstance(widget, Card):
+        yield widget
+        return
+    child = widget.get_first_child()
+    while child is not None:
+        nxt = child.get_next_sibling()
+        yield from _cards_within(child)
+        child = nxt
+
+
 def _cards(page):
     window = getattr(page, "window", None)
     if window is not None:  # a big thread: the cards built now (threadwindow.py)
@@ -2778,6 +2872,14 @@ def _thread_on_top(page):
         if y is not None and y >= top - 1:
             return real(card.entry).id
     return None
+
+
+def _thread_y(page, sid):
+    """Where sid's card (or slot) begins in the thread tab's list, or None."""
+    window = getattr(page, "window", None)
+    widget = window.slot_of(sid) if window is not None else \
+        next((c for c in _cards(page) if real(c.entry).id == sid), None)
+    return y_in(widget, page.box) if widget is not None else None
 
 
 def _scroll_to(page, box, widget):

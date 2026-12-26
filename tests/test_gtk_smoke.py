@@ -3260,6 +3260,95 @@ class GtkPanelsTest(_GtkBase):
         n.show(notifytext.Note("t", "b", "home"))
         self.assertEqual(len(sent), 1)
 
+    def _open(self, sid, n=1):
+        from fedtail.frontends.gtk.window import _cards
+        self.win.open_thread(sid)
+        page = self.win.threads[sid]
+        self.assertTrue(pump(lambda: len(list(_cards(page))) >= n, 5))
+        return page
+
+    def test_a_thread_grows_behind_another_tab(self):
+        """An answer came to a thread open behind: the reader stays where they are, the
+        pin stays, the answer is in it — and is read when looked at."""
+        from fedtail.frontends.gtk.window import _cards
+        page = self._open("010", 2)
+        page._ft_pinned = True
+        self.win.tabs.set_current_page(0)
+        pump(timeout=0.2)
+        w = self.world
+        w.add(status("090", BOB, "010", "ME", minute=30, text="ещё ответ"))
+        self.win.on_event("thread_grew", "010")
+        self.assertTrue(pump(lambda: len(list(_cards(page))) == 3, 5))
+        self.assertIs(self.win.threads["010"], page)
+        self.assertTrue(page._ft_pinned)
+        self.assertEqual(self.win.tabs.get_current_page(), 0)
+        self.assertIn("090", page.unseen)
+        self.win.tabs.set_current_page(self.win.tabs.page_num(page))
+        self.assertTrue(pump(lambda: not page.unseen, 3))
+        page._ft_pinned = False
+
+    def test_a_post_changes_and_goes_in_every_tab(self):
+        import dataclasses
+
+        from fedtail.frontends.gtk.window import _cards_within
+        self.win.open_account(BOB["id"])
+        prof = self.win.accounts[BOB["id"]]
+
+        def card(page):
+            return next((c for c in _cards_within(page) if c.entry.id == "011"
+                         and c.get_mapped()), None)
+        self.assertTrue(pump(lambda: card(prof), 5))
+        there = card(prof)
+        self.assertFalse(there.entry.mine.liked)
+        thread = self._open("011")
+        post = dataclasses.replace(there.entry, mine=dataclasses.replace(
+            there.entry.mine, liked=True))
+        self.win.on_event("status_updated", post)
+        self.assertTrue(pump(lambda: card(thread), 3))
+        self.assertTrue(there.entry.mine.liked and card(thread).entry.mine.liked)
+        self.win.on_event("status_deleted", "011")
+        self.assertIsNone(card(thread))
+        self.win.tabs.set_current_page(self.win.tabs.page_num(prof))
+        pump(timeout=0.3)
+        self.assertIsNone(card(prof))
+
+    def test_ctrl_w_closes_any_tab(self):
+        self.win.search_for("linux") if hasattr(self.win, "search_for") else \
+            self.win.open_tag("linux")
+        self.assertTrue(self.win.extra_tabs)
+        self.win._close_current_tab()
+        self.assertFalse(self.win.extra_tabs)
+
+    def test_connects_again_while_hidden(self):
+        """The server didn't answer at the start, the window is in the tray: the next try
+        never came."""
+        from unittest import mock
+
+        from fedtail.frontends.gtk import window as mod
+        self.win.set_visible(False)
+        tries = []
+        with mock.patch.object(mod.GLib, "timeout_add_seconds",
+                               lambda _s, fn: tries.append(fn)), \
+                mock.patch.object(self.win, "_connect") as again:
+            self.win._connect_failed(OSError("down"))
+            tries[-1]()
+        again.assert_called_once()
+        self.win.present()
+
+    def test_ctrl_q_and_another_account_quit_with_a_tray(self):
+        """They hid the window in the tray: two fedtails ran after a change of account."""
+        from unittest import mock
+
+        from fedtail.core import profiles
+        self.win.tray = mock.Mock()
+        self.win.cfg["ui"]["close_to_tray"] = True
+        self.win.close()
+        self.assertFalse(self.win.quitting or self.win.get_visible())  # ✕: to the tray
+        with mock.patch.object(profiles, "launch"), \
+                mock.patch.object(self.win, "quit_app") as quit_app:
+            self.win.switch_profile("other")
+            self.assertTrue(pump(lambda: quit_app.called, 2))
+
     def test_quit_quits(self):
         # ≡ → Quit: the menu's action (run once the menu has gone), as a click on it does
         self.assertTrue(self.win.activate_action("win.quit", None))
@@ -3289,6 +3378,29 @@ class GtkSplitTest(_GtkBase):
         self.assertTrue(win.roster.get_visible())
         win.roster.open("home")
         self.assertTrue(pump(lambda: win.get_visible() and "home" in win.lane_tabs, 3))
+
+    def test_the_line_starts_with_a_drafts_language(self):
+        """The window couldn't be made while a draft of the line had a language."""
+        from fedtail.frontends.common import compose as crules
+        from fedtail.frontends.common import split as rules
+        from fedtail.frontends.gtk.split import InputDock
+        key = crules.draft_key(self.win.view, None)
+        rules.line_keep(self.win.view, None, True, "words", "", "public", "en")
+        dock = InputDock(self.win)
+        self.assertEqual((dock._text(), dock.language()), ("words", "en"))
+        self.win.view.delete_draft(key)
+
+    def test_the_roster_closes_to_the_tray(self):
+        from unittest import mock
+        self.win.tray = mock.Mock()
+        self.win.cfg["ui"]["close_to_tray"] = True
+        self.win.roster.close()
+        self.assertFalse(self.win.quitting)
+        self.assertFalse(self.win.roster.get_visible() or self.win.get_visible())
+        self.win.tray = None
+        with mock.patch.object(self.win, "quit_app") as quit_app:
+            self.win.roster.close()
+        quit_app.assert_called_once()
 
     def test_menus_made_ahead_open_on_one_click(self):
         """≡ in the roster: its popover made ahead (as after start), so one click opens it

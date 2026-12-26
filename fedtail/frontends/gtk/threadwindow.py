@@ -33,22 +33,33 @@ class ThreadWindow:
     KEEP = 3.0    # …and are let go this far away
     GUESS = 320   # a slot's height before its card was ever built
 
-    def __init__(self, page, box, items, make):
+    def __init__(self, page, box, items, make, heights=None):
         """page: the tab's Gtk.ScrolledWindow; box: its list; items: the thread's
-        ThreadItems in reading order; make(item) -> its Card."""
+        ThreadItems in reading order; make(item) -> its Card; heights: {post id: px} of
+        the window this one comes after (heights())."""
         self.page, self.box, self.items, self.make = page, box, list(items), make
         self.fresh = {}       # post id -> a newer Post than its item's (status_updated)
         self.cw_open = False  # the header's "open every warning", for cards built later
         self.slots = []
-        for i, _it in enumerate(self.items):
-            slot = Slot(i, self.GUESS)
+        for i, it in enumerate(self.items):
+            slot = Slot(i, (heights or {}).get(it.post.id) or self.GUESS)
             self.slots.append(slot)
             box.append(slot)
         self._idle = 0
         adj = page.get_vadjustment()
-        adj.connect("value-changed", lambda *_a: self.soon())
-        adj.connect("notify::page-size", lambda *_a: self.soon())
+        self._watching = [adj.connect("value-changed", lambda *_a: self.soon()),
+                          adj.connect("notify::page-size", lambda *_a: self.soon())]
         self.soon()
+
+    def heights(self):
+        return {it.post.id: s.get_height()
+                for s, it in zip(self.slots, self.items, strict=True) if s.get_height() > 0}
+
+    def close(self):
+        """Another window takes its place in the tab (the thread grew)."""
+        for h in self._watching:
+            self.page.get_vadjustment().disconnect(h)
+        self._watching, self.slots, self.items = [], [], []
 
     # ---- what the window and the header ask -----------------------------------------
     def cards(self):

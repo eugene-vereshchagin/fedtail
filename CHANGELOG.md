@@ -39,6 +39,11 @@
   the same for mentions.
 - **Fixed: a zap the wallet didn't answer could be paid twice.** fedtail says the payment may
   have gone, and another try within an hour is for the same invoice.
+- **Fixed, the GTK window:** an answer in a thread open behind no longer throws you out of the
+  lane into it; ★, ♻ and a deleted post show in profiles, search and threads too; Esc and
+  Ctrl+W close every kind of tab; Ctrl+Q and a change of account quit instead of hiding in
+  the tray, while the roster's ✕ does go there; it connects again by itself while hidden; it
+  starts when the input line's draft has a language of its own.
 - **Fixed: on Friendica Home stood empty** — the server puts everyone you follow into a circle,
   and a list's people leave Home (`lists.hide_members`). Its circles take nobody out now.
 - **Fixed: on Friendica putting someone into a list, or out, said it failed** while it was done.

@@ -63,10 +63,12 @@ class ThreadKeys:
     def _remember(self):
         postkeys.remember(self.win.view, self._root(), self.folded)
 
-    def restore(self):
+    def restore(self, again=False):
         """The thread drawn: the branches folded the last time folded again
-        (threads.remember_folded; nothing when it is off)."""
-        self.folded = postkeys.remembered(self.win.view, self._root())
+        (threads.remember_folded; nothing when it is off). again: drawn anew while
+        open (it grew): the branches folded now."""
+        if not again:
+            self.folded = postkeys.remembered(self.win.view, self._root())
         if self.folded:
             self.hidden = postkeys.hidden_under(self.folded, self._ids(), self._depth_of)
             self._show_hidden(self.hidden)

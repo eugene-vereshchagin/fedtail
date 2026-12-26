@@ -439,9 +439,11 @@ class RosterWindow(Gtk.Window):
         w, h = self.get_default_size()
         if w > 0 and h > 0:
             self.win.view.set_state("gtk_roster", f"{w}x{h}")
-        if not self.win.quitting:  # the roster closed: fedtail closes (as QIP did)
-            self.win.quitting = True
-            self.win.close()
+        if not self.win.quitting:  # the roster closed: fedtail closes (as QIP did) — to
+            if self.win.to_tray():  # the tray with ui.close_to_tray, both windows
+                self.win.hide_away()
+                return True
+            self.win.quit_app()
         return False
 
 
@@ -585,10 +587,11 @@ class InputDock(Gtk.Box):
         self._draft_key = None
         self._keeper = 0
         self.buffer.connect("changed", lambda _b: self._keep_soon())
-        self._restore_draft(None)  # a new post's words from last time
-        # spelling, as in the editor (post.spellcheck), in the post's language
+        # spelling, as in the editor (post.spellcheck), in the post's language (before the
+        # draft, which has a language of its own)
         from .spellcheck import Spell
         self.spell = Spell(self, self.text)
+        self._restore_draft(None)  # a new post's words from last time
 
     # ---- what it answers ---------------------------------------------------------------
     def _text(self):
