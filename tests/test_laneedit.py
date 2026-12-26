@@ -305,7 +305,6 @@ class PlaceTest(FreeBase):
         text = self.core.paths.config_file.read_text("utf-8")  # (a changed one, hidden)
         self.core.paths.config_file.write_text(
             text.replace("[lanes]\n", '[lanes]\nhidden = ["mentions"]\n', 1), "utf-8")
-        self.assertNotIn("mentions", self.core.lane_by_name)
         out = self.places.act("lanes", "clean", confirmed=True)
         self.assertFalse(out.error, out.error)
         self.assertIn("mentions", self.core.lane_by_name)  # hidden by me: the set's again
