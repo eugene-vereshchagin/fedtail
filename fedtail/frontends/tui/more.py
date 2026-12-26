@@ -66,7 +66,7 @@ class PollScreen(ModalScreen):
 
     def compose(self) -> ComposeResult:
         with Vertical():
-            yield Static("📊 @" + self.post.author.handle, id="poll-title")
+            yield Static(Text("📊 @" + self.post.author.handle), id="poll-title")
             yield ListView(id="options")
             yield Static("", id="poll-line")
         yield from footer(self.app.core.cfg)
@@ -190,7 +190,7 @@ class PreviewScreen(ModalScreen):
                     from .screens import _md_parser
                     yield Markdown(self.text, parser_factory=_md_parser)
                 else:
-                    yield Static(self.text)
+                    yield Static(Text(self.text))
             yield Static(_("preview_tip"), id="pv-line")
         yield from footer(self.app.core.cfg)
 
@@ -206,16 +206,19 @@ class TextFileScreen(ModalScreen):
     def __init__(self, name, url):
         super().__init__()
         self.name_, self.url = name, url
+        self.words = ""
 
     def compose(self) -> ComposeResult:
         with Vertical():
-            yield Static("📄 " + self.name_, id="pv-title")
+            yield Static(Text("📄 " + self.name_), id="pv-title")
             with VerticalScroll():
-                yield Static(_("image_loading"), id="tf-text", markup=False)
+                yield Static(Text(self.words or _("image_loading")), id="tf-text")
         yield from footer(self.app.core.cfg)
 
     def fill(self, words):
-        self.query_one("#tf-text", Static).update(Text(words))
+        self.words = words
+        for shown in self.query("#tf-text"):  # (not built yet, or closed: none)
+            shown.update(Text(words))
 
     def failed(self, why):
         self.fill(_("text_file_failed", why=why))

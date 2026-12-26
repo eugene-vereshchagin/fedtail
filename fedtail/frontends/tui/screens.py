@@ -370,7 +370,7 @@ class PlaceScreen(Screen):
         self.page = page
         self.tab = page.tab
         self.query_one("#title", Static).update(Text(page.title, style="bold"))
-        self.query_one("#hint", Static).update(page.hint or "")
+        self.query_one("#hint", Static).update(Text(page.hint or ""))
         self.query_one("#hint", Static).display = bool(page.hint)
         tabs = Text()
         for i, (key, words) in enumerate(page.tabs):
@@ -725,8 +725,9 @@ class EmojiScreen(ModalScreen):
         self.query_one("#e-search", Input).focus()
         for pane in self.values:
             self.fill(pane)
-        self.app.later(self.app.core.emoji_all(), ok=self._loaded,
-                       fail=lambda _e: self._loaded([]))
+        from .app import Ui  # (closed before the answer: dropped)
+        Ui.later(self, self.app.core.emoji_all(), ok=self._loaded,
+                 fail=lambda _e: self._loaded([]))
 
     def _loaded(self, items):
         self.server_items = list(items or [])
@@ -1206,8 +1207,8 @@ class ComposeScreen(Screen):
         items = cc.suggestions(self.app.core, sigil, word) if sigil else []
         self._offer = (word, items) if cc.worth_offering(items, word) else None
         line = self.query_one("#c-suggest", Static)
-        line.update("Tab: " + "  ".join(label for _i, label in items[:6])
-                    if self._offer else "")
+        line.update(Text("Tab: " + "  ".join(label for _i, label in items[:6])
+                         if self._offer else ""))
         line.display = self._offer is not None
 
     def complete_by_tab(self):
@@ -1325,14 +1326,15 @@ class ComposeScreen(Screen):
         if self.when:
             bits.append("🕒 " + _("schedule_when") + " " + self.when)
         box = self.query_one("#c-extras", Static)
-        box.update("\n".join(bits))
+        box.update(Text("\n".join(bits)))  # names and descriptions: words, no markup
         box.display = bool(bits)
 
     def action_extras(self):
         from ..common import compose as cc
         caps = self.app.core.caps
         items = []
-        if not self.poll and len(self.media) < getattr(caps, "max_media", 4):
+        new = self.edit is None  # an edit keeps the pictures, takes no poll, no date
+        if new and not self.poll and len(self.media) < getattr(caps, "max_media", 4):
             items.append((_("attach"), "attach"))
         from pathlib import Path
         for i, (path, _alt) in enumerate(self.media):
@@ -1346,11 +1348,11 @@ class ComposeScreen(Screen):
         if self.media:
             items.append((("☑ " if self.sensitive else "☐ ") + _("sensitive_mark"),
                           "sensitive"))
-        if not self.media and (self.poll or cc.poll_offered(self.app.core)):
+        if new and not self.media and (self.poll or cc.poll_offered(self.app.core)):
             items.append(((_("detach") + " " if self.poll else "") + _("poll_add"), "poll"))
         if not self.query_one("#c-cw", Input).display:  # post.cw_field off: here
             items.append(("⚠ " + _("cw_add"), "cw"))
-        if self.app.core.cfg["post"].get("schedule", True) or self.when:  # post.schedule
+        if new and (self.app.core.cfg["post"].get("schedule", True) or self.when):  # post.schedule
             items.append(((_("detach") + " " if self.when else "") + _("schedule"), "when"))
         if self.edit is None:
             from ..common import compose as cc
@@ -1422,6 +1424,9 @@ class ComposeScreen(Screen):
     def attach_files(self, paths):
         """Files given at once (pasted as paths): one — asked for its description, as
         📎 does; several — attached as they are, described from 📎 after."""
+        if self.edit is not None:
+            self.app.notify(_("edit_media_kept"))
+            return
         if len(paths) == 1:
             self._attached(paths[0])
             return
@@ -1431,6 +1436,9 @@ class ComposeScreen(Screen):
     def _attached(self, path):
         from pathlib import Path
         if not path:
+            return
+        if self.edit is not None:
+            self.app.notify(_("edit_media_kept"))
             return
         p = Path(path.strip().strip("'\"")).expanduser()
         if not p.is_file():

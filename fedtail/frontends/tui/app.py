@@ -1334,6 +1334,22 @@ class FedtailApp(App, PostsMixin):
                 Binding("colon", "command", ":", show=False),
                 Binding("escape", "escape", _("find_close"), show=False)])
 
+    # the app's keys that act on the post under the cursor, or on the command line: a
+    # screen over the lanes without a list (a picture) or without the line has none
+    ON_A_POST = {"reply", "fav", "dislike", "boost", "bookmark", "browser", "profile",
+                 "pictures", "post_menu", "poll", "editor", "answer", "event_hide",
+                 "cursor_down", "cursor_up"}
+    ON_THE_LINE = {"command", "escape"}
+
+    def check_action(self, action, parameters):
+        if len(self.screen_stack) > 1:
+            if action == "all_read":  # the lane under an open thread, unseen
+                return False
+            if action in self.ON_A_POST and not self.screen.query("#posts") or \
+                    action in self.ON_THE_LINE and not self.screen.query("#cmd"):
+                return False
+        return super().check_action(action, parameters)
+
     async def _replace_screen(self, screen):
         """A screen closed is taken down once it is built. Closed while it was still being
         built (Esc as the editor opened, a dialog answered at once), its own on_mount
@@ -1348,6 +1364,12 @@ class FedtailApp(App, PostsMixin):
         as the windows' messages."""
         from ..common.lane import message_seconds
         seconds = timeout if timeout is not None else self.NOTIFICATION_TIMEOUT
+        # words, never Textual's markup: "[/b]" in a post took the terminal down
+        if "markup" in inspect.signature(App.notify).parameters:
+            kw.setdefault("markup", False)
+        else:
+            from rich.markup import escape
+            message = escape(str(message))
         super().notify(message, timeout=message_seconds(self.core.cfg, seconds), **kw)
 
     def __init__(self, core, instance=None):
@@ -2499,9 +2521,13 @@ class FedtailApp(App, PostsMixin):
             return
         field.disabled = True
 
+        def here():  # Esc closed the thread meanwhile: said all the same, nothing drawn
+            return where is self or where.is_attached
+
         def ok(result):
-            field.disabled = False
-            field.value = ""
+            if here():
+                field.disabled = False
+                field.value = ""
             # a screen opened takes the focus itself: its list isn't there yet to be
             # focused from here (Textual 2 raised NoMatches and closed the terminal)
             if isinstance(result, tuple) and result[0] == "thread":
@@ -2515,19 +2541,22 @@ class FedtailApp(App, PostsMixin):
                 if self.delete_guard.confirmed(st.id):
                     self.later(self.core.delete(st), ok=lambda _r: self.notify(_("deleted")))
                 else:  # asked first: the line stays, Enter again deletes
-                    field.value = line
+                    if here():
+                        field.value = line
                     self.notify(_("tui_delete_again", text=snippet(st, 120)),
                                 severity="warning", timeout=15)
             elif isinstance(result, str):
                 self.notify(result)
             elif result is not None:  # a post went out
                 self.notify(message or _("sent"))
-            where.query_one("#posts", ListView).focus()
-            if not field.value:
-                _cmd_hide(where, field)
+            if here():
+                where.query_one("#posts", ListView).focus()
+                if not field.value:
+                    _cmd_hide(where, field)
 
         def fail(err):
-            field.disabled = False
+            if here():
+                field.disabled = False
             self.show_error(_("send_failed_text", err=err))
         self.later(fut, ok=ok, fail=fail)
 
@@ -2582,10 +2611,13 @@ class FedtailApp(App, PostsMixin):
         self.notify(_("web_copied") + ": " + text)
 
     def put_in_command_line(self, text):
-        main = self.screen is self.screen_stack[0]
-        cmd = _cmd_show(self.screen_stack[0] if main else self.screen)
+        """→ False: the screen on top has no such line (a place, a picture)."""
+        if not self.screen.query("#cmd"):
+            return False
+        cmd = _cmd_show(self.screen)
         cmd.value = text
         cmd.cursor_position = len(text)
+        return True
 
     def read_up_to(self, sid):
         """This post and everything older in the lane: read (⋯ → read up to here)."""
@@ -2599,7 +2631,8 @@ class FedtailApp(App, PostsMixin):
 
     def post_reply(self, st, _where=None):
         alias = self.core.short_ids([st]).get(real(st).id)
-        self.put_in_command_line(f"#{alias} " if alias else "")
+        if not self.put_in_command_line(f"#{alias} " if alias else ""):
+            self.host.compose(reply_to=st)
 
     def post_fav(self, st, where=None):
         self.later(self.core.like(st), ok=lambda _s: (where or self).status_changed(_s))
@@ -2989,7 +3022,8 @@ class FedtailApp(App, PostsMixin):
 
     # ---- actions -------------------------------------------------------------------
     def action_new(self):
-        _cmd_show(self).value = ""
+        if not self.put_in_command_line(""):
+            self.host.compose()
 
     def action_command(self):
         _cmd_show(self)
@@ -3112,7 +3146,14 @@ class FedtailApp(App, PostsMixin):
         if not self.lane or self.lane_model(self.lane).events_only():
             return
         fut = self.core.older_ahead(self.lane)
-        if fut is not None and await asyncio.wrap_future(fut):
+        if fut is None:
+            return
+        try:
+            n = await asyncio.wrap_future(fut)
+        except Exception as e:  # noqa: BLE001 — nobody asked: tried again on the way down
+            log.info("older posts of %s: %s: %s", self.lane, type(e).__name__, e)
+            return
+        if n:
             await self.refresh_posts()
 
     async def action_older(self):
@@ -3125,6 +3166,9 @@ class FedtailApp(App, PostsMixin):
         lane = self.lane
         try:
             n = await asyncio.wrap_future(self.core.load_older(lane))
+        except Exception as e:  # noqa: BLE001 — no connection: said, j asks again
+            self.show_error(_("load_failed", err=e))
+            return
         finally:
             self._older_busy = False
         if self.lane != lane:

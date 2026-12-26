@@ -2,6 +2,7 @@
 Textual isn't installed (CI installs it)."""
 
 import unittest
+from unittest import mock
 
 try:
     import textual  # noqa: F401
@@ -66,6 +67,149 @@ class TuiTest(TmpDir, unittest.IsolatedAsyncioTestCase):
                 await self.wait(pilot, lambda: conn.call_count == 2)
                 await self.wait(pilot, lambda: any(isinstance(i, LaneItem)
                                                    for i in app.query_one("#lanes").children))
+
+    def with_a_post(self):
+        core, w = self.make()
+        w.add(fakes.status("010", fakes.BOB, minute=1, text="a post"), home=True)
+        core.connect().result(10)
+        core.poll_once()
+        return core
+
+    async def test_keys_over_other_screens(self):
+        """r, n, ":" on a place and b, n on a picture looked for the command line or the
+        list there, found none, and the terminal closed."""
+        from fedtail.frontends.tui.app import FedtailApp, PictureScreen
+        from fedtail.frontends.tui.screens import ComposeScreen, PlaceScreen
+        from fedtail.model import Media, Ref
+        app = FedtailApp(self.with_a_post())
+        async with app.run_test(size=(110, 40)) as pilot:
+            await self.wait(pilot, lambda: app.lane and app.query("#posts > PostItem"))
+            entry = app.query("#posts > PostItem").first().entry
+            app.push_screen(PlaceScreen("server"))
+            await pilot.pause(0.2)
+            place = app.screen
+            await pilot.press("colon", "x")
+            self.assertIs(app.screen, place)
+            await pilot.press("n")
+            await self.wait(pilot, lambda: isinstance(app.screen, ComposeScreen))
+            app.pop_screen()
+            await pilot.pause(0.1)
+            app.post_reply(entry)
+            await self.wait(pilot, lambda: isinstance(app.screen, ComposeScreen))
+            self.assertEqual(app.screen.reply_to.id, entry.id)
+            app.pop_screen()
+            app.pop_screen()
+            pic = Media(ref=Ref("file", "", "m1"), kind="image", url="https://e.test/a.png")
+            app.push_screen(PictureScreen([pic]))
+            await pilot.pause(0.1)
+            await pilot.press("b", "m", "u", "x", "colon")
+            await pilot.pause(0.1)
+            self.assertIsInstance(app.screen, PictureScreen)
+            app.pop_screen()
+            app.push_screen(PlaceScreen("server"))
+            await pilot.pause(0.1)
+            self.assertFalse(app.check_action("all_read", ()))
+            self.assertFalse(app.check_action("command", ()))
+            self.assertTrue(app.check_action("reply", ()))  # it has a list
+            app.pop_screen()
+            await pilot.pause(0.1)
+            self.assertTrue(app.check_action("all_read", ()))
+            self.assertTrue(app.is_running)
+
+    async def test_answers_after_esc(self):
+        """What was asked is answered after its screen was closed: nothing to draw on."""
+        from concurrent.futures import Future
+
+        from fedtail.frontends.tui.app import FedtailApp, ThreadScreen
+        from fedtail.frontends.tui.screens import EmojiScreen
+        app = FedtailApp(self.with_a_post())
+        said = []
+        async with app.run_test(size=(110, 40)) as pilot:
+            await self.wait(pilot, lambda: app.lane and app.query("#posts > PostItem"))
+            app.notify = lambda m, **_k: said.append(str(m))
+            sid = app.query("#posts > PostItem").first().entry.id
+            for end in (lambda f: f.set_result("done"),
+                        lambda f: f.set_exception(OSError("gone"))):
+                fut = Future()
+                app.push_screen(ThreadScreen(sid))
+                await self.wait(pilot, lambda: app.screen.query("#cmd"))
+                with mock.patch.object(app.cmds, "run", lambda _l, f=fut: (f, None)):
+                    field = app.screen.query_one("#cmd")
+                    field.value = "#1 hi"
+                    await app.run_line(field, app.screen)
+                app.pop_screen()
+                await pilot.pause(0.2)
+                end(fut)
+                await pilot.pause(0.2)
+            self.assertIn("done", said)
+            self.assertTrue([x for x in said if "gone" in x])
+            for end in (lambda f, r: f.set_result(r), lambda f, _r: f.set_exception(OSError())):
+                fut, emo = Future(), Future()
+                with mock.patch.object(type(app.host.view), "attachment_text",
+                                       lambda _s, _u, f=fut: f, create=True), \
+                        mock.patch.object(type(app.core), "emoji_all",
+                                          lambda _s, f=emo: f, create=True):
+                    app.host.show_text_file("https://e.test/a.txt")
+                    await pilot.pause(0.1)
+                    app.pop_screen()
+                    app.push_screen(EmojiScreen())
+                    await pilot.pause(0.1)
+                    app.pop_screen()
+                    await pilot.pause(0.2)
+                    end(fut, "words")
+                    end(emo, [])
+                    await pilot.pause(0.2)
+            self.assertTrue(app.is_running)
+
+    async def test_no_connection_for_older_posts(self):
+        from concurrent.futures import Future
+
+        from fedtail.frontends.tui.app import FedtailApp
+        app = FedtailApp(self.with_a_post())
+        async with app.run_test(size=(110, 40)) as pilot:
+            await self.wait(pilot, lambda: app.lane and app.query("#posts > PostItem"))
+            fut, said = Future(), []
+            fut.set_exception(ConnectionError("down"))
+            app.show_error = said.append
+            with mock.patch.object(type(app.core), "load_older", lambda _s, _l: fut,
+                                   create=True), \
+                    mock.patch.object(type(app.core), "older_ahead", lambda _s, _l: fut,
+                                      create=True):
+                await app.action_older()
+                await app._older_ahead()
+                await app.action_older()
+            self.assertEqual(len(said), 2)
+            self.assertTrue(app.is_running)
+
+    async def test_an_edit_takes_no_files_and_brackets_are_words(self):
+        from fedtail.frontends.tui.app import FedtailApp
+        from fedtail.frontends.tui.more import PreviewScreen
+        from fedtail.frontends.tui.screens import ComposeScreen, MenuScreen
+        app = FedtailApp(self.with_a_post())
+        async with app.run_test(size=(110, 40)) as pilot:
+            await self.wait(pilot, lambda: app.lane and app.query("#posts > PostItem"))
+            entry = app.query("#posts > PostItem").first().entry
+            app.push_screen(ComposeScreen(edit=entry, text="words", warning="",
+                                          visibility="public"))
+            await self.wait(pilot, lambda: app.screen.query("#c-text"))
+            ed = app.screen
+            ed.attach_files([__file__])
+            self.assertEqual(ed.media, [])
+            ed.action_extras()
+            await self.wait(pilot, lambda: isinstance(app.screen, MenuScreen))
+            values = [i[1] for i in app.screen.items if isinstance(i, tuple)]
+            self.assertFalse({"attach", "poll", "when"} & {v for v in values
+                                                          if isinstance(v, str)})
+            app.pop_screen()
+            app.pop_screen()
+            app.push_screen(ComposeScreen())
+            await self.wait(pilot, lambda: app.screen.query("#c-text"))
+            app.screen.media = [("a.png", "see [1] and [/b]")]
+            app.screen.show_extras()
+            app.push_screen(PreviewScreen("see [1] and [/b]", "", False, 1, 0))
+            app.notify("a [/b] and [1]")
+            await pilot.pause(0.3)
+            self.assertTrue(app.is_running)
 
     async def test_a_screen_closed_while_it_is_built(self):
         """Esc as the editor opened: its on_mount looked for its text box, gone with the

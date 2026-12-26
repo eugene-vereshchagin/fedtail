@@ -44,6 +44,10 @@
   Ctrl+W close every kind of tab; Ctrl+Q and a change of account quit instead of hiding in
   the tray, while the roster's ✕ does go there; it connects again by itself while hidden; it
   starts when the input line's draft has a language of its own.
+- **Fixed, the terminal closed by itself:** at r, n, : over a place or a picture; when an
+  answer came after Esc; with no connection for older posts; at [1] or [/b] in a post, a
+  name, a description. A file attached while correcting a post was shown and never sent: an
+  edit says now that it keeps the pictures.
 - **Fixed: on Friendica Home stood empty** — the server puts everyone you follow into a circle,
   and a list's people leave Home (`lists.hide_members`). Its circles take nobody out now.
 - **Fixed: on Friendica putting someone into a list, or out, said it failed** while it was done.
