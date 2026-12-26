@@ -75,6 +75,8 @@ class Dav:
             def _put(self, p, body):
                 if not p.parent.is_dir():
                     return self._answer(409)
+                if self.headers.get("If-None-Match") == "*" and p.exists():
+                    return self._answer(412)
                 p.write_bytes(body)
                 return self._answer(201)
 

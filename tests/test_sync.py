@@ -1,6 +1,7 @@
 """Sync between an account's devices (core/sync) and the fedtail-sync server."""
 
 import io
+import os
 import threading
 import time
 import unittest
@@ -1050,6 +1051,328 @@ class FolderSyncTest(Devices):
                 c.mark_read([str(time.monotonic_ns())])
                 c.sync_now()
 
+    def test_two_senders_at_once_lose_nothing(self):
+        """The password set while a round sends, `fedtail sync now` beside the window: both
+        saw one last number, and one file took the other's place."""
+        root, me = self.tmp / "meet", "a" * 16
+        one, two = backends.FolderBackend(root), backends.FolderBackend(root)
+        self.assertEqual(one.push(b"first", me), 1)
+        with unittest.mock.patch.object(two, "_numbers", return_value=[]):
+            self.assertEqual(two.push(b"second", me), 2)
+        with unittest.mock.patch.object(backends.os, "link", side_effect=PermissionError(1)), \
+                unittest.mock.patch.object(two, "_numbers", return_value=[]):  # FAT, a share
+            self.assertEqual(two.push(b"third", me), 3)
+        self.assertEqual(one.pull(None, "b" * 16)[0], [b"first", b"second", b"third"])
+        self.assertEqual(len(list((root / me).iterdir())), 3)  # nothing half-written left
+
+    def test_a_picture_goes_to_the_new_place_and_back_to_one_that_dropped_it(self):
+        pic = self.tmp / "cat.png"
+        pic.write_bytes(b"cat" * 9)
+        draft = {"text": "x", "media": [[str(pic), ""]]}
+        self.desk.save_draft("new", draft)
+        self.desk.sync_now()
+        media = self.tmp / "meet" / "media"
+        (name,) = [f.name for f in media.iterdir()]
+        (media / name).unlink()  # a server short of room does so
+        self.desk.save_draft("new", {**draft, "text": "xy"})
+        self.desk.sync_now()
+        self.assertEqual(list(media.iterdir()), [])  # not asked at every word…
+        day = engine.now_ms() + 86_400_001
+        with unittest.mock.patch.object(engine, "now_ms", return_value=day):
+            self.desk.save_draft("new", {**draft, "text": "xyz"})
+            self.desk.sync_now()
+        self.assertEqual([f.name for f in media.iterdir()], [name])  # …but a day later
+        (self.tmp / "other").mkdir()
+        self.desk.cfg["sync"]["folder"] = str(self.tmp / "other")
+        self.desk.save_draft("new", {**draft, "text": "elsewhere"})
+        self.desk.sync_now()
+        self.assertEqual([f.name for f in (self.tmp / "other" / "media").iterdir()], [name])
+
+    def test_a_draft_gone_just_before_the_program_was_killed(self):
+        """The post is out, its draft deleted, no round came: the other device kept the
+        draft of a post that is out."""
+        self.desk.save_draft("new", {"text": "words", "media": []})
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        self.phone.sync_now()
+        self.assertTrue(self.phone.get_draft("new"))
+        self.desk.delete_draft("new")
+        self.desk.sync = engine.Sync(self.desk)  # started again
+        self.desk.sync_now()
+        self.phone.sync_now()
+        self.assertIsNone(self.phone.get_draft("new"))
+        self.assertIsNone(self.desk.store.kv_get("sync.drafts_dirty"))
+
+    def test_a_folder_that_can_t_be_written_is_said(self):
+        self.desk.sync_now()
+        for what in ("write_bytes", "mkdir"):
+            with self.subTest(what=what):
+                self.desk.mark_read([what])
+                with unittest.mock.patch.object(Path, what, side_effect=OSError(
+                        28, "No space left on device")):
+                    self.assertIsNone(self.desk.sync_now())
+                self.assertIn("No space left", self.desk.sync_status()["last"]["error"])
+                self.assertEqual(self.desk.store.sync_pending_count(), 1)
+                self.assertEqual(self.desk.sync_now()[0], 1)
+                self.assertFalse(self.desk.sync_status()["last"]["error"])
+
+    def test_a_picture_put_in_again_after_the_other_took_it_out(self):
+        pic = self.tmp / "cat.png"
+        pic.write_bytes(b"cat" * 9)
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        for text, who, other, media in (("a", self.phone, self.desk, [[str(pic), ""]]),
+                                        ("a", self.desk, self.phone, []),
+                                        ("b", self.phone, self.desk, [[str(pic), ""]])):
+            time.sleep(0.005)
+            who.save_draft("new", {"text": text, "media": media})
+            who.sync_now()
+            other.sync_now()
+        self.assertEqual(len(self.pictures(self.desk)), 1)
+
+    def test_a_draft_is_saved_while_the_store_is_busy(self):
+        """Saved as one types, in the window's thread: never waiting for the store."""
+        busy, go = threading.Event(), threading.Event()
+
+        def hold():
+            with self.desk.store.lock:
+                busy.set()
+                go.wait(10)
+        t = threading.Thread(target=hold)
+        t.start()
+        busy.wait(5)
+        try:
+            began = time.monotonic()
+            self.desk.sync.record_draft("new")
+            self.desk.sync.draft_moved("new", "new:1")
+            self.assertLess(time.monotonic() - began, 2)
+        finally:
+            go.set()
+            t.join()
+
+    def test_one_bad_draft_stops_nothing(self):
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        self.desk.save_draft("bad", {"text": "x", "media": []})
+        self.desk.save_draft("good", {"text": "y", "media": []})
+        self.desk.save_draft("nul", {"text": "z", "media": [["/a\0b.png", ""]]})
+        real = engine.Sync._draft_out
+
+        def out(s, backend, key, dkey, *a):
+            if dkey == "bad":
+                raise RuntimeError("odd")
+            return real(s, backend, key, dkey, *a)
+        with unittest.mock.patch.object(engine.Sync, "_draft_out", out):
+            for i in range(engine.Sync.DRAFT_TRIES):
+                self.assertIn("bad", self.desk.sync._drafts)
+                self.desk.mark_read([str(i)])
+                with self.assertLogs("fedtail.core.sync.engine", "ERROR"):
+                    self.assertTrue(self.desk.sync_now())
+        self.assertEqual(self.desk.sync._drafts, {})  # let go of
+        self.phone.sync_now()
+        self.assertEqual(self.phone.get_draft("good")["text"], "y")
+        self.assertEqual(self.phone.get_draft("nul")["text"], "z")
+        self.assertEqual(self.phone.store.read_set(["0", "2"]), {"0", "2"})
+
+    def test_two_processes_of_one_profile_are_no_new_store(self):
+        """The window got a number, `fedtail sync now` the next one and said so first."""
+        self.desk.mark_read(["1"])
+        self.desk.sync_now()
+        s = self.desk.sync
+        mine, other = s.backend(), s.backend()
+        real = mine.push
+
+        def push(blob, device):
+            n = real(blob, device)
+            s._send(other, blob)
+            return n
+        mine.push = push
+        self.assertEqual(s._send(mine, b"x"), s.store.kv_get("sync.mine_last")[2] - 1)
+        self.assertFalse(s.store.kv_get("sync.snapshot_due"))
+        s._send(other, b"y")
+        self.assertFalse(s.store.kv_get("sync.snapshot_due"))
+
+    def test_a_new_store_gets_the_password_when_the_network_is_back(self):
+        import shutil
+        self.desk.sync_now()
+        self.desk.sync_put_escrow("correct horse battery")
+        self.desk.sync_now()
+        for f in (self.tmp / "meet").iterdir():
+            shutil.rmtree(f)
+        real, n = backends.LocalTree._write, []
+
+        def write(tree, *a):
+            n.append(1)
+            if len(n) == 3:  # the batch, the snapshot — and out
+                raise backends.BackendError("net", "out")
+            return real(tree, *a)
+        self.desk.mark_read(["1"])
+        with unittest.mock.patch.object(backends.LocalTree, "_write", write):
+            self.assertTrue(self.desk.sync_now())  # the round goes on past it
+        self.assertEqual(self.escrows(), [])
+        self.desk.sync_now()
+        self.assertEqual(len(self.escrows()), 1)
+        self.assertFalse(self.desk.store.kv_get("sync.anew"))
+
+    def test_a_picture_that_never_goes_stops_nothing(self):
+        """Into a store begun anew: the others' news come all the same, the password and
+        the other picture are there, and it is not tried for ever."""
+        import shutil
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        self.desk.sync_put_escrow("correct horse battery")
+        media = []
+        for n in "ab":
+            (self.tmp / f"{n}.png").write_bytes(n.encode() * 50)
+            media.append([str(self.tmp / f"{n}.png"), ""])
+        self.desk.save_draft("new", {"text": "x", "media": media})
+        self.desk.sync_now()
+        self.phone.sync_now()
+        for f in (self.tmp / "meet").iterdir():
+            shutil.rmtree(f)
+        key = crypto.load_key(engine.key_path(self.desk.paths))
+        bad = crypto.media_name(key, b"a" * 50)
+        real, puts = backends.FolderBackend.media_put, []
+
+        def put(b, name, blob):
+            puts.append(name)
+            if name == bad:
+                raise backends.BackendError("net", "timed out")
+            return real(b, name, blob)
+        for i in range(engine.Sync.ANEW_TRIES + 2):
+            self.desk.mark_read([f"5{i}"])
+            self.phone.mark_read([f"7{i}"])
+            self.phone.sync_now()
+            with unittest.mock.patch.object(backends.FolderBackend, "media_put", put):
+                self.assertTrue(self.desk.sync_now())
+        self.assertEqual(self.desk.store.read_set(["70", "71"]), {"70", "71"})
+        self.assertEqual(puts.count(bad), engine.Sync.ANEW_TRIES)
+        self.assertEqual(len(puts) - puts.count(bad), 1)
+        self.assertEqual(len(self.escrows()), 1)
+
+    def test_the_pictures_wait_for_a_store_that_can_t_say(self):
+        """Begun anew, and the question of how big a picture may be got no answer."""
+        import shutil
+        pic = self.tmp / "cat.png"
+        pic.write_bytes(b"cat" * 9)
+        self.desk.save_draft("new", {"text": "x", "media": [[str(pic), ""]]})
+        self.desk.sync_now()
+        for f in (self.tmp / "meet").iterdir():
+            shutil.rmtree(f)
+        self.desk.mark_read(["1"])
+        with unittest.mock.patch.object(backends.FolderBackend, "media_kb", return_value=0):
+            self.desk.sync_now()
+        self.assertFalse((self.tmp / "meet" / "media").exists())
+        self.desk.sync_now()
+        self.assertEqual(len(list((self.tmp / "meet" / "media").iterdir())), 1)
+        self.assertFalse(self.desk.store.kv_get("sync.anew"))
+
+    def test_a_draft_waits_for_cryptography(self):
+        """The package is missing for days: nothing of the draft's fault, it goes later."""
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        pic = self.tmp / "cat.png"
+        pic.write_bytes(b"cat" * 9)
+        self.desk.save_draft("new", {"text": "x", "media": [[str(pic), ""]]})
+        with unittest.mock.patch.object(crypto, "seal_media",
+                                        side_effect=crypto.CryptoMissing("no")):
+            for _ in range(engine.Sync.DRAFT_TRIES + 1):
+                self.assertIsNone(self.desk.sync_now())
+        self.desk.sync_now()
+        self.phone.sync_now()
+        self.assertEqual(self.phone.get_draft("new")["text"], "x")
+
+    def test_a_server_s_places_are_shared(self):
+        """Its numbers jump by themselves, others write between: no store come back."""
+        self.desk.sync_now()
+        s, kv = self.desk.sync, self.desk.store
+
+        class Row:
+            where = "w"
+
+            def push(self, _blob, _device):
+                return 10
+        for k, v in (("sync.where", "w"), ("sync.cursor", 9), ("sync.snapshot_due", None),
+                     ("sync.mine_last", ["w", s.device, 6, 9])):
+            kv.kv_set(k, v)
+        s._send(Row(), b"x")
+        self.assertFalse(kv.kv_get("sync.snapshot_due"))
+
+    def test_a_share_away_for_a_while(self):
+        """Its mount point is there, empty: the marks went into it and were taken for
+        sent."""
+        import shutil
+        meet = self.tmp / "meet"
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        for i in range(20):  # (far more files than the empty folder will get)
+            self.desk.mark_read([str(i)])
+            self.desk.sync_now()
+        self.phone.sync_now()
+        meet.rename(self.tmp / "nas")
+        meet.mkdir()
+        self.desk.mark_read(["77"])
+        self.desk.sync_now()
+        self.desk.sync_put_escrow("correct horse battery")
+        self.desk.sync_now()
+        shutil.rmtree(meet)
+        (self.tmp / "nas").rename(meet)
+        self.desk.mark_read(["78"])
+        self.desk.sync_now()
+        self.phone.sync_now()
+        self.assertEqual(self.phone.store.read_set(["77", "78"]), {"77", "78"})
+        self.assertEqual(len(self.escrows()), 1)
+
+    def test_a_switch_turned_on_later_reads_what_was_passed_by(self):
+        self.desk.mark_read(["5"])
+        self.desk.sync_now()
+        late = self.device("late", self.world, read=False)
+        late.sync_join(self.desk.sync_key())
+        late.sync_now()
+        self.assertEqual(late.store.read_set(["5"]), set())
+        late.cfg["sync"]["read"] = True
+        late.sync = engine.Sync(late)
+        late.sync_now()
+        self.assertEqual(late.store.read_set(["5"]), {"5"})
+
+    def test_a_half_written_file_of_a_killed_program_goes(self):
+        root, me = self.tmp / "meet", "a" * 16
+        b = backends.FolderBackend(root)
+        b.push(b"one", me)
+        old, new = root / me / ".000000000002.fts.1-1.part", root / me / ".x.part"
+        for f in (old, new):
+            f.write_bytes(b"ha")
+        os.utime(old, (1, 1))
+        stuck = root / me / ".y.part"
+        stuck.symlink_to("nowhere")  # one that can't be looked at stops nothing
+        backends.LocalTree._swept.clear()  # a day later
+        self.assertEqual(b.push(b"two", me), 2)
+        self.assertFalse(old.exists())
+        self.assertTrue(new.exists())  # being written, maybe
+
+    def test_a_folder_emptied_is_begun_anew(self):
+        """The numbers go from 1 again: the others took all of it for read already, and
+        what was in the folder came back from nowhere."""
+        import shutil
+        self.desk.sync_now()
+        self.phone.sync_join(self.desk.sync_key())
+        for i in range(5):
+            self.desk.mark_read([str(i)])
+            self.desk.sync_now()
+        self.desk.sync_put_escrow("correct horse battery")
+        self.phone.sync_now()
+        for f in (self.tmp / "meet").iterdir():
+            shutil.rmtree(f)
+        self.desk.mark_read(["77"])
+        self.desk.sync_now()
+        self.phone.sync_now()
+        self.assertEqual(self.phone.store.read_set(["77"]), {"77"})
+        self.assertEqual(len(self.escrows()), 1)
+        third = self.device("third", self.world)
+        third.sync_join(self.desk.sync_key())
+        third.sync_now()  # all of it is there again, not only what came since
+        self.assertEqual(third.store.read_set(["0", "4", "77"]), {"0", "4", "77"})
+
     def test_of_two_passwords_the_newest_stays(self):
         """Set on both before either saw the other's: both packed, both let go of theirs."""
         self.desk.sync_now()
@@ -1565,6 +1888,75 @@ class ClientServerTest(TmpDir):
                          set(many[:3] + many[-3:]))
         del world
 
+    def server_core(self, name, **sync):
+        cfg, _ = config.validate({"feed": {"first_run_mark_read": False},
+                                  "ui": {"language": "en"},
+                                  "sync": {"url": self.url, **sync}})
+        p = paths.resolve(name, config=str(self.tmp / f"{name}.toml"),
+                          data=str(self.tmp / name))
+        auth.save(p.auth_file, {"server": "https://example.test", "token": "tok"})
+        c = Core(cfg, p, api_class=FakeApi)
+        c._origin_json = lambda url: None
+        self.addCleanup(c.shutdown)
+        c.connect().result()
+        return c
+
+    @need_crypto
+    def test_a_silent_device_s_words_not_kept_here_stay(self):
+        """A full journal, a device silent for a month, a switch of [sync] off here: what it
+        said of that is in no snapshot of this device, and its blobs were the only copy."""
+        FakeApi.world = fakes.World()
+        desk = self.server_core("desk", threads=False)
+        desk.sync_first_key()
+        desk.sync_setup(invite=self.code)
+        desk.sync_now()
+        key = crypto.load_key(engine.key_path(desk.paths))
+        b = backends.HttpBackend(self.url, key)
+        long_ago = engine.now_ms() - 40 * 86400 * 1000
+        marks, thread = "a" * 16, "b" * 16
+        for dev, op in ((marks, {"r": ["5"]}), (thread, {"t": "7", "s": "sub", "at": 9})):
+            b.push(crypto.seal(key, {"v": 1, "d": dev, "at": long_ago, "ops": [op]}), dev)
+        desk.sync_now()
+
+        def drop():
+            desk.sync._drop_silent(b, key, desk.store.kv_get("sync.cursor"))
+            return {d for _s, d, _b in b.scan(0)[0]} & {marks, thread}
+        self.assertEqual(drop(), {thread})
+        # the switch turned on since: that word was passed by all the same
+        desk.sync.what.add("threads")
+        self.assertEqual(drop(), {thread})
+        desk.store.kv_set("sync.cursor", None)
+        desk.sync_now()  # taken now
+        self.assertEqual(drop(), set())
+
+    @need_crypto
+    def test_a_server_begun_anew_gets_all_again(self):
+        """Its database made anew: places go from 1, and everything up to the old place
+        was taken for read."""
+        FakeApi.world = fakes.World()
+        desk, phone = self.server_core("desk"), self.server_core("phone")
+        desk.sync_first_key()
+        desk.sync_setup(invite=self.code)
+        for i in range(5):
+            desk.mark_read([str(i)])
+            desk.sync_now()
+        phone.sync_join(desk.sync_key())
+        phone.sync_now()
+        with self.app.lock:
+            self.app.db.execute("DELETE FROM blobs")
+            self.app.db.execute("DELETE FROM sqlite_sequence")
+        desk.mark_read(["77"])
+        desk.sync_now()
+        phone.mark_read(["88"])
+        phone.sync_now()  # its own mark tells it
+        desk.sync_now()
+        self.assertEqual(phone.store.read_set(["77", "88"]), {"77", "88"})
+        self.assertEqual(desk.store.read_set(["77", "88"]), {"77", "88"})
+        third = self.server_core("third")
+        third.sync_join(desk.sync_key())
+        third.sync_now()
+        self.assertEqual(third.store.read_set(["0", "4"]), {"0", "4"})
+
     @need_crypto
     def test_one_reading_goes_out_in_few_blobs(self):
         """Scrolling marks a post every second or two, and each mark sent a blob of its
@@ -1636,6 +2028,17 @@ class CliSyncTest(Devices):
         self.assertIn(crypto.key_id(crypto.key_from_text(shown)).hex(), status)
         with self.assertRaises(SystemExit):
             self.run_cli("phone", "sync", "join", "nonsense")
+
+    @need_crypto
+    def test_a_short_password_and_a_folder_gone_are_said(self):
+        self.run_cli("desk", "sync", "now")
+        with self.assertRaises(SystemExit) as e:
+            self.run_cli("desk", "sync", "keep", "9 letters")
+        self.assertIn("10", str(e.exception.code))
+        (self.tmp / "meet").rename(self.tmp / "away")
+        with self.assertRaises(SystemExit) as e:
+            self.run_cli("desk", "sync", "keep", "correct horse battery")
+        self.assertIn("not there", str(e.exception.code))
 
 
 class LoginTest(Devices):

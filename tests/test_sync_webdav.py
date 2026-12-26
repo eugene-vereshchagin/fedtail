@@ -5,6 +5,7 @@ steps; a wrong password, a folder without a parent."""
 
 import os
 import stat
+from unittest import mock
 
 from fedtail import i18n
 from fedtail.core.sync import backends, crypto, engine
@@ -50,6 +51,13 @@ class DavBackendTest(Devices):
         self.assertIsNone(b.media_get(name))
         puts = [c for c in self.dav.calls if c[0] == "PUT" and "/media/" in c[1]]
         self.assertEqual(len(puts), 1)
+
+    def test_a_number_taken_is_not_written_over(self):
+        one, two, me = self.backend(), self.backend(), "a" * 16
+        one.push(b"first", me)
+        with mock.patch.object(two, "_numbers", return_value=[]):
+            self.assertEqual(two.push(b"second", me), 2)
+        self.assertEqual(one.pull(None, "b" * 16)[0], [b"first", b"second"])
 
     def test_each_exchange_in_the_log(self):
         """26.11: WebDAV stalled at work and the log had nothing to show: each request

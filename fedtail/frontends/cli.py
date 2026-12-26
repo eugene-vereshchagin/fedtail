@@ -241,12 +241,12 @@ def cmd_sync(core, out, args, stdin=None):
     if what in ("keep", "unlock"):  # the key in the journal under a password, and back
         import getpass
 
-        from ..core.sync import crypto
+        from ..core.sync import backends, crypto
         password = args.arg or getpass.getpass(_("sync_password") + ": ")
         try:
             if what == "keep":
-                if len(password) < 8:
-                    raise SystemExit(_("sync_password_short", n=8))
+                if len(password) < crypto.MIN_PASSWORD:
+                    raise SystemExit(_("sync_password_short", n=crypto.MIN_PASSWORD))
                 if not args.arg and getpass.getpass(_("sync_password_again") + ": ") != password:
                     raise SystemExit(_("sync_password_differ"))
                 core.sync_put_escrow(password)
@@ -257,6 +257,8 @@ def cmd_sync(core, out, args, stdin=None):
             raise SystemExit(_("sync_password_wrong")) from None
         except ValueError:
             raise SystemExit(_("sync_join_bad")) from None
+        except backends.BackendError as e:
+            raise SystemExit(_("sync_failed", why=str(e))) from None
         except RuntimeError as e:
             raise SystemExit(str(e)) from None
         return

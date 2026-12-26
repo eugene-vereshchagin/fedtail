@@ -22,12 +22,14 @@ names it in `sync.url`; nothing is looked up.
 """
 
 import base64
+import contextlib
 import logging
 import os
 import re
+import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import requests
 
@@ -267,6 +269,7 @@ class HttpBackend:
 _NAME = re.compile(r"^(\d{12})\.fts$")
 GAPS_MOST = 1000  # runs of missing numbers of one device looked out for, the newest
 GAP_DAYS = 30    # …for so long
+PART_OLD = 86400  # seconds: a half-written file so old is nobody's any more
 _DEVICE = re.compile(r"^[0-9a-f]{8,32}$")
 
 
@@ -289,9 +292,13 @@ class TreeBackend:
         """→ the blob's number in this device's folder."""
         self.tree.ready()
         self.tree.mkdir(device)
-        n = (self._numbers(device) or [0])[-1] + 1
-        self.tree.write(f"{device}/{n:012d}.fts", blob)
-        return n
+        last = (self._numbers(device) or [0])[-1]
+        # one device may send twice at once (the window, `fedtail sync now` beside it): a
+        # number taken since the listing is not written over
+        for n in range(last + 1, last + 100):
+            if self.tree.create(f"{device}/{n:012d}.fts", blob):
+                return n
+        raise BackendError("other", f"sync: no free number for a file in {device}")
 
     def pull(self, cursor, device):
         """The cursor: {device: the last number read from its folder}, and "gaps":
@@ -310,7 +317,12 @@ class TreeBackend:
                 continue
             seen = int(cursor.get(sub, 0))
             holes = gaps.setdefault(sub, [])
-            for n in [n for n in self._numbers(sub)
+            numbers = self._numbers(sub)
+            if numbers and numbers[-1] < seen:  # (packing leaves the newest: numbers only
+                log.info("sync: device %s's files begun anew: read from the start", sub)
+                seen = cursor[sub] = 0          # grow, unless the folder was emptied)
+                holes.clear()
+            for n in [n for n in numbers
                       if n > seen or any(a <= n <= b for a, b, _at in holes)]:
                 if len(out) >= PAGE:
                     more = True
@@ -379,8 +391,17 @@ class LocalTree:
     def __init__(self, root):
         self.root = root
 
+    def _failed(self, path, e):
+        """A folder that can't be read or written (no rights, a full disk): in words, as
+        any store's trouble — the round says it, what wasn't sent waits."""
+        return BackendError("other", f"sync folder {self.root / path}: {e.strerror or e}")
+
     def ready(self):
-        if not self.root.is_dir():
+        try:
+            there = self.root.is_dir()
+        except OSError as e:
+            raise self._failed("", e) from e
+        if not there:
             raise BackendError("gone", f"sync folder {self.root}: not there")
 
     def list(self, sub):
@@ -388,6 +409,8 @@ class LocalTree:
             return [(p.name, p.is_dir()) for p in (self.root / sub).iterdir()]
         except (FileNotFoundError, NotADirectoryError):
             return None
+        except OSError as e:
+            raise self._failed(sub, e) from e
 
     def read(self, path):
         try:
@@ -397,16 +420,73 @@ class LocalTree:
             return None
 
     def write(self, path, blob):
+        self._write(path, blob, os.replace)
+
+    def create(self, path, blob):
+        """→ False: there is such a file already, left as it is."""
+        def link(tmp, f):
+            try:
+                os.link(tmp, f)
+            except FileExistsError:
+                raise
+            except (OSError, AttributeError):  # no hard links (FAT, some shares, a phone)
+                if f.exists():
+                    raise FileExistsError(str(f)) from None
+                os.replace(tmp, f)
+        try:
+            self._write(path, blob, link)
+        except FileExistsError:
+            return False
+        return True
+
+    def _write(self, path, blob, put):
+        """Under another name first: a half-written file is never seen by the others."""
         f = self.root / path
-        tmp = f.with_name(f".{f.name}.part")
-        tmp.write_bytes(blob)
-        os.replace(tmp, f)  # a half-written file is never seen by the others
+        # (a name of this writer's own: two may write one file at once)
+        tmp = f.with_name(f".{f.name}.{os.getpid()}-{threading.get_ident()}.part")
+        try:
+            try:
+                tmp.write_bytes(blob)
+                put(tmp, f)
+            finally:
+                with contextlib.suppress(OSError):
+                    tmp.unlink(missing_ok=True)
+        except FileExistsError:
+            raise
+        except OSError as e:
+            raise self._failed(path, e) from e
+        self._sweep(f.parent)
+
+    _swept: ClassVar[dict] = {}  # folder → when it was looked through (monotonic)
+
+    def _sweep(self, folder):
+        """Half-written files of a program killed while writing go, looked for once a day.
+        The file asked for is in its place already: nothing here is a failure."""
+        now = time.monotonic()
+        if now - self._swept.get(folder, -PART_OLD) < PART_OLD:
+            return
+        self._swept[folder] = now
+        try:
+            for old in folder.glob(".*.part"):
+                try:
+                    if time.time() - old.stat().st_mtime > PART_OLD:
+                        old.unlink(missing_ok=True)
+                except OSError as e:
+                    log.debug("sync folder: %s not removed: %s", old, e)
+        except OSError as e:
+            log.debug("sync folder: %s not looked through: %s", folder, e)
 
     def mkdir(self, sub):
-        (self.root / sub).mkdir(exist_ok=True)
+        try:
+            (self.root / sub).mkdir(exist_ok=True)
+        except OSError as e:
+            raise self._failed(sub, e) from e
 
     def delete(self, path):
-        (self.root / path).unlink(missing_ok=True)
+        try:
+            (self.root / path).unlink(missing_ok=True)
+        except OSError as e:
+            raise self._failed(path, e) from e
 
 
 class _NotHere:
@@ -418,7 +498,7 @@ class _NotHere:
     def ready(self):
         raise BackendError("gone", f"sync folder {self.root}: only the phone reads it")
 
-    list = read = write = mkdir = delete = lambda self, *_a: self.ready()
+    list = read = write = create = mkdir = delete = lambda self, *_a: self.ready()
 
 
 # a folder the phone's system picker gave (Android 11+: an app may not read a path it
@@ -539,6 +619,17 @@ class DavTree:
     def write(self, path, blob):
         self._check(self._call("PUT", path, data=blob,
                                headers={"Content-Type": "application/octet-stream"}), path)
+
+    def create(self, path, blob):
+        """→ False: there is such a file already, left as it is (a server that knows no
+        If-None-Match writes over it)."""
+        r = self._call("PUT", path, data=blob,
+                       headers={"Content-Type": "application/octet-stream",
+                                "If-None-Match": "*"})
+        if r.status_code == 412:
+            return False
+        self._check(r, path)
+        return True
 
     def mkdir(self, sub):
         if sub in self._made:

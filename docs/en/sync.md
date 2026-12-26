@@ -55,7 +55,8 @@ device away for a while reads the snapshot instead: the same state. A blob is at
 256 KB (a server that takes less says so, and the blob goes in halves). When the server's
 quota is full anyway, the round goes on: the other devices' changes still come in, and
 the device packs the journal there and then — the devices silent for a month lose their
-blobs (everything they said is in this device's snapshot), its own older ones make room
+blobs (everything they said is in this device's snapshot; one that said something this
+device doesn't keep, its switch in `[sync]` being off, is left alone), its own older ones make room
 for that snapshot. Marks made while scrolling go out at most every 30 seconds.
 
 The journals are encrypted (AES-256-GCM) with a key only your devices have. The server

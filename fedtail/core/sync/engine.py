@@ -209,8 +209,23 @@ class Sync:
         self._last_at = 0  # stamps strictly rise: two changes in one ms keep their order
         self._drafts = {}  # draft key → when it changed: sent at the next round, once
         self._moves = []   # [(draft key, its new one, when)]: draft_moved, the same way
+        self._draft_fails = {}  # draft key → (its version's time, rounds it failed in)
+        self._media_missed = 0  # pictures of drafts the store didn't take (_put_anew)
         self._media_at = None  # (backend, key) while a round runs: the drafts' pictures
         self._lock_at = threading.Lock()  # guards these
+        was = self.store.kv_get("sync.what")
+        if was != sorted(self.what):
+            if was is not None and self.what - set(was):
+                # what the others said of it was passed by while the switch was off
+                log.info("sync: %s turned on: the journal read from its start",
+                         ", ".join(sorted(self.what - set(was))))
+                self.store.kv_set("sync.cursor", None)
+                self.store.kv_set("sync.reading_back", True)  # its old "joined": no news
+            self.store.kv_set("sync.what", sorted(self.what))
+        if "drafts" in self.what:  # not sent yet when the program ended, or was killed
+            left = self.store.kv_get("sync.drafts_dirty") or {}
+            self._drafts = dict(left.get("drafts") or {})
+            self._moves = [tuple(m) for m in left.get("moves") or ()]
         try:
             self._pics_from_before()
         except (OSError, ValueError):
@@ -272,7 +287,23 @@ class Sync:
             return
         with self._lock_at:
             self._drafts[key] = self._stamp_locked()
+            self._keep_dirty()
         self._wake.set()
+
+    def _keep_dirty(self):
+        """The drafts still to be sent, kept (under _lock_at): a program killed before the
+        next round left the draft of a post that is out on the other devices. By the
+        background: a draft is saved as one types, in the window's thread."""
+        self.store.kv_set_soon("sync.drafts_dirty",
+                               {"drafts": self._drafts, "moves": self._moves}
+                               if self._drafts or self._moves else None)
+
+    def _draft_told(self, dkey, at):
+        """This version of a draft needs no sending any more."""
+        with self._lock_at:
+            if self._drafts.get(dkey) == at:  # (else changed again meanwhile)
+                del self._drafts[dkey]
+                self._keep_dirty()
 
     def draft_moved(self, key, to):
         """A draft goes on under another key (set aside, on its way out, come back): what
@@ -280,6 +311,7 @@ class Sync:
         if "drafts" in self.what and key and key != to:
             with self._lock_at:
                 self._moves.append((key, to, self._stamp_locked()))
+                self._keep_dirty()
 
     def draft_done(self, key):
         """A post is out, and the draft it had on its way (send_begins) with it: nobody
@@ -287,6 +319,7 @@ class Sync:
         if "drafts" in self.what and key:
             with self._lock_at:
                 self._moves.append((key, None, self._stamp_locked()))
+                self._keep_dirty()
 
     def record_activity_seen(self, mark):
         """Events seen here up to this sort (Core.mark_activity_seen)."""
@@ -305,43 +338,78 @@ class Sync:
 
     def _flush_drafts(self, backend=None, key=None):
         with self._lock_at:
-            dirty, self._drafts = self._drafts, {}
-            moves, self._moves = self._moves, []
+            dirty, moves = dict(self._drafts), list(self._moves)
         for a, b, at in moves:
-            if b is None:
-                continue
-            was, to = self._pics(a), self._pics(b)
-            if was["more"]:
-                there = {r["ref"] for r, _at in to["more"]} | set(to["held"])
-                to["more"] += [m for m in was["more"] if m[0]["ref"] not in there]
-                self._pics_set(b, **to)
-                # on the store they are b's now: a, gone, mustn't take them off it
-                had = (self.store.kv_get("sync.draft_media") or {}).get(b) or []
-                self._draft_refs(b, list(dict.fromkeys(
-                    [*had, *(r["ref"] for r, _at in to["more"])])))
-                was["out"].update({r["ref"]: at for r, _at in was["more"]})
-                self._pics_set(a, was["held"], was["out"], [])
+            if b is not None:
+                self._draft_try(a, None, self._move_pics, a, b, at)
+        done = [m for m in moves if m[1] is None]
+        if moves:
+            with self._lock_at:  # (new ones are put at the end)
+                self._moves[:len(moves)] = done
+                self._keep_dirty()
         found = [(dkey, at, self.store.get_draft(dkey)) for dkey, at in dirty.items()]
         # those there before those gone: a draft set aside takes its pictures to another
         # key, and the old one, gone first, would have them wiped
         for dkey, at, d in sorted(found, key=lambda x: not x[2]):
-            value = None
-            if d:
-                value = {k: v for k, v in d.items() if k not in ("media", *self.PICS)}
-                refs, out, less = self._draft_out(backend, key, dkey, d.get("media") or (), at)
-                if not refs and not less and \
-                        not any(value.get(k) for k in ("text", "cw", "poll")):
-                    continue  # only pictures that can't travel: nothing for another device
-                value["media_refs"] = refs
-                if out:
-                    value["media_out"] = out
-            else:
-                self._draft_gone(backend, dkey, at)
-            self.store.sync_newer(f"d:{dkey}", at, self.device, json.dumps(value))
-            self.store.sync_record({"dr": dkey, "v": value, "at": at})
-        for a, b, at in moves:
-            if b is None and self.store.get_draft(a) is None:
-                self._draft_gone(backend, a, at)
+            if self._draft_try(dkey, at, self._flush_draft, backend, key, dkey, d, at):
+                self._draft_told(dkey, at)
+        for a, _b, at in done:
+            if self.store.get_draft(a) is None:
+                self._draft_try(a, None, self._draft_gone, backend, a, at)
+        if done:
+            with self._lock_at:
+                del self._moves[:len(done)]
+                self._keep_dirty()
+
+    DRAFT_TRIES = 3  # rounds a draft that can't be sent is tried in, then let go of
+
+    def _draft_try(self, dkey, at, fn, *args):
+        """One draft's part of a round: one that fails, whatever the reason, must stop
+        neither the others nor the round. → is it done with?"""
+        try:
+            fn(*args)
+        except crypto.CryptoMissing:  # nothing of this draft's: the round says it
+            raise
+        except Exception:  # noqa: BLE001 — said in the log
+            was, n = self._draft_fails.get(dkey, (at, 0))
+            n = n + 1 if was == at else 1
+            self._draft_fails[dkey] = (at, n)
+            log.exception("sync: draft %s not sent (try %d)", dkey, n)
+            if n < self.DRAFT_TRIES:
+                return False
+        self._draft_fails.pop(dkey, None)
+        return True
+
+    def _move_pics(self, a, b, at):
+        """What is known of the pictures of draft a that aren't here goes on to b."""
+        was, to = self._pics(a), self._pics(b)
+        if not was["more"]:
+            return
+        there = {r["ref"] for r, _at in to["more"]} | set(to["held"])
+        to["more"] += [m for m in was["more"] if m[0]["ref"] not in there]
+        self._pics_set(b, **to)
+        # on the store they are b's now: a, gone, mustn't take them off it
+        had = (self.store.kv_get("sync.draft_media") or {}).get(b) or []
+        self._draft_refs(b, list(dict.fromkeys([*had, *(r["ref"] for r, _at in to["more"])])))
+        was["out"].update({r["ref"]: at for r, _at in was["more"]})
+        self._pics_set(a, was["held"], was["out"], [])
+
+    def _flush_draft(self, backend, key, dkey, d, at):
+        """One draft's version of `at` (d None: gone) into what is to be sent."""
+        value = None
+        if d:
+            value = {k: v for k, v in d.items() if k not in ("media", *self.PICS)}
+            refs, out, less = self._draft_out(backend, key, dkey, d.get("media") or (), at)
+            if not refs and not less and \
+                    not any(value.get(k) for k in ("text", "cw", "poll")):
+                return  # only pictures that can't travel: nothing for another device
+            value["media_refs"] = refs
+            if out:
+                value["media_out"] = out
+        else:
+            self._draft_gone(backend, dkey, at)
+        self.store.sync_newer(f"d:{dkey}", at, self.device, json.dumps(value))
+        self.store.sync_record({"dr": dkey, "v": value, "at": at})
 
     # what a draft's version says of its pictures: "media_refs" — those on the store, also
     # one this device couldn't fetch (another may have it); "media_out" — {name: when} of
@@ -476,7 +544,17 @@ class Sync:
         log.info("sync: what this device knows sent once for key %s", kid)
 
     # ---- the drafts' pictures ------------------------------------------------------
-    MEDIA_SENT_KEEP = 500  # names this device put on the store: not put again
+    MEDIA_SENT_KEEP = 500  # names this device put on the store: not put again…
+    MEDIA_AGAIN = 86_400_000  # …for a day: a server short of room drops pictures
+
+    def _media_sent(self, backend):
+        """{name: when} of the pictures put on this very store (kv "sync.media_put")."""
+        kept = self.store.kv_get("sync.media_put") or {}
+        return dict(kept.get("names") or {}) if kept.get("where") == backend.where else {}
+
+    def _media_sent_set(self, backend, names):
+        names = dict(sorted(names.items(), key=lambda x: x[1])[-self.MEDIA_SENT_KEEP:])
+        self.store.kv_set("sync.media_put", {"where": backend.where, "names": names})
 
     def _send_media(self, backend, key, media):
         """This device's pictures of a draft onto the store (each once) → [(path, ref)], a
@@ -488,9 +566,10 @@ class Sync:
             kb = backend.media_kb()
         except backends.BackendError:
             kb = 0
-        if not kb:
+        if not kb:  # it keeps none, or couldn't say
+            self._media_missed += 1
             return []
-        sent = list(self.store.kv_get("sync.media_sent") or ())
+        sent = self._media_sent(backend)
         refs = []
         for m in media:
             m = list(m) if isinstance(m, (list, tuple)) else [m]
@@ -500,20 +579,21 @@ class Sync:
                 if path is None or ext not in MEDIA_EXTS or path.stat().st_size > kb * 1024:
                     continue
                 data = path.read_bytes()
-            except OSError:
+            except (OSError, ValueError):  # (ValueError: no path at all, a NUL in it)
                 continue
             name = crypto.media_name(key, data)
-            if name not in sent:
+            if now_ms() - sent.get(name, 0) >= self.MEDIA_AGAIN:
                 try:
                     backend.media_put(name, crypto.seal_media(key, data))
                 except backends.BackendError as e:
+                    self._media_missed += e.kind != "big"
                     log.info("sync: a picture of a draft not sent: %s", e)
                     continue
-                sent.append(name)
+                sent[name] = now_ms()
+                self._media_sent_set(backend, sent)  # (each: the next one may fail)
             refs.append((str(m[0]), {
                 "ref": name, "ext": ext, "desc": str(m[1] if len(m) > 1 else ""),
                 "focus": m[2] if len(m) > 2 else None}))
-        self.store.kv_set("sync.media_sent", sent[-self.MEDIA_SENT_KEEP:])
         return refs
 
     def _draft_refs(self, dkey, names):
@@ -536,8 +616,9 @@ class Sync:
         # a copy here some draft still shows stays, whatever was said of it
         shown = {Path(str(m[0])).name for _k, d, _at in self.store.list_drafts()
                  for m in (d or {}).get("media") or () if isinstance(m, (list, tuple)) and m}
-        sent = [n for n in self.store.kv_get("sync.media_sent") or () if n not in names]
-        self.store.kv_set("sync.media_sent", sent)
+        kept = self.store.kv_get("sync.media_put") or {}
+        self.store.kv_set("sync.media_put", {**kept, "names": {
+            n: at for n, at in (kept.get("names") or {}).items() if n not in names}})
         for name in names:
             f = next(media_dir(self.paths).glob(name + ".*"), None) \
                 if media_dir(self.paths).is_dir() else None
@@ -671,6 +752,9 @@ class Sync:
                     if self.store.kv_get("sync.snapshot_due"):
                         self._put_snapshot(backend, key)
                     sent = self._push(backend, key)
+                    if self.store.kv_get("sync.snapshot_due"):  # the store is new (_send)
+                        self._put_snapshot(backend, key)
+                    self._put_anew(backend, key)
                 except backends.BackendError as e:
                     if e.kind != "full":
                         raise
@@ -890,14 +974,16 @@ class Sync:
             backend.escrow_put(crypto.escrow_id(password, self.cfg["url"], self._who()), blob)
         else:
             import base64
-            backend.push(blob, self.device)
-            # the devices are told which password is the newest ("e"): blobs come in any
-            # order, and each packs its own away only when another's is the one that counts
-            kid = crypto.key_id(key).hex()
-            self.store.kv_set("sync.escrow_own", [kid, base64.b64encode(blob).decode()])
-            at, mark = self._stamp(), self._escrow_mark(blob)
-            self.store.sync_newer(f"e:{kid}", at, self.device, mark)
-            self.store.sync_record({"e": mark, "kid": kid, "at": at})
+            with self._lock:  # not in the middle of a round: it may be packing the journal
+                self._send(backend, blob)
+                # the devices are told which password is the newest ("e"): blobs come in any
+                # order, and each packs its own away only when another's is the one that
+                # counts
+                kid = crypto.key_id(key).hex()
+                self.store.kv_set("sync.escrow_own", [kid, base64.b64encode(blob).decode()])
+                at, mark = self._stamp(), self._escrow_mark(blob)
+                self.store.sync_newer(f"e:{kid}", at, self.device, mark)
+                self.store.sync_record({"e": mark, "kid": kid, "at": at})
             self._wake.set()
         self._keep_escrow(blob)
 
@@ -952,7 +1038,7 @@ class Sync:
         first = None
         for blob, part in sealed or self._sealed(key, head, ops):
             try:
-                at = backend.push(blob, self.device)
+                at = self._send(backend, blob)
                 self._grew(len(blob))
             except backends.BackendError as e:
                 if e.kind != "big" or len(part) < 2:
@@ -963,6 +1049,72 @@ class Sync:
             first = at if first is None else first
             head = {k: v for k, v in head.items() if k != "new"}  # "joined" said once
         return first or 0
+
+    def _send(self, backend, blob):
+        """One blob of this device's into the journal. → its place (0 — not said). Places
+        only grow (a server's are one row for all, packing leaves a folder's newest file):
+        one not above those known before — the store was begun anew at the same address. It
+        is read from its start then, and what this device knows goes in again (step)."""
+        me = [backend.where, self.device]
+        # [where, device, the last place, the one before it was begun anew or 0]
+        mine = self.store.kv_get("sync.mine_last") or []
+        last, before = mine[2:4] if mine[:2] == me else (0, 0)
+        known = last
+        cursor = self.store.kv_get("sync.cursor")
+        rows = isinstance(cursor, int) and self.store.kv_get("sync.where") == backend.where
+        if rows:  # a server
+            known = max(known, cursor)
+        at = backend.push(blob, self.device)
+        if not at:
+            return 0
+        if at > known:
+            # (another process of this profile may have sent and said so meanwhile)
+            now = self.store.kv_get("sync.mine_last") or []
+            self.store.kv_set("sync.mine_last", [
+                *me, max(at, now[2] if now[:2] == me else 0), before if at <= before else 0])
+            if before and at > before and at > last + 1 and not rows:
+                # the numbers of before are back: a share that was away, and what was sent
+                # meanwhile went into its empty mount point
+                log.info("sync: number %d after %d here: all sent again", at, last)
+                self._all_again()
+            return at
+        log.info("sync: the store was begun anew (place %d, %d known): all sent again", at,
+                 known)
+        self.store.kv_set("sync.mine_last", [*me, at, known])
+        self.store.kv_set("sync.cursor", None)
+        self.store.kv_set("sync.room_scan", None)
+        self._all_again()
+        return at
+
+    ANEW_TRIES = 5  # rounds the drafts' pictures are put into a new store in
+
+    def _put_anew(self, backend, key):
+        """What a store begun anew lacks besides the snapshot (kv "sync.anew"): the key
+        under its password, tried each round till it is there, and the drafts' pictures,
+        ANEW_TRIES times. What fails waits for the next round: the others' news come."""
+        due = self.store.kv_get("sync.anew")
+        if not due:
+            return
+        if due["escrow"]:
+            try:
+                self._put_escrow_again(backend)
+                due["escrow"] = False
+            except backends.BackendError as e:
+                if e.kind == "full":
+                    raise
+                log.info("sync: the key under its password not put again: %s", e)
+        if due["pictures"]:
+            self._media_missed = 0
+            for _k, d, _at in self.store.list_drafts():
+                self._send_media(backend, key, (d or {}).get("media") or ())
+            due["pictures"] = due["pictures"] - 1 if self._media_missed else 0
+        self.store.kv_set("sync.anew", due if due["escrow"] or due["pictures"] else None)
+
+    def _all_again(self):
+        """Everything this device knows is to go into the store once more (step)."""
+        self.store.kv_set("sync.media_put", None)
+        self.store.kv_set("sync.snapshot_due", True)
+        self.store.kv_set("sync.anew", {"escrow": True, "pictures": self.ANEW_TRIES})
 
     def _grew(self, n):
         """How much this device has put into the journal since it was last packed."""
@@ -1038,7 +1190,7 @@ class Sync:
             return
         blob = base64.b64decode(own)
         if newest in (None, self._escrow_mark(blob)):
-            backend.push(blob, self.device)
+            self._send(backend, blob)
         else:
             self.store.kv_set("sync.escrow_own", "")
 
@@ -1091,6 +1243,24 @@ class Sync:
                  size // 1024)
         return True
 
+    def _has(self, op, rows):
+        """Is what another device's op says in this one's snapshots (state_ops)? Not when
+        its [sync] switch is off here, or was when the op came. rows: {sync_lww key: its
+        time}."""
+        if not isinstance(op, dict):
+            return True
+        for name, prefix, what in (("t", "t", "threads"), ("dr", "d", "drafts"),
+                                   ("k", "k", SETTINGS.get(str(op.get("k"))))):
+            if name in op:
+                return what in self.what and \
+                    rows.get(f"{prefix}:{op[name]}", -1) >= int(op.get("at") or 0)
+        if isinstance(op.get("r"), list):
+            ids = {str(i) for i in op["r"]}
+            return "read" in self.what and self.store.read_set(ids) >= ids
+        if "as" in op or "h" in op:
+            return "activity" in self.what
+        return "e" in op  # a word of a newer fedtail's isn't known here
+
     def _drop_silent(self, backend, key, cursor):
         """A full journal looked through (SCAN_PAGES a round, kv "sync.room_scan" keeps
         how far): a device whose newest blob is older than SILENT_DAYS and read here
@@ -1101,17 +1271,23 @@ class Sync:
             return 0
         kept = self.store.kv_get("sync.room_scan") or {}
         after, seen = int(kept.get("after") or 0), dict(kept.get("seen") or {})
+        if any(len(rec) < 4 for rec in seen.values()):  # begun by an older fedtail
+            after, seen = 0, {}
+        rows = {k: at for k, at, _dev, _v in self.store.sync_lww_rows()}
         more = True
         for _page in range(SCAN_PAGES):
             blobs, after, more = scan(after)
             for seq, dev, blob in blobs:
-                rec = seen.setdefault(dev, [0, 0, 0])
+                rec = seen.setdefault(dev, [0, 0, 0, False])
                 rec[0] += len(blob)
                 rec[1] = max(rec[1], seq)
                 try:
                     payload = crypto.unseal(key, blob)
                     at = int(payload.get("at") or 0) if isinstance(payload, dict) else 0
-                except (crypto.BadBlob, ValueError, TypeError):
+                    # something in it this device doesn't keep: it may be nowhere else
+                    rec[3] = rec[3] or not all(self._has(op, rows)
+                                               for op in payload.get("ops") or ())
+                except (crypto.BadBlob, ValueError, TypeError, AttributeError):
                     at = 0  # not ours to judge: its device is never taken for silent
                 rec[2] = max(rec[2], at)
             self.store.kv_set("sync.room_scan", {"after": after, "seen": seen})
@@ -1122,8 +1298,12 @@ class Sync:
         self.store.kv_set("sync.room_scan", None)
         cutoff = now_ms() - SILENT_DAYS * 86400 * 1000
         freed = 0
-        for dev, (size, last, at) in seen.items():
+        for dev, (size, last, at, only) in seen.items():
             if dev == self.device or not dev or not at or at >= cutoff or last > cursor:
+                continue
+            if only:
+                log.info("sync: device %s silent, but its blobs hold what isn't kept here "
+                         "(a [sync] switch is off): they stay", dev)
                 continue
             self.store.kv_set("sync.snapshot_due", True)  # what it said is only here now
             gone = backend.compact(dev, last + 1)

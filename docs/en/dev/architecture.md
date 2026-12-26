@@ -639,7 +639,12 @@ the prefixed ones a rule names (`account:`, `remote:`, `rss:`… — `sources.py
   in the headers, the invite code from `data/sync_invite.json` makes it; URL from
   `sync.url` only), `FolderBackend` (`sync.folder`) and `WebDavBackend` (`sync.webdav`, the
   password in `data/sync_webdav.json`) — the last two one `TreeBackend` over a `LocalTree`
-  or a `DavTree`, one subfolder per device. In a tree, no key and a store with others'
+  or a `DavTree`, one subfolder per device; a file is only ever created there (`create`: a
+  number taken means the next one). A store begun anew at the same address (a folder
+  emptied, a server's database made again) is told by its places going back — a device's
+  numbers in `TreeBackend.pull`, one's own in `Sync._send` (kv `sync.mine_last`): read
+  from its start, everything known sent again. What waits to be sent outlives the program:
+  the ops in `sync_out`, the drafts changed in kv `sync.drafts_dirty`. In a tree, no key and a store with others'
   blobs → no new key, the error asks for `fedtail sync join`; on a server nothing can be
   seen without the key: it is made only when asked (`fedtail sync first`). Problems go
   out once as `error` events and stay in kv `sync.last` (`fedtail sync status`).

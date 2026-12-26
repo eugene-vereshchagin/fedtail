@@ -178,6 +178,14 @@ class _SafTree:
     def write(self, path, blob):
         self._do("write", path, bytes(blob))
 
+    def create(self, path, blob):
+        """→ False: there is such a file already, left as it is."""
+        sub, _slash, name = path.rpartition("/")
+        if any(n == name for n, _dir in self.list(sub) or ()):
+            return False
+        self.write(path, blob)
+        return True
+
     def mkdir(self, sub):
         self._do("mkdir", sub)
 

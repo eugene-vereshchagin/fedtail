@@ -148,6 +148,25 @@
   account's server didn't answer at that moment: it is tried again.
 - **Fixed, sync: a full journal packed as the network went down could leave new devices
   without what was in it** — the snapshot goes in at the next round.
+- **Fixed, sync: a draft of a post just sent could stay on the other devices** when the
+  program was killed before the next round: what is to be sent is remembered now.
+- **Fixed, sync through a folder or WebDAV: two sendings at one moment could take one
+  number, and one was lost** (the password set during a round, `fedtail sync now` beside
+  the window).
+- **Fixed, sync: a folder emptied or a server's database made anew was not read** until it
+  outgrew the old one. A device notices it now at its next change, reads it from the start
+  and sends again what it knows. The same when a network folder was away for a while and
+  the marks went into its empty mount point.
+- **Fixed, sync: what the other devices had sent of a kind turned off in `[sync]` here did
+  not come when it was turned on**: the journal is read again then.
+- **Fixed, sync: pictures of drafts did not go to a new place** when sync was moved to
+  another folder or server, nor back to one that had dropped them.
+- **Fixed, sync through a folder: a full disk or a folder with no right to write was said
+  only in the log**; the sync line and `fedtail sync now` say it.
+- **Fixed, sync: making room in a full journal could drop a silent device's data this
+  device doesn't keep** (its switch in `[sync]` is off), a copy of a Nostr key among it.
+- **Fixed: `fedtail sync keep` with a password of 8 or 9 characters** answered about a wrong
+  key; it says how long a password must be.
 - **Fixed: the terminal interface (`--ui tui`, `--ui tv`) could end with an error** when it
   was closed while a post was on its way or a lane being redrawn.
 
