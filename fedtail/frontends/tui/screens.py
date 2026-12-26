@@ -866,6 +866,7 @@ class ComposeScreen(Screen):
         self.text0, self.warning0 = text, warning
         self.visibility0, self.language0 = visibility, language
         self.sending = False
+        self.gone = False      # sent, to close as soon as nothing stands over the editor
         self.key = None
         self.start = None
         self.initial = None
@@ -1594,7 +1595,7 @@ class ComposeScreen(Screen):
                 self.query_one("#c-lang", Input).value.strip())
 
     def action_send(self):
-        if self.sending:
+        if self.sending or self.gone:
             return
         text, cw, vis, lang = self._fields()
         text = text.strip()
@@ -1656,6 +1657,17 @@ class ComposeScreen(Screen):
         """post.send_in_background: the editor goes at once, nobody waits in it."""
         return self.edit is None and bool(core.cfg["post"].get("send_in_background"))
 
+    def _leave(self):
+        """The editor closed — now, or once what stands over it goes (a question not off
+        the screen yet, the help): Textual closes only the top screen, and says nothing."""
+        self.gone = True
+        if self.is_active:
+            self.dismiss(True)
+
+    def on_screen_resume(self):
+        if self.gone:
+            self.call_later(self._leave)  # (returns nothing: a dismiss isn't awaited here)
+
     def _sent_soon(self, core, fut):
         from ..common import compose as cc
         away = self._away(core)
@@ -1667,7 +1679,7 @@ class ComposeScreen(Screen):
                 core.delete_draft(self.key)
             app.notify(_("edited_msg") if self.edit is not None else _("sent"))
             if not away and self.is_attached:  # (left with Esc meanwhile: gone already)
-                self.dismiss(True)
+                self._leave()
             app.refresh_lane()
 
         def fail(err):
@@ -1681,7 +1693,7 @@ class ComposeScreen(Screen):
             app.show_error(_("send_failed_text", err=err))
         if away:  # post.send_in_background: out of the way at once, the draft kept
             app.notify(_("sent_background"))
-            self.dismiss(True)
+            self._leave()
         app.later(fut, ok=ok, fail=fail)
 
     def _ask_lang(self, said, chosen):

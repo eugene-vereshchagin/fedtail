@@ -140,6 +140,35 @@ class PollTest(Base):
 
 @unittest.skipUnless(HAVE_TEXTUAL, "Textual is not installed")
 class EditorTest(Base):
+    @staticmethod
+    def ready(app, scr):
+        """On the screen, and its start over (the start's last step): the fields it fills
+        would take away what a test typed before."""
+        return app.screen is scr and scr.initial is not None
+
+    async def test_sent_while_something_stands_over_the_editor(self):
+        """The answer came before the question was off the screen: the editor stayed, its
+        text not to be typed in any more."""
+        from textual.widgets import TextArea
+
+        from fedtail.frontends.tui.screens import ComposeScreen, MenuScreen
+        core, w = self.make()
+        app = self.app_of(core)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await self.started(pilot, app)
+            scr = ComposeScreen()
+            app.push_screen(scr)
+            await self.wait(pilot, lambda: self.ready(app, scr), what="editor")
+            scr.query_one("#c-text", TextArea).text = "a cat"
+            app.push_screen(MenuScreen("over it", [("x", "x")]))
+            await self.wait(pilot, lambda: app.screen is not scr, what="menu")
+            before = len(w.statuses)
+            scr.action_send()
+            await self.wait(pilot, lambda: not scr.sending and len(w.statuses) > before,
+                            what="sent")
+            app.screen.dismiss(None)
+            await self.wait(pilot, lambda: not scr.is_attached, what="editor closed")
+
     async def test_count_preview_language_discard_alt(self):
         from textual.widgets import Input, Static, TextArea
 
@@ -159,7 +188,7 @@ class EditorTest(Base):
             await self.started(pilot, app)
             scr = ComposeScreen()
             app.push_screen(scr)
-            await self.wait(pilot, lambda: app.screen is scr, what="editor")
+            await self.wait(pilot, lambda: self.ready(app, scr), what="editor")
             ta = scr.query_one("#c-text", TextArea)
             ta.text = "about #lowercasetag"
             await pilot.pause(0.1)
@@ -228,7 +257,7 @@ class EditorTest(Base):
             app.core.cfg["post"]["lang_check"] = True
             scr = ComposeScreen()
             app.push_screen(scr)
-            await self.wait(pilot, lambda: app.screen is scr)
+            await self.wait(pilot, lambda: self.ready(app, scr))
             scr.query_one("#c-text", TextArea).text = (
                 "გამარჯობა მეგობრებო, დღეს თბილისში ძალიან ლამაზი ამინდია და ქალაქი სავსეა")
             scr.query_one("#c-lang", Input).value = "en"
@@ -245,7 +274,7 @@ class EditorTest(Base):
             # discard, asked first
             scr = ComposeScreen()
             app.push_screen(scr)
-            await self.wait(pilot, lambda: app.screen is scr)
+            await self.wait(pilot, lambda: self.ready(app, scr))
             scr.query_one("#c-text", TextArea).text = "never mind"
             await extras("discard")
             await self.wait(pilot, lambda: isinstance(app.screen, ConfirmScreen))
@@ -260,7 +289,7 @@ class EditorTest(Base):
             st = app.core.by_id("001")
             scr = ComposeScreen(edit=st, text="hello")
             app.push_screen(scr)
-            await self.wait(pilot, lambda: app.screen is scr)
+            await self.wait(pilot, lambda: self.ready(app, scr))
             self.assertIn(_("edit_media_kept"),
                           str(scr.query_one("#c-hint", Static).render()))
 

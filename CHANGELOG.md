@@ -63,6 +63,8 @@
   gap is filled from relays with a small limit of their own too.
 - **"Drop my changes" in the lanes' editor** shows the set's lanes hidden before again.
 - Through a proxy strangers' links to local addresses in unusual forms (`127.1`) are refused.
+- **Fixed in the terminal: the editor sometimes stayed after the post had gone**, its text not
+  to be typed in — when the answer came while a question still stood over it.
 - **Fixed: on Friendica Home stood empty** — the server puts everyone you follow into a circle,
   and a list's people leave Home (`lists.hide_members`). Its circles take nobody out now.
 - **Fixed: on Friendica putting someone into a list, or out, said it failed** while it was done.
